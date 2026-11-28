@@ -10,6 +10,7 @@
 #include "ll/api/service/Bedrock.h"
 
 #include "mc/server/SimulatedPlayer.h"
+#include "mc/server/sim/LookAtIntent.h"
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/ShapeType.h"
@@ -302,16 +303,33 @@ void BotManager::tick(Level& level) {
     }
 }
 
+// Where the bot will look next tick, if a skill asked for a position: simulateLookAt does not turn
+// the head at once (seen: right after the call the view was still where it was), it leaves an
+// intent the player applies on its own tick.
+static std::optional<Vec3> pendingLook(SimulatedPlayer& sp) {
+    auto& intent = *sp.mLookAtIntent->mType;
+    if (auto* p = std::get_if<sim::LookAtPositionIntent>(&intent)) return Vec3{p->mPosition->x, p->mPosition->y, p->mPosition->z};
+    if (auto* p = std::get_if<sim::ContinuousLookAtPositionIntent>(&intent))
+        return Vec3{p->mPosition->x, p->mPosition->y, p->mPosition->z};
+    return std::nullopt;
+}
+
 void BotManager::avertEndermanGaze(Bot& bot, SimulatedPlayer& sp) {
-    auto eye  = sp.getEyePos();
-    auto view = sp.getViewVector();
+    auto eye     = sp.getEyePos();
+    auto view    = sp.getViewVector();
+    auto pending = pendingLook(sp);
     AABB box{eye - Vec3{64, 32, 64}, eye + Vec3{64, 32, 64}};
     for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
         if (!a || !a->isAlive() || a->getTypeName() != "minecraft:enderman" || a->isAngry()) continue;
         auto head = a->getEyePos();
-        if (!tooCloseToGaze({eye.x, eye.y, eye.z}, {view.x, view.y, view.z}, {head.x, head.y, head.z})) continue;
+        V3   e{eye.x, eye.y, eye.z}, h{head.x, head.y, head.z};
+        // Both the head as it is now and where a skill just asked it to turn: checking only the
+        // current view let every other tick look straight at the enderman.
+        bool now  = tooCloseToGaze(e, {view.x, view.y, view.z}, h);
+        bool next = pending && tooCloseToGaze(e, {pending->x - eye.x, pending->y - eye.y, pending->z - eye.z}, h);
+        if (!now && !next) continue;
         if (!a->canSee(eye, ShapeType::Collision)) continue;
-        auto at = avertedLook({eye.x, eye.y, eye.z}, {head.x, head.y, head.z});
+        auto at = avertedLook(e, h);
         sp.simulateLookAt(Vec3{at.x, at.y, at.z}, sim::LookDuration::Instant);
         if (mTick - bot.lastAvertLogTick >= 100) {
             bot.lastAvertLogTick = mTick;

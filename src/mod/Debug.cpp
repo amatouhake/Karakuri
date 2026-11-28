@@ -1,5 +1,6 @@
 // `/kr debug ...`: probes for engine behavior the pathfinder depends on. Not a user feature.
 
+#include "core/Gaze.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
@@ -227,15 +228,20 @@ public:
         auto f = e->getPosition(); // feet
         Vec3 at = mWhere == 0 || mWhere == 5 ? e->getEyePos() : mWhere == 1 ? f + Vec3{0, 1.45f, 0} : mWhere == 2 ? f + Vec3{0, 0.1f, 0}
                 : mWhere == 3 ? e->getEyePos() + Vec3{1.5f, 0, 0} : sp.getFeetPos() + Vec3{0.3f, -1, 0};
+        // How often the head actually pointed at the enderman's head (the look applies a tick late).
+        auto eye = sp.getEyePos(), view = sp.getViewVector(), head = e->getEyePos();
+        if (gazeAngle({eye.x, eye.y, eye.z}, {view.x, view.y, view.z}, {head.x, head.y, head.z}) < 10) ++mOnHead;
         sp.simulateLookAt(at, sim::LookDuration::Instant);
         if (mTicks % 20 == 0 || e->isAngry())
             logger().info("[probe] stare t={} d={:.1f} angry={}", mTicks, e->getPosition().distanceTo(c), e->isAngry());
-        if (e->isAngry()) return JobStep::done("angry");
-        return mTicks > 300 ? JobStep::done("stayed calm") : JobStep::running();
+        if (e->isAngry()) return JobStep::done(fmt::format("angry; the view was within 10 degrees of its head on {} ticks", mOnHead));
+        return mTicks > 300 ? JobStep::done(fmt::format("stayed calm; the view was within 10 degrees of its head on {} of 300 ticks", mOnHead))
+                            : JobStep::running();
     }
 
 private:
     int mTicks{0};
+    int mOnHead{0};
     int mWhere;
 };
 
