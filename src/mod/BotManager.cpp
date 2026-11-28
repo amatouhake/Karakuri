@@ -25,6 +25,7 @@ namespace {
 constexpr int   kRespawnDelay = 20;
 constexpr float kThreatRadius = 6.0f;  // melee monsters
 constexpr float kRangedRadius = 14.0f; // monsters that shoot
+constexpr float kCreeperRadius = 20.0f; // past where a creeper gives up the chase (16, seen on the server)
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
@@ -356,7 +357,12 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.hunger         = hunger(sp);
         s.hasFood        = findFoodSlot(sp) >= 0;
         // A monster outside a closed shelter or hole cannot reach the bot: no reason to run or fight.
-        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius) != nullptr && !enclosed(sp);
+        bool walledIn    = enclosed(sp);
+        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius) != nullptr && !walledIn;
+        if (auto* c = walledIn ? nullptr : nearestCreeper(sp, kCreeperRadius)) {
+            s.creeper       = c->getPosition().distanceTo(sp.getFeetPos()); // 3D: one in a cave below still blasts
+            s.creeperFusing = creeperFusing(*c);
+        }
         s.ticksSinceHurt = (int)std::min<int64_t>(mTick - bot.lastHurtTick, 1 << 30);
         s.armed          = hasWeapon(sp);
 
@@ -378,13 +384,15 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             }
             emit(bot, "reflex", fmt::format("{} -> {}", toString(before), toString(now)));
             logger().info(
-                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threat {}, hurt {} ticks ago)",
+                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threat {}, creeper {:.1f}{}, hurt {} ticks ago)",
                 bot.name,
                 toString(before),
                 toString(now),
                 s.health,
                 s.hunger,
                 s.threatNear,
+                std::min(s.creeper, 99.0f),
+                s.creeperFusing ? " fusing" : "",
                 s.ticksSinceHurt
             );
         }

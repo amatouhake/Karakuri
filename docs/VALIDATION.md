@@ -9,6 +9,36 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: keeping away from creepers
+
+Build: the commit that adds the creeper reflex (`Karakuri.dll` SHA-256
+`49afbe11971b33c1c329dbd5464705b62ffa0f284ff3410fd6a29d97b6a8e273`). The last row was seen on
+`ecee6f2474f1e181e76b6da7949a36e436d9eceba58ec7f6de9f205543c4b194`, which differs from it only in
+MCP tool descriptions; the measurements and the other rows on development builds just before
+that also logged the creeper's distance every 5 ticks. Day, normal difficulty, a flat stone platform at y 100.
+
+Creepers, measured with reflexes off:
+
+| Case | Seen |
+|---|---|
+| A creeper walks up to a standing bot | Its fuse flag (`ActorFlags::Ignited`) went on at 2.9 blocks; it exploded about 1.5 s later (20 to 6 HP, and 20 to 14 HP from one 3 blocks below in a hole) |
+| The bot walks away (`goto`) | The creeper is slower than a walking bot; the gap grew faster from 16 blocks |
+| The bot stops at 16 blocks | The creeper stood still for about 2 s, then came back at it |
+| `attack` with an iron sword (creepers allowed, a test build) | Killed it in 3 hits, no damage taken |
+| `attack` with a wooden sword (same) | The creeper exploded mid-fight and killed the bot from 20 HP; the job reported `target down after 3 hits` |
+
+With the creeper reflex:
+
+| Case | Seen |
+|---|---|
+| A creeper walks up to an idle bot | `reflex none -> flee (... creeper 3.9 ...)`, `flee -> none (... creeper 16.1 ...)`; no fuse, HP stayed 20. The creeper then came back, and the cycle repeated every 15 s or so |
+| A creeper 3 blocks from a walled-in bot (stone on all sides and above) | No reflex; the creeper wandered as close as 3.3 blocks over about 35 s and never lit its fuse; HP 20 |
+| A `goto` whose straight line passed a creeper | Fled at 3.7 blocks, came back to the job at 16; the `goto` ended `done`, HP 20 |
+| `ecee6f24…`: the same `goto`, then `attack` with a wooden sword | Fled at 3.8, stopped at 16.2, HP 20; `attack` failed `no monster nearby (creepers are not attacked: the bot keeps away from them)` |
+
+Not seen yet: a night run with the creeper reflex. A creeper that keeps coming back still costs an
+idle or working bot most of its time (see DESIGN step 2, Next).
+
 ## 2026-11-28: digging in, and fleeing with somewhere to go
 
 Build: `Karakuri.dll` SHA-256 `573d2c216a3ba49ad43c0f49628b353246179f0f89310141802487bb3401f465`
@@ -46,7 +76,7 @@ the morning. Open from these runs:
 
 | Feedback | Status |
 |---|---|
-| An approaching creeper triggers nothing until it explodes | Open; the main cause of the last death |
+| An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"); not yet tried in a night run |
 | `find_blocks` limited to 16 blocks, one block type (no "any log") | Open |
 | `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
 | `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |

@@ -387,7 +387,7 @@ std::vector<Tool> const& tools() {
          "a pickaxe). goto digs back out.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDigIn(); }); }},
-        {"attack", "Attack the nearest monster within 16 blocks, with the best weapon in the hotbar.", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+        {"attack", "Attack the nearest monster within 16 blocks, with the best weapon in the hotbar. Never a creeper: the bot keeps away from those.", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeAttack(std::nullopt); }); }},
         {"stop", "Cancel the current job.", obj({{"bot", kBot}}, {"bot"}), [](json const& a) {
              return onGame([=] {
@@ -397,7 +397,8 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"set_reflexes",
-         "Turn the automatic reflexes on or off (fight back when hurt with a monster near; eat when hunger <= 6). "
+         "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health or from a "
+         "creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). "
          "Reflexes pause the current job and resume it afterwards.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
          [](json const& a) {
@@ -485,7 +486,7 @@ json handle(json const& msg) {
              "chest_take, collect_items, eat, attack) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
-             "are block coordinates; y is up. Bots fight back when hurt, flee at low health and eat when hungry on "
+             "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers and eat when hungry on "
              "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter."},
         });
     }

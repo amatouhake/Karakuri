@@ -4,6 +4,7 @@
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
+#include "mc/world/actor/ActorFlags.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/attribute/AttributeInstance.h"
@@ -51,13 +52,14 @@ bool isSolid(BlockSource& region, BlockPos const& pos) {
     return !b.isAir() && b.getMaterial().mSolid;
 }
 
-Actor* nearestMonster(Player& p, float radius) {
+Actor* nearestMonster(Player& p, float radius, bool creepers) {
     auto   center = p.getPosition();
     AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
     Actor* best   = nullptr;
     float  bestD2 = radius * radius;
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
         if (!a || a == &p || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
+        if (!creepers && a->getTypeName() == "minecraft:creeper") continue;
         float d2 = a->getPosition().distanceToSqr(center);
         if (d2 <= bestD2) {
             bestD2 = d2;
@@ -75,9 +77,10 @@ Actor* nearestThreat(Player& p, float melee, float ranged) {
     float  bestD2 = 1e30f;
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
         if (!a || a == &p || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
+        auto type = a->getTypeName();
+        if (type == "minecraft:creeper") continue; // kept away from, never fought: see nearestCreeper
         float d2    = a->getPosition().distanceToSqr(center);
         float reach = melee;
-        auto  type  = a->getTypeName();
         for (auto const* r : kRanged)
             if (type.find(r) != std::string::npos) reach = ranged;
         if (d2 <= reach * reach && d2 < bestD2) {
@@ -87,6 +90,24 @@ Actor* nearestThreat(Player& p, float melee, float ranged) {
     }
     return best;
 }
+
+Actor* nearestCreeper(Player& p, float radius) {
+    auto   center = p.getFeetPos(); // a creeper's position is its feet; a player's is its eyes
+    AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
+    Actor* best   = nullptr;
+    float  bestD2 = radius * radius;
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:creeper") continue;
+        float d2 = a->getPosition().distanceToSqr(center);
+        if (d2 <= bestD2) {
+            bestD2 = d2;
+            best   = a;
+        }
+    }
+    return best;
+}
+
+bool creeperFusing(Actor const& creeper) { return creeper.getStatusFlag(ActorFlags::Ignited); }
 
 bool enclosed(Player& p) {
     auto& region = p.getDimensionBlockSource();

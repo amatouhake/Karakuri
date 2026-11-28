@@ -19,7 +19,8 @@ What exists today:
   craft, smelt, use chests, pick up items, eat, attack, sleep, take shelter
   and dig in, with reflexes that fight back (with the best weapon), flee at
   low health (away from every monster around, digging in once there is a
-  gap), eat and keep their head above water on their own.
+  gap), keep away from creepers, eat and keep their head above water on
+  their own.
   Going somewhere uses Karakuri's own pathfinder, which digs through walls,
   bridges gaps, pillars up with blocks from the hotbar and swims. What
   was seen working on a live server, and what was not checked yet, is in

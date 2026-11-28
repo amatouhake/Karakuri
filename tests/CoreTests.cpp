@@ -167,6 +167,36 @@ void reflexFlee() {
     check(b.choose(u) != Reflex::Flee, "unarmed: stops 2 above the start threshold");
 }
 
+void reflexCreeper() {
+    ReflexArbiter a;
+    BodyState     s;
+    s.health  = 20;
+    s.creeper = 6;
+    check(a.choose(s) == Reflex::None, "walking creeper at 6: keep working");
+    s.creeper = 3.5f;
+    check(a.choose(s) == Reflex::Flee, "creeper at 3.5: step away at full health");
+    s.creeper = 12;
+    check(a.choose(s) == Reflex::Flee, "keep away until it gives up the chase at 16 (hysteresis)");
+    s.creeper = 17;
+    check(a.choose(s) == Reflex::None, "creeper 17 off: stop");
+
+    ReflexArbiter b;
+    BodyState     f;
+    f.creeper       = 5;
+    f.creeperFusing = true;
+    check(b.choose(f) == Reflex::Flee, "a fusing creeper is run from at once");
+
+    ReflexArbiter c;
+    BodyState     g;
+    g.threatNear     = true;
+    g.ticksSinceHurt = 1;
+    check(c.choose(g) == Reflex::Fight, "provoked: fight");
+    g.creeper = 3;
+    check(c.choose(g) == Reflex::Flee, "a creeper comes close mid-fight: step away");
+    g.creeper = 20;
+    check(c.choose(g) == Reflex::Fight, "creeper gone, still provoked: fight again");
+}
+
 void reach() {
     check(withinReach(0, 0, 0, 3, 4, 0, 5), "distance 5 is within reach 5");
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
@@ -201,6 +231,7 @@ int main() {
     reflexEat();
     reflexFight();
     reflexFlee();
+    reflexCreeper();
     reach();
     flee();
     events();

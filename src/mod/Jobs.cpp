@@ -262,8 +262,9 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (!mTarget) {
-            auto* m = nearestMonster(sp, mRadius);
-            if (!m) return JobStep::fail("no monster nearby");
+            // Never a creeper: in reach is in its blast, and the creeper reflex pulls the bot away first.
+            auto* m = nearestMonster(sp, mRadius, false);
+            if (!m) return JobStep::fail("no monster nearby (creepers are not attacked: the bot keeps away from them)");
             mTarget = m->getOrCreateUniqueID();
         }
         auto  level = ll::service::getLevel();
@@ -350,18 +351,22 @@ public:
         auto                c = sp.getPosition();
         AABB                box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
         std::vector<Threat> threats;
-        float               nearest = 1e9f;
+        float               nearest = 1e9f, creeper = 1e9f;
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
             if (!a || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
-            auto m = a->getPosition();
-            threats.push_back({m.x, m.z, a->getTypeName().find("creeper") != std::string::npos ? 2.0f : 1.0f});
-            nearest = std::min(nearest, std::hypot(c.x - m.x, c.z - m.z));
+            auto m        = a->getPosition();
+            bool isCreeper = a->getTypeName() == "minecraft:creeper";
+            float d       = std::hypot(c.x - m.x, c.z - m.z);
+            threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
+            nearest = std::min(nearest, d);
+            if (isCreeper) creeper = std::min(creeper, (float)m.distanceTo(sp.getFeetPos()));
         }
 
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
         auto tryDigIn = [&](float minGap) {
-            if (mTicks < mDigRetryAt || nearest < minGap) return false;
+            // A creeper that catches the bot mid-dig blows the hole open: outrun it first.
+            if (mTicks < mDigRetryAt || nearest < minGap || creeper < 16) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             mWalk    = makeDigIn();

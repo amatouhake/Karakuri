@@ -14,6 +14,8 @@ struct BodyState {
     bool  threatNear{false};      // a hostile mob within fighting range
     int   ticksSinceHurt{100000}; // ticks since the bot last took damage from an entity
     bool  armed{true};            // holds or can switch to a weapon better than the hand
+    float creeper{1e9f};          // distance to the nearest creeper that can reach the bot
+    bool  creeperFusing{false};   // ...and that creeper is about to explode
 };
 
 enum class Reflex { None, Flee, Fight, Eat };
@@ -41,6 +43,8 @@ struct ReflexConfig {
     float fleeHealthUnarmed{14}; // ...or this, without a weapon
     float fleeStopHealth{12};   // ...until health is back to this (at least 2 above the start), or
     int   fleeCalmTicks{100};   // ...no threat has been near for this long
+    float creeperStart{4};      // step away from a creeper this close (its fuse lights at about 3), at any
+    float creeperStop{16};      // ...health; keep away until it is this far: it gives up the chase there
 };
 
 class ReflexArbiter {
@@ -50,13 +54,14 @@ public:
     Reflex choose(BodyState const& s) {
         // Fleeing wins over everything: at low health a fight is likely lost.
         if (mCurrent == Reflex::Flee) {
+            if (s.creeper < mCfg.creeperStop) return mCurrent;
             mCalm = s.threatNear ? 0 : mCalm + 1;
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
             float stop = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
             if (s.health < stop && mCalm < mCfg.fleeCalmTicks) return mCurrent;
             mCalm = 0;
             mCurrent = Reflex::None; // fall through: maybe fight or eat now
-        } else if (s.threatNear && s.health <= fleeStart(s)) {
+        } else if (creeperClose(s) || (s.threatNear && s.health <= fleeStart(s))) {
             mCalm = 0;
             return mCurrent = Reflex::Flee;
         }
@@ -81,6 +86,11 @@ public:
 
     [[nodiscard]] Reflex current() const { return mCurrent; }
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
+    // A creeper hurts only by exploding, and that can take most of a full bar: keep out of its blast
+    // rather than fight it. One that is already fusing is run from wherever it is.
+    [[nodiscard]] bool creeperClose(BodyState const& s) const {
+        return s.creeper <= mCfg.creeperStart || (s.creeperFusing && s.creeper < mCfg.creeperStop);
+    }
     void                 reset() {
         mCurrent = Reflex::None;
         mCalm    = 0;
