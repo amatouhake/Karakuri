@@ -70,7 +70,7 @@ Actor* nearestMonster(Player& p, float radius, bool creepers) {
     return best;
 }
 
-Actor* nearestThreat(Player& p, float melee, float ranged) {
+Actor* nearestThreat(Player& p, float melee, float ranged, int* count) {
     static constexpr char const* kRanged[] = {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"};
     auto   center = p.getPosition();
     AABB   box{center - Vec3{ranged, ranged, ranged}, center + Vec3{ranged, ranged, ranged}};
@@ -84,7 +84,9 @@ Actor* nearestThreat(Player& p, float melee, float ranged) {
         float reach = melee;
         for (auto const* r : kRanged)
             if (type.find(r) != std::string::npos) reach = ranged;
-        if (d2 <= reach * reach && d2 < bestD2) {
+        if (d2 > reach * reach) continue;
+        if (count) ++*count;
+        if (d2 < bestD2) {
             bestD2 = d2;
             best   = a;
         }

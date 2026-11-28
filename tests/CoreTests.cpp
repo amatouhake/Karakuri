@@ -197,6 +197,36 @@ void reflexCreeper() {
     check(c.choose(g) == Reflex::Fight, "creeper gone, still provoked: fight again");
 }
 
+void reflexOutnumbered() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 2;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.armed      = false;
+    s.threatNear = true;
+    s.threats    = 1;
+    check(a.choose(s) == Reflex::None, "unarmed, one zombie, not hurt: no reaction");
+    s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "unarmed, two zombies: flee at full health, before a hit");
+    s.threats = 1;
+    check(a.choose(s) == Reflex::Flee, "one left: calm tick 1 keeps fleeing");
+    s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "two again: calm resets");
+    s.threats = 1;
+    a.choose(s);
+    s.ticksSinceHurt = 1;
+    check(a.choose(s) == Reflex::Fight, "down to one and hurt: fight it");
+
+    ReflexArbiter b(cfg);
+    BodyState     t;
+    t.threatNear     = true;
+    t.ticksSinceHurt = 1;
+    t.threats        = 2;
+    check(b.choose(t) == Reflex::Fight, "armed against two: fight");
+    t.threats = 3;
+    check(b.choose(t) == Reflex::Flee, "armed against three: flee, even mid-fight");
+}
+
 void reach() {
     check(withinReach(0, 0, 0, 3, 4, 0, 5), "distance 5 is within reach 5");
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
@@ -232,6 +262,7 @@ int main() {
     reflexFight();
     reflexFlee();
     reflexCreeper();
+    reflexOutnumbered();
     reach();
     flee();
     events();

@@ -336,8 +336,13 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     }
     if (bot.respawnAt >= 0) {
         bot.respawnAt = -1;
-        logger().info("{} respawned: {}", bot.name, describe(sp));
-        emit(bot, "respawned", describe(sp));
+        // The respawn point does not move (same rules: only a bed moves it), so it may be where the bot
+        // just died: say what waits there.
+        int  near = 0;
+        nearestThreat(sp, kThreatRadius, kRangedRadius, &near);
+        auto msg  = near ? fmt::format("{}; {} monsters near", describe(sp), near) : describe(sp);
+        logger().info("{} respawned: {}", bot.name, msg);
+        emit(bot, "respawned", msg);
     }
 
     // The respawn point defaults to the spawn position, so a bot spawned in mid-air would fall to
@@ -358,7 +363,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.hasFood        = findFoodSlot(sp) >= 0;
         // A monster outside a closed shelter or hole cannot reach the bot: no reason to run or fight.
         bool walledIn    = enclosed(sp);
-        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius) != nullptr && !walledIn;
+        int  threats     = 0;
+        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius, &threats) != nullptr && !walledIn;
+        s.threats        = walledIn ? 0 : threats;
         if (auto* c = walledIn ? nullptr : nearestCreeper(sp, kCreeperRadius)) {
             s.creeper       = c->getPosition().distanceTo(sp.getFeetPos()); // 3D: one in a cave below still blasts
             s.creeperFusing = creeperFusing(*c);
@@ -383,17 +390,18 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
             }
             // Say why when a creeper is the reason: the bot ran at full health.
-            bool creeperWhy = now == Reflex::Flee && bot.arbiter.creeperClose(s);
-            emit(bot, "reflex", creeperWhy ? fmt::format("{} -> {} (creeper {:.0f} blocks away)", toString(before), toString(now), s.creeper)
-                                           : fmt::format("{} -> {}", toString(before), toString(now)));
+            std::string why;
+            if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) why = fmt::format(" (creeper {:.0f} blocks away)", s.creeper);
+            else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) why = fmt::format(" ({} monsters near)", s.threats);
+            emit(bot, "reflex", fmt::format("{} -> {}{}", toString(before), toString(now), why));
             logger().info(
-                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threat {}, creeper {:.1f}{}, hurt {} ticks ago)",
+                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threats {}, creeper {:.1f}{}, hurt {} ticks ago)",
                 bot.name,
                 toString(before),
                 toString(now),
                 s.health,
                 s.hunger,
-                s.threatNear,
+                s.threats,
                 std::min(s.creeper, 99.0f),
                 s.creeperFusing ? " fusing" : "",
                 s.ticksSinceHurt

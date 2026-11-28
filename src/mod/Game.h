@@ -33,7 +33,7 @@ bool        isSolid(BlockSource& region, BlockPos const& pos);
 Actor* nearestMonster(Player& p, float radius, bool creepers = true);
 // The nearest monster that can hurt the bot from where it is: within `melee` blocks, or within
 // `ranged` blocks for monsters that shoot (skeletons, strays, pillagers, witches, blazes...).
-Actor* nearestThreat(Player& p, float melee, float ranged);
+Actor* nearestThreat(Player& p, float melee, float ranged, int* count = nullptr); // count: how many are in range
 
 // The nearest live creeper within `radius` blocks that can see the bot, or null.
 Actor* nearestCreeper(Player& p, float radius);

@@ -397,8 +397,8 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"set_reflexes",
-         "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health or from a "
-         "creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). "
+         "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health, from 2 or more "
+         "monsters at once (3 with a weapon) or from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). "
          "Reflexes pause the current job and resume it afterwards.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
          [](json const& a) {

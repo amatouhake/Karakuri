@@ -62,6 +62,15 @@ counts only creepers that can see the bot), day, flat stone:
 A creeper that keeps coming back still costs an idle or working bot most of its time (see DESIGN
 step 2, Next).
 
+Outnumbered flee, on `a38653f914d09b4f6247df00e1615967e437fb4c8a7bd169dbc70951f471d19f` (the commit that
+adds it), night set by command, daylight cycle off, natural spawning off, on grass, unarmed with an
+empty inventory:
+
+| Case | Seen |
+|---|---|
+| Three zombies summoned 3 to 4 blocks away | `none -> flee (hp 20, ... threats 2 ...)` before any hit; dug in at (-41,65,23) at 20 HP |
+| Killed with three zombies 1 to 3 blocks from the respawn point (twice) | Both times `respawned: ...; 3 monsters near` and `none -> flee (hp 20, ... threats 3 ...)` at once. First: the flee went down into a pit with the zombies on it; capping a hole and pillaring both failed with the zombies in the way, and it died. Second: fled about 30 blocks and dug in at 17 HP |
+
 ## 2026-11-28: digging in, and fleeing with somewhere to go
 
 Build: `Karakuri.dll` SHA-256 `573d2c216a3ba49ad43c0f49628b353246179f0f89310141802487bb3401f465`
@@ -101,8 +110,9 @@ the morning. Open from these runs:
 | Feedback | Status |
 |---|---|
 | An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"). In run 4 it pulled the bot out of a sealed pocket; fixed with a line-of-sight check, not yet tried in a night run |
-| The respawn point sits among the monsters that killed the bot; no tool to move it | Open (run 4: two deaths in a row there) |
-| Bare-handed against several zombies the bot fights first and flees only after losing half its health | Open (run 4) |
+| The respawn point sits among the monsters that killed the bot; no tool to move it | By design: only a bed moves it (same rules). The `respawned` event now names how many monsters are near, and the outnumbered flee starts at once; one of two respawns among three zombies still died (a pit) |
+| Bare-handed against several zombies the bot fights first and flees only after losing half its health | Fixed: outnumbered, it flees at any health (not yet tried in a night run) |
+| The flee can run into a pit where the monsters follow and nothing can be placed | Open |
 | `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
 | `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
 | `find_blocks` limited to 16 blocks, one block type (no "any log") | Open |
