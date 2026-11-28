@@ -62,8 +62,9 @@ counts only creepers that can see the bot), day, flat stone:
 A creeper that keeps coming back still costs an idle or working bot most of its time (see DESIGN
 step 2, Next).
 
-Outnumbered flee, on `a38653f914d09b4f6247df00e1615967e437fb4c8a7bd169dbc70951f471d19f` (the commit that
-adds it), night set by command, daylight cycle off, natural spawning off, on grass, unarmed with an
+Outnumbered flee, on `a38653f914d09b4f6247df00e1615967e437fb4c8a7bd169dbc70951f471d19f`, which differs
+from the commit that adds it (`61330e42d564d17dc3dec7fc1bb7dc9b69eba8ce3820b443f3af4fa1ffd8b72d`)
+only in the `set_reflexes` description; night set by command, daylight cycle off, natural spawning off, on grass, unarmed with an
 empty inventory:
 
 | Case | Seen |
