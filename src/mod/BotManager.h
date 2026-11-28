@@ -33,6 +33,7 @@ struct Bot {
     std::string          lastResult{"-"};
     int64_t              lastHurtTick{-100000};
     int64_t              lastHurtEventTick{-100000};
+    int64_t              lastAvertLogTick{-100000};
     int64_t              respawnAt{-1};
     int64_t              reflexRetryAt{0};
     bool                 respawnPointSet{false};
@@ -83,6 +84,7 @@ private:
     Bot*             find(std::string const& name);
     SimulatedPlayer* resolve(Bot const& bot) const;
     void             tickBot(Bot& bot, SimulatedPlayer& sp);
+    void             avertEndermanGaze(Bot& bot, SimulatedPlayer& sp);
     void             finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind);
     void             publishNames();
     void             emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {});

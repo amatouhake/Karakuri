@@ -248,7 +248,14 @@ private:
         auto  f   = sp.getFeetPos();
         Vec3  dst = floorCenter(s.to);
         float hd  = std::hypot(f.x - dst.x, f.z - dst.z);
-        if (arrived && hd < 0.35f) return nextStep();
+        // Through a straight run of plain walks, aim at its far end and move on as each cell is
+        // entered. Stopping in the middle of every block made the bot slower than a chasing zombie
+        // (seen: about 2.3 blocks/s over mixed ground, against a player's 4.3).
+        size_t end = mIdx;
+        while (end + 1 < mSteps.size() && flows(mSteps[end], mSteps[end + 1])) ++end;
+        bool flowing = end > mIdx;
+        if (arrived && (flowing || hd < 0.35f)) return nextStep();
+        if (flowing) dst = floorCenter(mSteps[end].to);
         if (inWater) {
             // Swim: head for the target with an upward component so the head stays out (moving up
             // is what lifts a simulated player in water; jumping does not). A climb onto the bank
@@ -275,6 +282,13 @@ private:
         }
         if (mStepTicks > 80) return replan(sp, feet, "step timed out");
         return JobStep::running();
+    }
+
+    // Whether the bot can walk on from `a` into `b` without stopping: both plain walks on one line.
+    static bool flows(path::Step const& a, path::Step const& b) {
+        auto plain = [](path::Step const& s) { return s.move == Move::Walk && s.breaks.empty() && !s.place; };
+        return plain(a) && plain(b) && b.to.x - b.from.x == a.to.x - a.from.x && b.to.y - b.from.y == a.to.y - a.from.y
+            && b.to.z - b.from.z == a.to.z - a.from.z;
     }
 
     enum class Phase { Break, Place, Move };

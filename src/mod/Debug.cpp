@@ -27,7 +27,7 @@ namespace karakuri {
 namespace dbg {
 using ll::command::SoftEnum;
 enum class DebugPosOp : int { probe, moveto, waypoints, stepto };
-enum class DebugOp : int { pillar, sneak, unsneak, jump, risejump, risemove, riselocal, risenothing };
+enum class DebugOp : int { pillar, sneak, unsneak, jump, risejump, risemove, riselocal, risenothing, stare, starebody, starefeet, stareside, staredown, staresafe };
 enum class Dir : int { east, west, north, south };
 struct PosParams {
     DebugPosOp           op;
@@ -210,6 +210,35 @@ private:
     BlockPos mFeet;
 };
 
+// Look at the nearest enderman's head every tick for 15 s and log whether it gets angry.
+class StareProbe final : public Job {
+public:
+    explicit StareProbe(int where) : mWhere(where) {}
+    // "staresafe" looks at the head too, but leaves the gaze guard on (BotManager skips "debug stare").
+    std::string describe() const override { return mWhere == 5 ? "debug stare (guarded)" : "debug stare"; }
+    JobStep     step(SimulatedPlayer& sp) override {
+        ++mTicks;
+        auto   c = sp.getPosition();
+        AABB   box{c - Vec3{64, 32, 64}, c + Vec3{64, 32, 64}};
+        Actor* e = nullptr;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
+            if (a && a->isAlive() && a->getTypeName() == "minecraft:enderman") e = a;
+        if (!e) return JobStep::fail("no enderman");
+        auto f = e->getPosition(); // feet
+        Vec3 at = mWhere == 0 || mWhere == 5 ? e->getEyePos() : mWhere == 1 ? f + Vec3{0, 1.45f, 0} : mWhere == 2 ? f + Vec3{0, 0.1f, 0}
+                : mWhere == 3 ? e->getEyePos() + Vec3{1.5f, 0, 0} : sp.getFeetPos() + Vec3{0.3f, -1, 0};
+        sp.simulateLookAt(at, sim::LookDuration::Instant);
+        if (mTicks % 20 == 0 || e->isAngry())
+            logger().info("[probe] stare t={} d={:.1f} angry={}", mTicks, e->getPosition().distanceTo(c), e->isAngry());
+        if (e->isAngry()) return JobStep::done("angry");
+        return mTicks > 300 ? JobStep::done("stayed calm") : JobStep::running();
+    }
+
+private:
+    int mTicks{0};
+    int mWhere;
+};
+
 // Place against the side of the block under the feet, then step onto it.
 class BridgeProbe final : public Job {
 public:
@@ -291,6 +320,15 @@ void registerDebugCommands(ll::command::CommandHandle& cmd) {
                 );
             case DebugOp::jump:
                 return out.success(fmt::format("jump {}", sp->simulateJump()));
+            case DebugOp::stare:
+            case DebugOp::starebody:
+            case DebugOp::starefeet:
+            case DebugOp::stareside:
+            case DebugOp::staredown:
+            case DebugOp::staresafe:
+                return out.success(
+                    bots.assign(p.bot, std::make_unique<StareProbe>((int)p.op - (int)DebugOp::stare)).empty() ? "ok" : "failed"
+                );
             case DebugOp::unsneak:
                 return out.success(fmt::format("unsneak {}", sp->simulateStopSneaking()));
             }

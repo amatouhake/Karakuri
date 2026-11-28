@@ -1,5 +1,6 @@
 #include "mod/BotManager.h"
 
+#include "core/Gaze.h"
 #include "mod/Game.h"
 #include "mod/World.h"
 #include "mod/Mod.h"
@@ -11,6 +12,8 @@
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/ShapeType.h"
+#include "mc/world/phys/AABB.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/material/Material.h"
 #include "mc/world/level/GameType.h"
@@ -23,14 +26,17 @@ namespace karakuri {
 
 namespace {
 constexpr int   kRespawnDelay = 20;
-constexpr float kThreatRadius = 6.0f;
+constexpr float kThreatRadius = 6.0f;  // melee monsters
+constexpr float kRangedRadius = 14.0f; // monsters that shoot
+constexpr float kCreeperRadius = 20.0f; // past where the creeper reflex lets go (16)
+constexpr float kDeadlyRadius  = 64.0f; // an angry enderman teleports back to its target: it lost the bot at 24 blocks and returned
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
     case Reflex::Flee:
         return makeFlee();
     case Reflex::Fight:
-        return makeAttack(std::nullopt, kThreatRadius);
+        return makeAttack(std::nullopt, kRangedRadius);
     default:
         return makeEat();
     }
@@ -222,6 +228,7 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
     if (byEntity) bot->lastHurtTick = mTick;
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
+        logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
         emit(*bot, "hurt", fmt::format("hp {} ({})", sp.getHealth(), cause));
     }
 }
@@ -295,6 +302,25 @@ void BotManager::tick(Level& level) {
     }
 }
 
+void BotManager::avertEndermanGaze(Bot& bot, SimulatedPlayer& sp) {
+    auto eye  = sp.getEyePos();
+    auto view = sp.getViewVector();
+    AABB box{eye - Vec3{64, 32, 64}, eye + Vec3{64, 32, 64}};
+    for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:enderman" || a->isAngry()) continue;
+        auto head = a->getEyePos();
+        if (!tooCloseToGaze({eye.x, eye.y, eye.z}, {view.x, view.y, view.z}, {head.x, head.y, head.z})) continue;
+        if (!a->canSee(eye, ShapeType::Collision)) continue;
+        auto at = avertedLook({eye.x, eye.y, eye.z}, {head.x, head.y, head.z});
+        sp.simulateLookAt(Vec3{at.x, at.y, at.z}, sim::LookDuration::Instant);
+        if (mTick - bot.lastAvertLogTick >= 100) {
+            bot.lastAvertLogTick = mTick;
+            logger().info("{} looked away from an enderman {:.1f} blocks off", bot.name, head.distanceTo(eye));
+        }
+        return;
+    }
+}
+
 void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     if (bot.traceEvery > 0 && mTick % bot.traceEvery == 0) {
         auto f = sp.getFeetPos();
@@ -334,8 +360,13 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     }
     if (bot.respawnAt >= 0) {
         bot.respawnAt = -1;
-        logger().info("{} respawned: {}", bot.name, describe(sp));
-        emit(bot, "respawned", describe(sp));
+        // The respawn point does not move (same rules: only a bed moves it), so it may be where the bot
+        // just died: say what waits there.
+        int  near = 0;
+        nearestThreat(sp, kThreatRadius, kRangedRadius, &near);
+        auto msg  = near ? fmt::format("{}; {} monsters near", describe(sp), near) : describe(sp);
+        logger().info("{} respawned: {}", bot.name, msg);
+        emit(bot, "respawned", msg);
     }
 
     // The respawn point defaults to the spawn position, so a bot spawned in mid-air would fall to
@@ -354,7 +385,16 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.health         = (float)sp.getHealth();
         s.hunger         = hunger(sp);
         s.hasFood        = findFoodSlot(sp) >= 0;
-        s.threatNear     = nearestMonster(sp, kThreatRadius) != nullptr;
+        // A monster outside a closed shelter or hole cannot reach the bot: no reason to run or fight.
+        bool walledIn    = enclosed(sp);
+        int  threats     = 0;
+        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius, &threats) != nullptr && !walledIn;
+        s.threats        = walledIn ? 0 : threats;
+        s.deadly         = !walledIn && nearestDeadly(sp, kDeadlyRadius) != nullptr;
+        if (auto* c = walledIn ? nullptr : nearestCreeper(sp, kCreeperRadius)) {
+            s.creeper       = c->getPosition().distanceTo(sp.getFeetPos()); // 3D: one in a cave below still blasts
+            s.creeperFusing = creeperFusing(*c);
+        }
         s.ticksSinceHurt = (int)std::min<int64_t>(mTick - bot.lastHurtTick, 1 << 30);
         s.armed          = hasWeapon(sp);
 
@@ -368,42 +408,59 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             if (now != Reflex::None) {
                 if (bot.job) bot.job->pause(sp);
                 bot.reflex = makeReflexJob(now);
+            } else if (before == Reflex::Flee && bot.job && bot.job->describe() != "dig in" && enclosed(sp)) {
+                // The flee ended in a hole: resuming the job would walk the bot back out to whatever
+                // chased it in. The agent decides when it is safe.
+                bot.job->cancel(sp);
+                finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
             }
-            emit(bot, "reflex", fmt::format("{} -> {}", toString(before), toString(now)));
+            // Say why when a creeper is the reason: the bot ran at full health.
+            std::string why;
+            if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) why = fmt::format(" (creeper {:.0f} blocks away)", s.creeper);
+            else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) why = fmt::format(" ({} monsters near)", s.threats);
+            else if (now == Reflex::Flee && s.deadly) why = " (an angry enderman)";
+            emit(bot, "reflex", fmt::format("{} -> {}{}", toString(before), toString(now), why));
             logger().info(
-                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threat {}, hurt {} ticks ago)",
+                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threats {}, creeper {:.1f}{}, hurt {} ticks ago)",
                 bot.name,
                 toString(before),
                 toString(now),
                 s.health,
                 s.hunger,
-                s.threatNear,
+                s.threats,
+                std::min(s.creeper, 99.0f),
+                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : ""),
                 s.ticksSinceHurt
             );
         }
     }
 
-    if (bot.reflex) {
-        auto r = bot.reflex->step(sp);
-        if (r.finished()) {
-            finishJob(bot, bot.reflex, r, "reflex");
-            // A reflex that is still wanted starts again: soon after success (the next bread, the
-            // next mob), later after a failure so a hopeless one does not spin every tick.
-            bot.reflexRetryAt = mTick + (r.state == JobState::Done ? 1 : 20);
+    [&] {
+        if (bot.reflex) {
+            auto r = bot.reflex->step(sp);
+            if (r.finished()) {
+                finishJob(bot, bot.reflex, r, "reflex");
+                // A reflex that is still wanted starts again: soon after success (the next bread, the
+                // next mob), later after a failure so a hopeless one does not spin every tick.
+                bot.reflexRetryAt = mTick + (r.state == JobState::Done ? 1 : 20);
+            }
+            return;
         }
-        return;
-    }
-    if (bot.arbiter.current() != Reflex::None) {
-        if (mTick >= bot.reflexRetryAt) {
-            bot.reflex = makeReflexJob(bot.arbiter.current());
+        if (bot.arbiter.current() != Reflex::None) {
+            if (mTick >= bot.reflexRetryAt) {
+                bot.reflex = makeReflexJob(bot.arbiter.current());
+            }
+            return; // the job stays paused until the arbiter lets go
         }
-        return; // the job stays paused until the arbiter lets go
-    }
 
-    if (bot.job) {
-        auto r = bot.job->step(sp);
-        if (r.finished()) finishJob(bot, bot.job, r, "job");
-    }
+        if (bot.job) {
+            auto r = bot.job->step(sp);
+            if (r.finished()) finishJob(bot, bot.job, r, "job");
+        }
+
+    }();
+    // Whatever the skills pointed the head at, never at an enderman's head.
+    if (!bot.job || bot.job->describe() != "debug stare") avertEndermanGaze(bot, sp);
 }
 
 } // namespace karakuri

@@ -1,11 +1,15 @@
 // Unit tests for the pure core (no game types). Run: xmake build KarakuriTests && xmake run KarakuriTests
 
+#include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Events.h"
+#include "core/Flee.h"
+#include "core/Gaze.h"
 #include "core/Inventory.h"
 #include "core/Job.h"
 #include "core/Reflex.h"
 
+#include <cmath>
 #include <cstdio>
 
 void pathfinderTests();
@@ -157,11 +161,141 @@ void reflexFlee() {
     u.health         = 14;
     u.armed          = false;
     check(b.choose(u) == Reflex::Flee, "unarmed: flee earlier instead of fighting");
+    u.health = 14;
+    check(b.choose(u) == Reflex::Flee, "unarmed: keeps fleeing at the start threshold");
+    u.health = 15;
+    check(b.choose(u) == Reflex::Flee, "unarmed: keeps fleeing just above it (no flicker)");
+    u.health = 16;
+    check(b.choose(u) != Reflex::Flee, "unarmed: stops 2 above the start threshold");
+}
+
+void reflexCreeper() {
+    ReflexArbiter a;
+    BodyState     s;
+    s.health  = 20;
+    s.creeper = 6;
+    check(a.choose(s) == Reflex::None, "walking creeper at 6: keep working");
+    s.creeper = 3.5f;
+    check(a.choose(s) == Reflex::Flee, "creeper at 3.5: step away at full health");
+    s.creeper = 12;
+    check(a.choose(s) == Reflex::Flee, "keep away until it gives up the chase at 16 (hysteresis)");
+    s.creeper = 17;
+    check(a.choose(s) == Reflex::None, "creeper 17 off: stop");
+
+    ReflexArbiter b;
+    BodyState     f;
+    f.creeper       = 5;
+    f.creeperFusing = true;
+    check(b.choose(f) == Reflex::Flee, "a fusing creeper is run from at once");
+
+    ReflexArbiter c;
+    BodyState     g;
+    g.threatNear     = true;
+    g.ticksSinceHurt = 1;
+    check(c.choose(g) == Reflex::Fight, "provoked: fight");
+    g.creeper = 3;
+    check(c.choose(g) == Reflex::Flee, "a creeper comes close mid-fight: step away");
+    g.creeper = 20;
+    check(c.choose(g) == Reflex::Fight, "creeper gone, still provoked: fight again");
+}
+
+void reflexOutnumbered() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 2;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.armed      = false;
+    s.threatNear = true;
+    s.threats    = 1;
+    check(a.choose(s) == Reflex::None, "unarmed, one zombie, not hurt: no reaction");
+    s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "unarmed, two zombies: flee at full health, before a hit");
+    s.threats = 1;
+    check(a.choose(s) == Reflex::Flee, "one left: calm tick 1 keeps fleeing");
+    s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "two again: calm resets");
+    s.threats = 1;
+    a.choose(s);
+    s.ticksSinceHurt = 1;
+    check(a.choose(s) == Reflex::Fight, "down to one and hurt: fight it");
+
+    ReflexArbiter b(cfg);
+    BodyState     t;
+    t.threatNear     = true;
+    t.ticksSinceHurt = 1;
+    t.threats        = 2;
+    check(b.choose(t) == Reflex::Fight, "armed against two: fight");
+    t.threats = 3;
+    check(b.choose(t) == Reflex::Flee, "armed against three: flee, even mid-fight");
+}
+
+void reflexDeadly() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 2;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.threatNear = true;
+    s.threats    = 1;
+    s.deadly     = true;
+    check(a.choose(s) == Reflex::Flee, "armed, full health, a deadly monster: flee before a hit");
+    s.ticksSinceHurt = 1;
+    check(a.choose(s) == Reflex::Flee, "hurt by it: keep fleeing, no fight");
+    s.deadly = false;
+    a.choose(s);
+    a.choose(s);
+    check(a.choose(s) == Reflex::Fight, "no longer deadly (calmed down) and hurt: fight back as usual");
 }
 
 void reach() {
     check(withinReach(0, 0, 0, 3, 4, 0, 5), "distance 5 is within reach 5");
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
+}
+
+void flee() {
+    auto ring = fleeRing(0, 0, 10);
+    // One zombie to the east: run west.
+    auto i = chooseFlee(0, 0, ring, {{3, 0}});
+    check(i && ring[*i].x < -9, "single threat east: flee west");
+    // Zombies east and west: run north or south.
+    i = chooseFlee(0, 0, ring, {{3, 0}, {-8, 0}});
+    check(i && std::abs(ring[*i].z) > 9, "threats east and west: flee sideways");
+    // A group waiting to the west: straight away from the attacker is not the best way.
+    i = chooseFlee(0, 0, ring, {{2, 0}, {-9, 1}, {-9, -1}, {-8, 0}});
+    check(i && ring[*i].x > -5, "does not run into the group behind");
+    // Unusable ground is never chosen.
+    for (auto& o : ring) o.usable = o.x > -9; // only due west (-10, 0) is unusable
+    i = chooseFlee(0, 0, ring, {{3, 0}});
+    check(i && ring[*i].x > -9.5f, "skips unusable options");
+    for (auto& o : ring) o.usable = false;
+    check(!chooseFlee(0, 0, ring, {{3, 0}}), "nothing usable: no choice");
+    // A creeper counts double.
+    check(fleeClearance(0, 0, {10, 0}, {{10, 4, 2}}) < fleeClearance(0, 0, {10, 0}, {{10, 4, 1}}), "creeper weighs more");
+}
+
+void gaze() {
+    V3 eye{0, 1.6f, 0};
+    check(gazeAngle(eye, {0, 0, 1}, {0, 1.6f, 10}) < 0.01f, "straight ahead is 0 degrees");
+    check(std::abs(gazeAngle(eye, {0, 0, 1}, {10, 1.6f, 0}) - 90) < 0.01f, "to the side is 90 degrees");
+    check(tooCloseToGaze(eye, {0, 0, 1}, {1.5f, 1.6f, 5.5f}), "1.5 blocks beside a head 5.5 away is too close");
+    check(!tooCloseToGaze(eye, {0, 0, 1}, {0, 1.6f, -10}), "a head behind is fine");
+    // Looking away clears the margin wherever the head is: level, above, below, right overhead.
+    for (V3 head : {V3{0, 2.6f, 10}, V3{3, 8, 3}, V3{-4, -2, 5}, V3{0, 4, 0}, V3{1, 0.5f, 0}}) {
+        V3 at = avertedLook(eye, head);
+        V3 view{at.x - eye.x, at.y - eye.y, at.z - eye.z};
+        check(!tooCloseToGaze(eye, view, head), "averted look clears the margin");
+    }
+}
+
+void blockMatch() {
+    check(globMatch("minecraft:oak_log", "minecraft:*_log"), "*_log matches oak_log");
+    check(!globMatch("minecraft:stripped_oak_wood", "minecraft:*_log"), "*_log does not match wood");
+    check(globMatch("minecraft:deepslate_iron_ore", "minecraft:*iron_ore"), "*iron_ore matches the deepslate kind");
+    check(globMatch("abc", "a*b*c") && !globMatch("abcd", "a*b*c"), "several stars");
+    BlockPattern p("oak_log, birch_log");
+    check(p.matches("minecraft:oak_log") && p.matches("minecraft:birch_log") && !p.matches("minecraft:spruce_log"), "list");
+    check(BlockPattern("*_log").matches("minecraft:dark_oak_log"), "namespace implied");
+    check(!BlockPattern("oak").matches("minecraft:oak_log"), "a bare name matches only exactly");
+    check(BlockPattern(" , ").empty(), "empty items dropped");
 }
 
 } // namespace
@@ -172,7 +306,13 @@ int main() {
     reflexEat();
     reflexFight();
     reflexFlee();
+    reflexCreeper();
+    reflexOutnumbered();
+    reflexDeadly();
     reach();
+    flee();
+    gaze();
+    blockMatch();
     events();
     inventoryDiff();
     crafting();

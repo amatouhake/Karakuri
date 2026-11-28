@@ -9,6 +9,217 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: a spider against an unarmed bot (not fixed)
+
+Night set by command, daylight cycle off, natural spawning off, normal difficulty, grass, empty
+inventory, the bot at 12 HP (`damage`) with a spider summoned 1 to 3 blocks away. Spiders hit for 2
+about once a second and keep up with a sprinting bot. Each line is one trial; the changes tried
+were reverted, and none is in a commit.
+
+| Build | What it did | Trials |
+|---|---|---|
+| `06f6952c…` (committed flee) | Flee, digs in once it has a gap | Dug in after 2 hits; caught and hit 5 times (12 to 0), died. A third, at 20 HP, ended alive at 12 |
+| `09169483…` (lone spider: fight instead of flee) | Fight reflex from the first hit | 3 of 4 died (from 10 to 12 HP); one won with 4 HP left after 14 hits |
+| `9fca64ac…` (hit twice in 3 s while fleeing: dig in where it stands; dig-in steps back over its column after a knock) | Flee, then dig in when caught | 10 trials, 7 never caught (fled or dug in, alive). Of the 3 caught: one on sand could not dig and got away at 14 HP; two died, caught at 7 to 8 HP, the 4 s dig losing to 2 a second (once `digging: moved out of reach`) |
+
+An open 1x1 shaft three deep held: with the cap removed, a provoked spider stayed at the rim
+(1.5 to 2.8 blocks away, `hostile: true`) for 30 s and never hurt the bot. So the hole works once
+dug; digging it with a spider already on the bot does not. With a weapon the fight reflex runs until
+8 HP, and a wooden sword kills a spider in about 4 hits (not measured here).
+
+## 2026-11-28: wider find_blocks
+
+Build: `Karakuri.dll` SHA-256 `06f6952c78ce96a37749f206c0f8b3abd8f31e1cd686a1b016c562aac9db0a2a`. Day, at the run 6 spawn (0,63,0).
+
+| Query | Seen |
+|---|---|
+| `*_log`, radius 16 | None (as in run 6, where the agent tried oak, birch and spruce one at a time) |
+| `*_log`, radius 64, limit 5 | An acacia tree 16.6 to 18.7 blocks away; the search stopped at 18; 0.9 ms |
+| `oak_log,birch_log`, radius 64, limit 3 | Oak logs at 62.5 blocks; 10.8 ms |
+| `*iron_ore`, radius 64 | Two, at 48.9 and 62.2 blocks (exposed ones only past 16); 11.4 ms |
+| `stone`, radius 64, limit 5 | Stopped at 5 blocks with 477 seen; 0.2 ms |
+| `diamond_ore`, radius 64 | None; 12.6 ms for the full search |
+
+## 2026-11-28: endermen
+
+Build: `Karakuri.dll` SHA-256 `a2711394d2bf88ef904547a29b6e47fc4c85bc24ec9e7dfae6f97a23a8a4a4a2`
+for the last table and the cap-on-top row; it differs from the commit's build
+(`3d9c371b966ddd2097fe8dcdf13663d49ac3ce54133ebec7c6f1b33118784269`) only in tool descriptions
+and a comment. The rest was seen on development builds of the same branch just before it,
+which differed in temporary logging and tool descriptions. Day, normal difficulty, an empty
+inventory; the flat stone platform at y 100 unless grass is named.
+
+Endermen, reflexes off (the debug `stare` probes look at a point every tick, bypassing the guard):
+
+| Case | Seen |
+|---|---|
+| Looking at its head from 10 blocks | Angry after 7 ticks; hits of 7 at 1.6 s, then one a second: 20, 13, 6, 0 (seen 4 times) |
+| Looking at a point 1.5 blocks east of its head (bearing not logged) | Angry at 128 ticks, when it had walked to 5.5 blocks |
+| Looking at its body or feet from about 10 blocks, or at the ground, 15 s each | Stayed calm |
+| `tp ... facing` its head every 0.25 s for 15 s, and 8 `goto`s past one | Stayed calm (`tp` facing does not seem to turn the head the way `simulateLookAt` does) |
+| Angered with `damage`, the bot dug in (`dig_in`) | No damage and the cap stayed for 60 s; it lost interest and wandered off (its distance was not logged) |
+| Same, the enderman summoned on the cap and then angered | It teleported 23 to 31 blocks off at once and stayed there, hostile for about 20 s; HP 20, cap in place, `enclosed: true` for 60 s |
+
+Run 5's death (three hits of 7 in about 2 s on a `goto` at dusk) matches an angry enderman.
+
+With the gaze guard and the hostility change:
+
+| Case | Seen |
+|---|---|
+| `staresafe` (looks at the head every tick, guard on), 3 times at 4 to 12 blocks | Stayed calm for 15 s each; the log shows `looked away from an enderman` |
+| An enderman held in a minecart 4 blocks behind a dirt block; `mine` the block | `done: broke minecraft:dirt`, the enderman calm |
+| Same, `attack` a husk standing in front of it | `target down after 21 hits`; the enderman calm at 40 HP |
+| Same, `goto` past it and back | Both `done`, the enderman calm |
+| Reflexes on, a calm enderman and one husk | `threats 1`: the enderman is not counted (before: `threats 2`, an outnumbered flee at 20 HP, and the fight reflex could pick the enderman) |
+| `hurt` events | `EntityAttack by enderman`, `EntityAttack by husk`, `FireTick` |
+
+An angry enderman, reflexes on:
+
+| Case | Seen |
+|---|---|
+| Before the deadly flee, stone | Fled at 13 HP after the first hit, sprinting; died 12 s later |
+| Deadly flee, 16-block radius, grass (twice) | Fled at 20 HP. Once dug in but walked out of the finished hole 2 ticks later; the likely cause is that `enclosed` rounded the feet of a bot still dropping in up a block and found no cap (not seen directly; fixed together with the radius below). Once the enderman teleported 24 blocks off, the flee let go and the dig was cancelled halfway. Both died |
+| Fixed (`enclosed` while falling, 64-block radius), grass, twice | Fled at 19 and 13 HP (fall damage), dug in after 3.7 s each, no hit; the enderman stayed angry at about 21 blocks for 25 s, then calmed |
+| Same, stone (no quick dig by hand) | Fled at 20 HP, sprinting; died 9 s later |
+
+On `a2711394…`:
+
+| Case | Seen |
+|---|---|
+| `staresafe` at 10 blocks | Stayed calm for 15 s |
+| A messy run (a stray husk killed the bot twice, a `tp`) after a `staresafe` | An enderman was angry at the bot with no probe and no `damage` (`none -> flee (... deadly ...)` before any command). Not explained |
+| An enderman held in a minecart 8 blocks due south of the respawn point; the bot killed 6 times | Stayed calm after every respawn |
+| A zombie pigman 4 blocks away | `hostile: false`; after `damage ... entity vex`, `hostile: true` |
+| Angry enderman, reflexes on, grass | `none -> flee (hp 20, ... deadly ...)`, `dug in at (-100,69,61)` after 7 s, HP 20, `enclosed: true` |
+
+## 2026-11-28: keeping away from creepers
+
+Build: `Karakuri.dll` SHA-256 `14bb58fe1d4335f76a93f3bff9010b4d82eadfe1a323beb6819032c469939784`
+(the commit that sizes the flee's dig-in gap to creepers), for the last table. The rest was seen
+on development builds of the same branch just before it: the measurements and most rows on
+builds that also logged the creeper's distance every 5 ticks, and the row marked `ecee6f24…` on
+`ecee6f2474f1e181e76b6da7949a36e436d9eceba58ec7f6de9f205543c4b194`, which still let the flee dig in
+only with no creeper within 16 blocks. Day, normal difficulty, a flat stone platform at y 100.
+
+Creepers, measured with reflexes off:
+
+| Case | Seen |
+|---|---|
+| A creeper walks up to a standing bot | Its fuse flag (`ActorFlags::Ignited`) went on at 2.9 blocks; it exploded about 1.5 s later (20 to 6 HP) |
+| The bot walks away (`goto`) | The creeper is slower than a walking bot; the gap grew faster from 16 blocks. Walking at a standing bot it closed about 2.6 blocks a second |
+| The bot stops at 16 blocks | The creeper stood still for about 2 s, then came back at it |
+| `attack` with an iron sword (creepers allowed, a test build) | Killed it in 3 hits, no damage taken |
+| `attack` with a wooden sword (same) | The creeper exploded mid-fight and killed the bot from 20 HP; the job reported `target down after 3 hits` |
+
+With the creeper reflex:
+
+| Case | Seen |
+|---|---|
+| A creeper walks up to an idle bot | `reflex none -> flee (... creeper 3.9 ...)`, `flee -> none (... creeper 16.1 ...)`; no fuse, HP stayed 20. The creeper then came back, and the cycle repeated every 15 s or so |
+| A creeper 3 blocks from a walled-in bot (stone on all sides and above) | No reflex; the creeper wandered as close as 3.3 blocks over about 35 s and never lit its fuse; HP 20 |
+| A `goto` whose straight line passed a creeper | Fled at 3.7 blocks, came back to the job at 16; the `goto` ended `done`, HP 20 |
+| `ecee6f24…`: the same `goto`, then `attack` with a wooden sword | Fled at 3.8, stopped at 16.2, HP 20; `attack` failed `no monster nearby (creepers are not attacked: the bot keeps away from them)` |
+
+Night set by command, daylight cycle off, natural spawning off, on grass:
+
+| Case | Seen |
+|---|---|
+| Unarmed, 12 HP, empty inventory: a zombie at 4 blocks, a creeper summoned 9 blocks away | Fled, dug in with 9.9 blocks to the nearest monster: `dug in at (-54,64,43)`. 75 s later HP 18, `enclosed: true`, the creeper 6.2 blocks off and the zombie 10.6, no explosion |
+
+Agent night run 4 (the prompt of runs 1 to 3, on the build above): 3 deaths, no log gathered.
+Five zombies were within 6 blocks of the spawn at dusk; the bot died there once, the flee reflex
+then dug it in 30 blocks away, and the agent widened the hole sideways for dirt, which made it a
+sealed pocket that `enclosed` (a 1x1 column check) does not count. Before dawn a creeper on the
+surface 3.8 blocks away, with dirt between, started the creeper flee: the bot climbed out among
+zombies and died (17 to 0 HP in 5 s), then died again at the respawn point, which was in the same
+group of monsters. Alive at the `day` event, dug in by the flee at 3 HP.
+
+Fixed on `c10bb894c4fe1e1abe7f63a8d410733e5838609be8f69c50023a383b0a875e38` (the commit that
+counts only creepers that can see the bot), day, flat stone:
+
+| Case | Seen |
+|---|---|
+| Bot in a sealed 3x1 stone pocket (`enclosed: false`), a creeper summoned 2.5 blocks away outside the wall | No reflex in 30 s, HP 20 |
+| Open ground, a creeper summoned 6 blocks away | `none -> flee (... creeper 3.9 ...)`, `flee -> none (... creeper 16.1 ...)`, HP 20 |
+
+A creeper that keeps coming back still costs an idle or working bot most of its time (see DESIGN
+step 2, Next).
+
+Outnumbered flee, on `a38653f914d09b4f6247df00e1615967e437fb4c8a7bd169dbc70951f471d19f`, which differs
+from the commit that adds it (`61330e42d564d17dc3dec7fc1bb7dc9b69eba8ce3820b443f3af4fa1ffd8b72d`)
+only in the `set_reflexes` description; night set by command, daylight cycle off, natural spawning off, on grass, unarmed with an
+empty inventory:
+
+| Case | Seen |
+|---|---|
+| Three zombies summoned 3 to 4 blocks away | `none -> flee (hp 20, ... threats 2 ...)` before any hit; dug in at (-41,65,23) at 20 HP |
+| Killed with three zombies 1 to 3 blocks from the respawn point (twice) | Both times `respawned: ...; 3 monsters near` and `none -> flee (hp 20, ... threats 3 ...)` at once. First: the flee went down into a pit with the zombies on it; capping a hole and pillaring both failed with the zombies in the way, and it died. Second: fled about 30 blocks and dug in at 17 HP |
+
+## 2026-11-28: digging in, and fleeing with somewhere to go
+
+Build: `Karakuri.dll` SHA-256 `573d2c216a3ba49ad43c0f49628b353246179f0f89310141802487bb3401f465`
+(the commit that adds `dig_in`); the first two tables were seen on development builds of the
+same branch just before it.
+
+| Case | Seen |
+|---|---|
+| `dig_in` on grass with an empty inventory | Dug three blocks, dropped in, closed the top with the dug dirt: `dug in at (-20,64,10)`; `bot_status` `enclosed: true` |
+| Two zombies summoned over the hole (normal difficulty) | No reflex for 15 s, HP stayed 20 |
+| `goto` out of the hole | Broke the cap and pillared out with the dirt: `done` |
+| `dig_in` on cobblestone by hand | Dug, but nothing dropped, so the top stayed open (an early build); it now refuses up front naming the blocks |
+| Walking speed | A hilly 20-block route took 8.9 s; after walking through straight runs without stopping, a flat 30-block run takes 7.0 s (a player's walking speed) |
+| Unarmed flee at 12 HP from one zombie (early build) | Flickered flee/none every tick at the threshold and stood still, then ran but the zombie kept up. Fixed: flee now stops 2 HP above where it starts (unit tested) |
+
+Night set by command, daylight cycle off, natural spawning off:
+
+| Case | Seen |
+|---|---|
+| Unarmed, 12 HP, a zombie at 3 blocks | Fled, then dug in once the zombie was 7 blocks behind; health came back |
+| Unarmed, 12 HP, empty inventory: a zombie at 3 blocks east, three at 10 west, a creeper 9 north | Fled about 14 blocks between them, dug in: `dug in at (-40,65,4)`, HP back to 17 |
+| Unarmed, 12 HP, a skeleton 12 blocks away, while a `goto` ran | The skeleton counted as a threat (ranged monsters count from 14 blocks), the bot fled and dug in at once; the `goto` ended `failed: stopped: the bot dug in while fleeing; send it again when it is safe` |
+
+**Agent runs: through a night on normal difficulty** (same prompt as the run below, bot spawned at
+dusk with an empty inventory, natural spawning on):
+
+| Run | Deaths | What happened |
+|---|---|---|
+| 1 | - | Not a night test: the daylight cycle was still off from an earlier run. Before that was noticed, the flee reflex dug the bot in after a creeper took it to 7 HP, and it recovered; it died once when `mine` walked it into water next to a drowned |
+| 2 | 2 | A skeleton shot it while it wandered looking for trees (it stopped counting as a threat beyond 6 blocks), and an agent `dig_in` that the flee reflex had paused resumed after the flee dug in, and broke its own cap. Both fixed (ranged threats; `dig_in` ends once enclosed; a job paused by a flee that ended in a hole is stopped). Survived the rest of the night dug in |
+| 3 | 1 | A creeper walked up during dusk work and exploded (20 to 6 HP); the bot died fleeing among other monsters. After respawning it walled in with `shelter` and took no damage until the `day` event |
+| 4 | 3 | With the creeper reflex; see "keeping away from creepers" |
+| 5 | 1 | On `61330e42…` (the outnumbered flee). No logs within 16 blocks of the spawn; at dusk, before the `night` event, a `goto` 34 blocks off to look for trees took three hits of 7 in about 2 s (20, 13, 6, 0). The low-health flee started at 13 HP with 2 monsters near, the nearest 1.2 blocks, and replanned once before the death. The killer was not logged; 7 per hit fits an enderman, which the agent saw 10 blocks away after the respawn. Respawned with `1 monsters near`, the fight reflex killed it (14 bare-handed hits, 17 to 19 HP). The agent's `dig_in` at the respawn point refused stone, it walked 5 blocks to grass and dug in about 30 s after nightfall, then stayed enclosed until the `day` event at 20 HP. No wood gathered |
+| 6 | 0 | On `3d9c371b…` (the enderman handling). A zombie at the spawn at dusk took the bot to 16 HP; the fight reflex killed it bare-handed (22 hits) and HP came back. No logs within 16 blocks; an 18-block `goto` east (to y 64, three below the surface) dug down to it, and the agent's `dig_in` there only had to close the top: dug in about 30 s after dark, no hurt or reflex event until the `day` event, HP 20. No enderman came near (the gaze guard never turned the head). No wood gathered |
+| 7 | 0 | On `06f6952c…` (wider `find_blocks`). The agent searched `*_log` (radius 32: an acacia 23 blocks off) and `oak_log` (64: 62 blocks off) at once, and sent `mine` to the acacia. Within 9 s of the spawn, before dark, 5 monsters were near: the setup's `kill @e` does not reach unloaded chunks, and run 6 had left two zombies and a spider at the spawn. The outnumbered flee ran it about 50 blocks east at 20 HP; a creeper flickered the flee on and off 4 times in 3 s at 3.1 to 3.7 blocks. A second group: an arrow, a drowned, and a spider that kept up with the sprinting bot for 5 hits (20 to 3 HP); the flee's dig-in failed (`moved out of reach`) and it dug in later, at 5 HP. Sealed underground until the `day` event, at 5 HP with no food. No wood gathered |
+
+Representative task B is still not passed: runs 6 and 7 had no death, but the bot did no work
+(run 6: no trees within the 16 blocks `find_blocks` then saw; run 7: it found a tree at once but was
+chased off by monsters left from run 6) and no agent went back to work in the morning. Open from these runs:
+
+| Feedback | Status |
+|---|---|
+| An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"). In run 4 it pulled the bot out of a sealed pocket; fixed with a line-of-sight check. No creeper came near in run 5 |
+| The respawn point sits among the monsters that killed the bot; no tool to move it | By design: only a bed moves it (same rules). The `respawned` event now names how many monsters are near, and the outnumbered flee starts at once; one of two respawns among three zombies still died (a pit) |
+| Bare-handed against several zombies the bot fights first and flees only after losing half its health | Fixed: outnumbered, it flees at any health. Not triggered in run 5 (one threat counted at the death) |
+| A monster hitting for 7 (likely an enderman) kills a 20 HP bot in about 2 s; the low-health flee starts after the first hit and is too late | Fixed for endermen (see "endermen"): bots no longer look at their heads, and flee and dig in at any health from an angry one. On stone without a pickaxe it still dies. Not yet tried in a night run |
+| `goto` walks past monsters at night with no detour or warning | Open (run 5) |
+| `spawn_bot` keeps the given y: 4 blocks above the ground meant fall damage | Open (run 5) |
+| The flee can run into a pit where the monsters follow and nothing can be placed | Open |
+| `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
+| `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
+| `find_blocks` limited to 16 blocks, one block type (no "any log") | Fixed: 64 blocks, lists and `*` patterns (see "wider find_blocks"). In run 7 the agent used `*_log` and found a tree at once |
+| `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
+| `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |
+| `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | Open |
+| `eat` picks the food (ate rotten flesh with an apple available) | Open |
+| `wait_for_event` from cursor 0 replays old events | By design (use the returned cursor) |
+| `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
+| `dig_in` in an existing pit only closes the top, and its result does not say so | Open (run 6) |
+| Waits stop at 45 s: sitting out a night takes many polls | Open (run 6) |
+| A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Open (run 7): unarmed at 12 HP, fleeing, fighting and digging in once caught all lost (see "a spider against an unarmed bot"). Run 7's first group was left over from run 6 |
+| An agent's `dig_in` waits silently behind a running flee | Open (run 7) |
+| A creeper at about 3 blocks flickers the creeper flee on and off | Open (run 7) |
+| Test setup: `kill @e` before a run misses monsters in unloaded chunks, so runs start with the previous run's monsters | Open (run 7); spawn a bot at the spawn before the kill |
+
 ## 2026-11-28: surviving the night
 
 Build: `c7440a3`, `Karakuri.dll` SHA-256 `86936a03ab42cf4e291c5b3e6aad4dcbc5ed03493870c0c7fd6bdb83a08569cd`

@@ -39,6 +39,11 @@ int harvestSlot(Player const& p, Block const& b);
 
 // Hotbar slot holding a plain building block for bridging and pillaring, or -1.
 int  scaffoldSlot(Player const& p);
+// Like scaffoldSlot, but the cheapest block first (dirt, then stone kinds, planks last).
+int  cheapScaffoldSlot(Player const& p);
+// Whether breaking `b` with the hotbar's tools drops a scaffold block (grass gives dirt, stone
+// with a pickaxe gives cobblestone).
+bool dropsScaffold(Player const& p, Block const& b);
 int  scaffoldCount(Player const& p);
 
 } // namespace karakuri

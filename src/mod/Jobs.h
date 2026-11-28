@@ -41,7 +41,8 @@ protected:
 std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0);
 // Moves until `block` is within `reach` of the eyes.
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach);
-std::unique_ptr<Job> makeMine(BlockPos pos);
+// Breaks `pos`. With `needDrop`, refuses blocks the hotbar cannot harvest (they would drop nothing).
+std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop = true);
 std::unique_ptr<Job> makePlace(BlockPos pos);
 std::unique_ptr<Job> makeEat();
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
@@ -53,13 +54,22 @@ std::unique_ptr<Job> makeSmelt(std::string item, int count);
 // Moves items between the inventory and a chest (the nearest one, or the one at `pos`).
 // An empty `item` means any item; count <= 0 means all.
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos);
-// Runs from nearby monsters (L0 flee reflex): keeps walking away, pillars up when cornered.
+// Runs from nearby monsters (L0 flee reflex): heads for the way out that keeps farthest from all
+// of them, and digs in (or pillars up) when it gets a moment or is cornered. Holds still once
+// enclosed.
 std::unique_ptr<Job> makeFlee();
 // Sleeps in a bed nearby (or one placed from the inventory) until morning. Night only.
 std::unique_ptr<Job> makeSleep();
 // Walls the bot in with scaffold blocks (four sides at feet and head height, and a roof) and
 // waits there until the job is stopped or replaced.
 std::unique_ptr<Job> makeShelter();
+// Digs a 1x1 hole three blocks deep under the bot, drops in and closes the top with a block (the
+// first dug dirt will do). Refuses next to water or lava, over caves, or where digging would take
+// too long with the hotbar's tools.
+std::unique_ptr<Job> makeDigIn();
+// Whether makeDigIn() can work where the bot stands, and roughly how many ticks it would take.
+// Fills `why` when it cannot.
+std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // Walks over dropped items within `radius` until none are left (or none can be reached).
 std::unique_ptr<Job> makeCollect(float radius = 8.0f);
 // Attacks `target`, or the nearest monster within `radius` when no target is given.
