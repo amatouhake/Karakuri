@@ -23,8 +23,9 @@ inline float gazeAngle(V3 eye, V3 view, V3 target) {
 }
 
 // Seen on the server: looking at the head angered one at 10 blocks within 7 ticks, and so did
-// looking 1.5 blocks beside the head once it was 5.5 blocks away (15 degrees); looking at its
-// body or feet from 10 blocks (6 degrees off the head) for 15 s did not. Keep a wide margin.
+// looking at a point 1.5 blocks east of the head once it was 5.5 blocks away (how far off the head
+// the view then was depends on its bearing, which was not logged); looking at its body or feet
+// from 10 blocks (about 6 degrees off the head) for 15 s did not. Keep a wide margin.
 inline constexpr float kEndermanGazeMargin = 25;
 
 inline bool tooCloseToGaze(V3 eye, V3 view, V3 head) { return gazeAngle(eye, view, head) < kEndermanGazeMargin; }

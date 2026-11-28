@@ -19,7 +19,7 @@ What exists today:
   craft, smelt, use chests, pick up items, eat, attack, sleep, take shelter
   and dig in, with reflexes that fight back (with the best weapon), flee at
   low health (away from every monster around, digging in once there is a
-  gap), keep away from creepers, never look an enderman in the face, eat
+  gap), keep away from creepers, avoid looking endermen in the face, eat
   and keep their head above water on their own.
   Going somewhere uses Karakuri's own pathfinder, which digs through walls,
   bridges gaps, pillars up with blocks from the hotbar and swims. What

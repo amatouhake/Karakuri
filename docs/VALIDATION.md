@@ -12,7 +12,9 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 ## 2026-11-28: endermen
 
 Build: `Karakuri.dll` SHA-256 `a2711394d2bf88ef904547a29b6e47fc4c85bc24ec9e7dfae6f97a23a8a4a4a2`
-for the last table. The rest was seen on development builds of the same branch just before it,
+for the last table and the cap-on-top row; it differs from the commit's build
+(`3d9c371b966ddd2097fe8dcdf13663d49ac3ce54133ebec7c6f1b33118784269`) only in tool descriptions
+and a comment. The rest was seen on development builds of the same branch just before it,
 which differed in temporary logging and tool descriptions. Day, normal difficulty, an empty
 inventory; the flat stone platform at y 100 unless grass is named.
 
@@ -21,10 +23,11 @@ Endermen, reflexes off (the debug `stare` probes look at a point every tick, byp
 | Case | Seen |
 |---|---|
 | Looking at its head from 10 blocks | Angry after 7 ticks; hits of 7 at 1.6 s, then one a second: 20, 13, 6, 0 (seen 4 times) |
-| Looking 1.5 blocks beside its head | Angry at 128 ticks, when it had walked to 5.5 blocks |
+| Looking at a point 1.5 blocks east of its head (bearing not logged) | Angry at 128 ticks, when it had walked to 5.5 blocks |
 | Looking at its body or feet from about 10 blocks, or at the ground, 15 s each | Stayed calm |
 | `tp ... facing` its head every 0.25 s for 15 s, and 8 `goto`s past one | Stayed calm (`tp` facing does not seem to turn the head the way `simulateLookAt` does) |
-| Angered with `damage`, the bot dug in (`dig_in`) | No damage and the cap stayed for 60 s; it lost interest and wandered off |
+| Angered with `damage`, the bot dug in (`dig_in`) | No damage and the cap stayed for 60 s; it lost interest and wandered off (its distance was not logged) |
+| Same, the enderman summoned on the cap and then angered | It teleported 23 to 31 blocks off at once and stayed there, hostile for about 20 s; HP 20, cap in place, `enclosed: true` for 60 s |
 
 Run 5's death (three hits of 7 in about 2 s on a `goto` at dusk) matches an angry enderman.
 
@@ -44,7 +47,7 @@ An angry enderman, reflexes on:
 | Case | Seen |
 |---|---|
 | Before the deadly flee, stone | Fled at 13 HP after the first hit, sprinting; died 12 s later |
-| Deadly flee, 16-block radius, grass (twice) | Fled at 20 HP. Once dug in but walked out of the finished hole 2 ticks later: `enclosed` rounded the feet of a bot still dropping in up a block and found no cap. Once the enderman teleported 24 blocks off, the flee let go and the dig was cancelled halfway. Both died |
+| Deadly flee, 16-block radius, grass (twice) | Fled at 20 HP. Once dug in but walked out of the finished hole 2 ticks later; the likely cause is that `enclosed` rounded the feet of a bot still dropping in up a block and found no cap (not seen directly; fixed together with the radius below). Once the enderman teleported 24 blocks off, the flee let go and the dig was cancelled halfway. Both died |
 | Fixed (`enclosed` while falling, 64-block radius), grass, twice | Fled at 19 and 13 HP (fall damage), dug in after 3.7 s each, no hit; the enderman stayed angry at about 21 blocks for 25 s, then calmed |
 | Same, stone (no quick dig by hand) | Fled at 20 HP, sprinting; died 9 s later |
 
@@ -53,6 +56,9 @@ On `a2711394…`:
 | Case | Seen |
 |---|---|
 | `staresafe` at 10 blocks | Stayed calm for 15 s |
+| A messy run (a stray husk killed the bot twice, a `tp`) after a `staresafe` | An enderman was angry at the bot with no probe and no `damage` (`none -> flee (... deadly ...)` before any command). Not explained |
+| An enderman held in a minecart 8 blocks due south of the respawn point; the bot killed 6 times | Stayed calm after every respawn |
+| A zombie pigman 4 blocks away | `hostile: false`; after `damage ... entity vex`, `hostile: true` |
 | Angry enderman, reflexes on, grass | `none -> flee (hp 20, ... deadly ...)`, `dug in at (-100,69,61)` after 7 s, HP 20, `enclosed: true` |
 
 ## 2026-11-28: keeping away from creepers

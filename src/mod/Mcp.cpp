@@ -400,8 +400,8 @@ std::vector<Tool> const& tools() {
         {"set_reflexes",
          "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health, from 2 or more "
          "monsters at once (3 with a weapon), from an angry enderman (it kills in three hits; digging in is the way out) or "
-         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). Bots never look at an enderman's head, "
-         "reflexes on or off. "
+         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). Bots turn their head away from an "
+         "enderman's, reflexes on or off. "
          "Reflexes pause the current job and resume it afterwards.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
          [](json const& a) {
@@ -490,7 +490,7 @@ json handle(json const& msg) {
              "chest_take, collect_items, eat, attack) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
-             "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, never look at endermen and eat when hungry on "
+             "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter."},
         });
     }
