@@ -473,7 +473,8 @@ std::vector<Tool> const& tools() {
         {"wait_for_event",
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
          "job_started, job_finished (state done/failed/cancelled, with inventory_change: items gained or used), "
-         "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, and the world events night and day. "
+         "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, and the world events dusk (about 75 s "
+         "before night), night and day. "
          "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list.",
          obj({{"after", kInt}, {"bot", kBot}, {"kinds", {{"type", "array"}, {"items", {{"type", "string"}}}}},
               {"timeout_seconds", {{"type", "number"}}}},

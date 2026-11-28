@@ -48,6 +48,13 @@ bool isNightTime(int64_t time) {
     auto t = time % 24000;
     return t >= 12542 && t < 23460;
 }
+
+// The last stretch of daylight before night: about 75 s of warning to finish up and take cover.
+constexpr int64_t kDuskStart = 11000;
+bool              isDusk(int64_t time) {
+    auto t = time % 24000;
+    return t >= kDuskStart && t < 12542;
+}
 } // namespace
 
 BotManager& BotManager::instance() {
@@ -290,11 +297,21 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
 void BotManager::tick(Level& level) {
     ++mTick;
     if (mTick % 20 == 0) {
-        bool night = isNightTime(level.getTime());
+        auto time  = level.getTime();
+        bool night = isNightTime(time);
         if (night != mNight) {
             mNight = night;
+            logger().info("world: {}", night ? "night fell" : "day broke");
             mEvents.push({0, mTick, "", night ? "night" : "day", 0, "", night ? "night fell" : "day broke", {}});
         }
+        bool dusk = isDusk(time);
+        if (dusk && !mDusk) logger().info("world: dusk");
+        if (dusk && !mDusk)
+            mEvents.push(
+                {0, mTick, "", "dusk", 0, "",
+                 fmt::format("night falls in about {} s: monsters come out then", (12542 - time % 24000) / 20), {}}
+            );
+        mDusk = dusk;
     }
     for (auto& [name, bot] : mBots) {
         auto* sp = resolve(bot);
