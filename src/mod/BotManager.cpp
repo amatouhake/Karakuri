@@ -23,14 +23,15 @@ namespace karakuri {
 
 namespace {
 constexpr int   kRespawnDelay = 20;
-constexpr float kThreatRadius = 6.0f;
+constexpr float kThreatRadius = 6.0f;  // melee monsters
+constexpr float kRangedRadius = 14.0f; // monsters that shoot
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
     case Reflex::Flee:
         return makeFlee();
     case Reflex::Fight:
-        return makeAttack(std::nullopt, kThreatRadius);
+        return makeAttack(std::nullopt, kRangedRadius);
     default:
         return makeEat();
     }
@@ -354,7 +355,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.health         = (float)sp.getHealth();
         s.hunger         = hunger(sp);
         s.hasFood        = findFoodSlot(sp) >= 0;
-        s.threatNear     = nearestMonster(sp, kThreatRadius) != nullptr;
+        // A monster outside a closed shelter or hole cannot reach the bot: no reason to run or fight.
+        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius) != nullptr && !enclosed(sp);
         s.ticksSinceHurt = (int)std::min<int64_t>(mTick - bot.lastHurtTick, 1 << 30);
         s.armed          = hasWeapon(sp);
 
@@ -368,6 +370,11 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             if (now != Reflex::None) {
                 if (bot.job) bot.job->pause(sp);
                 bot.reflex = makeReflexJob(now);
+            } else if (before == Reflex::Flee && bot.job && bot.job->describe() != "dig in" && enclosed(sp)) {
+                // The flee ended in a hole: resuming the job would walk the bot back out to whatever
+                // chased it in. The agent decides when it is safe.
+                bot.job->cancel(sp);
+                finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
             }
             emit(bot, "reflex", fmt::format("{} -> {}", toString(before), toString(now)));
             logger().info(

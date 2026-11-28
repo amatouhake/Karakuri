@@ -131,6 +131,7 @@ json botStatus(std::string const& name) {
     out["on_ground"]     = sp->isOnGround();
     out["selected_slot"] = sp->getSelectedItemSlot();
     out["is_night"]      = BotManager::instance().isNight();
+    out["enclosed"]      = sp->isAlive() && enclosed(*sp); // walled or dug in: monsters cannot reach it
     if (auto level = ll::service::getLevel()) out["time_of_day"] = level->getTime() % 24000;
     json inv             = json::array();
     auto& container      = sp->getInventory();
@@ -379,6 +380,13 @@ std::vector<Tool> const& tools() {
          "the gaps it could not close.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeShelter(); }); }},
+        {"dig_in",
+         "Dig a 1x1 hole three blocks straight down, drop in and close the top with a block (the dug dirt will do). "
+         "The quickest way through a night: monsters cannot reach the bot, and the reflexes stand down while it is "
+         "enclosed. Fails at once where it would be unsafe or slow (water or lava nearby, a cave below, stone without "
+         "a pickaxe). goto digs back out.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeDigIn(); }); }},
         {"attack", "Attack the nearest monster within 16 blocks, with the best weapon in the hotbar.", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeAttack(std::nullopt); }); }},
         {"stop", "Cancel the current job.", obj({{"bot", kBot}}, {"bot"}), [](json const& a) {
@@ -478,7 +486,7 @@ json handle(json const& msg) {
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health and eat when hungry on "
-             "their own (reflexes). Nights bring monsters: sleep in a bed or take shelter."},
+             "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter."},
         });
     }
     if (method == "ping") return rpcResult(id, json::object());

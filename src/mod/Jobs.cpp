@@ -1,6 +1,8 @@
 #include "mod/Jobs.h"
 
+#include "core/Flee.h"
 #include "mod/Game.h"
+#include "mod/Mod.h"
 #include "mod/World.h"
 
 #include "ll/api/service/Bedrock.h"
@@ -50,7 +52,7 @@ std::optional<JobStep> approach(SimulatedPlayer& sp, std::unique_ptr<Job>& job, 
 
 class MineJob final : public Job {
 public:
-    explicit MineJob(BlockPos pos) : mPos(pos) {}
+    MineJob(BlockPos pos, bool needDrop) : mPos(pos), mNeedDrop(needDrop) {}
 
     std::string describe() const override { return fmt::format("mine ({},{},{})", mPos.x, mPos.y, mPos.z); }
 
@@ -67,7 +69,7 @@ public:
             mBlock = blockName(region, mPos);
             // Same rules as players: a block that needs a proper tool drops nothing without one,
             // so refuse instead of breaking it for nothing.
-            int slot = harvestSlot(sp, region.getBlock(mPos));
+            int slot = mNeedDrop ? harvestSlot(sp, region.getBlock(mPos)) : bestToolSlot(sp, region.getBlock(mPos));
             if (slot < 0) return JobStep::fail(fmt::format("{} needs a better tool to drop anything; none in the hotbar", mBlock));
             sp.setSelectedSlot(slot);
             sp.simulateLookAt(center(mPos), sim::LookDuration::Instant);
@@ -91,6 +93,7 @@ public:
 
 private:
     BlockPos             mPos;
+    bool                 mNeedDrop;
     std::string          mBlock;
     std::unique_ptr<Job> mApproach;
 };
@@ -315,51 +318,105 @@ public:
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
         if (mWalk) mWalk->pause(sp);
+        sp.setSprinting(false);
     }
 
     JobStep step(SimulatedPlayer& sp) override {
         ++mTicks;
-        if (mWalk && mTicks < mReplanAt) {
+        // Same rule as players: sprinting needs more than 6 hunger (three drumsticks).
+        sp.setSprinting(!mDigging && hunger(sp) > 6);
+        if (!mDigging && enclosed(sp)) {
+            // Walled in or dug in: nothing can reach the bot, so stay put while health comes back.
+            if (mWalk) {
+                mWalk->cancel(sp);
+                mWalk.reset();
+            }
+            return JobStep::running();
+        }
+        if (mWalk && (mDigging || mTicks < mReplanAt)) {
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
             mWalk.reset();
-            if (r.state == JobState::Failed) ++mFailures;
+            if (mDigging) {
+                mDigging = false;
+                if (r.state == JobState::Done) return JobStep::done(r.reason);
+                logger().info("{} could not dig in while fleeing: {}", sp.getRealName(), r.reason);
+                mDigRetryAt = mTicks + 60; // the ground or the gap may be better a few blocks on
+            } else if (r.state == JobState::Failed) {
+                ++mFailures;
+            }
         }
-        // Head away from the monsters: the sum of directions from each of them to the bot.
-        auto  c = sp.getPosition();
-        AABB  box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
-        float dx = 0, dz = 0;
+
+        auto                c = sp.getPosition();
+        AABB                box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
+        std::vector<Threat> threats;
+        float               nearest = 1e9f;
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
             if (!a || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
-            auto  m = a->getPosition();
-            float d = std::max(0.5f, std::hypot(c.x - m.x, c.z - m.z));
-            dx += (c.x - m.x) / (d * d);
-            dz += (c.z - m.z) / (d * d);
+            auto m = a->getPosition();
+            threats.push_back({m.x, m.z, a->getTypeName().find("creeper") != std::string::npos ? 2.0f : 1.0f});
+            nearest = std::min(nearest, std::hypot(c.x - m.x, c.z - m.z));
         }
-        auto f    = sp.getFeetPos();
-        int  fx   = (int)std::floor(f.x), fy = (int)std::floor(f.y + 0.5f), fz = (int)std::floor(f.z);
-        float len = std::hypot(dx, dz);
-        if (len < 1e-4f || mFailures >= 2) {
-            // Nowhere obvious to run (or running keeps failing): get out of reach by pillaring up.
-            mWalk     = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f);
+
+        // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
+        // from every side. Only where it is quick with the tools at hand.
+        auto tryDigIn = [&](float minGap) {
+            if (mTicks < mDigRetryAt || nearest < minGap) return false;
+            auto t = digInTicks(sp);
+            if (!t || *t > kQuickDig) return false;
+            mWalk    = makeDigIn();
+            mDigging = true;
+            return true;
+        };
+        if (tryDigIn(7.0f)) return JobStep::running();
+
+        auto  f  = sp.getFeetPos();
+        int   fx = (int)std::floor(f.x), fy = (int)std::floor(f.y + 0.5f), fz = (int)std::floor(f.z);
+        auto& region = sp.getDimensionBlockSource();
+        BlockWorld w(region, sp);
+        auto       options = fleeRing(c.x, c.z, 10);
+        std::vector<int> heights(options.size(), fy);
+        for (size_t i = 0; i < options.size(); ++i) {
+            int  x = (int)std::floor(options[i].x), z = (int)std::floor(options[i].z);
+            bool ok = false;
+            // Safe ground: a floor with room for the body, close to the bot's level.
+            for (int y = fy + 3; y >= fy - 3 && !ok; --y) {
+                auto open = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable; };
+                if (open(w.cell({x, y, z})) && open(w.cell({x, y + 1, z})) && path::canStandOn(w.cell({x, y - 1, z}))) {
+                    heights[i] = y;
+                    ok         = true;
+                }
+            }
+            options[i].usable = ok;
+        }
+        auto pick = threats.empty() ? std::nullopt : chooseFlee(c.x, c.z, options, threats);
+        logger().info("{} flee: {} monsters, nearest {:.1f}, pick {}", sp.getRealName(), threats.size(), nearest, pick ? (int)*pick : -1);
+        if (!pick || mFailures >= 2) {
+            // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
+            if (tryDigIn(0.0f)) return JobStep::running();
+            mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f);
         } else {
-            int tx = fx + (int)std::lround(dx / len * 12), tz = fz + (int)std::lround(dz / len * 12);
-            mWalk  = makePathGoto(BlockPos{tx, fy, tz}, 4.0f);
+            auto const& o = options[*pick];
+            mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f);
         }
         mReplanAt = mTicks + 40; // re-aim every two seconds: the monsters move too
         return JobStep::running();
     }
 
 private:
+    static constexpr int kQuickDig = 60; // ticks: dirt by hand, or stone with a pickaxe
+
     std::unique_ptr<Job> mWalk;
     int                  mReplanAt{0};
     int                  mFailures{0};
+    bool                 mDigging{false};
+    int                  mDigRetryAt{0};
 };
 
 } // namespace
 
-std::unique_ptr<Job> makeMine(BlockPos pos) { return std::make_unique<MineJob>(pos); }
+std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos) { return std::make_unique<PlaceJob>(pos); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }

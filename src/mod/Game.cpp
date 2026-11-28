@@ -67,6 +67,38 @@ Actor* nearestMonster(Player& p, float radius) {
     return best;
 }
 
+Actor* nearestThreat(Player& p, float melee, float ranged) {
+    static constexpr char const* kRanged[] = {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"};
+    auto   center = p.getPosition();
+    AABB   box{center - Vec3{ranged, ranged, ranged}, center + Vec3{ranged, ranged, ranged}};
+    Actor* best   = nullptr;
+    float  bestD2 = 1e30f;
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || a == &p || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
+        float d2    = a->getPosition().distanceToSqr(center);
+        float reach = melee;
+        auto  type  = a->getTypeName();
+        for (auto const* r : kRanged)
+            if (type.find(r) != std::string::npos) reach = ranged;
+        if (d2 <= reach * reach && d2 < bestD2) {
+            bestD2 = d2;
+            best   = a;
+        }
+    }
+    return best;
+}
+
+bool enclosed(Player& p) {
+    auto& region = p.getDimensionBlockSource();
+    auto  f      = p.getFeetPos();
+    int   x = (int)std::floor(f.x), y = (int)std::floor(f.y + 0.5f), z = (int)std::floor(f.z);
+    if (!isSolid(region, {x, y + 2, z})) return false;
+    for (int dy = 0; dy < 2; ++dy)
+        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            if (!isSolid(region, {x + dx, y + dy, z + dz})) return false;
+    return true;
+}
+
 ScriptModuleMinecraft::ScriptFacing faceToward(BlockPos const& block, Vec3 const& eye) {
     using F  = ScriptModuleMinecraft::ScriptFacing;
     float dx = eye.x - (block.x + 0.5f), dy = eye.y - (block.y + 0.5f), dz = eye.z - (block.z + 0.5f);

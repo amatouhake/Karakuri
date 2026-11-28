@@ -150,6 +150,6 @@ bool canOccupy(Cell const& c);  // feet or head may be here
 bool canStandOn(Cell const& c); // a floor
 bool canBreak(Cell const& c);
 // Breaking `p` is safe: no liquid or danger next to it and no falling block above it.
-bool safeToBreak(WorldView const& w, Pos p);
+bool safeToBreak(WorldView const& w, Pos p, bool aboveCleared = false); // aboveCleared: the block above is dug first
 
 } // namespace karakuri::path

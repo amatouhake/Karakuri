@@ -143,6 +143,23 @@ int scaffoldSlot(Player const& p) {
     return -1;
 }
 
+bool dropsScaffold(Player const& p, Block const& b) {
+    if (harvestSlot(p, b) < 0) return false;
+    auto const& name = b.getTypeName();
+    if (name == "minecraft:grass_block") return true;
+    for (auto const* s : kScaffold)
+        if (name == s) return true;
+    return false;
+}
+
+int cheapScaffoldSlot(Player const& p) {
+    auto& inv = p.getInventory();
+    for (auto const* s : kScaffold)
+        for (int i = 0; i < 9; ++i)
+            if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == s) return i;
+    return scaffoldSlot(p);
+}
+
 int scaffoldCount(Player const& p) {
     auto& inv = p.getInventory();
     int   n   = 0;

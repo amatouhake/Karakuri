@@ -1,4 +1,4 @@
-// Getting through the night: sleeping in a bed, or walling in. Same rules as players: beds work
+// Getting through the night: sleeping in a bed, walling in, or digging in. Same rules as players: beds work
 // only at night, blocks come from the inventory.
 
 #include "mod/Jobs.h"
@@ -196,12 +196,191 @@ private:
     }
 
     BlockPos mFeet;
-    bool     mClosed{false};
     int      mUnsupported{0};
+};
+
+// Solid on all four sides at feet and head height, open above: a shaft (dug earlier, or a hole
+// whose top was never closed) that only needs a cap.
+bool inShaft(SimulatedPlayer& sp) {
+    auto& region = sp.getDimensionBlockSource();
+    auto  f      = feetBlock(sp);
+    if (isSolid(region, {f.x, f.y + 2, f.z})) return false;
+    for (int dy = 0; dy < 2; ++dy)
+        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            if (!isSolid(region, {f.x + dx, f.y + dy, f.z + dz})) return false;
+    return true;
+}
+
+bool clearCell(BlockSource& region, BlockPos const& p) {
+    auto k = classify(region.getBlock(p));
+    return k == path::CellKind::Air || k == path::CellKind::Passable;
+}
+
+// Digs straight down three blocks, drops in and closes the top: the cap sits in the ground layer,
+// so it always has solid sides to be placed against. What the agent did by hand to get through the
+// end of a night (docs/VALIDATION.md).
+class DigInJob final : public Job {
+public:
+    std::string describe() const override { return "dig in"; }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+        mInner.reset();
+        if (mPhase == Phase::Drop) mPhase = Phase::Dig; // the column is re-checked on resume
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        auto& region = sp.getDimensionBlockSource();
+        if (++mTicks > 20 * 40) return JobStep::fail("timed out");
+        // Already closed in (the flee reflex may have dug in while this job was paused): never dig
+        // further, that would break the cap.
+        if (mPhase != Phase::Close && sp.isOnGround() && enclosed(sp)) {
+            if (mPrevSlot >= 0) sp.setSelectedSlot(mPrevSlot);
+            return JobStep::done("already enclosed");
+        }
+        switch (mPhase) {
+        case Phase::Start: {
+            if (sp.isInWater()) return JobStep::fail("cannot dig in while in water");
+            if (!sp.isOnGround()) {
+                if (++mWait > 40) return JobStep::fail("not standing on solid ground");
+                return JobStep::running();
+            }
+            if (enclosed(sp)) return JobStep::done("already enclosed");
+            std::string why;
+            auto        t = digInTicks(sp, &why);
+            if (!t) return JobStep::fail(why);
+            if (scaffoldSlot(sp) < 0) {
+                // The cap can come from the dig itself (grass gives dirt), but not from stone by hand.
+                auto        f     = feetBlock(sp);
+                bool        drops = false;
+                std::string below;
+                for (int i = 1; i <= 3; ++i) {
+                    BlockPos q{f.x, f.y - i, f.z};
+                    drops = drops || dropsScaffold(sp, region.getBlock(q));
+                    below += (i > 1 ? ", " : "") + blockName(region, q);
+                }
+                if (!drops)
+                    return JobStep::fail(fmt::format(
+                        "no block in the hotbar to close the top, and digging here ({}) would not give one; try dirt or grass",
+                        below
+                    ));
+            }
+            if (*t > 20 * 15) return JobStep::fail(fmt::format("digging in here would take about {} s with the hotbar's tools", *t / 20));
+            mPrevSlot = sp.getSelectedItemSlot(); // digging switches to tools; switched back at the end
+            if (inShaft(sp)) { // only the cap is missing: close it over the head
+                auto f = feetBlock(sp);
+                mTop   = {f.x, f.y + 3, f.z};
+                mPhase = Phase::Close;
+                mWait  = 0;
+                return JobStep::running();
+            }
+            mTop = feetBlock(sp);
+            // Stand in the middle of the column: a bot overlapping the next one would not drop in.
+            sp.simulateMoveToLocation(Vec3{mTop.x + 0.5f, (float)mTop.y, mTop.z + 0.5f}, 1.0f, false);
+            mWait  = 8;
+            mPhase = Phase::Dig;
+            return JobStep::running();
+        }
+        case Phase::Dig: {
+            if (mWait > 0) {
+                --mWait;
+                return JobStep::running();
+            }
+            if (mInner) { // the block being broken; it finishes before the next one starts
+                auto r = mInner->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mInner.reset();
+                if (r.state == JobState::Failed) return JobStep::fail("digging: " + r.reason);
+                return JobStep::running();
+            }
+            for (int i = 1; i <= 3; ++i) {
+                BlockPos c{mTop.x, mTop.y - i, mTop.z};
+                if (clearCell(region, c)) continue;
+                mInner = makeMine(c, false);
+                return JobStep::running();
+            }
+            mPhase = Phase::Drop;
+            mWait  = 0;
+            return JobStep::running();
+        }
+        case Phase::Drop: {
+            auto f = feetBlock(sp);
+            if (f.y <= mTop.y - 3 && sp.isOnGround()) {
+                mPhase = Phase::Close;
+                mWait  = 0;
+                return JobStep::running();
+            }
+            if (++mWait > 40) return JobStep::fail("did not drop into the hole");
+            return JobStep::running();
+        }
+        case Phase::Close: {
+            BlockPos cap{mTop.x, mTop.y - 1, mTop.z};
+            if (mInner) {
+                auto r = mInner->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mInner.reset();
+                if (!isSolid(region, cap))
+                    return JobStep::fail("could not close the top: " + (r.reason.empty() ? std::string("nothing placed") : r.reason));
+            }
+            if (isSolid(region, cap)) {
+                if (mPrevSlot >= 0) sp.setSelectedSlot(mPrevSlot); // back to what it held (the sword)
+                auto f = feetBlock(sp);
+                logger().info("{} dug in at ({},{},{})", sp.getRealName(), f.x, f.y, f.z);
+                return JobStep::done(fmt::format("dug in at ({},{},{})", f.x, f.y, f.z));
+            }
+            if (mCloseTries++ > 2) return JobStep::fail("could not close the top");
+            int slot = cheapScaffoldSlot(sp);
+            if (slot < 0) {
+                // The dug blocks drop at the bot's feet and are picked up a moment later.
+                if (++mWait < 30) return JobStep::running();
+                return JobStep::fail("dug down but has no block in the hotbar to close the top");
+            }
+            sp.setSelectedSlot(slot);
+            mInner = makePlace(cap);
+            return JobStep::running();
+        }
+        }
+        return JobStep::running();
+    }
+
+private:
+    enum class Phase { Start, Dig, Drop, Close };
+    Phase                mPhase{Phase::Start};
+    BlockPos             mTop;
+    int                  mWait{0};
+    int                  mCloseTries{0};
+    int                  mPrevSlot{-1};
+    std::unique_ptr<Job> mInner;
 };
 
 } // namespace
 
+std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why) {
+    auto&      region = sp.getDimensionBlockSource();
+    BlockWorld w(region, sp);
+    auto       f     = feetBlock(sp);
+    auto       say   = [&](std::string s) {
+        if (why) *why = std::move(s);
+        return std::nullopt;
+    };
+    if (inShaft(sp)) return 0;
+    float total = 0;
+    for (int i = 1; i <= 3; ++i) {
+        path::Pos c{f.x, f.y - i, f.z};
+        auto      cell = w.cell(c);
+        if (cell.kind == path::CellKind::Air || cell.kind == path::CellKind::Passable) continue;
+        if (!path::canBreak(cell)) return say(fmt::format("cannot break {} at ({},{},{})", blockName(region, {c.x, c.y, c.z}), c.x, c.y, c.z));
+        if (!path::safeToBreak(w, c, i > 1))
+            return say(fmt::format("water, lava, falling blocks or unloaded chunks next to ({},{},{})", c.x, c.y, c.z));
+        total += cell.breakTicks;
+    }
+    if (!path::canStandOn(w.cell({f.x, f.y - 4, f.z})))
+        return say(fmt::format("no floor at ({},{},{}): a cave or drop below", f.x, f.y - 4, f.z));
+    return (int)std::ceil(total);
+}
+
+std::unique_ptr<Job> makeDigIn() { return std::make_unique<DigInJob>(); }
 std::unique_ptr<Job> makeSleep() { return std::make_unique<SleepJob>(); }
 std::unique_ptr<Job> makeShelter() { return std::make_unique<ShelterJob>(); }
 

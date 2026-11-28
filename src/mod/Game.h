@@ -31,6 +31,12 @@ bool        isSolid(BlockSource& region, BlockPos const& pos);
 
 // Nearest living monster within `radius` of the player, or nullptr.
 Actor* nearestMonster(Player& p, float radius);
+// The nearest monster that can hurt the bot from where it is: within `melee` blocks, or within
+// `ranged` blocks for monsters that shoot (skeletons, strays, pillagers, witches, blazes...).
+Actor* nearestThreat(Player& p, float melee, float ranged);
+// Whether solid blocks close the bot in on all four sides at feet and head height and above the
+// head (a finished shelter or dug-in hole): monsters outside cannot reach it.
+bool enclosed(Player& p);
 
 // The face of `block` that points toward `eye`.
 ScriptModuleMinecraft::ScriptFacing faceToward(BlockPos const& block, Vec3 const& eye);

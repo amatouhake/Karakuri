@@ -3,6 +3,8 @@
 // L0 reflex arbitration (docs/DESIGN.md 5.2). Pure: the mod fills BodyState from the game each
 // tick and acts on the chosen reflex. Hysteresis keeps a reflex from flickering on and off.
 
+#include <algorithm>
+
 namespace karakuri {
 
 struct BodyState {
@@ -35,9 +37,9 @@ struct ReflexConfig {
     float eatStopHunger{17};    // keep eating until at least this
     int   fightAfterHurt{100};  // fight back if hurt by an entity within this many ticks
     int   fightCalmTicks{40};   // stop fighting after no threat for this long
-    float fleeHealth{6};        // run from a nearby threat at or below this health (20 = full)
+    float fleeHealth{8};        // run from a nearby threat at or below this health (20 = full; a zombie hits for 3)
     float fleeHealthUnarmed{14}; // ...or this, without a weapon
-    float fleeStopHealth{12};   // ...until health is back to this, or
+    float fleeStopHealth{12};   // ...until health is back to this (at least 2 above the start), or
     int   fleeCalmTicks{100};   // ...no threat has been near for this long
 };
 
@@ -49,10 +51,12 @@ public:
         // Fleeing wins over everything: at low health a fight is likely lost.
         if (mCurrent == Reflex::Flee) {
             mCalm = s.threatNear ? 0 : mCalm + 1;
-            if (s.health < mCfg.fleeStopHealth && mCalm < mCfg.fleeCalmTicks) return mCurrent;
+            // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
+            float stop = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
+            if (s.health < stop && mCalm < mCfg.fleeCalmTicks) return mCurrent;
             mCalm = 0;
             mCurrent = Reflex::None; // fall through: maybe fight or eat now
-        } else if (s.threatNear && s.health <= (s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed)) {
+        } else if (s.threatNear && s.health <= fleeStart(s)) {
             mCalm = 0;
             return mCurrent = Reflex::Flee;
         }
@@ -76,6 +80,7 @@ public:
     }
 
     [[nodiscard]] Reflex current() const { return mCurrent; }
+    [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     void                 reset() {
         mCurrent = Reflex::None;
         mCalm    = 0;

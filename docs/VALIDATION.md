@@ -9,6 +9,51 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: digging in, and fleeing with somewhere to go
+
+Build: `Karakuri.dll` SHA-256 `573d2c216a3ba49ad43c0f49628b353246179f0f89310141802487bb3401f465`
+(the commit that adds `dig_in`); the first two tables were seen on development builds of the
+same branch just before it.
+
+| Case | Seen |
+|---|---|
+| `dig_in` on grass with an empty inventory | Dug three blocks, dropped in, closed the top with the dug dirt: `dug in at (-20,64,10)`; `bot_status` `enclosed: true` |
+| Two zombies summoned over the hole (normal difficulty) | No reflex for 15 s, HP stayed 20 |
+| `goto` out of the hole | Broke the cap and pillared out with the dirt: `done` |
+| `dig_in` on cobblestone by hand | Dug, but nothing dropped, so the top stayed open (an early build); it now refuses up front naming the blocks |
+| Walking speed | A hilly 20-block route took 8.9 s; after walking through straight runs without stopping, a flat 30-block run takes 7.0 s (a player's walking speed) |
+| Unarmed flee at 12 HP from one zombie (early build) | Flickered flee/none every tick at the threshold and stood still, then ran but the zombie kept up. Fixed: flee now stops 2 HP above where it starts (unit tested) |
+
+Night set by command, daylight cycle off, natural spawning off:
+
+| Case | Seen |
+|---|---|
+| Unarmed, 12 HP, a zombie at 3 blocks | Fled, then dug in once the zombie was 7 blocks behind; health came back |
+| Unarmed, 12 HP, empty inventory: a zombie at 3 blocks east, three at 10 west, a creeper 9 north | Fled about 14 blocks between them, dug in: `dug in at (-40,65,4)`, HP back to 17 |
+| Unarmed, 12 HP, a skeleton 12 blocks away, while a `goto` ran | The skeleton counted as a threat (ranged monsters count from 14 blocks), the bot fled and dug in at once; the `goto` ended `failed: stopped: the bot dug in while fleeing; send it again when it is safe` |
+
+**Agent runs: through a night on normal difficulty** (same prompt as the run below, bot spawned at
+dusk with an empty inventory, natural spawning on):
+
+| Run | Deaths | What happened |
+|---|---|---|
+| 1 | - | Not a night test: the daylight cycle was still off from an earlier run. Before that was noticed, the flee reflex dug the bot in after a creeper took it to 7 HP, and it recovered; it died once when `mine` walked it into water next to a drowned |
+| 2 | 2 | A skeleton shot it while it wandered looking for trees (it stopped counting as a threat beyond 6 blocks), and an agent `dig_in` that the flee reflex had paused resumed after the flee dug in, and broke its own cap. Both fixed (ranged threats; `dig_in` ends once enclosed; a job paused by a flee that ended in a hole is stopped). Survived the rest of the night dug in |
+| 3 | 1 | A creeper walked up during dusk work and exploded (20 to 6 HP); the bot died fleeing among other monsters. After respawning it walled in with `shelter` and took no damage until the `day` event |
+
+Representative task B is still not passed: one death, and the agent did not go back to work in
+the morning. Open from these runs:
+
+| Feedback | Status |
+|---|---|
+| An approaching creeper triggers nothing until it explodes | Open; the main cause of the last death |
+| `find_blocks` limited to 16 blocks, one block type (no "any log") | Open |
+| `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
+| `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |
+| `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | Open |
+| `eat` picks the food (ate rotten flesh with an apple available) | Open |
+| `wait_for_event` from cursor 0 replays old events | By design (use the returned cursor) |
+
 ## 2026-11-28: surviving the night
 
 Build: `c7440a3`, `Karakuri.dll` SHA-256 `86936a03ab42cf4e291c5b3e6aad4dcbc5ed03493870c0c7fd6bdb83a08569cd`

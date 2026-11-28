@@ -2,10 +2,12 @@
 
 #include "core/Crafting.h"
 #include "core/Events.h"
+#include "core/Flee.h"
 #include "core/Inventory.h"
 #include "core/Job.h"
 #include "core/Reflex.h"
 
+#include <cmath>
 #include <cstdio>
 
 void pathfinderTests();
@@ -157,11 +159,38 @@ void reflexFlee() {
     u.health         = 14;
     u.armed          = false;
     check(b.choose(u) == Reflex::Flee, "unarmed: flee earlier instead of fighting");
+    u.health = 14;
+    check(b.choose(u) == Reflex::Flee, "unarmed: keeps fleeing at the start threshold");
+    u.health = 15;
+    check(b.choose(u) == Reflex::Flee, "unarmed: keeps fleeing just above it (no flicker)");
+    u.health = 16;
+    check(b.choose(u) != Reflex::Flee, "unarmed: stops 2 above the start threshold");
 }
 
 void reach() {
     check(withinReach(0, 0, 0, 3, 4, 0, 5), "distance 5 is within reach 5");
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
+}
+
+void flee() {
+    auto ring = fleeRing(0, 0, 10);
+    // One zombie to the east: run west.
+    auto i = chooseFlee(0, 0, ring, {{3, 0}});
+    check(i && ring[*i].x < -9, "single threat east: flee west");
+    // Zombies east and west: run north or south.
+    i = chooseFlee(0, 0, ring, {{3, 0}, {-8, 0}});
+    check(i && std::abs(ring[*i].z) > 9, "threats east and west: flee sideways");
+    // A group waiting to the west: straight away from the attacker is not the best way.
+    i = chooseFlee(0, 0, ring, {{2, 0}, {-9, 1}, {-9, -1}, {-8, 0}});
+    check(i && ring[*i].x > -5, "does not run into the group behind");
+    // Unusable ground is never chosen.
+    for (auto& o : ring) o.usable = o.x > -9; // only due west (-10, 0) is unusable
+    i = chooseFlee(0, 0, ring, {{3, 0}});
+    check(i && ring[*i].x > -9.5f, "skips unusable options");
+    for (auto& o : ring) o.usable = false;
+    check(!chooseFlee(0, 0, ring, {{3, 0}}), "nothing usable: no choice");
+    // A creeper counts double.
+    check(fleeClearance(0, 0, {10, 0}, {{10, 4, 2}}) < fleeClearance(0, 0, {10, 0}, {{10, 4, 1}}), "creeper weighs more");
 }
 
 } // namespace
@@ -173,6 +202,7 @@ int main() {
     reflexFight();
     reflexFlee();
     reach();
+    flee();
     events();
     inventoryDiff();
     crafting();

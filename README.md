@@ -16,9 +16,10 @@ A [LeviLamina](https://github.com/LiteLDev/LeviLamina) mod for Bedrock Dedicated
 What exists today:
 
 - Bots you can spawn and give jobs from commands: go somewhere, mine, place,
-  craft, smelt, use chests, pick up items, eat, attack, sleep and take
-  shelter, with reflexes that fight back (with the best weapon), flee at low
-  health, eat and keep their head above water on their own.
+  craft, smelt, use chests, pick up items, eat, attack, sleep, take shelter
+  and dig in, with reflexes that fight back (with the best weapon), flee at
+  low health (away from every monster around, digging in once there is a
+  gap), eat and keep their head above water on their own.
   Going somewhere uses Karakuri's own pathfinder, which digs through walls,
   bridges gaps, pillars up with blocks from the hotbar and swims. What
   was seen working on a live server, and what was not checked yet, is in
@@ -66,6 +67,7 @@ The intended users are server operators and their players.
 | `kr attack <bot>` | Attack the nearest monster with the best weapon in the hotbar |
 | `kr sleep <bot>` | At night, sleep in a bed nearby (or place one from the inventory) until morning |
 | `kr shelter <bot>` | Wall the bot in with blocks and wait there |
+| `kr digin <bot>` | Dig a 1x1 hole three blocks down, drop in and close the top |
 | `kr collect <bot>` | Walk over dropped items nearby to pick them up |
 | `kr craft <bot> <item> [count]` | Craft from the inventory with the game's recipes; 3x3 recipes use a crafting table nearby (or place one from the hotbar) |
 | `kr smelt <bot> <item> [count]` | Smelt in a furnace nearby (or place one), with fuel from the inventory |
@@ -96,7 +98,7 @@ claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 
 Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `mine`,
 `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`, `collect_items`,
-`eat`, `attack`, `sleep`, `shelter`, `stop`, `set_reflexes`, `find_blocks`,
+`eat`, `attack`, `sleep`, `shelter`, `dig_in`, `stop`, `set_reflexes`, `find_blocks`,
 `nearby_entities`, `get_block`, `wait_for_event`.
 
 Jobs run in the background. Pass `wait_seconds` to a job tool to get its

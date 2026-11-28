@@ -65,7 +65,7 @@ bool safeToBreakImpl(WorldView const& w, Pos p, bool aboveCleared) {
 
 } // namespace
 
-bool safeToBreak(WorldView const& w, Pos p) { return safeToBreakImpl(w, p, false); }
+bool safeToBreak(WorldView const& w, Pos p, bool aboveCleared) { return safeToBreakImpl(w, p, aboveCleared); }
 
 Search::Search(Pos start, Goal goal, Options opt) : mGoal(goal), mOpt(opt), mStart(start), mBest(start), mEnd(start) {
     mNodes[start] = Node{};
