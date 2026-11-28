@@ -9,6 +9,28 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: the gaze guard's timing, spiders, the night-run setup
+
+Build: `Karakuri.dll` SHA-256 `1f6232aa2a574584f643758fc7a0f28e50417b870c4cc2e02a5e8f07dff56acb`. The
+rows were seen on development builds of the same branch just before it; the last one,
+`a9b5ff5dacf7c22dfda7f7920add21871370f709b9e24376bde9504dc5b38b24`, differs only in the server
+instructions' text.
+
+| Case | Seen |
+|---|---|
+| A probe calls `simulateLookAt` and reads `getViewVector` right after | The view still pointed where it was (26.8 degrees off the target on the first tick); the look shows the tick after |
+| `staresafe` (looks at the head every tick, guard on), the guard checking the current view only (`33e72f95…`) | Stayed calm, but the view was within 10 degrees of its head on 98 of 300 ticks, twice |
+| Same, the guard also checking the pending look intent | 0 of 300 ticks, 4 times at 3 to 10 blocks |
+| `tools/night_run.py --setup-only` with monsters left at the spawn while no player was near | `Killed Zombie, Drowned, ...`; afterwards no monster within 48 blocks of the spawn, the animals left |
+
+A spider against the bot at 12 HP, night, grass (more trials on the experiment builds; reverted):
+
+| Build | Trials |
+|---|---|
+| `be937982…`, unarmed: dig in at once when the nearest monster is a spider 3+ blocks off (dig-in stepping back over its column after a knock) | 7 valid: 5 alive (dug in, or got away), 2 died (one knocked 2.4 blocks off the hole, one `moved out of reach`) |
+| `0979aca7…` (the merged code), a wooden sword | 2 died: the fight reflex hit it, then at 8 and 7 HP the armed flee turned away and the spider hit it to death |
+| `a9b5ff5d…`, a wooden sword, keep fighting a spider at low health | 4 of 4 won (4 hits each but one of 2), at 6 to 15 HP left; in 5 more trials the spider never engaged |
+
 ## 2026-11-28: a spider against an unarmed bot (not fixed)
 
 Night set by command, daylight cycle off, natural spawning off, normal difficulty, grass, empty
@@ -87,7 +109,7 @@ On `a2711394…`:
 | Case | Seen |
 |---|---|
 | `staresafe` at 10 blocks | Stayed calm for 15 s |
-| A messy run (a stray husk killed the bot twice, a `tp`) after a `staresafe` | An enderman was angry at the bot with no probe and no `damage` (`none -> flee (... deadly ...)` before any command). Not explained |
+| A messy run (a stray husk killed the bot twice, a `tp`) after a `staresafe` | An enderman was angry at the bot with no probe and no `damage` (`none -> flee (... deadly ...)` before any command). Likely the guard's timing (see "the gaze guard's timing"): it let the head point at the enderman every other tick |
 | An enderman held in a minecart 8 blocks due south of the respawn point; the bot killed 6 times | Stayed calm after every respawn |
 | A zombie pigman 4 blocks away | `hostile: false`; after `damage ... entity vex`, `hostile: true` |
 | Angry enderman, reflexes on, grass | `none -> flee (hp 20, ... deadly ...)`, `dug in at (-100,69,61)` after 7 s, HP 20, `enclosed: true` |
@@ -215,10 +237,10 @@ chased off by monsters left from run 6) and no agent went back to work in the mo
 | `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
 | `dig_in` in an existing pit only closes the top, and its result does not say so | Open (run 6) |
 | Waits stop at 45 s: sitting out a night takes many polls | Open (run 6) |
-| A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Open (run 7): unarmed at 12 HP, fleeing, fighting and digging in once caught all lost (see "a spider against an unarmed bot"). Run 7's first group was left over from run 6 |
+| A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Armed: fixed, the bot keeps fighting (4 of 4 won with a wooden sword). Unarmed: open; every tried strategy lost some trials, and the server instructions now tell agents to make a sword. Run 7's first group was left over from run 6 |
 | An agent's `dig_in` waits silently behind a running flee | Open (run 7) |
 | A creeper at about 3 blocks flickers the creeper flee on and off | Open (run 7) |
-| Test setup: `kill @e` before a run misses monsters in unloaded chunks, so runs start with the previous run's monsters | Open (run 7); spawn a bot at the spawn before the kill |
+| Test setup: `kill @e` before a run misses monsters in unloaded chunks, so runs start with the previous run's monsters | Fixed: `tools/night_run.py` loads the spawn area with a ticking area before killing monsters |
 
 ## 2026-11-28: surviving the night
 
