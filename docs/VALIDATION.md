@@ -104,15 +104,19 @@ dusk with an empty inventory, natural spawning on):
 | 2 | 2 | A skeleton shot it while it wandered looking for trees (it stopped counting as a threat beyond 6 blocks), and an agent `dig_in` that the flee reflex had paused resumed after the flee dug in, and broke its own cap. Both fixed (ranged threats; `dig_in` ends once enclosed; a job paused by a flee that ended in a hole is stopped). Survived the rest of the night dug in |
 | 3 | 1 | A creeper walked up during dusk work and exploded (20 to 6 HP); the bot died fleeing among other monsters. After respawning it walled in with `shelter` and took no damage until the `day` event |
 | 4 | 3 | With the creeper reflex; see "keeping away from creepers" |
+| 5 | 1 | On `61330e42…` (the outnumbered flee). No logs within 16 blocks of the spawn; at dusk, before the `night` event, a `goto` 34 blocks off to look for trees took three hits of 7 in about 2 s (20, 13, 6, 0). The low-health flee started at 13 HP with 2 monsters near, the nearest 1.2 blocks, and replanned once before the death. The killer was not logged; 7 per hit fits an enderman, which the agent saw 10 blocks away after the respawn. Respawned with `1 monsters near`, the fight reflex killed it (14 bare-handed hits, 17 to 19 HP). The agent's `dig_in` at the respawn point refused stone, it walked 5 blocks to grass and dug in about 30 s after nightfall, then stayed enclosed until the `day` event at 20 HP. No wood gathered |
 
 Representative task B is still not passed: deaths in every run, and no agent went back to work in
 the morning. Open from these runs:
 
 | Feedback | Status |
 |---|---|
-| An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"). In run 4 it pulled the bot out of a sealed pocket; fixed with a line-of-sight check, not yet tried in a night run |
+| An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"). In run 4 it pulled the bot out of a sealed pocket; fixed with a line-of-sight check. No creeper came near in run 5 |
 | The respawn point sits among the monsters that killed the bot; no tool to move it | By design: only a bed moves it (same rules). The `respawned` event now names how many monsters are near, and the outnumbered flee starts at once; one of two respawns among three zombies still died (a pit) |
-| Bare-handed against several zombies the bot fights first and flees only after losing half its health | Fixed: outnumbered, it flees at any health (not yet tried in a night run) |
+| Bare-handed against several zombies the bot fights first and flees only after losing half its health | Fixed: outnumbered, it flees at any health. Not triggered in run 5 (one threat counted at the death) |
+| A monster hitting for 7 (likely an enderman) kills a 20 HP bot in about 2 s; the low-health flee starts after the first hit and is too late | Open (run 5). Nothing keeps the bot from provoking endermen |
+| `goto` walks past monsters at night with no detour or warning | Open (run 5) |
+| `spawn_bot` keeps the given y: 4 blocks above the ground meant fall damage | Open (run 5) |
 | The flee can run into a pit where the monsters follow and nothing can be placed | Open |
 | `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
 | `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
