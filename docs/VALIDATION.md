@@ -9,6 +9,19 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: wider find_blocks
+
+Build: `Karakuri.dll` SHA-256 `06f6952c78ce96a37749f206c0f8b3abd8f31e1cd686a1b016c562aac9db0a2a`. Day, at the run 6 spawn (0,63,0).
+
+| Query | Seen |
+|---|---|
+| `*_log`, radius 16 | None (as in run 6, where the agent tried oak, birch and spruce one at a time) |
+| `*_log`, radius 64, limit 5 | An acacia tree 16.6 to 18.7 blocks away; the search stopped at 18; 0.9 ms |
+| `oak_log,birch_log`, radius 64, limit 3 | Oak logs at 62.5 blocks; 10.8 ms |
+| `*iron_ore`, radius 64 | Two, at 48.9 and 62.2 blocks (exposed ones only past 16); 11.4 ms |
+| `stone`, radius 64, limit 5 | Stopped at 5 blocks with 477 seen; 0.2 ms |
+| `diamond_ore`, radius 64 | None; 12.6 ms for the full search |
+
 ## 2026-11-28: endermen
 
 Build: `Karakuri.dll` SHA-256 `a2711394d2bf88ef904547a29b6e47fc4c85bc24ec9e7dfae6f97a23a8a4a4a2`
@@ -173,7 +186,7 @@ within the 16 blocks `find_blocks` sees) and no agent went back to work in the m
 | The flee can run into a pit where the monsters follow and nothing can be placed | Open |
 | `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
 | `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
-| `find_blocks` limited to 16 blocks, one block type (no "any log") | Open |
+| `find_blocks` limited to 16 blocks, one block type (no "any log") | Fixed: 64 blocks, lists and `*` patterns (see "wider find_blocks"). Not yet tried by an agent |
 | `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
 | `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |
 | `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | Open |

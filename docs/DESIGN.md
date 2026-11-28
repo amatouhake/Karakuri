@@ -185,6 +185,7 @@ If learned models are added, start with narrow specialist models, not a general 
 - Calls that touch the game are queued to the server thread and awaited on the HTTP thread; waiting (`wait_for_event`, `wait_seconds`) never blocks the game.
 - It listens on localhost only and rejects requests whose `Origin` is not local.
 - Tools mirror the commands (spawn, goto, mine, place, eat, attack, collect, stop, status) plus observation (`find_blocks`, `nearby_entities`, `get_block`). Low-level controls are added only when a need shows up.
+- `find_blocks` takes a name, a comma list or a `*` pattern (`*_log`) and reaches 64 blocks sideways, 16 up and down. Perception follows the same-rules idea (8.1) loosely: within 16 blocks it sees through the ground (kept from the first version; mining needs it), farther out only blocks with a face open to the air, so a far tree or a cave wall counts but not an ore inside a hill. It scans square rings outward and stops once it has the `limit` nearest.
 - MCP is request/response, so events cannot be pushed to the agent. `wait_for_event` (long polling with a cursor) fills the gap, and job tools accept `wait_seconds` to return the result in one call.
 
 **Script execution**: an agent calling one tool per action may be too slow. If using the MCP tools shows that it is, provide `run_script`, which runs a short script calling the skill API in one go. This needs an embedded language and a sandbox (Endbot used Luau). Decided 2026-11-28: wait until MCP use shows the need.
