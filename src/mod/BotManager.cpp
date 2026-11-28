@@ -25,7 +25,7 @@ namespace {
 constexpr int   kRespawnDelay = 20;
 constexpr float kThreatRadius = 6.0f;  // melee monsters
 constexpr float kRangedRadius = 14.0f; // monsters that shoot
-constexpr float kCreeperRadius = 20.0f; // past where a creeper gives up the chase (16, seen on the server)
+constexpr float kCreeperRadius = 20.0f; // past where the creeper reflex lets go (16)
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
@@ -382,7 +382,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 bot.job->cancel(sp);
                 finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
             }
-            emit(bot, "reflex", fmt::format("{} -> {}", toString(before), toString(now)));
+            // Say why when a creeper is the reason: the bot ran at full health.
+            bool creeperWhy = now == Reflex::Flee && bot.arbiter.creeperClose(s);
+            emit(bot, "reflex", creeperWhy ? fmt::format("{} -> {} (creeper {:.0f} blocks away)", toString(before), toString(now), s.creeper)
+                                           : fmt::format("{} -> {}", toString(before), toString(now)));
             logger().info(
                 "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threat {}, creeper {:.1f}{}, hurt {} ticks ago)",
                 bot.name,

@@ -44,7 +44,7 @@ struct ReflexConfig {
     float fleeStopHealth{12};   // ...until health is back to this (at least 2 above the start), or
     int   fleeCalmTicks{100};   // ...no threat has been near for this long
     float creeperStart{4};      // step away from a creeper this close (its fuse lights at about 3), at any
-    float creeperStop{16};      // ...health; keep away until it is this far: it gives up the chase there
+    float creeperStop{16};      // ...health; keep away until it is this far (a walking bot pulls away faster from there)
 };
 
 class ReflexArbiter {

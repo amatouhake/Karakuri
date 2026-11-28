@@ -365,8 +365,9 @@ public:
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
         auto tryDigIn = [&](float minGap) {
-            // A creeper that catches the bot mid-dig blows the hole open: outrun it first.
-            if (mTicks < mDigRetryAt || nearest < minGap || creeper < 16) return false;
+            // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
+            // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
+            if (mTicks < mDigRetryAt || nearest < minGap || creeper < kCreeperGap) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             mWalk    = makeDigIn();
@@ -410,7 +411,8 @@ public:
     }
 
 private:
-    static constexpr int kQuickDig = 60; // ticks: dirt by hand, or stone with a pickaxe
+    static constexpr int   kQuickDig   = 60;  // ticks: dirt by hand, or stone with a pickaxe
+    static constexpr float kCreeperGap = 12;  // blocks to the nearest creeper before digging in
 
     std::unique_ptr<Job> mWalk;
     int                  mReplanAt{0};

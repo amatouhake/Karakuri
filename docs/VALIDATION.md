@@ -11,18 +11,19 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 
 ## 2026-11-28: keeping away from creepers
 
-Build: the commit that adds the creeper reflex (`Karakuri.dll` SHA-256
-`49afbe11971b33c1c329dbd5464705b62ffa0f284ff3410fd6a29d97b6a8e273`). The last row was seen on
-`ecee6f2474f1e181e76b6da7949a36e436d9eceba58ec7f6de9f205543c4b194`, which differs from it only in
-MCP tool descriptions; the measurements and the other rows on development builds just before
-that also logged the creeper's distance every 5 ticks. Day, normal difficulty, a flat stone platform at y 100.
+Build: `Karakuri.dll` SHA-256 `14bb58fe1d4335f76a93f3bff9010b4d82eadfe1a323beb6819032c469939784`
+(the commit that sizes the flee's dig-in gap to creepers), for the last table. The rest was seen
+on development builds of the same branch just before it: the measurements and most rows on
+builds that also logged the creeper's distance every 5 ticks, and the row marked `ecee6f24…` on
+`ecee6f2474f1e181e76b6da7949a36e436d9eceba58ec7f6de9f205543c4b194`, which still let the flee dig in
+only with no creeper within 16 blocks. Day, normal difficulty, a flat stone platform at y 100.
 
 Creepers, measured with reflexes off:
 
 | Case | Seen |
 |---|---|
-| A creeper walks up to a standing bot | Its fuse flag (`ActorFlags::Ignited`) went on at 2.9 blocks; it exploded about 1.5 s later (20 to 6 HP, and 20 to 14 HP from one 3 blocks below in a hole) |
-| The bot walks away (`goto`) | The creeper is slower than a walking bot; the gap grew faster from 16 blocks |
+| A creeper walks up to a standing bot | Its fuse flag (`ActorFlags::Ignited`) went on at 2.9 blocks; it exploded about 1.5 s later (20 to 6 HP) |
+| The bot walks away (`goto`) | The creeper is slower than a walking bot; the gap grew faster from 16 blocks. Walking at a standing bot it closed about 2.6 blocks a second |
 | The bot stops at 16 blocks | The creeper stood still for about 2 s, then came back at it |
 | `attack` with an iron sword (creepers allowed, a test build) | Killed it in 3 hits, no damage taken |
 | `attack` with a wooden sword (same) | The creeper exploded mid-fight and killed the bot from 20 HP; the job reported `target down after 3 hits` |
@@ -36,7 +37,13 @@ With the creeper reflex:
 | A `goto` whose straight line passed a creeper | Fled at 3.7 blocks, came back to the job at 16; the `goto` ended `done`, HP 20 |
 | `ecee6f24…`: the same `goto`, then `attack` with a wooden sword | Fled at 3.8, stopped at 16.2, HP 20; `attack` failed `no monster nearby (creepers are not attacked: the bot keeps away from them)` |
 
-Not seen yet: a night run with the creeper reflex. A creeper that keeps coming back still costs an
+Night set by command, daylight cycle off, natural spawning off, on grass:
+
+| Case | Seen |
+|---|---|
+| Unarmed, 12 HP, empty inventory: a zombie at 4 blocks, a creeper summoned 9 blocks away | Fled, dug in with 9.9 blocks to the nearest monster: `dug in at (-54,64,43)`. 75 s later HP 18, `enclosed: true`, the creeper 6.2 blocks off and the zombie 10.6, no explosion |
+
+Not seen yet: an agent night run with the creeper reflex. A creeper that keeps coming back still costs an
 idle or working bot most of its time (see DESIGN step 2, Next).
 
 ## 2026-11-28: digging in, and fleeing with somewhere to go
