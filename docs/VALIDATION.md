@@ -9,6 +9,24 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: a spider against an unarmed bot (not fixed)
+
+Night set by command, daylight cycle off, natural spawning off, normal difficulty, grass, empty
+inventory, the bot at 12 HP (`damage`) with a spider summoned 1 to 3 blocks away. Spiders hit for 2
+about once a second and keep up with a sprinting bot. Each line is one trial; the changes tried
+were reverted, and none is in a commit.
+
+| Build | What it did | Trials |
+|---|---|---|
+| `06f6952c…` (committed flee) | Flee, digs in once it has a gap | Dug in after 2 hits; caught and hit 5 times (12 to 0), died. A third, at 20 HP, ended alive at 12 |
+| `09169483…` (lone spider: fight instead of flee) | Fight reflex from the first hit | 3 of 4 died (from 10 to 12 HP); one won with 4 HP left after 14 hits |
+| `9fca64ac…` (hit twice in 3 s while fleeing: dig in where it stands; dig-in steps back over its column after a knock) | Flee, then dig in when caught | 10 trials, 7 never caught (fled or dug in, alive). Of the 3 caught: one on sand could not dig and got away at 14 HP; two died, caught at 7 to 8 HP, the 4 s dig losing to 2 a second (once `digging: moved out of reach`) |
+
+An open 1x1 shaft three deep held: with the cap removed, a provoked spider stayed at the rim
+(1.5 to 2.8 blocks away, `hostile: true`) for 30 s and never hurt the bot. So the hole works once
+dug; digging it with a spider already on the bot does not. With a weapon the fight reflex runs until
+8 HP, and a wooden sword kills a spider in about 4 hits (not measured here).
+
 ## 2026-11-28: wider find_blocks
 
 Build: `Karakuri.dll` SHA-256 `06f6952c78ce96a37749f206c0f8b3abd8f31e1cd686a1b016c562aac9db0a2a`. Day, at the run 6 spawn (0,63,0).
@@ -197,7 +215,7 @@ chased off by monsters left from run 6) and no agent went back to work in the mo
 | `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
 | `dig_in` in an existing pit only closes the top, and its result does not say so | Open (run 6) |
 | Waits stop at 45 s: sitting out a night takes many polls | Open (run 6) |
-| A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Open (run 7) |
+| A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Open (run 7): unarmed at 12 HP, fleeing, fighting and digging in once caught all lost (see "a spider against an unarmed bot"). Run 7's first group was left over from run 6 |
 | An agent's `dig_in` waits silently behind a running flee | Open (run 7) |
 | A creeper at about 3 blocks flickers the creeper flee on and off | Open (run 7) |
 | Test setup: `kill @e` before a run misses monsters in unloaded chunks, so runs start with the previous run's monsters | Open (run 7); spawn a bot at the spawn before the kill |
