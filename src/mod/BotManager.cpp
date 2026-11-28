@@ -224,6 +224,7 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
     if (byEntity) bot->lastHurtTick = mTick;
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
+        logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
         emit(*bot, "hurt", fmt::format("hp {} ({})", sp.getHealth(), cause));
     }
 }

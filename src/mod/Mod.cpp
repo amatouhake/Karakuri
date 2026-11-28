@@ -13,6 +13,8 @@
 #include "ll/api/mod/RegisterHelper.h"
 
 #include "mc/server/SimulatedPlayer.h"
+#include "mc/world/actor/ActorDamageSource.h"
+#include "mc/world/level/Level.h"
 #include "mc/world/actor/player/Player.h"
 
 #include <magic_enum.hpp>
@@ -44,12 +46,21 @@ bool Mod::enable() {
     gListeners.push_back(bus.emplaceListener<ll::event::ActorHurtEvent>([&bots](ll::event::ActorHurtEvent& ev) {
         auto& a = ev.self();
         if (a.isPlayer() && static_cast<Player&>(a).isSimulated()) {
-            auto cause = magic_enum::enum_name(static_cast<SharedTypes::Legacy::ActorDamageCause>(ev.source().mCause));
-            bots.onHurt(
-                static_cast<SimulatedPlayer&>(a),
-                ev.source().isEntitySource(),
-                cause.empty() ? std::to_string((int)static_cast<SharedTypes::Legacy::ActorDamageCause>(ev.source().mCause)) : std::string(cause)
-            );
+            auto const& src   = ev.source();
+            auto        name  = magic_enum::enum_name(static_cast<SharedTypes::Legacy::ActorDamageCause>(src.mCause));
+            std::string cause = name.empty() ? std::to_string((int)static_cast<SharedTypes::Legacy::ActorDamageCause>(src.mCause))
+                                             : std::string(name);
+            // Name the attacker: an arrow's shooter, a zombie's own type.
+            if (src.isEntitySource()) {
+                auto  id       = src.getDamagingEntityUniqueID(); // for an arrow, its shooter
+                auto* attacker = a.getLevel().fetchEntity(id, false);
+                if (attacker) {
+                    std::string type = attacker->getTypeName();
+                    if (type.starts_with("minecraft:")) type = type.substr(10);
+                    cause += " by " + type;
+                }
+            }
+            bots.onHurt(static_cast<SimulatedPlayer&>(a), src.isEntitySource(), cause);
         }
     }));
     gListeners.push_back(bus.emplaceListener<ll::event::PlayerDieEvent>([&bots](ll::event::PlayerDieEvent& ev) {
