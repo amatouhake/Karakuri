@@ -118,7 +118,10 @@ bool creeperFusing(Actor const& creeper) { return creeper.getStatusFlag(ActorFla
 bool enclosed(Player& p) {
     auto& region = p.getDimensionBlockSource();
     auto  f      = p.getFeetPos();
-    int   x = (int)std::floor(f.x), y = (int)std::floor(f.y + 0.5f), z = (int)std::floor(f.z);
+    // Standing, round up from a slab or soil top; still dropping into a hole, the feet are in the
+    // block they are falling through (rounding up there checked the cap one block too high).
+    float up = p.isOnGround() ? 0.5f : 0.0f;
+    int   x = (int)std::floor(f.x), y = (int)std::floor(f.y + up), z = (int)std::floor(f.z);
     if (!isSolid(region, {x, y + 2, z})) return false;
     for (int dy = 0; dy < 2; ++dy)
         for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
