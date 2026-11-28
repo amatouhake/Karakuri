@@ -18,6 +18,7 @@ struct BodyState {
     float creeper{1e9f};          // distance to the nearest creeper that can reach the bot
     bool  creeperFusing{false};   // ...and that creeper is about to explode
     bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
+    bool  keepsUp{false};         // the nearest threat runs as fast as a sprinting bot (a spider)
 };
 
 enum class Reflex { None, Flee, Fight, Eat };
@@ -65,11 +66,11 @@ public:
             // Low health: calm once no monster is near. Outnumbered or deadly: once that is over.
             bool danger = lowHealth ? s.threatNear : (mAnyHealth && anyHealthDanger(s));
             mCalm       = danger ? 0 : mCalm + 1;
-            if ((lowHealth || mAnyHealth) && mCalm < mCfg.fleeCalmTicks) return mCurrent;
+            if ((lowHealth || mAnyHealth) && !standAndFight(s) && mCalm < mCfg.fleeCalmTicks) return mCurrent;
             mCalm      = 0;
             mAnyHealth = false;
             mCurrent     = Reflex::None; // fall through: maybe fight or eat now
-        } else if (creeperClose(s) || (s.threatNear && s.health <= fleeStart(s)) || anyHealthDanger(s)) {
+        } else if (creeperClose(s) || (s.threatNear && s.health <= fleeStart(s) && !standAndFight(s)) || anyHealthDanger(s)) {
             mCalm      = 0;
             mAnyHealth = anyHealthDanger(s);
             return mCurrent = Reflex::Flee;
@@ -98,6 +99,11 @@ public:
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
         return s.threats >= (s.armed ? mCfg.outnumberedArmed : mCfg.outnumberedUnarmed);
+    }
+    // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so
+    // keep fighting at low health. Not unarmed: there the fight was lost too (3 of 4 died).
+    [[nodiscard]] bool standAndFight(BodyState const& s) const {
+        return s.armed && s.keepsUp && !anyHealthDanger(s) && !mAnyHealth;
     }
     // Run at any health: too many to fight, or one that kills the bot before it can kill it.
     [[nodiscard]] bool anyHealthDanger(BodyState const& s) const { return outnumbered(s) || s.deadly; }

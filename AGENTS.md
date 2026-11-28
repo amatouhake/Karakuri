@@ -23,6 +23,9 @@ agents. This file is the working manual for coding agents.
 - `src/core/Events.h`: the thread-safe event log that `wait_for_event` reads.
 - `spike/`: the feasibility probe mod. Throwaway code with its own
   `xmake.lua`.
+- `tools/night_run.py`: sets up an agent night run on that server (clears the
+  spawn area's monsters through a ticking area) and runs the prompt in
+  `tools/night_prompt.txt`.
 - `tools/bds_driver.py`: runs a test server and forwards console commands
   from a file.
 - Machine-specific paths: `AGENTS.local.md` if present (gitignored; never
