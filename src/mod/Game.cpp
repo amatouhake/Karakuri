@@ -149,7 +149,22 @@ bool enclosed(Player& p) {
     for (int dy = 0; dy < 2; ++dy)
         for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
             if (!isSolid(region, {x + dx, y + dy, z + dz})) return false;
-    return true;
+    // Closed in with a monster is not safe: an agent's dig_in capped a pit a zombie stood in, and the
+    // zombie killed the bot inside.
+    return !monsterInside(p, 0.0f);
+}
+
+bool monsterInside(Player& p, float margin) {
+    auto f = p.getFeetPos();
+    int  x = (int)std::floor(f.x), y = (int)std::floor(f.y), z = (int)std::floor(f.z);
+    // The bot's own column (feet and head blocks, not the cap), widened by `margin`. With no margin,
+    // a monster pressed against a shelter wall from outside must not count: one that did let the flee
+    // walk the bot out of its shelter into arrows (run 10).
+    float in = margin > 0 ? -margin : 0.05f;
+    AABB  box{Vec3{x + in, (float)y, z + in}, Vec3{x + 1 - in, y + 1.9f, z + 1 - in}};
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f))
+        if (a && a != &p && a->isAlive() && hostileTo(*a, p)) return true;
+    return false;
 }
 
 ScriptModuleMinecraft::ScriptFacing faceToward(BlockPos const& block, Vec3 const& eye) {

@@ -49,6 +49,9 @@ bool   creeperFusing(Actor const& creeper); // swelling up to explode
 // Whether solid blocks close the bot in on all four sides at feet and head height and above the
 // head (a finished shelter or dug-in hole): monsters outside cannot reach it.
 bool enclosed(Player& p);
+// A hostile monster in the bot's own column (a hole it shares with the bot), or within `margin`
+// blocks of it.
+bool monsterInside(Player& p, float margin = 0.0f);
 
 // The face of `block` that points toward `eye`.
 ScriptModuleMinecraft::ScriptFacing faceToward(BlockPos const& block, Vec3 const& eye);

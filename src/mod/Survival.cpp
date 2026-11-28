@@ -247,6 +247,7 @@ public:
                 return JobStep::running();
             }
             if (enclosed(sp)) return JobStep::done("already enclosed");
+            if (monsterInside(sp, 1.0f)) return JobStep::fail("a monster is right next to the bot: it would be closed in too");
             std::string why;
             auto        t = digInTicks(sp, &why);
             if (!t) return JobStep::fail(why);
@@ -325,6 +326,7 @@ public:
             }
             if (isSolid(region, cap)) {
                 if (mPrevSlot >= 0) sp.setSelectedSlot(mPrevSlot); // back to what it held (the sword)
+                if (monsterInside(sp)) return JobStep::fail("closed the top, but a monster is in the hole with the bot");
                 auto f = feetBlock(sp);
                 logger().info("{} dug in at ({},{},{})", sp.getRealName(), f.x, f.y, f.z);
                 return JobStep::done(fmt::format("dug in at ({},{},{})", f.x, f.y, f.z));
