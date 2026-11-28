@@ -93,6 +93,7 @@ private:
     int64_t                    mTick{0};
     uint64_t                   mNextJobId{1};
     bool                       mNight{false};
+    bool                       mDusk{false};
     EventLog                   mEvents;
 };
 
