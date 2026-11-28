@@ -35,7 +35,7 @@ Actor* nearestMonster(Player& p, float radius, bool creepers = true);
 // `ranged` blocks for monsters that shoot (skeletons, strays, pillagers, witches, blazes...).
 Actor* nearestThreat(Player& p, float melee, float ranged);
 
-// The nearest live creeper within `radius` blocks, or null.
+// The nearest live creeper within `radius` blocks that can see the bot, or null.
 Actor* nearestCreeper(Player& p, float radius);
 bool   creeperFusing(Actor const& creeper); // swelling up to explode
 // Whether solid blocks close the bot in on all four sides at feet and head height and above the

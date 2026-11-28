@@ -43,8 +43,24 @@ Night set by command, daylight cycle off, natural spawning off, on grass:
 |---|---|
 | Unarmed, 12 HP, empty inventory: a zombie at 4 blocks, a creeper summoned 9 blocks away | Fled, dug in with 9.9 blocks to the nearest monster: `dug in at (-54,64,43)`. 75 s later HP 18, `enclosed: true`, the creeper 6.2 blocks off and the zombie 10.6, no explosion |
 
-Not seen yet: an agent night run with the creeper reflex. A creeper that keeps coming back still costs an
-idle or working bot most of its time (see DESIGN step 2, Next).
+Agent night run 4 (the prompt of runs 1 to 3, on the build above): 3 deaths, no log gathered.
+Five zombies were within 6 blocks of the spawn at dusk; the bot died there once, the flee reflex
+then dug it in 30 blocks away, and the agent widened the hole sideways for dirt, which made it a
+sealed pocket that `enclosed` (a 1x1 column check) does not count. Before dawn a creeper on the
+surface 3.8 blocks away, with dirt between, started the creeper flee: the bot climbed out among
+zombies and died (17 to 0 HP in 5 s), then died again at the respawn point, which was in the same
+group of monsters. Alive at the `day` event, dug in by the flee at 3 HP.
+
+Fixed on `c10bb894c4fe1e1abe7f63a8d410733e5838609be8f69c50023a383b0a875e38` (the commit that
+counts only creepers that can see the bot), day, flat stone:
+
+| Case | Seen |
+|---|---|
+| Bot in a sealed 3x1 stone pocket (`enclosed: false`), a creeper summoned 2.5 blocks away outside the wall | No reflex in 30 s, HP 20 |
+| Open ground, a creeper summoned 6 blocks away | `none -> flee (... creeper 3.9 ...)`, `flee -> none (... creeper 16.1 ...)`, HP 20 |
+
+A creeper that keeps coming back still costs an idle or working bot most of its time (see DESIGN
+step 2, Next).
 
 ## 2026-11-28: digging in, and fleeing with somewhere to go
 
@@ -77,13 +93,18 @@ dusk with an empty inventory, natural spawning on):
 | 1 | - | Not a night test: the daylight cycle was still off from an earlier run. Before that was noticed, the flee reflex dug the bot in after a creeper took it to 7 HP, and it recovered; it died once when `mine` walked it into water next to a drowned |
 | 2 | 2 | A skeleton shot it while it wandered looking for trees (it stopped counting as a threat beyond 6 blocks), and an agent `dig_in` that the flee reflex had paused resumed after the flee dug in, and broke its own cap. Both fixed (ranged threats; `dig_in` ends once enclosed; a job paused by a flee that ended in a hole is stopped). Survived the rest of the night dug in |
 | 3 | 1 | A creeper walked up during dusk work and exploded (20 to 6 HP); the bot died fleeing among other monsters. After respawning it walled in with `shelter` and took no damage until the `day` event |
+| 4 | 3 | With the creeper reflex; see "keeping away from creepers" |
 
-Representative task B is still not passed: one death, and the agent did not go back to work in
+Representative task B is still not passed: deaths in every run, and no agent went back to work in
 the morning. Open from these runs:
 
 | Feedback | Status |
 |---|---|
-| An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"); not yet tried in a night run |
+| An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"). In run 4 it pulled the bot out of a sealed pocket; fixed with a line-of-sight check, not yet tried in a night run |
+| The respawn point sits among the monsters that killed the bot; no tool to move it | Open (run 4: two deaths in a row there) |
+| Bare-handed against several zombies the bot fights first and flees only after losing half its health | Open (run 4) |
+| `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
+| `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
 | `find_blocks` limited to 16 blocks, one block type (no "any log") | Open |
 | `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
 | `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |

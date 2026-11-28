@@ -12,6 +12,7 @@
 #include "mc/world/item/Item.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/ShapeType.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/phys/AABB.h"
 
@@ -98,6 +99,9 @@ Actor* nearestCreeper(Player& p, float radius) {
     float  bestD2 = radius * radius;
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
         if (!a || !a->isAlive() || a->getTypeName() != "minecraft:creeper") continue;
+        // Through blocks it is no danger: none lit its fuse at a walled-in bot, and a bot sealed in a
+        // pocket underground ran out to a creeper on the surface 4 blocks above and died to zombies.
+        if (!a->canSee(p.getEyePos(), ShapeType::Collision)) continue;
         float d2 = a->getPosition().distanceToSqr(center);
         if (d2 <= bestD2) {
             bestD2 = d2;
