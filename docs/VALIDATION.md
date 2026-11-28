@@ -157,9 +157,10 @@ dusk with an empty inventory, natural spawning on):
 | 3 | 1 | A creeper walked up during dusk work and exploded (20 to 6 HP); the bot died fleeing among other monsters. After respawning it walled in with `shelter` and took no damage until the `day` event |
 | 4 | 3 | With the creeper reflex; see "keeping away from creepers" |
 | 5 | 1 | On `61330e42…` (the outnumbered flee). No logs within 16 blocks of the spawn; at dusk, before the `night` event, a `goto` 34 blocks off to look for trees took three hits of 7 in about 2 s (20, 13, 6, 0). The low-health flee started at 13 HP with 2 monsters near, the nearest 1.2 blocks, and replanned once before the death. The killer was not logged; 7 per hit fits an enderman, which the agent saw 10 blocks away after the respawn. Respawned with `1 monsters near`, the fight reflex killed it (14 bare-handed hits, 17 to 19 HP). The agent's `dig_in` at the respawn point refused stone, it walked 5 blocks to grass and dug in about 30 s after nightfall, then stayed enclosed until the `day` event at 20 HP. No wood gathered |
+| 6 | 0 | On `3d9c371b…` (the enderman handling). A zombie at the spawn at dusk took the bot to 16 HP; the fight reflex killed it bare-handed (22 hits) and HP came back. No logs within 16 blocks; an 18-block `goto` east (to y 64, three below the surface) dug down to it, and the agent's `dig_in` there only had to close the top: dug in about 30 s after dark, no hurt or reflex event until the `day` event, HP 20. No enderman came near (the gaze guard never turned the head). No wood gathered |
 
-Representative task B is still not passed: deaths in every run, and no agent went back to work in
-the morning. Open from these runs:
+Representative task B is still not passed: run 6 had no death, but the bot did no work (no trees
+within the 16 blocks `find_blocks` sees) and no agent went back to work in the morning. Open from these runs:
 
 | Feedback | Status |
 |---|---|
@@ -178,6 +179,9 @@ the morning. Open from these runs:
 | `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | Open |
 | `eat` picks the food (ate rotten flesh with an apple available) | Open |
 | `wait_for_event` from cursor 0 replays old events | By design (use the returned cursor) |
+| `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
+| `dig_in` in an existing pit only closes the top, and its result does not say so | Open (run 6) |
+| Waits stop at 45 s: sitting out a night takes many polls | Open (run 6) |
 
 ## 2026-11-28: surviving the night
 
