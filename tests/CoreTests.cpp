@@ -229,6 +229,31 @@ void reflexOutnumbered() {
     check(b.choose(t) == Reflex::Flee, "armed against three: flee, even mid-fight");
 }
 
+void reflexKeepsUp() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 2;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.threatNear     = true;
+    s.threats        = 1;
+    s.health         = 6;
+    s.keepsUp        = true;
+    s.ticksSinceHurt = 1;
+    check(a.choose(s) == Reflex::Fight, "armed, low health, one spider: keep fighting");
+    s.armed = false;
+    a.reset();
+    check(a.choose(s) == Reflex::Flee, "unarmed, low health, one spider: flee");
+    s.armed   = true;
+    s.keepsUp = false;
+    a.reset();
+    check(a.choose(s) == Reflex::Flee, "armed, low health, one zombie: flee");
+    s.keepsUp = true;
+    check(a.choose(s) == Reflex::Fight, "fleeing a zombie when a spider becomes the nearest: turn and fight");
+    a.reset();
+    s.threats = 3;
+    check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
+}
+
 void reflexDeadly() {
     ReflexConfig cfg;
     cfg.fleeCalmTicks = 2;
@@ -309,6 +334,7 @@ int main() {
     reflexCreeper();
     reflexOutnumbered();
     reflexDeadly();
+    reflexKeepsUp();
     reach();
     flee();
     gaze();

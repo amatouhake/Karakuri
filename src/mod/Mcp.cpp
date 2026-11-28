@@ -537,7 +537,8 @@ json handle(json const& msg) {
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
-             "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter."},
+             "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter. An unarmed bot "
+             "loses to a spider (it keeps up with a running bot); with a wooden sword it wins."},
         });
     }
     if (method == "ping") return rpcResult(id, json::object());

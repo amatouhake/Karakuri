@@ -406,7 +406,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         // A monster outside a closed shelter or hole cannot reach the bot: no reason to run or fight.
         bool walledIn    = enclosed(sp);
         int  threats     = 0;
-        s.threatNear     = nearestThreat(sp, kThreatRadius, kRangedRadius, &threats) != nullptr && !walledIn;
+        auto* threat     = nearestThreat(sp, kThreatRadius, kRangedRadius, &threats);
+        s.threatNear     = threat != nullptr && !walledIn;
+        s.keepsUp = s.threatNear && (threat->getTypeName() == "minecraft:spider" || threat->getTypeName() == "minecraft:cave_spider");
         s.threats        = walledIn ? 0 : threats;
         s.deadly         = !walledIn && nearestDeadly(sp, kDeadlyRadius) != nullptr;
         if (auto* c = walledIn ? nullptr : nearestCreeper(sp, kCreeperRadius)) {
