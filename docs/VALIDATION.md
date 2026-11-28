@@ -9,6 +9,52 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
 
+## 2026-11-28: endermen
+
+Build: `Karakuri.dll` SHA-256 `a2711394d2bf88ef904547a29b6e47fc4c85bc24ec9e7dfae6f97a23a8a4a4a2`
+for the last table. The rest was seen on development builds of the same branch just before it,
+which differed in temporary logging and tool descriptions. Day, normal difficulty, an empty
+inventory; the flat stone platform at y 100 unless grass is named.
+
+Endermen, reflexes off (the debug `stare` probes look at a point every tick, bypassing the guard):
+
+| Case | Seen |
+|---|---|
+| Looking at its head from 10 blocks | Angry after 7 ticks; hits of 7 at 1.6 s, then one a second: 20, 13, 6, 0 (seen 4 times) |
+| Looking 1.5 blocks beside its head | Angry at 128 ticks, when it had walked to 5.5 blocks |
+| Looking at its body or feet from about 10 blocks, or at the ground, 15 s each | Stayed calm |
+| `tp ... facing` its head every 0.25 s for 15 s, and 8 `goto`s past one | Stayed calm (`tp` facing does not seem to turn the head the way `simulateLookAt` does) |
+| Angered with `damage`, the bot dug in (`dig_in`) | No damage and the cap stayed for 60 s; it lost interest and wandered off |
+
+Run 5's death (three hits of 7 in about 2 s on a `goto` at dusk) matches an angry enderman.
+
+With the gaze guard and the hostility change:
+
+| Case | Seen |
+|---|---|
+| `staresafe` (looks at the head every tick, guard on), 3 times at 4 to 12 blocks | Stayed calm for 15 s each; the log shows `looked away from an enderman` |
+| An enderman held in a minecart 4 blocks behind a dirt block; `mine` the block | `done: broke minecraft:dirt`, the enderman calm |
+| Same, `attack` a husk standing in front of it | `target down after 21 hits`; the enderman calm at 40 HP |
+| Same, `goto` past it and back | Both `done`, the enderman calm |
+| Reflexes on, a calm enderman and one husk | `threats 1`: the enderman is not counted (before: `threats 2`, an outnumbered flee at 20 HP, and the fight reflex could pick the enderman) |
+| `hurt` events | `EntityAttack by enderman`, `EntityAttack by husk`, `FireTick` |
+
+An angry enderman, reflexes on:
+
+| Case | Seen |
+|---|---|
+| Before the deadly flee, stone | Fled at 13 HP after the first hit, sprinting; died 12 s later |
+| Deadly flee, 16-block radius, grass (twice) | Fled at 20 HP. Once dug in but walked out of the finished hole 2 ticks later: `enclosed` rounded the feet of a bot still dropping in up a block and found no cap. Once the enderman teleported 24 blocks off, the flee let go and the dig was cancelled halfway. Both died |
+| Fixed (`enclosed` while falling, 64-block radius), grass, twice | Fled at 19 and 13 HP (fall damage), dug in after 3.7 s each, no hit; the enderman stayed angry at about 21 blocks for 25 s, then calmed |
+| Same, stone (no quick dig by hand) | Fled at 20 HP, sprinting; died 9 s later |
+
+On `a2711394…`:
+
+| Case | Seen |
+|---|---|
+| `staresafe` at 10 blocks | Stayed calm for 15 s |
+| Angry enderman, reflexes on, grass | `none -> flee (hp 20, ... deadly ...)`, `dug in at (-100,69,61)` after 7 s, HP 20, `enclosed: true` |
+
 ## 2026-11-28: keeping away from creepers
 
 Build: `Karakuri.dll` SHA-256 `14bb58fe1d4335f76a93f3bff9010b4d82eadfe1a323beb6819032c469939784`
@@ -114,7 +160,7 @@ the morning. Open from these runs:
 | An approaching creeper triggers nothing until it explodes | Fixed: the bot keeps away (see "keeping away from creepers"). In run 4 it pulled the bot out of a sealed pocket; fixed with a line-of-sight check. No creeper came near in run 5 |
 | The respawn point sits among the monsters that killed the bot; no tool to move it | By design: only a bed moves it (same rules). The `respawned` event now names how many monsters are near, and the outnumbered flee starts at once; one of two respawns among three zombies still died (a pit) |
 | Bare-handed against several zombies the bot fights first and flees only after losing half its health | Fixed: outnumbered, it flees at any health. Not triggered in run 5 (one threat counted at the death) |
-| A monster hitting for 7 (likely an enderman) kills a 20 HP bot in about 2 s; the low-health flee starts after the first hit and is too late | Open (run 5). Nothing keeps the bot from provoking endermen |
+| A monster hitting for 7 (likely an enderman) kills a 20 HP bot in about 2 s; the low-health flee starts after the first hit and is too late | Fixed for endermen (see "endermen"): bots no longer look at their heads, and flee and dig in at any health from an angry one. On stone without a pickaxe it still dies. Not yet tried in a night run |
 | `goto` walks past monsters at night with no detour or warning | Open (run 5) |
 | `spawn_bot` keeps the given y: 4 blocks above the ground meant fall damage | Open (run 5) |
 | The flee can run into a pit where the monsters follow and nothing can be placed | Open |
