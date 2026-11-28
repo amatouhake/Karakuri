@@ -212,8 +212,11 @@ dusk with an empty inventory, natural spawning on):
 | 5 | 1 | On `61330e42…` (the outnumbered flee). No logs within 16 blocks of the spawn; at dusk, before the `night` event, a `goto` 34 blocks off to look for trees took three hits of 7 in about 2 s (20, 13, 6, 0). The low-health flee started at 13 HP with 2 monsters near, the nearest 1.2 blocks, and replanned once before the death. The killer was not logged; 7 per hit fits an enderman, which the agent saw 10 blocks away after the respawn. Respawned with `1 monsters near`, the fight reflex killed it (14 bare-handed hits, 17 to 19 HP). The agent's `dig_in` at the respawn point refused stone, it walked 5 blocks to grass and dug in about 30 s after nightfall, then stayed enclosed until the `day` event at 20 HP. No wood gathered |
 | 6 | 0 | On `3d9c371b…` (the enderman handling). A zombie at the spawn at dusk took the bot to 16 HP; the fight reflex killed it bare-handed (22 hits) and HP came back. No logs within 16 blocks; an 18-block `goto` east (to y 64, three below the surface) dug down to it, and the agent's `dig_in` there only had to close the top: dug in about 30 s after dark, no hurt or reflex event until the `day` event, HP 20. No enderman came near (the gaze guard never turned the head). No wood gathered |
 | 7 | 0 | On `06f6952c…` (wider `find_blocks`). The agent searched `*_log` (radius 32: an acacia 23 blocks off) and `oak_log` (64: 62 blocks off) at once, and sent `mine` to the acacia. Within 9 s of the spawn, before dark, 5 monsters were near: the setup's `kill @e` does not reach unloaded chunks, and run 6 had left two zombies and a spider at the spawn. The outnumbered flee ran it about 50 blocks east at 20 HP; a creeper flickered the flee on and off 4 times in 3 s at 3.1 to 3.7 blocks. A second group: an arrow, a drowned, and a spider that kept up with the sprinting bot for 5 hits (20 to 3 HP); the flee's dig-in failed (`moved out of reach`) and it dug in later, at 5 HP. Sealed underground until the `day` event, at 5 HP with no food. No wood gathered |
+| 8 | 0 | On `1f6232aa…`, set up by `tools/night_run.py` (no monster left at the spawn). `oak_log` found nothing within 64 blocks (savanna); `*_log` found the acacia 25 blocks off, and the bot mined 3 logs before dark. `collect_items` ran 40 s without finishing (reflex and then the agent's `dig_in` replaced it; the logs had been picked up). A skeleton shot it twice (20 to 13), the fight reflex turned to flee, which dug in at once. Inside the hole: 12 planks, sticks, a crafting table (the first sword failed with `no free spot to place a crafting_table` until the agent mined a niche), a wooden sword and a wooden pickaxe. Sealed until the `day` event, 18 HP (hunger 16, no food). Final: sword, pickaxe, 3 dirt, 1 plank, 1 stick |
 
-Representative task B is still not passed: runs 6 and 7 had no death, but the bot did no work
+Representative task B is still not passed: run 8 had no death and gathered wood and crafted a sword
+and a pickaxe through the night, but no agent has gone back to work in the morning. Runs 6 and 7 had
+no death, but the bot did no work
 (run 6: no trees within the 16 blocks `find_blocks` then saw; run 7: it found a tree at once but was
 chased off by monsters left from run 6) and no agent went back to work in the morning. Open from these runs:
 
@@ -236,7 +239,10 @@ chased off by monsters left from run 6) and no agent went back to work in the mo
 | `wait_for_event` from cursor 0 replays old events | By design (use the returned cursor) |
 | `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
 | `dig_in` in an existing pit only closes the top, and its result does not say so | Open (run 6) |
-| Waits stop at 45 s: sitting out a night takes many polls | Open (run 6) |
+| Waits stop at 45 s: sitting out a night takes many polls | Open (runs 6, 8) |
+| `craft` needing a table in a closed hole fails without saying how to make room, and leaves the table in the wall | Open (run 8) |
+| No warning that dusk is near | Open (run 8) |
+| `attack` never targets animals, so a bot cannot hunt for food | Open (run 8) |
 | A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Armed: fixed, the bot keeps fighting (4 of 4 won with a wooden sword). Unarmed: open; every tried strategy lost some trials, and the server instructions now tell agents to make a sword. Run 7's first group was left over from run 6 |
 | An agent's `dig_in` waits silently behind a running flee | Open (run 7) |
 | A creeper at about 3 blocks flickers the creeper flee on and off | Open (run 7) |
