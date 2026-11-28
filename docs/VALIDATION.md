@@ -171,9 +171,11 @@ dusk with an empty inventory, natural spawning on):
 | 4 | 3 | With the creeper reflex; see "keeping away from creepers" |
 | 5 | 1 | On `61330e42…` (the outnumbered flee). No logs within 16 blocks of the spawn; at dusk, before the `night` event, a `goto` 34 blocks off to look for trees took three hits of 7 in about 2 s (20, 13, 6, 0). The low-health flee started at 13 HP with 2 monsters near, the nearest 1.2 blocks, and replanned once before the death. The killer was not logged; 7 per hit fits an enderman, which the agent saw 10 blocks away after the respawn. Respawned with `1 monsters near`, the fight reflex killed it (14 bare-handed hits, 17 to 19 HP). The agent's `dig_in` at the respawn point refused stone, it walked 5 blocks to grass and dug in about 30 s after nightfall, then stayed enclosed until the `day` event at 20 HP. No wood gathered |
 | 6 | 0 | On `3d9c371b…` (the enderman handling). A zombie at the spawn at dusk took the bot to 16 HP; the fight reflex killed it bare-handed (22 hits) and HP came back. No logs within 16 blocks; an 18-block `goto` east (to y 64, three below the surface) dug down to it, and the agent's `dig_in` there only had to close the top: dug in about 30 s after dark, no hurt or reflex event until the `day` event, HP 20. No enderman came near (the gaze guard never turned the head). No wood gathered |
+| 7 | 0 | On `06f6952c…` (wider `find_blocks`). The agent searched `*_log` (radius 32: an acacia 23 blocks off) and `oak_log` (64: 62 blocks off) at once, and sent `mine` to the acacia. Within 9 s of the spawn, before dark, 5 monsters were near: the setup's `kill @e` does not reach unloaded chunks, and run 6 had left two zombies and a spider at the spawn. The outnumbered flee ran it about 50 blocks east at 20 HP; a creeper flickered the flee on and off 4 times in 3 s at 3.1 to 3.7 blocks. A second group: an arrow, a drowned, and a spider that kept up with the sprinting bot for 5 hits (20 to 3 HP); the flee's dig-in failed (`moved out of reach`) and it dug in later, at 5 HP. Sealed underground until the `day` event, at 5 HP with no food. No wood gathered |
 
-Representative task B is still not passed: run 6 had no death, but the bot did no work (no trees
-within the 16 blocks `find_blocks` sees) and no agent went back to work in the morning. Open from these runs:
+Representative task B is still not passed: runs 6 and 7 had no death, but the bot did no work
+(run 6: no trees within the 16 blocks `find_blocks` then saw; run 7: it found a tree at once but was
+chased off by monsters left from run 6) and no agent went back to work in the morning. Open from these runs:
 
 | Feedback | Status |
 |---|---|
@@ -186,7 +188,7 @@ within the 16 blocks `find_blocks` sees) and no agent went back to work in the m
 | The flee can run into a pit where the monsters follow and nothing can be placed | Open |
 | `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
 | `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
-| `find_blocks` limited to 16 blocks, one block type (no "any log") | Fixed: 64 blocks, lists and `*` patterns (see "wider find_blocks"). Not yet tried by an agent |
+| `find_blocks` limited to 16 blocks, one block type (no "any log") | Fixed: 64 blocks, lists and `*` patterns (see "wider find_blocks"). In run 7 the agent used `*_log` and found a tree at once |
 | `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
 | `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |
 | `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | Open |
@@ -195,6 +197,10 @@ within the 16 blocks `find_blocks` sees) and no agent went back to work in the m
 | `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
 | `dig_in` in an existing pit only closes the top, and its result does not say so | Open (run 6) |
 | Waits stop at 45 s: sitting out a night takes many polls | Open (run 6) |
+| A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Open (run 7) |
+| An agent's `dig_in` waits silently behind a running flee | Open (run 7) |
+| A creeper at about 3 blocks flickers the creeper flee on and off | Open (run 7) |
+| Test setup: `kill @e` before a run misses monsters in unloaded chunks, so runs start with the previous run's monsters | Open (run 7); spawn a bot at the spawn before the kill |
 
 ## 2026-11-28: surviving the night
 
