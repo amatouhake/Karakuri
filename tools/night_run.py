@@ -21,15 +21,18 @@ def check():
     import re
     lines = open(os.path.join(work, "out.log"), encoding="utf-8", errors="replace").read().splitlines()
     lines = [re.sub("\x1b\\[[0-9;]*m", "", l) for l in lines]
-    start = max((i for i, l in enumerate(lines) if "vex spawned" in l), default=None)
-    if start is None:
+    # The run starts at this run's setup, not at the last spawn: in run 12 the agent removed and
+    # spawned the bot again, which hid 11 earlier deaths.
+    setup = max((i for i, l in enumerate(lines) if "tickingarea add" in l and "kr_night_setup" in l), default=0)
+    run   = lines[setup:]
+    spawns = sum("vex spawned" in l for l in run)
+    if spawns == 0:
         return print("FAIL: the bot never spawned")
-    run    = lines[start:]
     deaths = sum("vex died" in l for l in run)
     day    = next((i for i, l in enumerate(run) if "world: day broke" in l), None)
     logs   = 0 if day is None else sum(bool(re.search(r"vex job mine .* done: broke minecraft:\w*_log", l)) for l in run[day:])
-    ok     = deaths == 0 and day is not None and logs >= 3
-    print(f"{'PASS' if ok else 'FAIL'}: deaths {deaths}, day {'seen' if day is not None else 'not seen'}, logs mined after day {logs}")
+    ok     = deaths == 0 and spawns == 1 and day is not None and logs >= 3
+    print(f"{'PASS' if ok else 'FAIL'}: deaths {deaths}, spawns {spawns}, day {'seen' if day is not None else 'not seen'}, logs mined after day {logs}")
 
 if "--check-only" in sys.argv:
     check()
