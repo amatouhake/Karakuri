@@ -3,6 +3,7 @@
 #include "core/Crafting.h"
 #include "core/Events.h"
 #include "core/Flee.h"
+#include "core/Gaze.h"
 #include "core/Inventory.h"
 #include "core/Job.h"
 #include "core/Reflex.h"
@@ -227,6 +228,23 @@ void reflexOutnumbered() {
     check(b.choose(t) == Reflex::Flee, "armed against three: flee, even mid-fight");
 }
 
+void reflexDeadly() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 2;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.threatNear = true;
+    s.threats    = 1;
+    s.deadly     = true;
+    check(a.choose(s) == Reflex::Flee, "armed, full health, a deadly monster: flee before a hit");
+    s.ticksSinceHurt = 1;
+    check(a.choose(s) == Reflex::Flee, "hurt by it: keep fleeing, no fight");
+    s.deadly = false;
+    a.choose(s);
+    a.choose(s);
+    check(a.choose(s) == Reflex::Fight, "no longer deadly (calmed down) and hurt: fight back as usual");
+}
+
 void reach() {
     check(withinReach(0, 0, 0, 3, 4, 0, 5), "distance 5 is within reach 5");
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
@@ -253,6 +271,20 @@ void flee() {
     check(fleeClearance(0, 0, {10, 0}, {{10, 4, 2}}) < fleeClearance(0, 0, {10, 0}, {{10, 4, 1}}), "creeper weighs more");
 }
 
+void gaze() {
+    V3 eye{0, 1.6f, 0};
+    check(gazeAngle(eye, {0, 0, 1}, {0, 1.6f, 10}) < 0.01f, "straight ahead is 0 degrees");
+    check(std::abs(gazeAngle(eye, {0, 0, 1}, {10, 1.6f, 0}) - 90) < 0.01f, "to the side is 90 degrees");
+    check(tooCloseToGaze(eye, {0, 0, 1}, {1.5f, 1.6f, 5.5f}), "1.5 blocks beside a head 5.5 away is too close");
+    check(!tooCloseToGaze(eye, {0, 0, 1}, {0, 1.6f, -10}), "a head behind is fine");
+    // Looking away clears the margin wherever the head is: level, above, below, right overhead.
+    for (V3 head : {V3{0, 2.6f, 10}, V3{3, 8, 3}, V3{-4, -2, 5}, V3{0, 4, 0}, V3{1, 0.5f, 0}}) {
+        V3 at = avertedLook(eye, head);
+        V3 view{at.x - eye.x, at.y - eye.y, at.z - eye.z};
+        check(!tooCloseToGaze(eye, view, head), "averted look clears the margin");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -263,8 +295,10 @@ int main() {
     reflexFlee();
     reflexCreeper();
     reflexOutnumbered();
+    reflexDeadly();
     reach();
     flee();
+    gaze();
     events();
     inventoryDiff();
     crafting();

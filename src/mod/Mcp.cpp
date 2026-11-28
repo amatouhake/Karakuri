@@ -187,7 +187,7 @@ json nearbyEntities(json const& a) {
             {"type", e->getTypeName()},
             {"position", posJson(e->getFeetPos())},
             {"distance", round1(d)},
-            {"hostile", e->hasCategory(ActorCategory::Monster)},
+            {"hostile", hostileTo(*e, sp)},
             {"health", e->getHealth()},
         };
         if (e->isPlayer()) j["name"] = static_cast<Player*>(e)->getRealName();
@@ -387,7 +387,8 @@ std::vector<Tool> const& tools() {
          "a pickaxe). goto digs back out.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDigIn(); }); }},
-        {"attack", "Attack the nearest monster within 16 blocks, with the best weapon in the hotbar. Never a creeper: the bot keeps away from those.", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+        {"attack", "Attack the nearest hostile monster within 16 blocks, with the best weapon in the hotbar. Never a creeper (the bot "
+         "keeps away from those) and never a calm enderman or zombie pigman (hitting one turns it on the bot).", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeAttack(std::nullopt); }); }},
         {"stop", "Cancel the current job.", obj({{"bot", kBot}}, {"bot"}), [](json const& a) {
              return onGame([=] {
@@ -398,7 +399,9 @@ std::vector<Tool> const& tools() {
          }},
         {"set_reflexes",
          "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health, from 2 or more "
-         "monsters at once (3 with a weapon) or from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). "
+         "monsters at once (3 with a weapon), from an angry enderman (it kills in three hits; digging in is the way out) or "
+         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). Bots never look at an enderman's head, "
+         "reflexes on or off. "
          "Reflexes pause the current job and resume it afterwards.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
          [](json const& a) {
@@ -414,7 +417,8 @@ std::vector<Tool> const& tools() {
          "radius (max 16).",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"radius", kInt}, {"limit", kInt}}, {"bot", "block"}),
          [](json const& a) { return onGame([=] { return findBlocks(a); }); }},
-        {"nearby_entities", "Mobs, players and items near a bot (radius max 48), nearest first.",
+        {"nearby_entities", "Mobs, players and items near a bot (radius max 48), nearest first. `hostile`: it will attack the bot (an "
+         "enderman or zombie pigman only once angry).",
          obj({{"bot", kBot}, {"radius", kInt}}, {"bot"}),
          [](json const& a) { return onGame([=] { return nearbyEntities(a); }); }},
         {"get_block", "The block at (x,y,z) in the bot's dimension and how the pathfinder sees it.",
@@ -486,7 +490,7 @@ json handle(json const& msg) {
              "chest_take, collect_items, eat, attack) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
-             "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers and eat when hungry on "
+             "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, never look at endermen and eat when hungry on "
              "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter."},
         });
     }

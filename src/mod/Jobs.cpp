@@ -353,7 +353,7 @@ public:
         std::vector<Threat> threats;
         float               nearest = 1e9f, creeper = 1e9f;
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
-            if (!a || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
+            if (!a || !a->isAlive() || !hostileTo(*a, sp)) continue;
             auto m        = a->getPosition();
             bool isCreeper = a->getTypeName() == "minecraft:creeper";
             float d       = std::hypot(c.x - m.x, c.z - m.z);

@@ -29,11 +29,19 @@ std::string blockName(BlockSource& region, BlockPos const& pos);
 bool        isAir(BlockSource& region, BlockPos const& pos);
 bool        isSolid(BlockSource& region, BlockPos const& pos);
 
-// Nearest living monster within `radius` of the player, or nullptr.
+// A monster that will attack the player: hostile ones always, neutral ones (endermen, zombie
+// pigmen) only once angry or after that player. A calm enderman is no threat and must not be hit.
+bool hostileTo(Actor const& monster, Player const& p);
+
+// Nearest living monster hostile to the player within `radius`, or nullptr.
 Actor* nearestMonster(Player& p, float radius, bool creepers = true);
 // The nearest monster that can hurt the bot from where it is: within `melee` blocks, or within
 // `ranged` blocks for monsters that shoot (skeletons, strays, pillagers, witches, blazes...).
 Actor* nearestThreat(Player& p, float melee, float ranged, int* count = nullptr); // count: how many are in range
+
+// The nearest monster after the bot that kills it from full health in three hits (an angry
+// enderman: 7 a hit, one a second), within `radius`, or null.
+Actor* nearestDeadly(Player& p, float radius);
 
 // The nearest live creeper within `radius` blocks that can see the bot, or null.
 Actor* nearestCreeper(Player& p, float radius);

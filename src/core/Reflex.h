@@ -17,6 +17,7 @@ struct BodyState {
     bool  armed{true};            // holds or can switch to a weapon better than the hand
     float creeper{1e9f};          // distance to the nearest creeper that can reach the bot
     bool  creeperFusing{false};   // ...and that creeper is about to explode
+    bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
 };
 
 enum class Reflex { None, Flee, Fight, Eat };
@@ -61,16 +62,16 @@ public:
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
             float stop      = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
             bool  lowHealth = s.health < stop;
-            // Low health: calm once no monster is near. Outnumbered: once fewer than that are near.
-            bool danger = lowHealth ? s.threatNear : (mOutnumbered && outnumbered(s));
+            // Low health: calm once no monster is near. Outnumbered or deadly: once that is over.
+            bool danger = lowHealth ? s.threatNear : (mAnyHealth && anyHealthDanger(s));
             mCalm       = danger ? 0 : mCalm + 1;
-            if ((lowHealth || mOutnumbered) && mCalm < mCfg.fleeCalmTicks) return mCurrent;
-            mCalm        = 0;
-            mOutnumbered = false;
+            if ((lowHealth || mAnyHealth) && mCalm < mCfg.fleeCalmTicks) return mCurrent;
+            mCalm      = 0;
+            mAnyHealth = false;
             mCurrent     = Reflex::None; // fall through: maybe fight or eat now
-        } else if (creeperClose(s) || (s.threatNear && s.health <= fleeStart(s)) || outnumbered(s)) {
-            mCalm        = 0;
-            mOutnumbered = outnumbered(s);
+        } else if (creeperClose(s) || (s.threatNear && s.health <= fleeStart(s)) || anyHealthDanger(s)) {
+            mCalm      = 0;
+            mAnyHealth = anyHealthDanger(s);
             return mCurrent = Reflex::Flee;
         }
 
@@ -98,6 +99,8 @@ public:
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
         return s.threats >= (s.armed ? mCfg.outnumberedArmed : mCfg.outnumberedUnarmed);
     }
+    // Run at any health: too many to fight, or one that kills the bot before it can kill it.
+    [[nodiscard]] bool anyHealthDanger(BodyState const& s) const { return outnumbered(s) || s.deadly; }
     // A creeper hurts only by exploding, and that can take most of a full bar: keep out of its blast
     // rather than fight it. One that is already fusing is run from wherever it is.
     [[nodiscard]] bool creeperClose(BodyState const& s) const {
@@ -106,14 +109,14 @@ public:
     void                 reset() {
         mCurrent     = Reflex::None;
         mCalm        = 0;
-        mOutnumbered = false;
+        mAnyHealth = false;
     }
 
 private:
     ReflexConfig mCfg;
     Reflex       mCurrent{Reflex::None};
     int          mCalm{0};
-    bool         mOutnumbered{false}; // the current flee started because of numbers, not health
+    bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
 };
 
 // Same-rules reach check (docs/DESIGN.md 8.1). The engine does not enforce reach for simulated

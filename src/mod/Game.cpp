@@ -53,13 +53,20 @@ bool isSolid(BlockSource& region, BlockPos const& pos) {
     return !b.isAir() && b.getMaterial().mSolid;
 }
 
+bool hostileTo(Actor const& a, Player const& p) {
+    if (!a.hasCategory(ActorCategory::Monster)) return false;
+    auto const& type = a.getTypeName();
+    if (type != "minecraft:enderman" && type != "minecraft:zombie_pigman") return true;
+    return a.isAngry() || a.mTargetId == p.getOrCreateUniqueID();
+}
+
 Actor* nearestMonster(Player& p, float radius, bool creepers) {
     auto   center = p.getPosition();
     AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
     Actor* best   = nullptr;
     float  bestD2 = radius * radius;
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || a == &p || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
+        if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
         if (!creepers && a->getTypeName() == "minecraft:creeper") continue;
         float d2 = a->getPosition().distanceToSqr(center);
         if (d2 <= bestD2) {
@@ -77,7 +84,7 @@ Actor* nearestThreat(Player& p, float melee, float ranged, int* count) {
     Actor* best   = nullptr;
     float  bestD2 = 1e30f;
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || a == &p || !a->isAlive() || !a->hasCategory(ActorCategory::Monster)) continue;
+        if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
         auto type = a->getTypeName();
         if (type == "minecraft:creeper") continue; // kept away from, never fought: see nearestCreeper
         float d2    = a->getPosition().distanceToSqr(center);
@@ -87,6 +94,22 @@ Actor* nearestThreat(Player& p, float melee, float ranged, int* count) {
         if (d2 > reach * reach) continue;
         if (count) ++*count;
         if (d2 < bestD2) {
+            bestD2 = d2;
+            best   = a;
+        }
+    }
+    return best;
+}
+
+Actor* nearestDeadly(Player& p, float radius) {
+    auto   center = p.getPosition();
+    AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
+    Actor* best   = nullptr;
+    float  bestD2 = radius * radius;
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:enderman" || !hostileTo(*a, p)) continue;
+        float d2 = a->getPosition().distanceToSqr(center);
+        if (d2 <= bestD2) {
             bestD2 = d2;
             best   = a;
         }
