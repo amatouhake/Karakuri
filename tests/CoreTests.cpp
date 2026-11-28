@@ -1,5 +1,6 @@
 // Unit tests for the pure core (no game types). Run: xmake build KarakuriTests && xmake run KarakuriTests
 
+#include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Events.h"
 #include "core/Flee.h"
@@ -285,6 +286,18 @@ void gaze() {
     }
 }
 
+void blockMatch() {
+    check(globMatch("minecraft:oak_log", "minecraft:*_log"), "*_log matches oak_log");
+    check(!globMatch("minecraft:stripped_oak_wood", "minecraft:*_log"), "*_log does not match wood");
+    check(globMatch("minecraft:deepslate_iron_ore", "minecraft:*iron_ore"), "*iron_ore matches the deepslate kind");
+    check(globMatch("abc", "a*b*c") && !globMatch("abcd", "a*b*c"), "several stars");
+    BlockPattern p("oak_log, birch_log");
+    check(p.matches("minecraft:oak_log") && p.matches("minecraft:birch_log") && !p.matches("minecraft:spruce_log"), "list");
+    check(BlockPattern("*_log").matches("minecraft:dark_oak_log"), "namespace implied");
+    check(!BlockPattern("oak").matches("minecraft:oak_log"), "a bare name matches only exactly");
+    check(BlockPattern(" , ").empty(), "empty items dropped");
+}
+
 } // namespace
 
 int main() {
@@ -299,6 +312,7 @@ int main() {
     reach();
     flee();
     gaze();
+    blockMatch();
     events();
     inventoryDiff();
     crafting();

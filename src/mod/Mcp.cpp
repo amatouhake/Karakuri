@@ -1,5 +1,7 @@
 #include "mod/Mcp.h"
 
+#include "core/BlockMatch.h"
+
 #include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
@@ -23,11 +25,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <future>
 #include <memory>
 #include <thread>
+#include <unordered_map>
 
 namespace karakuri::mcp {
 
@@ -144,12 +148,17 @@ json botStatus(std::string const& name) {
     return out;
 }
 
+// Within 16 blocks every matching block counts, as before; farther out only ones with a face open
+// to the air, which the bot could see from somewhere (a tree, not an ore inside a hill).
+constexpr int kSeeThroughRadius = 16;
+
 json findBlocks(json const& a) {
-    auto& sp     = bot(str(a, "bot"));
-    auto  target = str(a, "block");
-    if (target.find(':') == std::string::npos) target = "minecraft:" + target;
-    int radius = std::clamp(optInt(a, "radius", 8), 1, 16);
-    int limit  = std::clamp(optInt(a, "limit", 10), 1, 50);
+    auto&        sp = bot(str(a, "bot"));
+    BlockPattern pattern(str(a, "block"));
+    need(!pattern.empty(), "block is empty");
+    int   radius = std::clamp(optInt(a, "radius", 8), 1, 64);
+    int   height = std::min(radius, kSeeThroughRadius); // up and down
+    int   limit  = std::clamp(optInt(a, "limit", 10), 1, 50);
     auto& region = sp.getDimensionBlockSource();
     auto  feet   = sp.getFeetPos();
     BlockPos c{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)};
@@ -157,20 +166,54 @@ json findBlocks(json const& a) {
         BlockPos p;
         float    d;
     };
-    std::vector<Hit> hits;
-    for (int x = -radius; x <= radius; ++x)
-        for (int y = -radius; y <= radius; ++y)
-            for (int z = -radius; z <= radius; ++z) {
-                BlockPos p{c.x + x, c.y + y, c.z + z};
-                if (!region.getChunkAt(p)) continue;
-                if (region.getBlock(p).getTypeName() != target) continue;
-                hits.push_back({p, std::sqrt((float)(x * x + y * y + z * z))});
+    std::vector<Hit>                         hits;
+    std::unordered_map<Block const*, bool>   matches; // few distinct block states: match each once
+    auto is = [&](Block const& b) {
+        auto [it, fresh] = matches.try_emplace(&b, false);
+        if (fresh) it->second = pattern.matches(b.getTypeName());
+        return it->second;
+    };
+    auto exposed = [&](BlockPos const& p) {
+        for (BlockPos o : {BlockPos{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}})
+            if (!isSolid(region, {p.x + o.x, p.y + o.y, p.z + o.z})) return true;
+        return false;
+    };
+    int  searched = 0;
+    auto t0       = std::chrono::steady_clock::now();
+    // Square rings outward, so a search that has its `limit` nearest can stop early.
+    for (int r = 0; r <= radius; ++r) {
+        if ((int)hits.size() >= limit) {
+            std::nth_element(hits.begin(), hits.begin() + (limit - 1), hits.end(), [](Hit const& l, Hit const& r) { return l.d < r.d; });
+            if ((float)r > hits[limit - 1].d) break; // every block on this ring and beyond is farther
+        }
+        searched = r;
+        for (int x = -r; x <= r; ++x)
+            for (int z = -r; z <= r; ++z) {
+                if (std::max(std::abs(x), std::abs(z)) != r) continue;
+                BlockPos col{c.x + x, c.y, c.z + z};
+                if (!region.getChunkAt(col)) continue;
+                for (int y = -height; y <= height; ++y) {
+                    BlockPos p{c.x + x, c.y + y, c.z + z};
+                    if (!is(region.getBlock(p))) continue;
+                    float d = std::sqrt((float)(x * x + y * y + z * z));
+                    if (d > radius) continue;
+                    if (d > kSeeThroughRadius && !exposed(p)) continue;
+                    hits.push_back({p, d});
+                }
             }
+    }
     std::sort(hits.begin(), hits.end(), [](Hit const& l, Hit const& r) { return l.d < r.d; });
+    logger().info(
+        "{} find_blocks {}: {} found within {} of {} ({:.1f} ms)",
+        sp.getRealName(), str(a, "block"), hits.size(), searched, radius,
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()
+    );
     json out = json::array();
-    for (size_t k = 0; k < hits.size() && (int)k < limit; ++k)
-        out.push_back({{"x", hits[k].p.x}, {"y", hits[k].p.y}, {"z", hits[k].p.z}, {"distance", round1(hits[k].d)}});
-    return {{"block", target}, {"radius", radius}, {"found", hits.size()}, {"nearest", out}};
+    for (size_t k = 0; k < hits.size() && (int)k < limit; ++k) {
+        auto const& h = hits[k];
+        out.push_back({{"block", region.getBlock(h.p).getTypeName()}, {"x", h.p.x}, {"y", h.p.y}, {"z", h.p.z}, {"distance", round1(h.d)}});
+    }
+    return {{"block", str(a, "block")}, {"radius", radius}, {"searched_radius", searched}, {"found", hits.size()}, {"nearest", out}};
 }
 
 json nearbyEntities(json const& a) {
@@ -413,8 +456,11 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"find_blocks",
-         "Find the nearest blocks of a type (e.g. oak_log, stone, iron_ore) around a bot, within a cube of the given "
-         "radius (max 16).",
+         "Find the nearest blocks matching `block` around a bot, nearest first. `block` is a name (oak_log), a list "
+         "(oak_log,birch_log) or a pattern with * (*_log, *iron_ore). `radius` (default 8, max 64) reaches that far "
+         "sideways and at most 16 up and down. Within 16 blocks every match counts; farther out only blocks with a face "
+         "open to the air (trees and surface blocks, not ores inside the ground). The search stops once it has the "
+         "`limit` nearest (default 10, max 50), so `found` counts what it saw up to `searched_radius`.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"radius", kInt}, {"limit", kInt}}, {"bot", "block"}),
          [](json const& a) { return onGame([=] { return findBlocks(a); }); }},
         {"nearby_entities", "Mobs, players and items near a bot (radius max 48), nearest first. `hostile`: it will attack the bot (an "
