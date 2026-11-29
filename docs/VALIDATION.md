@@ -12,6 +12,71 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: where a gather takes its blocks
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `fd9431b9a4d6c6029d204a4931235e3ea004423a18a0c397397b63d84d9f786e` and
+  `05b0075f754236e49af02025e90fd51fa505c4025e02c33c03ffc037ade58ea4`, both `main` at `f15631e`,
+  built twice (the first for `gather_stone`, the second for the other rows).
+- On the way: `5b19a51e389ae01ae59deee23771086f8c8e35c0a244b7629ac6e3aa1ea8b090`, not committed as
+  built: the blocks nearest to where the job started, in that order and nothing else.
+- After: `79d352f78a8b45d3c38cd640cc00e5a03892c228d9ba7f2db2396e73f61998a3`, built from `f6c5a98`.
+
+**What was wrong.** A `gather` looked for the block nearest to the bot each time. The block under
+a bot's feet is always at distance 1, so it took that one, dropped into the hole, and took the next
+one down: in the fourth task C run (next section) 130 stone asked for at the surface had the bot at
+y 1.
+
+**The scenarios**, in `tools/scenario.py`, ten trials each:
+
+- `gather_stone`: a mass of stone under the bot, 22 deep, and `gather stone 16`. The height the bot
+  ends at is the measure; it starts at y 101.
+- `gather_logs`: two columns of four logs, four blocks east and west of the bot, and
+  `gather "*_log" 8`.
+- `drown_flowing` now gives the bot four cobblestone. As it was (no blocks but what the `gather`
+  picks up) it is `drown_flowing_noblock`.
+
+| Scenario | Before | Nearest to the start only (`5b19a51e…`) | After |
+|---|---|---|---|
+| `gather_stone` | 10 of 10 `done` in 21.6 to 21.9 s, **every bot at y 86.0**: a shaft 15 blocks down | 10 `done` in 28.8 to 34.8 s, at y 99 (8) or 100 (2) | 10 of 10 `done` in 23.9 to 28.5 s, **at y 98 (1), 99 (7) or 100 (2)** |
+| `gather_logs` | 10 `done` in 40.8 to 47.1 s | **3 `done`** (55.1 to 59.0 s), 7 still running after 75 s | 10 of 10 `done` in 39.9 to 46.1 s |
+| `drown_mining` | (10 of 10 alive, unhurt, `gather` stopped 6.2 to 6.5 s in) | The same | The same (6.2 to 6.7 s) |
+| `drown_flowing`, four cobblestone given | 10 of 10 alive, unhurt, closed in at y 95.0 | not run | 10 of 10 alive, unhurt, closed in at y 96.0 |
+| `drown_flowing_noblock` | 10 of 10 alive, unhurt, closed in at y 95.0 | 8 of 10 alive (run as `drown_flowing`, before the split) | **8 of 10 alive.** Two bots: `not rising …, and no block in the hotbar to close the water off with`, drowned, and twice more after respawning over the column |
+
+**The change.** A `gather` keeps the cell it started in. The blocks come in shells around that
+cell: of the blocks no more than 1.5 farther from it than the nearest one left, the bot takes the
+one nearest to itself (`nextToGather` in `core/BlockMatch.h`, tested there on a floor of stone and
+on two trees). Blocks as near are listed the higher one first, then by x and z, also for
+`find_blocks`, whose order among equals was not fixed before.
+
+- The shells are what keeps the bot near where it was sent. In the tests, with the bot dropping
+  into every hole it makes, 16 blocks of stone are three deep at most, 128 six, 256 seven.
+- The bot's own distance within a shell is for blocks in clumps. Nearest to the start alone
+  (`5b19a51e…`), two trees as far away were taken a log at a time, the bot walking the eight blocks
+  between them for each.
+
+**`drown_flowing_noblock` lost two of ten, and that is this change.** The scenario's first block is
+the one under the bot's feet in both orders, and the bot falls into the shaft of falling water with
+it. The old order then took the pit's floor, and the bot had two cobblestone when the reflex
+needed one (it ended a block lower, y 95.0). The new order's next blocks are up at the rim, so all
+the bot can have is the drop of the first block, and twice it did not. A bot with no block to place
+could not close falling water off before either (the surface reflex section's "not covered" list);
+it is now a row that can be counted. With four cobblestone given, 10 of 10.
+
+**Not covered, and not seen**
+
+- The task C run on this build: no agent run was made after the change.
+- The fight scenarios on this build. The change is inside `gather` and in the order `find_blocks`
+  lists blocks as near in; no fight scenario runs either.
+- Real ground: dirt over the stone, caves under it, trees of different heights at different
+  distances, ore in veins. The floor it digs is no longer a shaft, but nothing looks at what is
+  under it: the fall of the fourth task C run (11 points) is not addressed.
+- `gather_logs` ends `broke 7 of 8` now and then (once before, twice after) and one log short in
+  the inventory a few times, on both builds: not looked into.
+- A `gather` that is paused by a reflex far from where it started walks back there. Not run.
+
 ## 2026-11-30: task C a fourth time, and how deep a gather goes
 
 Build: `Karakuri.dll` SHA-256 `8ab71815cb7fd15211d909b6f116415b3bb724132d310ce8cff2db57026b918b`
@@ -58,7 +123,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| `gather` dove to y 1 for stone that was asked for at the surface: 60 blocks under the chest, through deepslate, with lava and caves down there, and a very long way back. A limit on the depth, or nearer blocks first, is wanted | Open, and what this run cost most. Named first under "Next" in DESIGN.md now |
+| `gather` dove to y 1 for stone that was asked for at the surface: 60 blocks under the chest, through deepslate, with lava and caves down there, and a very long way back. A limit on the depth, or nearer blocks first, is wanted | Fixed on `79d352f7…` as far as the scenarios go ("where a gather takes its blocks", at the top): the blocks come in shells around where the job started, and 16 stone leave the bot one to three blocks down, not 15. There is no limit the agent can set. The run was not repeated |
 | `gather 4 *_log` broke 2 logs and 1 reached the inventory; the job did not say so, and reported `no path (1 nodes searched)` with the bot floating in water | As above: the bot had sunk. The result's `broke 2 of 4` and inventory change were there; a drop left behind is not named |
 | `set_scaffold keep=64` left `placeable: 65`, against "keep 64 or more means paths place nothing" in its description: the bot had more than a stack of blocks | Open: the description is wrong for a bot with more than 64 blocks to place |
 | With `keep=256` the climb back made 4 blocks in 90 s | Open: without blocks to place the way up is dug as stairs |
