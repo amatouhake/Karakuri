@@ -46,9 +46,18 @@ SCENARIOS = {
                             monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
     # The same with one source at the top and the water falling down the column from it, as it does
     # into a pit dug under a lake or an aquifer.
-    "drown_flowing":   dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
+    # The bot has a few blocks, as one that has been gathering has: the reflex closes falling water
+    # off with one.
+    "drown_flowing":   dict(setup=["give {bot} stone_pickaxe", "give {bot} cobblestone 4",
+                                   "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
                                    "fill {x} 96 {z} {x} 99 {z} air", "setblock {x} 99 {z} water"],
                             monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
+    # The same without them: all it can have is the drop of the one block it broke on the way in.
+    # Until the gather took its blocks around where it started, it dug the pit's floor next and had
+    # two; since then the reflex often has nothing to close the water off with.
+    "drown_flowing_noblock": dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
+                                         "fill {x} 96 {z} {x} 99 {z} air", "setblock {x} 99 {z} water"],
+                                  monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
     # The two deaths of the second task C run: a bot under water, 0.2 from the edge of its cell, with
     # air over its own column and a block over the next one, at the height its head comes up to. Two
     # columns of water three deep in stone, the one under the bot open to the sky; the bot drops in and
@@ -74,6 +83,10 @@ SCENARIOS = {
     # that: the height the bot ends at is the measure.
     "gather_stone":    dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone"],
                             monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 16")], job=True),
+    # Blocks in two places as far from the start, as the logs of two trees are: the order must not
+    # send the bot back and forth between them. Two columns of four logs, four blocks east and west.
+    "gather_logs":     dict(setup=["fill {x+4} {y} {z} {x+4} {y+3} {z} oak_log", "fill {x-4} {y} {z} {x-4} {y+3} {z} oak_log"],
+                            monsters=[], seconds=75, after=[(0.0, 'kr gather {bot} "*_log" 8')], job=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
