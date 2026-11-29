@@ -12,6 +12,63 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: task C again, with the surface reflex
+
+Build: `Karakuri.dll` SHA-256 `d4b5879787a25d0bb3ffe92b57ec6793635a904b5076c22a5bfe35a39c9fde7a`,
+built from `main` at `dda865a`: the mod sources of the surface reflex section's after build
+(`8619232b…`), built again. One agent run with `tools/chest_run.py`, the same prompt and request as
+the first run (128 cobblestone), world reset, peaceful, daytime.
+
+`PASS: chest at 4,61,0 holds 128 of 128 cobblestone (17.5 min of game time after the request), deaths 2,
+spawns 1, jobs started 35 (7 failed), chat replies 2`
+
+The delivery was made, in two batches (50, then 78), and **the bot drowned twice, with the reflex
+on**. The first run took 13.7 min and 16 jobs with one death.
+
+**The surface reflex fired six times.** Times are from the bot's spawn.
+
+| When | What took the bot under | Seen |
+|---|---|---|
+| 128 s | `gather 128 stone`, digging down at (-41,56,36) | Job `failed`, `stopped_by: surface`; eyes out 1.5 s later (air 200, then 240) |
+| 139 s | A `goto` to the chest sent to the floating bot: it sank while the job ran | The same: job stopped, eyes out 1.5 s later |
+| 166 s | A `goto` to a cell 2 blocks off had just failed (`no progress after 3 replans`), the bot under water again | Eyes out 0.7 s later. A `goto` to a dry cell next to the bot then got it out, 62 s after the first reflex |
+| 369 s | `gather 82 stone`, digging down next to the chest, at (6,48,1) | Job stopped. The bot rose from y 48.0 to 50.2 and stayed there, eyes under water: `reflex surface failed: not rising at y 50.2: minecraft:air is over the bot` 16 times, 2 s apart. Drowning damage from 11 s after the reflex began (24 `hurt` events, air -19); **dead 34 s after it began**, the reflex still `surface` |
+| 425 s | A `goto (6,52,1)` started 0.4 s after the respawn walked the bot back into the same water; cancelled with the bot under at (5,49,0) | The same one column over: `not rising at y 50.2: minecraft:air is over the bot` 14 times, a `goto` waiting behind the reflex the whole time; **dead 34 s after it began** |
+| 903 s | `gather 40 stone`, digging down at (21,46,-1) | Job stopped, eyes out 1.4 s later. A `goto` out failed (`no progress after 3 replans`); the agent mined two blocks beside the column and sent a `goto` there: out 37 s after the reflex |
+
+**Why it did not rise**, read from the world after the run (`get_block`, the server started again on
+the world as the run left it):
+
+| Death | The bot | Its column | The next column |
+|---|---|---|---|
+| First | feet at (6.2, 50.2, 1.5) | (6,50,1) and (6,51,1) water, (6,52,1) air | (5,52,1) stone |
+| Second | feet at (5.2, 50.2, 0.5) | (5,50,0) and (5,51,0) water, (5,52,0) air | (4,52,0) andesite |
+
+Both times the bot stood 0.2 from the edge of its cell, so its body (0.6 wide) reached 0.1 into the
+next column, and the top of its head (50.2 + 1.8) was at y 52.0, the underside of the block there.
+Its eyes (y 51.8) were in the water cell at y 51, a block under open air. The reflex looks only at
+the cell over the bot's own column, found air, and neither moved sideways nor broke anything; with
+air there it does not try to place a block either. Not tried: moving such a bot to the middle of its
+cell (nobody has seen that it then rises).
+
+Jobs: `gather` 12, `goto` 15, `craft` 4, `chest_put` 2, `mine` 2. The agent counted about 85 tool
+calls. Three of the twelve `gather` jobs dug down into water; each was stopped 5 s under it.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| The surface reflex can stay stuck and let the bot drown | Open. Read from the world as above: the bot's head was under the edge of a block over the next column |
+| `stopped_by: surface` reads as if the bot were safe; twice afterwards it was still in water, once with no air left | Open. The result is written when the reflex starts, before anything is known about how it ends |
+| `gather stone` digs down under the water level, next to known water, and cannot be told to stay above a height | Open |
+| `goto` takes the bot under water: one from a floating bot was stopped by the reflex, and one sent before a death walked the respawned bot back into the pit | Open. Getting out of each water hole took the agent a `goto` to a dry cell right next to the bot, once after mining a step by hand |
+| Paths placed 6, 1, 15, 10 and 5 of the cobblestone being delivered | Open, as in the first run; the agent ended with `set_scaffold keep=80` |
+| `gather` wore out a wooden pickaxe while the bot had a stone one (twice in the log) | Open; which slot was held was not read |
+| `craft` walked 11 blocks to a crafting table it had placed earlier, out of sight | As built (a table within 16 blocks is used); the result does not say where it went |
+
+Not seen: the same run with the bot kept from catching its head (no fix was built); a run in which
+no `gather` digs into water; a request from a real player.
+
 ## 2026-11-29: getting to air (the surface reflex)
 
 Builds (`Karakuri.dll` SHA-256):
@@ -118,9 +175,11 @@ block was one of the two cobblestone the `gather` had picked up.
 **Not covered, and not seen**
 
 - Something solid over the bot's head (a ledge, a cave roof, ice): the reflex does not get past
-  it. Seen once, in the resume variant above; with the job stopped at the first sign the scenario
-  no longer gets a bot there, so the after build's own message for it (`not rising …: <block> is
-  over the bot`) was not seen.
+  it. Seen once here, in the resume variant above; with the job stopped at the first sign the
+  scenario no longer gets a bot there. In the second task C run (2026-11-30, above) it killed the
+  bot twice, and the block was not even over the bot's own column: its head caught the edge of a
+  block over the next one, and the reflex, which looks only at its own column, reported
+  `not rising at y 50.2: minecraft:air is over the bot`.
 - Falling water with no block in the hotbar to place, or nothing solid next to the cell over the
   head to place it against (an open waterfall): by the code the reflex gives up and tries again a
   second later; not run. The scenario's bot always had cobblestone.
@@ -136,7 +195,8 @@ block was one of the two cobblestone the `gather` had picked up.
   hotbar, whatever `set_scaffold` holds back; only cobblestone was seen placed.
 - What the bot does next. It is left floating in the column (10 of 10 still there after 80 s, hp
   20, air 299 or 300), or standing in the pit it closed, and a `goto` out of the column failed.
-- The task C run itself was not repeated with an agent, and nobody watched from a client.
+- Nobody watched from a client. The task C run was repeated with an agent on a later build of the
+  same sources (2026-11-30, above): the reflex got the bot's head out four times of six.
 
 ## 2026-11-29: first look from a client
 
@@ -219,7 +279,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| Nothing reacts to drowning: the job ran straight to death | Fixed on `8619232b…` as far as the scenarios go ("getting to air", above): a `gather` that mines into water is stopped after 5 s under it and the bot gets its head out. The run itself was not repeated |
+| Nothing reacts to drowning: the job ran straight to death | Partly. On `8619232b…` the scenarios pass ("getting to air", above): a `gather` that mines into water is stopped after 5 s under it and the bot gets its head out. In the second run (2026-11-30, at the top) that happened four times of six, and the bot drowned the other two |
 | `gather` with `count: 128` ran as `gather 64`, cut without a word | Fixed on `873fc43c…`: counts up to 256 run as asked, more is refused (seen: `count is 1 to 256; send the rest as another gather` for 300, and 128 accepted) |
 | `gather` with a large radius digs down without limit (y 63 to y 36) | Open; the tool's description now says a large radius can lead far underground |
 | Paths placed 11, 3 and 7 of the cobblestone being delivered; `set_scaffold keep` would stop that but also the climb out | Open: the policy cannot say "anything but this item" |
@@ -227,8 +287,8 @@ Feedback from the agent:
 | `craft` with `ingredients` makes a new crafting table whenever none is within 16 blocks: three stand in the world | Open |
 | `goto` to an unreachable cell fails after 20000 nodes without saying why | Open (known since 2026-11-28) |
 
-Not seen: a second run; a request from a real player; a request that needs judgment ("some wood",
-"enough for a house") or a second speaker.
+Not seen: a request from a real player; a request that needs judgment ("some wood", "enough for a
+house") or a second speaker.
 
 ## 2026-11-29: scenario runs, and what they changed
 
