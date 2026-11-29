@@ -5,6 +5,10 @@
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
+#include "mc/world/actor/ActorDataIDs.h"
+#include "mc/world/actor/DataItem.h"
+#include "mc/world/actor/SynchedActorData.h"
+#include "mc/entity/components/SynchedActorDataComponent.h"
 #include "mc/world/actor/ActorFlags.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
@@ -80,6 +84,24 @@ Actor* nearestMonster(Player& p, float radius, bool creepers) {
     return best;
 }
 
+bool eyesUnderWater(Player& p) {
+    if (!p.isInWater()) return false;
+    auto eye = p.getEyePos();
+    return p.getDimensionBlockSource()
+        .getBlock(BlockPos{(int)std::floor(eye.x), (int)std::floor(eye.y), (int)std::floor(eye.z)})
+        .getMaterial()
+        .mLiquid;
+}
+
+int airSupply(Player const& p) {
+    // Read from the synched data items themselves: the SDK's getShort has no symbol in 26.60.
+    auto const& items = *p.mEntityData->mData->mData->mItemsArray;
+    auto        id    = (size_t)ActorDataIDs::AirSupply;
+    if (id < items.size() && items[id] && items[id]->getId() == id)
+        if (auto air = items[id]->getData<short>()) return *air;
+    return 300;
+}
+
 Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     Observation o;
     o.health         = (float)sp.getHealth();
@@ -94,7 +116,8 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     o.feetX = feet.x, o.feetY = feet.y, o.feetZ = feet.z;
     o.onFire       = sp.isOnFire();
     o.inWater      = sp.isInWater();
-    o.submerged    = sp.isImmersedInWater();
+    o.submerged    = eyesUnderWater(sp);
+    o.air          = airSupply(sp);
     o.fallDistance = sp.getFallDistance();
 
     Senses senses;

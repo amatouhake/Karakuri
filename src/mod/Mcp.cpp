@@ -148,6 +148,8 @@ json botStatus(std::string const& name) {
     auto const& seen     = BotManager::instance().observation(*sp);
     out["enclosed"]      = seen.enclosed; // walled or dug in: monsters cannot reach it
     out["threats"]       = bodyState(seen).threats; // monsters close enough to hurt it, as the reflexes count them
+    out["in_water"]      = seen.inWater;
+    if (seen.air < 300) out["air_seconds"] = round1(std::max(0, seen.air) / 20.0); // under water: drowning starts at 0
     if (auto level = ll::service::getLevel()) out["time_of_day"] = level->getTime() % 24000;
     json inv             = json::array();
     auto& container      = sp->getInventory();
@@ -332,7 +334,8 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"bot_status",
-         "A bot's position, health, hunger (0-20), current job, last job result, reflex state and inventory.",
+         "A bot's position, health, hunger (0-20), current job, last job result, reflex state and inventory; in_water, and "
+         "air_seconds while its air is not full (drowning starts at 0).",
          obj({{"bot", kBot}}, {"bot"}),
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},
         {"goto",
@@ -454,9 +457,14 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"set_reflexes",
-         "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health, from 2 or more "
+         "Turn the automatic reflexes on or off (get to air after 5 s with the head under water; fight back when hurt "
+         "with a monster near; flee at low health, from 2 or more "
          "monsters at once (3 with a weapon), from an angry enderman (it kills in three hits; digging in is the way out) or "
-         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). A flee lasts while a monster that "
+         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). Getting to air comes first and stops "
+         "the job instead of pausing it (it fails with stopped_by: surface): the bot swims straight up and is left "
+         "floating there, or, in water falling down a shaft, where swimming does not lift it, closes the water off with "
+         "a block from the hotbar over its head and is left in the dry pit under it. With something solid over its head, "
+         "or no block to place, it still drowns. A flee lasts while a monster that "
          "is after the bot is within 16 blocks, and it digs the bot in as soon as there is room (it usually ends "
          "that way, enclosed, and then stops the job it had paused). Bots turn their head away from an "
          "enderman's, reflexes on or off. "
@@ -522,7 +530,7 @@ std::vector<Tool> const& tools() {
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
          "job_started, job_queued, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
          "the result as fields), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
-         "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
+         "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "
          "before night), night and day. "
@@ -598,7 +606,10 @@ json handle(json const& msg) {
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
              "(paused_by), and runs on when the reflex lets go; a flee that ended with the bot dug in stops the job "
-             "instead (send it again once it is safe). Nights bring monsters: sleep in a bed, dig in or take "
+             "instead (send it again once it is safe). A bot whose head has been under water for 5 s gets to air on "
+             "its own and its job is stopped (mining down into water floods the pit: the job fails with stopped_by: "
+             "surface). It is left floating where it came up, or in the pit it closed off over its head: move it from "
+             "there yourself. Nights bring monsters: sleep in a bed, dig in or take "
              "shelter; a flee lets those three run once the nearest monster is 11 blocks off. An unarmed bot "
              "loses to a spider (it keeps up with a running bot); with a wooden sword it wins."},
         });

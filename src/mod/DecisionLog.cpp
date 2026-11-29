@@ -75,6 +75,7 @@ json snapshot(SimulatedPlayer& sp, Observation const& seen) {
         {"threats", b.threats},
     };
     if (seen.submerged) s["submerged"] = true;
+    if (seen.air < 300) s["air"] = seen.air; // ticks of air left of 300
     if (seen.onFire) s["on_fire"] = true;
     if (seen.fallDistance > 0.5f) s["fall"] = round1(seen.fallDistance);
     if (b.creeper < 1e8f) s["creeper"] = round1(b.creeper);

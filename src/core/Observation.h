@@ -59,10 +59,11 @@ struct Observation {
     int   ticksSinceHurt{100000};  // by an entity
     float eyeX{0}, eyeY{0}, eyeZ{0};
     float feetX{0}, feetY{0}, feetZ{0};
+    bool  inWater{false};
+    bool  submerged{false};        // the eyes are under water: the one test the surface reflex and the idle bot use
+    int   air{300};                // ticks of air left (the game's supply: 300 full, drowning damage at 0)
     // Hazards no reflex acts on yet; recorded so the decision log shows them before a death.
     bool  onFire{false};
-    bool  inWater{false};
-    bool  submerged{false};
     float fallDistance{0};
     std::vector<SeenMonster> monsters; // within 64 blocks
 };
@@ -90,6 +91,8 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.hasFood        = o.hasFood;
     b.armed          = o.armed;
     b.ticksSinceHurt = o.ticksSinceHurt;
+    b.submerged      = o.submerged;
+    b.air            = o.air;
     if (o.enclosed) return b; // a monster outside a closed shelter or hole cannot reach the bot
 
     float nearest = 1e30f;

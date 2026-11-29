@@ -16,6 +16,7 @@
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/block/Block.h"
+#include "mc/world/level/material/Material.h"
 
 #include <cmath>
 #include <optional>
@@ -128,6 +129,31 @@ private:
     int                  mTries{0};
 };
 
+// Clicking one of these uses it instead of placing a block against it.
+bool interactive(std::string const& n) {
+    for (auto const* k : {"bed", "chest", "crafting_table", "furnace", "door", "barrel", "lever", "button", "anvil"})
+        if (n.find(k) != std::string::npos) return true;
+    return false;
+}
+
+// Places a block from `slot` in `cell`, against any solid neighbor of it. False when there is none.
+bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
+    auto& region = sp.getDimensionBlockSource();
+    static constexpr int dirs[6][3] = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}};
+    using F                         = ScriptModuleMinecraft::ScriptFacing;
+    static constexpr F faces[6]     = {F::Up, F::West, F::East, F::North, F::South, F::Down};
+    for (int d = 0; d < 6; ++d) {
+        BlockPos n{c.x + dirs[d][0], c.y + dirs[d][1], c.z + dirs[d][2]};
+        if (!isSolid(region, n) || interactive(blockName(region, n))) continue;
+        Vec3 hit{0.5f - dirs[d][0] * 0.5f, 0.5f - dirs[d][1] * 0.5f, 0.5f - dirs[d][2] * 0.5f};
+        sp.setSelectedSlot(slot);
+        sp.simulateLookAt(center(c), sim::LookDuration::Instant);
+        sp.simulateUseItemInSlotOnBlock(slot, n, faces[d], hit);
+        return true;
+    }
+    return false;
+}
+
 class ShelterJob final : public Job {
 public:
     std::string describe() const override { return "shelter"; }
@@ -164,21 +190,7 @@ public:
             int slot = scaffoldSlot(sp);
             if (slot < 0) return JobStep::fail(fmt::format("out of blocks with {} gaps left", open));
             // Place against any solid neighbor of the cell (not the bot's own cells).
-            static constexpr int dirs[6][3] = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}};
-            using F                         = ScriptModuleMinecraft::ScriptFacing;
-            static constexpr F faces[6]     = {F::Up, F::West, F::East, F::North, F::South, F::Down};
-            bool placed = false;
-            for (int d = 0; d < 6 && !placed; ++d) {
-                BlockPos n{c.x + dirs[d][0], c.y + dirs[d][1], c.z + dirs[d][2]};
-                // Clicking a bed, chest or door uses it instead of placing against it.
-                if (!isSolid(region, n) || interactive(blockName(region, n))) continue;
-                Vec3 hit{0.5f - dirs[d][0] * 0.5f, 0.5f - dirs[d][1] * 0.5f, 0.5f - dirs[d][2] * 0.5f};
-                sp.setSelectedSlot(slot);
-                sp.simulateLookAt(center(c), sim::LookDuration::Instant);
-                sp.simulateUseItemInSlotOnBlock(slot, n, faces[d], hit);
-                placed = true;
-            }
-            if (placed) return JobStep::running(); // one block per step; checked on the next round
+            if (placeAgainstNeighbor(sp, c, slot)) return JobStep::running(); // one block per step; checked on the next round
             ++mUnsupported; // nothing to place against: try the next gap
         }
         mUnsupported = 0;
@@ -191,12 +203,6 @@ public:
     }
 
 private:
-    static bool interactive(std::string const& n) {
-        for (auto const* k : {"bed", "chest", "crafting_table", "furnace", "door", "barrel", "lever", "button", "anvil"})
-            if (n.find(k) != std::string::npos) return true;
-        return false;
-    }
-
     BlockPos mFeet;
     int      mUnsupported{0};
 };
@@ -383,6 +389,60 @@ private:
     std::unique_ptr<Job> mInner;
 };
 
+// Gets the eyes out of the water. Moving straight up is the one thing seen to lift a simulated
+// player in still water (jumping bobs and sinks); it goes on with the eyes out, so the head stays
+// out while the reflex counts. In water that falls down a shaft nothing moves the bot (seen: 0.06
+// blocks a second whatever it does), so when it does not rise it closes the water off with a block
+// over its head instead, and the column under the block runs dry.
+class SurfaceJob final : public Job {
+public:
+    std::string describe() const override { return "surface"; }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        auto& region = sp.getDimensionBlockSource();
+        auto  f      = sp.getFeetPos();
+        if (!BotManager::instance().observation(sp).submerged || f.y > mBest + 0.25f) {
+            mBest  = f.y;
+            mStuck = 0;
+        } else {
+            ++mStuck;
+        }
+        sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f);
+        if (mStuck < kStuckTicks) return JobStep::running();
+
+        BlockPos over{(int)std::floor(f.x), cellOverHead(f.y), (int)std::floor(f.z)};
+        if (!region.getBlock(over).getMaterial().mLiquid) {
+            if (mPlaced && isSolid(region, over)) { // the block is in: wait for the water under it to run off
+                if (!mSaid) logger().info("{} closed the water off over its head at ({},{},{})", sp.getRealName(), over.x, over.y, over.z);
+                mSaid = true;
+                return ++mDrain > 60 ? giveUp(sp, "closed the water off over its head, and is still under water") : JobStep::running();
+            }
+            return giveUp(sp, fmt::format("not rising at y {:.1f}: {} is over the bot", f.y, blockName(region, over)));
+        }
+        int slot = scaffoldSlot(sp);
+        if (slot < 0) return giveUp(sp, fmt::format("not rising at y {:.1f}, and no block in the hotbar to close the water off with", f.y));
+        if (++mTries > 6 || !placeAgainstNeighbor(sp, over, slot))
+            return giveUp(sp, fmt::format("not rising at y {:.1f}, and could not place a block over its head", f.y));
+        mPlaced = true;
+        return JobStep::running(); // checked on the next step
+    }
+
+private:
+    JobStep giveUp(SimulatedPlayer& sp, std::string why) {
+        sp.simulateStopMoving();
+        return JobStep::fail(std::move(why));
+    }
+
+    static constexpr int kStuckTicks = 20; // in still water it gains a quarter block in 4 ticks
+
+    float mBest{-1e9f};
+    int   mStuck{0};
+    int   mTries{0};
+    int   mDrain{0};
+    bool  mPlaced{false};
+    bool  mSaid{false};
+};
+
 } // namespace
 
 std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why) {
@@ -412,6 +472,7 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why) {
 }
 
 std::unique_ptr<Job> makeDigIn() { return std::make_unique<DigInJob>(); }
+std::unique_ptr<Job> makeSurface() { return std::make_unique<SurfaceJob>(); }
 std::unique_ptr<Job> makeSleep() { return std::make_unique<SleepJob>(); }
 std::unique_ptr<Job> makeShelter() { return std::make_unique<ShelterJob>(); }
 

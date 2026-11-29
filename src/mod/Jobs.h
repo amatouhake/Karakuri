@@ -77,6 +77,10 @@ std::unique_ptr<Job> makeShelter();
 // first dug dirt will do). Refuses next to water or lava, over caves, or where digging would take
 // too long with the hotbar's tools.
 std::unique_ptr<Job> makeDigIn();
+// Gets the eyes out of the water (L0 surface reflex), for as long as it is stepped: swims straight
+// up, and where that does not lift the bot (falling water) closes the water off with a hotbar
+// block over its head. Fails when neither works (something solid over it, or no block).
+std::unique_ptr<Job> makeSurface();
 // Whether makeDigIn() can work where the bot stands, and roughly how many ticks it would take.
 // Fills `why` when it cannot.
 std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);

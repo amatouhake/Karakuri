@@ -37,6 +37,11 @@ bool hostileTo(Actor const& monster, Player const& p);
 
 // Nearest living monster hostile to the player within `radius`, or nullptr.
 Actor* nearestMonster(Player& p, float radius, bool creepers = true);
+// The eyes are in water: the air supply runs down. One test for the observation, the surface
+// reflex and the idle bot's swimming up.
+bool eyesUnderWater(Player& p);
+// Ticks of air left, as the game counts them (300 full; drowning damage at 0).
+int airSupply(Player const& p);
 // What the bot perceives this tick (core/Observation.h): its own state and every monster hostile
 // to it within 64 blocks. `ticksSinceHurt` comes from the bot's bookkeeping.
 Observation observe(SimulatedPlayer& sp, int ticksSinceHurt);

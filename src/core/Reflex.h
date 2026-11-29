@@ -4,6 +4,7 @@
 // tick and acts on the chosen reflex. Hysteresis keeps a reflex from flickering on and off.
 
 #include <algorithm>
+#include <cmath>
 
 namespace karakuri {
 
@@ -20,14 +21,18 @@ struct BodyState {
     bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
     bool  keepsUp{false};         // the nearest threat runs as fast as a sprinting bot (a spider)
     bool  pursued{false};         // a monster that is coming for the bot is within 16 blocks, not in reach yet
+    bool  submerged{false};       // the eyes are under water: the air supply runs down
+    int   air{300};               // ticks of air left, as the game counts them: 300 full, drowning damage at 0
 };
 
-enum class Reflex { None, Flee, Fight, Eat };
+enum class Reflex { None, Surface, Flee, Fight, Eat };
 
 inline char const* toString(Reflex r) {
     switch (r) {
     case Reflex::None:
         return "none";
+    case Reflex::Surface:
+        return "surface";
     case Reflex::Flee:
         return "flee";
     case Reflex::Fight:
@@ -51,14 +56,37 @@ struct ReflexConfig {
     int   outnumberedUnarmed{2}; // ...or this many without a weapon (each zombie hits for 3)
     float creeperStart{4};      // step away from a creeper this close (its fuse lights at about 3), at any
     float creeperStop{16};      // ...health; keep away until it is this far (a walking bot pulls away faster from there)
+    // Swim up once this little air is left with the eyes under water. A full supply is 300 ticks and
+    // falls by one a tick, so this is 5 s under: longer than a swimming bot's head dips, and it leaves
+    // 10 s of air and then 10 s of damage (2 HP a second) to get up, at about 1.5 blocks a second.
+    int   surfaceAir{200};
+    int   surfaceHoldTicks{10}; // ...until the eyes have been out for this long (a surfacing bot bobs)
 };
 
 class ReflexArbiter {
 public:
     explicit ReflexArbiter(ReflexConfig cfg = {}) : mCfg(cfg) {}
 
+    // Air comes first: a drowning bot dies wherever the monsters are. It is decided on top of the
+    // rest, which goes on underneath, so a flee that was interrupted to swim up is still a flee
+    // afterwards, with its hysteresis as it was.
     Reflex choose(BodyState const& s) {
-        // Fleeing wins over everything: at low health a fight is likely lost.
+        Reflex onLand = chooseOnLand(s);
+        if (mSurfacing) {
+            mAirTicks = s.submerged ? 0 : mAirTicks + 1;
+            if (mAirTicks >= mCfg.surfaceHoldTicks) mSurfacing = false;
+        } else if (s.submerged && s.air <= mCfg.surfaceAir) {
+            mSurfacing = true;
+            mAirTicks  = 0;
+        }
+        return mSurfacing ? Reflex::Surface : onLand;
+    }
+
+    [[nodiscard]] Reflex current() const { return mSurfacing ? Reflex::Surface : mCurrent; }
+
+    // Flee, fight or eat: what the bot does while it has air.
+    Reflex chooseOnLand(BodyState const& s) {
+        // Fleeing wins over the other two: at low health a fight is likely lost.
         if (mCurrent == Reflex::Flee) {
             if (s.creeper < mCfg.creeperStop) return mCurrent;
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
@@ -97,7 +125,6 @@ public:
         return mCurrent = Reflex::None;
     }
 
-    [[nodiscard]] Reflex current() const { return mCurrent; }
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
@@ -119,13 +146,17 @@ public:
         mCurrent     = Reflex::None;
         mCalm        = 0;
         mAnyHealth = false;
+        mSurfacing = false;
+        mAirTicks  = 0;
     }
 
 private:
     ReflexConfig mCfg;
-    Reflex       mCurrent{Reflex::None};
+    Reflex       mCurrent{Reflex::None}; // flee, fight or eat, also while the bot swims up
     int          mCalm{0};
     bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
+    bool         mSurfacing{false};
+    int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
 };
 
 // A dig-in takes its digging time plus about 25 ticks to step to the middle, drop and cap, and a
@@ -147,6 +178,10 @@ inline bool fleeYields(bool protectiveJob, bool yieldedAlready, float nearestMon
     if (!protectiveJob) return false;
     return yieldedAlready || (nearestMonster >= kDigInGap && creeper >= kDigInCreeperGap);
 }
+
+// The lowest whole cell over a body 1.8 high whose feet are at `feetY`: where a block can go over
+// the bot's head without touching it (the surface reflex closes falling water off there).
+inline int cellOverHead(float feetY) { return (int)std::ceil(feetY + 1.8f - 1e-3f); }
 
 // Same-rules reach check (docs/DESIGN.md 8.1). The engine does not enforce reach for simulated
 // players (seen in spike 0: it broke and placed blocks 10 blocks away), so skills must.
