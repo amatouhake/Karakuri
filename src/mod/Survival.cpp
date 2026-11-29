@@ -213,6 +213,22 @@ bool inShaft(SimulatedPlayer& sp) {
     return true;
 }
 
+// How many blocks under the feet stand free of the ground: 0 on ordinary ground, 1 on a crafting
+// table or a single placed block, at most 2. A dig-in's cap goes in the cell the bot stood on, and
+// needs a block beside that cell to be placed against: a bot that dug in from on top of its own
+// crafting table went two blocks into the ground instead of three and could not close the hole
+// (night run 15). The dig starts that much higher and still ends three blocks into the ground.
+int perched(BlockSource& region, BlockPos const& feet) {
+    int k = 0;
+    for (; k < 2; ++k) {
+        int  y    = feet.y - 1 - k;
+        bool side = false;
+        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) side = side || isSolid(region, {feet.x + dx, y, feet.z + dz});
+        if (side) break;
+    }
+    return k;
+}
+
 bool clearCell(BlockSource& region, BlockPos const& p) {
     auto k = classify(region.getBlock(p));
     return k == path::CellKind::Air || k == path::CellKind::Passable;
@@ -284,9 +300,11 @@ public:
                 mWait  = 0;
                 return JobStep::running();
             }
-            mTop = feetBlock(sp);
+            mTop  = feetBlock(sp);
+            mFrom = mTop.y;
             // Stand in the middle of the column: a bot overlapping the next one would not drop in.
             sp.simulateMoveToLocation(Vec3{mTop.x + 0.5f, (float)mTop.y, mTop.z + 0.5f}, 1.0f, false);
+            mTop.y -= perched(region, mTop); // the ground's top, when the bot stands on something on it
             mWait  = 8;
             mPhase = Phase::Dig;
             return JobStep::running();
@@ -303,8 +321,8 @@ public:
                 if (r.state == JobState::Failed) return JobStep::fail("digging: " + r.reason);
                 return JobStep::running();
             }
-            for (int i = 1; i <= 3; ++i) {
-                BlockPos c{mTop.x, mTop.y - i, mTop.z};
+            for (int y = mFrom - 1; y >= mTop.y - 3; --y) {
+                BlockPos c{mTop.x, y, mTop.z};
                 if (clearCell(region, c)) continue;
                 mInner = makeMine(c, false);
                 return JobStep::running();
@@ -357,7 +375,8 @@ public:
 private:
     enum class Phase { Start, Dig, Drop, Close };
     Phase                mPhase{Phase::Start};
-    BlockPos             mTop;
+    BlockPos             mTop;      // the cell on the ground's top: the hole is the three below it
+    int                  mFrom{0};  // the feet's height when the dig started (above mTop when perched)
     int                  mWait{0};
     int                  mCloseTries{0};
     int                  mPrevSlot{-1};
@@ -376,12 +395,14 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why) {
     };
     if (inShaft(sp)) return 0;
     float total = 0;
-    for (int i = 1; i <= 3; ++i) {
-        path::Pos c{f.x, f.y - i, f.z};
+    int   from  = f.y;
+    f.y -= perched(region, f);
+    for (int y = from - 1; y >= f.y - 3; --y) {
+        path::Pos c{f.x, y, f.z};
         auto      cell = w.cell(c);
         if (cell.kind == path::CellKind::Air || cell.kind == path::CellKind::Passable) continue;
         if (!path::canBreak(cell)) return say(fmt::format("cannot break {} at ({},{},{})", blockName(region, {c.x, c.y, c.z}), c.x, c.y, c.z));
-        if (!path::safeToBreak(w, c, i > 1))
+        if (!path::safeToBreak(w, c, y < from - 1))
             return say(fmt::format("water, lava, falling blocks or unloaded chunks next to ({},{},{})", c.x, c.y, c.z));
         total += cell.breakTicks;
     }

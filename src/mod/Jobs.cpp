@@ -282,7 +282,8 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (mPattern.empty()) return JobStep::fail("block is empty");
-        if (++mTicks > 20 * 60 * 8) return finish("timed out");
+        if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+        if (++mTicks > 20 * 60 * 8) return finish(sp, "timed out");
         if (mInner) {
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
@@ -297,10 +298,10 @@ public:
                 }
                 mSkip.push_back(mTarget);
                 mLastFailure = r.reason;
-                if (++mFailures >= 4) return finish("gave up after 4 blocks it could not break: " + mLastFailure);
+                if (++mFailures >= 4) return finish(sp, "gave up after 4 blocks it could not break: " + mLastFailure);
             }
         }
-        if (mBroken >= mCount) return finish("");
+        if (mBroken >= mCount) return finish(sp, "");
         auto hits = findBlocks(sp, mPattern, mRadius, 8 + (int)mSkip.size());
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
@@ -310,12 +311,15 @@ public:
             mMining = true;
             return JobStep::running();
         }
-        return finish(mSkip.empty() ? fmt::format("no more {} within {} blocks", mText, mRadius)
+        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks", mText, mRadius)
                                     : fmt::format("no more {} it can break within {} blocks ({})", mText, mRadius, mLastFailure));
     }
 
 private:
-    JobStep finish(std::string why) {
+    JobStep finish(SimulatedPlayer& sp, std::string why) {
+        // Back to what the bot held: mining switches to tools, and two agents found their bot
+        // holding an empty slot after a gather with the sword they had selected put away.
+        if (mHeld >= 0) sp.setSelectedSlot(mHeld);
         if (mBroken == 0) return JobStep::fail(why.empty() ? "broke nothing" : why);
         auto msg = fmt::format("broke {} of {}", mBroken, mCount);
         if (!why.empty()) msg += ": " + why;
@@ -324,6 +328,7 @@ private:
         return r;
     }
 
+    int                        mHeld{-1};    // the hotbar slot selected when the job started
     std::string                mText;
     BlockPattern               mPattern;
     int                        mCount, mRadius;
