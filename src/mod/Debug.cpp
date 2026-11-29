@@ -48,6 +48,16 @@ struct TraceParams {
     int               every;
 };
 } // namespace dbg
+} // namespace karakuri
+
+// The chat box shows an enum's name in place of its values when there are many: without this a
+// player reads `<op: karakuri::dbg::DebugOp>`.
+template <>
+struct ll::command::enum_name<karakuri::dbg::DebugOp> {
+    static constexpr char const* value = "KarakuriDebugOp";
+};
+
+namespace karakuri {
 
 namespace {
 using namespace dbg;

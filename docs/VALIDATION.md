@@ -6,10 +6,51 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 ## Setup
 
 - LeviLamina 26.60.7 / BDS 1.26.60.6 / Windows 11, survival, normal difficulty.
-- No real client connected: everything was driven from the server console with
-  [`tools/bds_driver.py`](../tools/bds_driver.py).
+- Driven from the server console with [`tools/bds_driver.py`](../tools/bds_driver.py). No real
+  client was connected until the first look on 2026-11-29 (below); unless a section says so, nobody
+  watched.
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
+
+## 2026-11-29: first look from a client
+
+Build: `Karakuri.dll` SHA-256 `97683996e421b56bed96939432fc613f40b59952bf03ef54ee7e17305ec34eb4`. One
+player joined the test server with a Bedrock client on the same machine (the client's exact version
+was not recorded), peaceful, daytime. The bot was driven over MCP and from the console while the
+player watched and answered; the last row is the player's own command.
+
+| Check | Seen by the player |
+|---|---|
+| A bot spawned 3 blocks in front of the player | Visible as a player, default skin, its name over its head, and listed among the players |
+| Held item: a wooden sword given and selected, then `hold` to a slot with dirt | The sword in its hand, then the dirt |
+| `goto` 6 blocks | Walked naturally, facing the way it went |
+| `mine` on dirt and a grass block by hand | The arm swung, the block cracked, the head faced the block |
+| `place` dirt, twice | The blocks appeared; **the arm did not swing** |
+| Killed with `kill`, respawned a second later | Fell over and dropped its items; visible again at the respawn point. Given a sword and sent walking, it showed the sword and walked: not invisible after its first death |
+| `/kr ` and `/kr status ` typed in the chat box | The subcommands were offered, then the bot's name |
+| The player's own `/kr goto vex ~ ~ ~` from a few blocks away | The bot walked to the player (`goto (-56,69,19) done` in the log) |
+| The player hit the bot | It flashed red and was knocked back, like a player |
+| The player dug out the block under the bot | It fell, naturally |
+
+The held item shows without sending an equipment packet by hand, and the bot stays visible after
+dying: neither of the two problems CFSP works around or reports was seen here.
+
+**The command list.** With `/kr` typed, the chat box listed one usage line per subcommand, 26 in all
+(a screenshot from the player). Bot arguments read `<bot: string>`, small enums show their values
+(`<off|on>`, `<take|put>`, `<east|west|north|south>`), and positions `<pos: x y z>`. Two lines read
+badly: `/kr debug <op: karakuri::dbg::DebugOp> <bot: string>` (an enum with 14 values shows its C++
+type name instead), and `/kr gather <bot: string> <item: string> [count: int]` (it takes blocks). The
+debug probes are listed to every operator.
+
+Changed after the look, on `26fef1cfd77f4225702a9ae7a18fdb4913dfd38b021f3621f5251ac882233769`: the
+gather argument is named `block`, and the debug enum is named `KarakuriDebugOp`. Not seen in a
+client. From the console on that build: `kr debug jump` and `kr debug stare` ran, `kr scaffold t 2 on`
+answered `t keeps 2 scaffold blocks back; planks may be placed`, and `kr gather` took a plain name
+or a quoted pattern or list (`kr gather t "*_log" 1` started, `kr gather t "dirt,grass_block" 1` ended
+`broke 1 of 1`); unquoted, `*_log` and `dirt,grass_block` are syntax errors.
+
+Not looked at: fighting, eating, sleeping, swimming and digging in as they look from a client; a
+second player; the bot in the player's chat; anything at night.
 
 ## 2026-11-29: scenario runs, and what they changed
 
@@ -189,14 +230,13 @@ furnace out of the inventory to place it and leaves it standing, without saying 
 partway has already placed blocks (the third row above).
 
 Not seen: an agent using `set_scaffold` (none had a reason to in task A); a night run on this build;
-`kr scaffold` from the console.
+`kr scaffold` from the console (seen later, see "first look from a client").
 
 **Not seen on a server**: task A in another place; night runs on the build with the two fixes above; the cases that killed
 bots in runs 12 and 13; the `rule` field of reflex events and
 `decision_log: false` (the log itself was written); `job_resumed` after a reflex lets go of
 a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the
-same tick (five fled at once in every scenario batch, but plan times were not read); `kr gather`
-from the console; the new tools listed by an MCP client that connected before the server was
+same tick (five fled at once in every scenario batch, but plan times were not read); the new tools listed by an MCP client that connected before the server was
 updated (the session's client kept its old list, so `gather` and `craft` with `ingredients` were
 called with a plain JSON-RPC client).
 
@@ -621,6 +661,7 @@ Builds:
 Also seen during development: chasing a mob, a bot walked into a hole and fell to 3 HP. The
 engine's navigation does not avoid drops, and there is no low-health reflex yet.
 
-**Not checked yet** (needs a real client): whether bots are visible and look right, whether the
-held item shows correctly after `hold`, whether a bot is invisible after its first death (an open
-CFSP issue), and whether bot names complete in the chat box.
+**Not checked on these builds** (needs a real client): whether bots are visible and look right,
+whether the held item shows correctly after `hold`, whether a bot is invisible after its first death
+(an open CFSP issue), and whether bot names complete in the chat box. All four were looked at on
+2026-11-29 ("first look from a client").

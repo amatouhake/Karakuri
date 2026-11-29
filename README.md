@@ -58,7 +58,7 @@ The intended users are server operators and their players.
 
 ## Commands
 
-`/karakuri` (alias `/kr`), operator only. Bot names are registered for command completion (not yet checked in a client).
+`/karakuri` (alias `/kr`), operator only. Subcommands and bot names complete in the chat box.
 
 | Command | What it does |
 |---|---|
@@ -68,7 +68,7 @@ The intended users are server operators and their players.
 | `kr goto <bot> <pos>` | Go to a position, digging, bridging and pillaring when needed (scaffold blocks such as dirt or cobblestone must be in the hotbar) |
 | `kr scaffold <bot> <keep> [on\|off]` | How many scaffold blocks paths hold back, and whether they may place planks (off by default) |
 | `kr mine <bot> <pos>` | Walk within reach and break a block with the best tool in the hotbar |
-| `kr gather <bot> <block> [count]` | Break the nearest blocks matching a name or `*` pattern (`*_log`) within 32 blocks and pick up the drops |
+| `kr gather <bot> <block> [count]` | Break the nearest blocks matching a name, a list or a `*` pattern within 32 blocks and pick up the drops. Quote lists and patterns: `"*_log"`, `"oak_log,birch_log"` |
 | `kr place <bot> <pos>` | Walk within reach and place the held block |
 | `kr hold <bot> <slot>` | Select a hotbar slot (0–8) |
 | `kr eat <bot>` | Eat food from the hotbar |
