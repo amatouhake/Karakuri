@@ -588,18 +588,19 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         return;
     }
     // Keep the head above water. Jumping does not lift a simulated player in deep water (it bobs
-    // and sinks); moving straight up does (seen with /kr debug rise*). A running job moves through
-    // water itself (PathJob swims toward its target with an upward component), so this only
-    // handles an idle bot; a working one that runs short of air is the surface reflex's.
+    // and sinks); moving straight up does (seen with /kr debug rise*). Also while a job or a reflex
+    // has the body: one that does not move it (breaking a block, a path step that digs first) let
+    // the bot sink, and 5 s later the surface reflex stopped the job (seen: nothing sent to a bot
+    // floating in a shaft could finish). This comes before the job's own step, so a job that moves
+    // the body this tick (PathJob swims toward its target with an upward component) still decides.
     bool probing = bot.job && bot.job->traits().rawMotion;
     bool eyesWet = eyesUnderWater(sp);
-    bool idle    = !bot.job && !bot.reflex;
-    if (!probing && idle && eyesWet) {
+    if (!probing && eyesWet) {
         sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f);
         bot.surfacing = true;
-    } else if (bot.surfacing && (!eyesWet || !idle)) {
+    } else if (bot.surfacing) {
         bot.surfacing = false;
-        if (idle) sp.simulateStopMoving();
+        sp.simulateStopMoving();
     }
     if (bot.respawnAt >= 0) {
         bot.respawnAt = -1;
