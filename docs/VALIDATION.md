@@ -20,7 +20,13 @@ Builds (`Karakuri.dll` SHA-256):
   built again.
 - On the way: `f8d43c2057a5f61d75ad5aaee00f835ed2363753ae8a606a852d7a1ff660f038`, not committed as
   built: the same change without the move down to the floor.
-- After: `dddb4b1dd0a3f3ea31d83bd3b8392f0909ba3b05b7b9779419800655bee47f41`, built from `05860f2`.
+- `dddb4b1dd0a3f3ea31d83bd3b8392f0909ba3b05b7b9779419800655bee47f41`, built from `05860f2`: the
+  wall block chosen where the try at swimming up left the bot, which then went down. All ten rows
+  of the table were run on it.
+- After: `ce282106f7d161c7bf114d341649717a5e09f3eb6c596d0f79ff9101511aca25`, built from `cbedc12`:
+  down to the floor first, the wall block chosen from there, and not broken from out of reach. The
+  three falling-water rows were run again on it, with the same counts; the other seven rows never
+  logged a dig on `dddb4b1d…`, and what changed since is inside the dig.
 
 **The scenario.** `drown_flowing_bare` in `tools/scenario.py` is `drown_flowing_noblock` (a `gather`
 opens falling water under the bot; stone walls, a stone pickaxe) with the bot's cobblestone taken
@@ -32,7 +38,7 @@ had its drop. Ten trials each.
 | Scenario | Before | After |
 |---|---|---|
 | `drown_flowing_bare` | **0 of 10 alive.** `not rising …, and no block in the hotbar to close the water off with` until the bot drowned; each then respawned over the column, dropped in and drowned again | **10 of 10 alive, unhurt**, closed in at y 96.0 |
-| `drown_flowing_noblock` | 8 of 10 alive (`79d352f7…`, the section on where a gather takes its blocks) | **10 of 10 alive, unhurt**; four of the ten bots broke a block out of the wall |
+| `drown_flowing_noblock` | 8 of 10 alive (`79d352f7…`, the section on where a gather takes its blocks) | **10 of 10 alive, unhurt**, on both builds. On `dddb4b1d…` four of the ten bots broke a block out of the wall; on the after build none had to |
 | `drown_flowing` (four cobblestone given) | 10 of 10 alive, unhurt | The same |
 | `drown_mining`, `drown_ledge` | 10 of 10 alive, unhurt | The same |
 | `shaft_goto`, `shaft_mine` | 10 of 10 `done` | The same (15.7 to 16.0 s and two replans; 3.6 to 3.9 s) |
@@ -43,20 +49,21 @@ had its drop. Ten trials each.
 the reflex breaks one out of the wall: a cell beside the head before one beside the feet, only one
 that the tool at hand makes drop something, not one with lava behind it (`wallCellToBreak` in
 `core/Reflex.h`, tested there). It stands on the floor while it breaks it, and then goes on as
-before: the block over its head, and the column under it runs dry. One lane read: the reflex
-began 6.1 s after the gather; `has no block to close the water off with: breaks minecraft:stone at
-(1001,97,1000) for one` 1.0 s later; `has a block from the wall: 59 ticks to break it (feet at y
-96.0, on the ground: true), 11 more to pick it up`; `closed the water off over its head` and
-`surface -> none` 5.3 s after the reflex began, air 144 of 300. All fourteen times a wall block was
-broken (ten and four trials) it was the one beside the head, 59 ticks, and the drop was in the
-hotbar 11 ticks later.
+before: the block over its head, and the column under it runs dry. One lane of the after build:
+`has no block to close the water off with: breaks minecraft:stone at (1001,97,1000) for one (feet
+at y 96.0, on the ground: true)` 1.2 s after the reflex began; `has a block from the wall: 58 ticks
+to break it (feet at y 96.0, on the ground: true), 11 more to pick it up`; `closed the water off
+over its head at (1000,98,1000)` and `surface -> none` 5.4 s after the reflex began, air 142 of
+300. A wall block was broken 24 times on the two builds, counted between each scenario's marks (10
+and 4 on `dddb4b1d…`, 10 on the after build): every time the one beside the head, 58 or 59 ticks,
+and the drop in the hotbar 11 ticks later.
 
 **What the game does**
 
 | What | Seen |
 |---|---|
-| Breaking the wall block from where the try at swimming up leaves the bot (`f8d43c20…`) | 14 s for stone with a stone pickaxe, 25 times the 0.56 s it takes on dry ground: five times for the head under water and five for the feet off the floor. 10 of 10 alive, none unhurt: seven `hurt (Drowning)` each, the reflex over at hp 7 |
-| Moving straight down in the falling water while it breaks the block (the after build) | `on the ground: true`, feet at y 96.0, and the block broke in 59 ticks: falling water lets a simulated player down to the floor, though nothing takes it up |
+| Breaking the wall block from where the try at swimming up leaves the bot (`f8d43c20…`) | 14 s for stone with a stone pickaxe (one lane), about 25 times the 0.56 s it takes on dry ground. By the game's rule that is five times for the head under water and five for the feet off the floor; that build did not log where the feet were. 10 of 10 alive, none unhurt: seven `hurt (Drowning)` each, the reflex over at hp 7 in all ten |
+| Moving straight down in the falling water (both later builds) | `on the ground: true`, feet at y 96.0, and the block broke in 58 or 59 ticks: falling water lets a simulated player down to the floor, though nothing takes it up. The floor was one block under where the bot floated |
 | The drop of a wall block beside the head | In the hotbar 11 ticks after the block broke, 14 times of 14. The falling water did not run into that hole (by the rule that falling water spreads only where it lands; the hole itself was not read) |
 
 **Not covered, and not seen**
@@ -73,6 +80,9 @@ hotbar 11 ticks later.
   happen after it only because no bot died.
 - A full hotbar (the drop then goes to a slot the reflex does not look at), lava behind the wall,
   a wall that is not whole blocks, falling water in the open with no wall at all.
+- A deep column of falling water, the floor far under the bot. By the code it goes down until it
+  stands or stops sinking (3 s at most), chooses the wall block there, and chooses again if it is
+  carried out of reach. Nothing built has such a column.
 - The fight scenarios on this build: the change is inside the surface reflex's own job, which runs
   in none of them. The task C run was not repeated.
 
