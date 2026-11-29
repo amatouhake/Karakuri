@@ -387,7 +387,8 @@ std::vector<Tool> const& tools() {
          }},
         {"gather",
          "Break `count` blocks matching `block` (a name, a list or a * pattern: *_log, cobblestone, *iron_ore), nearest "
-         "first within `radius` (default 32, max 64), walking to each and picking up the drops: find_blocks, mine and "
+         "first within `radius` (default 32, max 64; it reaches 16 up and down, so a large radius can lead far "
+         "underground), walking to each and picking up the drops. `count` is 1 to 256. It is find_blocks, mine and "
          "collect_items in one job. Ends done with what it broke (data: broke:<block> counts), also when it ran out "
          "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"count", kInt}, {"radius", kInt}, {"wait_seconds", kWait},
@@ -395,7 +396,11 @@ std::vector<Tool> const& tools() {
              {"bot", "block"}),
          [](json const& a) {
              return startJob(a, [](json const& a) {
-                 return makeGather(str(a, "block"), std::clamp(optInt(a, "count", 1), 1, 64), std::clamp(optInt(a, "radius", 32), 1, 64));
+                 // Refused, not cut down: an agent that asked for 128 and got a job for 64 found out
+                 // from bot_status.
+                 int count = optInt(a, "count", 1);
+                 need(count >= 1 && count <= 256, "count is 1 to 256; send the rest as another gather");
+                 return makeGather(str(a, "block"), count, std::clamp(optInt(a, "radius", 32), 1, 64));
              });
          }},
         {"smelt",

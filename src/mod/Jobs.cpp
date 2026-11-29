@@ -283,7 +283,7 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         if (mPattern.empty()) return JobStep::fail("block is empty");
         if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
-        if (++mTicks > 20 * 60 * 8) return finish(sp, "timed out");
+        if (++mTicks > 20 * (120 + 8 * mCount)) return finish(sp, "timed out"); // about 8 s a block, and a start
         if (mInner) {
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
