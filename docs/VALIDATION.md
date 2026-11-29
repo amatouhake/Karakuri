@@ -12,6 +12,63 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: task C a fourth time, and how deep a gather goes
+
+Build: `Karakuri.dll` SHA-256 `8ab71815cb7fd15211d909b6f116415b3bb724132d310ce8cff2db57026b918b`
+(the after build of the next section). One agent run with `tools/chest_run.py`, the same prompt and
+request as the three before, world reset, peaceful, daytime.
+
+`PASS: chest at 4,61,0 holds 128 of 128 cobblestone (18.4 min of game time after the request), deaths 0,
+spawns 1, jobs started 10 (0 failed), chat replies 2`
+
+| Run | Build | Chest | Deaths | Game time | Jobs (failed) |
+|---|---|---|---|---|---|
+| First | `892b8e4f…`, no surface reflex | 151 of 128 | 1, drowned | 13.7 min | 16 (2) |
+| Second | `d4b58797…`, the surface reflex | 128 of 128 | 2, drowned | 17.5 min | 35 (7) |
+| Third | `0db3df3b…`, the reflex swims clear of a ledge | 133 of 128 | 0 | 12.4 min | 23 (9) |
+| Fourth | `8ab71815…`, a way out of a flooded shaft | 128 of 128 | 0 | 18.4 min | 10 (0) |
+
+**This run says nothing about the way out of a flooded shaft.** No `gather` for stone dug into
+water, the surface reflex never fired, and no bot floated in a shaft.
+
+**What it shows is how deep a `gather` goes.** `gather 130 stone,cobblestone` started at y 66 and
+had the bot at y 1 when the agent stopped it 244 s later, 65 blocks down and through deepslate (9
+cobbled deepslate in the final inventory).
+
+- 29 s into it: `hurt hp 9 (Fall)` at y 46, eleven points of damage in one fall. Nothing reacts to a
+  long drop that opens under a digging bot (DESIGN 5.2, L0). Health was back at 20 by the end.
+- The way back took 12.1 minutes of the 18.4: a `goto` to the chest from y 1 ran 245 s to y 25
+  (sent again there, after the agent let paths place blocks), then 482 s more. `done: 5 replans;
+  path placed 27 cobblestone, 5 dirt`. Over the whole run the server log has 15 replans: `partial
+  path done` 9 times and `pillar jump did not rise` 6 times.
+
+**Water, once.** `gather 4 *_log` crossed a pond (a plan with `swim 2`), and ended `done: broke 2
+of 4: gave up after 4 blocks it could not break: could not get within reach: no path (1 nodes
+searched …)`, the bot under water at y 59.7 with air 237 of 300. Four plans in a row had one node:
+a `gather` is not kept afloat, it sank between its paths, and from more than two blocks under the
+surface a plan has no move. The bot floated up once it was idle (air 300 five seconds later), and
+`collect_items` sent to the floating bot went through: `plan found: … ascend 2 … swim 3`, on the
+bank 7 s later. The build before this branch would have done the same there, by the code; that was
+not run.
+
+Jobs: `gather` 4, `goto` 2, `craft` 2, `collect_items` 1, `chest_put` 1. The agent counted about
+45 tool calls.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| `gather` dove to y 1 for stone that was asked for at the surface: 60 blocks under the chest, through deepslate, with lava and caves down there, and a very long way back. A limit on the depth, or nearer blocks first, is wanted | Open, and what this run cost most. Named first under "Next" in DESIGN.md now |
+| `gather 4 *_log` broke 2 logs and 1 reached the inventory; the job did not say so, and reported `no path (1 nodes searched)` with the bot floating in water | As above: the bot had sunk. The result's `broke 2 of 4` and inventory change were there; a drop left behind is not named |
+| `set_scaffold keep=64` left `placeable: 65`, against "keep 64 or more means paths place nothing" in its description: the bot had more than a stack of blocks | Open: the description is wrong for a bot with more than 64 blocks to place |
+| With `keep=256` the climb back made 4 blocks in 90 s | Open: without blocks to place the way up is dug as stairs |
+| A running `goto` does not take a changed scaffold order; it had to be sent again | Open: by the code the order is read at every plan, so it should; not looked into |
+| Long jobs send no event for minutes | Open |
+| A tool that wears out sends no event | Open (known) |
+
+Not seen: a bot floating in a shaft on this build with an agent; a second run on this build; a
+request from a real player.
+
 ## 2026-11-30: out of a flooded shaft
 
 Builds (`Karakuri.dll` SHA-256):
@@ -106,7 +163,8 @@ read per planned node. Open.
 
 **Not covered, and not seen**
 
-- The task C run on this build: no agent run was made after the change.
+- An agent's bot in a flooded shaft on this build. Task C was run once on it (section above), and
+  no `gather` dug into water there.
 - A shaft into a lake or a cave (the scenario's water is a 1x1 column in whole stone), walls that
   cannot be broken, a bot without a pickaxe (the two blocks are then broken by hand, from water).
 - A bot more than two blocks under the surface when a plan is made: its start is still a cell with
@@ -162,7 +220,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| No way out of a flooded shaft with the reflexes on: any job takes the body from the swimming up, the bot sinks, and the reflex stops the job before it is done. The way out was to switch the reflexes off | Fixed on `8ab71815…` as far as the scenarios go ("out of a flooded shaft", at the top): the head is kept up while a job the agent aimed has the body, and a `goto` leaves by the wall. Nothing takes the bot to dry ground by itself. The run was not repeated |
+| No way out of a flooded shaft with the reflexes on: any job takes the body from the swimming up, the bot sinks, and the reflex stops the job before it is done. The way out was to switch the reflexes off | Fixed on `8ab71815…` as far as the scenarios go ("out of a flooded shaft", at the top): the head is kept up while a job the agent aimed has the body, and a `goto` leaves by the wall. Nothing takes the bot to dry ground by itself. The fourth run (at the top) had no flooded shaft |
 | `gather` digs straight down into water; the result says only `stopped_by: surface`, and the job queued behind it is cancelled | Open, as in the second run |
 | `place` refuses a cell with water in it | Open |
 | `goto` from water fails with `no path, 1 nodes searched`, which does not say that the start is the problem | A floating bot's `goto` goes through on `8ab71815…` (it had sunk under the surface while a pillar step waited). The message for a start with no moves is as it was |
