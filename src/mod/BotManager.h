@@ -126,6 +126,10 @@ private:
     bool                       mNight{false};
     bool                       mDusk{false};
     EventLog                   mEvents;
+    // Set while a damage or death listener runs. The game may be walking its own entity list then
+    // (an explosion hurting everything around it), and a scan of ours would reuse that list: events
+    // from there carry the tick's observation as it is.
+    bool                       mInListener{false};
     // About 20 microseconds a node: 1200 nodes keep planning under half a tick, whatever the number of bots.
     TickBudget                 mPlanBudget{1200, 800};
 };

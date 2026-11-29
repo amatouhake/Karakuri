@@ -92,7 +92,12 @@ json snapshot(SimulatedPlayer& sp, Observation const& seen) {
     std::sort(near.begin(), near.end(), [](Near const& l, Near const& r) { return l.d < r.d; });
     if (near.size() > 8) near.resize(8);
     json monsters = json::array();
-    for (auto const& n : near) monsters.push_back({{"type", n.m->type}, {"d", round1(n.d)}});
+    for (auto const& n : near) {
+        json m{{"type", n.m->type}, {"d", round1(n.d)}};
+        if (n.m->after) m["after"] = true; // the bot is its target
+        if (n.m->sees) m["sees"] = true;
+        monsters.push_back(std::move(m));
+    }
     if (!monsters.empty()) s["monsters"] = monsters;
     json inv = json::object();
     for (auto const& [name, n] : inventoryCounts(sp)) inv[name] = n;

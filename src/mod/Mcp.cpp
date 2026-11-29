@@ -448,7 +448,9 @@ std::vector<Tool> const& tools() {
         {"set_reflexes",
          "Turn the automatic reflexes on or off (fight back when hurt with a monster near; flee at low health, from 2 or more "
          "monsters at once (3 with a weapon), from an angry enderman (it kills in three hits; digging in is the way out) or "
-         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). Bots turn their head away from an "
+         "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). A flee lasts while a monster that "
+         "is after the bot is within 16 blocks, and it digs the bot in as soon as there is room (it usually ends "
+         "that way, enclosed, and then stops the job it had paused). Bots turn their head away from an "
          "enderman's, reflexes on or off. "
          "Reflexes pause the current job and resume it afterwards (job_paused and job_resumed events; a held job "
          "shows state paused and paused_by). A flee does not hold dig_in, shelter or sleep back once the nearest "
@@ -552,7 +554,8 @@ json handle(json const& msg) {
              "(mine, collect_items, craft) can be sent at once. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
-             "(paused_by), and runs on when the reflex lets go. Nights bring monsters: sleep in a bed, dig in or take "
+             "(paused_by), and runs on when the reflex lets go; a flee that ended with the bot dug in stops the job "
+             "instead (send it again once it is safe). Nights bring monsters: sleep in a bed, dig in or take "
              "shelter; a flee lets those three run once the nearest monster is 11 blocks off. An unarmed bot "
              "loses to a spider (it keeps up with a running bot); with a wooden sword it wins."},
         });
@@ -603,8 +606,9 @@ Config loadConfig(std::filesystem::path const& dir) {
             cfg.host      = m.value("host", cfg.host);
             cfg.port      = m.value("port", cfg.port);
         }
+        if (j.is_object()) cfg.decisionLog = j.value("decision_log", cfg.decisionLog);
     } else if (std::ofstream outFile(file); outFile) {
-        outFile << json{{"mcp", {{"enabled", cfg.enabled}, {"host", cfg.host}, {"port", cfg.port}}}}.dump(4) << "\n";
+        outFile << json{{"mcp", {{"enabled", cfg.enabled}, {"host", cfg.host}, {"port", cfg.port}}}, {"decision_log", cfg.decisionLog}}.dump(4) << "\n";
     }
     return cfg;
 }

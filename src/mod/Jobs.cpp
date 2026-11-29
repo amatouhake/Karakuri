@@ -450,7 +450,9 @@ public:
             if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
-            if (!cornered && nearest < digInRoom(*t)) return false;
+            // Room from the monsters that are coming (after the bot, or able to see it). One sealed in
+            // a cave under it is not on its way: waiting for 11 blocks from that one too cost hits.
+            if (!cornered && view.pursuer < digInRoom(*t)) return false;
             mWalk    = makeDigIn();
             mDigging = true;
             return true;

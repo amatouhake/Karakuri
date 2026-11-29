@@ -300,8 +300,14 @@ void observation() {
     check(bodyState(o).threats == 1 && bodyState(o).threatNear, "a zombie within 6 blocks of the eyes is a threat");
     o.monsters = {at("zombie", 7, 0, 0)};
     check(bodyState(o).threats == 0 && !bodyState(o).threatNear, "a zombie 7 blocks off is not");
-    check(bodyState(o).pursued, "but it is on its way");
+    check(!bodyState(o).pursued, "nor a pursuer, as long as it neither sees the bot nor is after it (one in a cave below)");
+    o.monsters[0].sees = true;
+    check(bodyState(o).pursued, "one that sees the bot will come");
+    o.monsters[0].sees  = false;
+    o.monsters[0].after = true;
+    check(bodyState(o).pursued, "one that is after the bot is on its way, seen or not");
     o.monsters = {at("zombie", 17, 0, 0)};
+    o.monsters[0].after = true;
     check(!bodyState(o).pursued, "one 17 blocks off is not");
     o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
     check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
@@ -338,6 +344,9 @@ void observation() {
     auto v     = fleeView(o);
     check(v.threats.size() == 2 && std::abs(v.nearest - 5) < 1e-3f, "the flee sees the two within its box, by horizontal distance");
     check(v.threats[1].weight == 2 && std::abs(v.creeper - 10) < 1e-3f, "a creeper weighs double there, with no line of sight needed");
+    check(v.pursuer > 1e8f, "none of them is coming: nothing races a dig-in");
+    o.monsters[1].sees = true;
+    check(std::abs(fleeView(o).pursuer - 10) < 1e-3f, "the room for a dig-in is measured to the one that is");
 }
 
 void reflexPursued() {

@@ -41,8 +41,13 @@ inline ThreatProfile profileOf(std::string_view type) {
 struct SeenMonster {
     std::string type;           // without the minecraft: namespace
     float       x{0}, y{0}, z{0}; // its feet
-    bool        sees{false};    // has a line of sight to the bot's eyes (only checked for creepers nearby)
+    bool        sees{false};    // has a line of sight to the bot's eyes (checked within 16 blocks; creepers within 20)
     bool        fusing{false};  // a creeper about to explode
+    bool        after{false};   // the bot is its target
+    // It is coming, or will be in a moment: after the bot already, or able to see it. A zombie sealed
+    // in a cave under the bot is neither, and is within 16 blocks on any night; one summoned 3 blocks
+    // away takes a second to pick its target, and a dig-in started in that second lost the race.
+    [[nodiscard]] bool coming() const { return after || sees; }
 };
 
 struct Observation {
@@ -109,7 +114,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     }
     b.threatNear = b.threats > 0;
     for (auto const& m : o.monsters)
-        if (std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
+        if (m.coming() && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
 }
 
@@ -117,6 +122,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 struct FleeView {
     std::vector<Threat> threats;       // creepers weigh double
     float               nearest{1e9f}; // horizontal distance to the nearest
+    float               pursuer{1e9f}; // ...to the nearest that is coming: the one a dig-in races
     float               creeper{1e9f}; // 3D distance from the feet to the nearest creeper
 };
 
@@ -126,7 +132,9 @@ inline FleeView fleeView(Observation const& o) {
         if (std::abs(m.x - o.eyeX) > 16 || std::abs(m.y - o.eyeY) > 8 || std::abs(m.z - o.eyeZ) > 16) continue;
         bool isCreeper = profileOf(m.type).explodes;
         v.threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
-        v.nearest = std::min(v.nearest, std::hypot(o.eyeX - m.x, o.eyeZ - m.z));
+        float flat = std::hypot(o.eyeX - m.x, o.eyeZ - m.z);
+        v.nearest  = std::min(v.nearest, flat);
+        if (m.coming()) v.pursuer = std::min(v.pursuer, flat);
         if (isCreeper) v.creeper = std::min(v.creeper, detail::dist(o.feetX, o.feetY, o.feetZ, m));
     }
     return v;

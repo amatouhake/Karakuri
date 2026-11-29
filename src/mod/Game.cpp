@@ -106,13 +106,15 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
         m.type = type.starts_with("minecraft:") ? type.substr(10) : type;
         auto pos = a->getPosition(); // a monster's position is its feet
         m.x = pos.x, m.y = pos.y, m.z = pos.z;
-        if (profileOf(m.type).explodes) {
-            m.fusing = a->getStatusFlag(ActorFlags::Ignited);
-            // The ray is only worth casting where the creeper reflex looks. Through blocks a creeper
-            // is no danger: none lit its fuse at a walled-in bot, and a bot sealed in a pocket
-            // underground ran out to a creeper on the surface 4 blocks above and died to zombies.
-            m.sees = pos.distanceTo(feet) <= senses.creeper && a->canSee(sp.getEyePos(), ShapeType::Collision);
-        }
+        m.after = a->mTargetId == sp.getOrCreateUniqueID();
+        bool creeper = profileOf(m.type).explodes;
+        if (creeper) m.fusing = a->getStatusFlag(ActorFlags::Ignited);
+        // The ray is only worth casting where something reads it: within the flee's 16 blocks, and for
+        // a creeper where the creeper reflex looks. Through blocks a creeper is no danger: none lit
+        // its fuse at a walled-in bot, and a bot sealed in a pocket underground ran out to a creeper
+        // on the surface 4 blocks above and died to zombies.
+        bool near = std::abs(pos.x - eye.x) <= 16 && std::abs(pos.y - eye.y) <= 8 && std::abs(pos.z - eye.z) <= 16;
+        if (near || (creeper && pos.distanceTo(feet) <= senses.creeper)) m.sees = a->canSee(sp.getEyePos(), ShapeType::Collision);
         o.monsters.push_back(std::move(m));
     }
     return o;

@@ -28,6 +28,7 @@
 #include "mc/world/level/block/actor/ChestBlockActor.h"
 #include "mc/world/level/block/actor/FurnaceBlockActor.h"
 
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <optional>
@@ -373,11 +374,19 @@ private:
         auto own = lookup(mItem);
         if (own.empty()) return JobStep::fail(fmt::format("no crafting recipe makes {}", shortName(mItem)));
 
-        auto      inv = inventoryCounts(sp);
+        auto      inv  = inventoryCounts(sp);
+        auto      t0   = std::chrono::steady_clock::now();
         CraftPlan full = planCraft(mItem, mCount, inv, lookup, mDeep);
         CraftPlan best = full;
-        // Short of ingredients for all of them: make as many as there is material for.
-        for (int n = mCount - 1; n >= 1 && !best.ok(); --n) best = planCraft(mItem, n, inv, lookup, mDeep);
+        // Short of ingredients for all of them: make as many as there is material for. If not even
+        // one can be made, no count in between can either.
+        if (!best.ok() && mCount > 1 && planCraft(mItem, 1, inv, lookup, mDeep).ok())
+            for (int n = mCount - 1; n >= 1 && !best.ok(); --n) best = planCraft(mItem, n, inv, lookup, mDeep);
+        logger().info(
+            "{} craft plan for {} {}: {} steps{} ({:.1f} ms)",
+            sp.getRealName(), mCount, shortName(mItem), best.steps.size(), best.ok() ? "" : ", short of ingredients",
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()
+        );
         if (!best.ok()) {
             if (mDeep) return JobStep::fail(fmt::format("cannot make {}: short of {}", shortName(mItem), listCounts(full.missing)));
             std::string hint;

@@ -67,8 +67,9 @@ bool Mod::enable() {
     gListeners.push_back(bus.emplaceListener<ll::event::PlayerDieEvent>([&bots](ll::event::PlayerDieEvent& ev) {
         if (ev.self().isSimulated()) bots.onDeath(static_cast<SimulatedPlayer&>(ev.self()));
     }));
-    decisions::open(getSelf().getDataDir());
-    mcp::start(mcp::loadConfig(getSelf().getConfigDir()));
+    auto config = mcp::loadConfig(getSelf().getConfigDir());
+    if (config.decisionLog) decisions::open(getSelf().getDataDir());
+    mcp::start(config);
     return true;
 }
 

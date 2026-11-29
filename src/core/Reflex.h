@@ -19,7 +19,7 @@ struct BodyState {
     bool  creeperFusing{false};   // ...and that creeper is about to explode
     bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
     bool  keepsUp{false};         // the nearest threat runs as fast as a sprinting bot (a spider)
-    bool  pursued{false};         // a monster is within 16 blocks: far enough not to hurt yet, near enough to come
+    bool  pursued{false};         // a monster that is coming for the bot is within 16 blocks, not in reach yet
 };
 
 enum class Reflex { None, Flee, Fight, Eat };
@@ -64,7 +64,7 @@ public:
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
             float stop      = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
             bool  lowHealth = s.health < stop;
-            // Calm once no monster is left within 16 blocks. Counting only those in reach let the
+            // Calm once no monster that is coming is left within 16 blocks. Counting only those in reach let the
             // flee end with the zombies it ran from still walking after the bot: it stood still, and
             // they caught up and killed it (three zombies against an unarmed bot: 4 of 10 survived).
             bool danger = s.pursued || (lowHealth ? s.threatNear : (mAnyHealth && anyHealthDanger(s)));

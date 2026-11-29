@@ -73,7 +73,7 @@ SimulatedPlayer* BotManager::resolve(Bot const& bot) const {
 }
 
 Observation const& BotManager::observe(Bot const& bot, SimulatedPlayer& sp) const {
-    if (bot.seenTick != mTick) {
+    if (bot.seenTick != mTick && !mInListener) {
         bot.seen     = karakuri::observe(sp, (int)std::min<int64_t>(mTick - bot.lastHurtTick, 1 << 30));
         bot.seenTick = mTick;
     }
@@ -227,7 +227,7 @@ void BotManager::startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> jo
     // A reflex has the body: the job waits, unless it is the bot's own way out and there is room for it.
     if (bot.acting == Reflex::Flee && bot.job->traits().protective) {
         auto const& seen = observe(bot, sp);
-        if (fleeYields(true, false, fleeView(seen).nearest, bodyState(seen).creeper)) {
+        if (fleeYields(true, false, fleeView(seen).pursuer, bodyState(seen).creeper)) {
             bot.yielded = true;
             releaseReflex(bot, &sp);
         }
@@ -318,6 +318,11 @@ std::string BotManager::status(std::string const& name) {
 void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& cause) {
     auto* bot = find(sp.getRealName());
     if (!bot) return;
+    mInListener = true;
+    struct Leave {
+        bool& flag;
+        ~Leave() { flag = false; }
+    } leave{mInListener};
     if (byEntity) bot->lastHurtTick = mTick;
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
@@ -329,6 +334,11 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
 void BotManager::onDeath(SimulatedPlayer& sp) {
     auto* bot = find(sp.getRealName());
     if (!bot) return;
+    mInListener = true;
+    struct Leave {
+        bool& flag;
+        ~Leave() { flag = false; }
+    } leave{mInListener};
     if (bot->job) {
         bot->job->cancel(sp);
         bot->lastResult = fmt::format("{}: failed (died)", bot->job->describe());
@@ -535,6 +545,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         logger().info("{} respawn point set to ({},{},{})", bot.name, feet.x, feet.y, feet.z);
     }
 
+    // Observed once a tick whether or not a reflex reads it: events from the damage and death
+    // listeners report this observation and must not scan themselves.
+    observe(bot, sp);
+
     // Reflexes may take the body from the job, which pauses and resumes afterwards. A flee leaves it
     // to a protective job (dig in, shelter, sleep) once there is room for that: see fleeYields.
     if (bot.reflexesEnabled) {
@@ -547,7 +561,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         // Only with room to finish, also for a protective job that was already running when the
         // flee started: letting a dig_in go on with a zombie 6 blocks off got the bot killed in its
         // hole 10 times of 10, where breaking off and digging in farther away saved it every time.
-        bot.yielded = now == Reflex::Flee && fleeYields(protective, bot.yielded, fleeView(seen).nearest, s.creeper);
+        bot.yielded = now == Reflex::Flee && fleeYields(protective, bot.yielded, fleeView(seen).pursuer, s.creeper);
         Reflex acting     = bot.yielded ? Reflex::None : now;
         // A reflex that is closing the bot in finishes that first, whatever the arbiter says now. A
         // creeper out of sight ended the flee halfway down the hole, and came back to a bot standing
@@ -570,10 +584,22 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         if (now != before) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
-            if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) why = fmt::format(" (creeper {:.0f} blocks away)", s.creeper);
-            else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) why = fmt::format(" ({} monsters near)", s.threats);
-            else if (now == Reflex::Flee && s.deadly) why = " (an angry enderman)";
-            emit(bot, "reflex", fmt::format("{} -> {}{}", toString(before), toString(now), why));
+            // The rule that fired, as data for the decision log.
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : "over";
+            if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) {
+                why  = fmt::format(" (creeper {:.0f} blocks away)", s.creeper);
+                rule = "creeper";
+            } else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) {
+                why  = fmt::format(" ({} monsters near)", s.threats);
+                rule = "outnumbered";
+            } else if (now == Reflex::Flee && s.deadly) {
+                why  = " (an angry enderman)";
+                rule = "deadly";
+            }
+            emit(
+                bot, "reflex", fmt::format("{} -> {}{}", toString(before), toString(now), why), 0, {}, {},
+                {{"from", toString(before)}, {"to", toString(now)}, {"rule", rule}}
+            );
             logger().info(
                 "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threats {}, creeper {:.1f}{}, hurt {} ticks ago)",
                 bot.name,

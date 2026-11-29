@@ -26,6 +26,10 @@ SCENARIOS = {
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
                             after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
+    # A second zombie sealed in a cell under the floor, 3 blocks to the side: it never sees the bot, and
+    # must not keep the flee from digging in or from ending.
+    "zombie_cave":     dict(setup=["damage {bot} 8", "fill {x3} 97 {z3} {x3} 98 {z3} air", "summon zombie {x3} 97 {z3}"],
+                            monsters=[("zombie", 3, 0)], seconds=45),
     # The agent's own dig_in while a monster closes in: does asking for it help or hurt?
     "digin_zombie_3":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 3, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     "digin_zombie_6":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 6, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
@@ -97,7 +101,7 @@ def run_batch(name, sc, batch, lanes):
     time.sleep(2.5)  # land and settle; the respawn point pins here
     for k, b in enumerate(bots):
         x, y, z = lane(k)
-        send(*[c.format(bot=b, x=x, y=y, z=z) for c in sc["setup"]], wait=0.1)
+        send(*[c.format(bot=b, x=x, y=y, z=z, x3=x - 3, z3=z + 3) for c in sc["setup"]], wait=0.1)
     time.sleep(1.0)
     begin, end = f"sc:{name}:{batch}:begin", f"sc:{name}:{batch}:end"
     send(f"kr mark {begin}", wait=0.5)
