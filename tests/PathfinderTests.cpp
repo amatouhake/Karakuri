@@ -235,6 +235,51 @@ void dropIntoWater() {
     check(r.state == SearchState::Found, "drop into deep water is allowed");
 }
 
+// A 1x1 shaft in stone with water at its bottom, the ground four blocks above the water: where a
+// bot that dug down into water floats. `depth` cells of water over the bedrock floor.
+MapWorld shaft(int depth) {
+    std::vector<std::vector<std::string>> layers{corridor("BBBBB")};
+    for (int y = 1; y <= 5; ++y) layers.push_back(corridor(y <= depth ? "#W###" : "#.###", '#'));
+    for (int y = 6; y <= 8; ++y) layers.push_back(corridor(".....", '.'));
+    return MapWorld(std::move(layers));
+}
+
+bool pillarsFromWater(MapWorld const& w, std::vector<Step> const& path) {
+    for (auto const& s : path)
+        if (s.move == Move::Pillar && w.cell(s.from).kind == CellKind::Water) return true;
+    return false;
+}
+
+void outOfAFloodedShaft() {
+    // Floating: a jump does not lift a body in water and no block goes under it (seen: "did not
+    // land" every time, the bot sinking meanwhile). The way out is the wall: two blocks dug over
+    // the water's edge and a climb onto it.
+    auto w = shaft(2);
+    auto r = run(w, {1, 2, 1}, {{4, 6, 1}}, {.scaffoldBlocks = 10});
+    check(r.state == SearchState::Found, "flooded shaft: a way out is found");
+    check(!pillarsFromWater(w, r.path), "flooded shaft: no pillar out of the water");
+    check(!r.path.empty() && r.path[0].move == Move::Ascend && r.path[0].breaks.size() == 2,
+          "flooded shaft: out by the wall, two blocks dug over the water's edge");
+    check(!r.path.empty() && r.path[0].to == Pos{2, 3, 1}, "flooded shaft: onto the edge toward the goal");
+    check(count(r.path, Move::Pillar) > 0, "flooded shaft: pillars once it stands on stone");
+
+    // Wading in water one deep, a floor under the feet: no pillar there either.
+    auto shallow = shaft(1);
+    auto s       = run(shallow, {1, 1, 1}, {{4, 6, 1}}, {.scaffoldBlocks = 10});
+    check(s.state == SearchState::Found, "shallow water in a shaft: a way out is found");
+    check(!pillarsFromWater(shallow, s.path), "shallow water in a shaft: no pillar from the water cell");
+
+    // Without digging there is no way out of the shaft, and none is made up.
+    auto stuck = run(w, {1, 2, 1}, {{4, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 10});
+    check(stuck.state == SearchState::NoPath, "flooded shaft, no digging: no path");
+
+    // A dry shaft is pillared out of as before.
+    auto dry = shaft(0);
+    auto d   = run(dry, {1, 1, 1}, {{4, 6, 1}}, {.scaffoldBlocks = 10});
+    check(d.state == SearchState::Found && count(d.path, Move::Pillar) == 4 && count(d.path, Move::Ascend) == 1 && breaks(d.path) == 0,
+          "dry shaft: four pillar steps and a step up onto the ground, nothing dug");
+}
+
 void unknownIsImpassable() {
     MapWorld w({corridor("BBBB"), corridor("...."), corridor("....")});
     auto     r = run(w, {0, 1, 1}, {{8, 1, 1}});
@@ -259,4 +304,5 @@ void pathfinderTests() {
     unknownIsImpassable();
     swimAcross();
     dropIntoWater();
+    outOfAFloodedShaft();
 }
