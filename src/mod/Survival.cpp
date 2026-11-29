@@ -53,6 +53,7 @@ std::optional<BlockPos> nearestBed(SimulatedPlayer& sp, int radius) {
 class SleepJob final : public Job {
 public:
     std::string describe() const override { return "sleep"; }
+    JobTraits   traits() const override { return {.protective = true}; }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -130,6 +131,7 @@ private:
 class ShelterJob final : public Job {
 public:
     std::string describe() const override { return "shelter"; }
+    JobTraits   traits() const override { return {.protective = true}; }
 
     JobStep step(SimulatedPlayer& sp) override {
         auto& region = sp.getDimensionBlockSource();
@@ -222,6 +224,7 @@ bool clearCell(BlockSource& region, BlockPos const& p) {
 class DigInJob final : public Job {
 public:
     std::string describe() const override { return "dig in"; }
+    JobTraits   traits() const override { return {.protective = true}; }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);

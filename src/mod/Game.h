@@ -43,6 +43,10 @@ Actor* nearestThreat(Player& p, float melee, float ranged, int* count = nullptr)
 // enderman: 7 a hit, one a second), within `radius`, or null.
 Actor* nearestDeadly(Player& p, float radius);
 
+// Horizontal distance to the nearest monster hostile to the bot within 16 blocks (8 up and down),
+// creepers included: the room the flee reflex wants before it digs in. 1e9 when there is none.
+float monsterGap(Player& p);
+
 // The nearest live creeper within `radius` blocks that can see the bot, or null.
 Actor* nearestCreeper(Player& p, float radius);
 bool   creeperFusing(Actor const& creeper); // swelling up to explode

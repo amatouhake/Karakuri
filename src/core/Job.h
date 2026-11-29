@@ -41,6 +41,13 @@ inline char const* toString(JobState s) {
     return "?";
 }
 
+// What a job is to the layers around it. Asked instead of comparing descriptions.
+struct JobTraits {
+    bool protective{false}; // takes the bot out of danger itself (dig in, shelter, sleep): a flee lets it run
+    bool rawMotion{false};  // a debug probe that measures the body's own motion: no surfacing
+    bool rawGaze{false};    // a debug probe that looks where it is told: no gaze guard
+};
+
 // Declares a job stuck when the distance to its goal has not shrunk by `minGain` within `window`
 // ticks. The engine's navigation can stop short without reporting it, so every movement job
 // watches its own progress.

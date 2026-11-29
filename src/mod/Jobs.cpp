@@ -1,6 +1,7 @@
 #include "mod/Jobs.h"
 
 #include "core/Flee.h"
+#include "core/Reflex.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -367,14 +368,14 @@ public:
         auto tryDigIn = [&](float minGap) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
-            if (mTicks < mDigRetryAt || nearest < minGap || creeper < kCreeperGap) return false;
+            if (mTicks < mDigRetryAt || nearest < minGap || creeper < kDigInCreeperGap) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             mWalk    = makeDigIn();
             mDigging = true;
             return true;
         };
-        if (tryDigIn(7.0f)) return JobStep::running();
+        if (tryDigIn(kDigInGap)) return JobStep::running();
 
         auto  f  = sp.getFeetPos();
         int   fx = (int)std::floor(f.x), fy = (int)std::floor(f.y + 0.5f), fz = (int)std::floor(f.z);
@@ -411,8 +412,7 @@ public:
     }
 
 private:
-    static constexpr int   kQuickDig   = 60;  // ticks: dirt by hand, or stone with a pickaxe
-    static constexpr float kCreeperGap = 12;  // blocks to the nearest creeper before digging in
+    static constexpr int kQuickDig = 60; // ticks: dirt by hand, or stone with a pickaxe
 
     std::unique_ptr<Job> mWalk;
     int                  mReplanAt{0};

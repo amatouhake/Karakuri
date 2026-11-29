@@ -125,6 +125,21 @@ private:
     bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
 };
 
+// A dig-in (or any way of closing the bot in) takes about 3 s, and a monster that arrives halfway
+// knocks the bot out of it. The flee only starts one with this much room: 7 blocks to the nearest
+// monster, 12 to a creeper (one closed 2.6 blocks a second and lit its fuse at 3).
+inline constexpr float kDigInGap        = 7;
+inline constexpr float kDigInCreeperGap = 12;
+
+// Whether a flee leaves the body to the bot's own job. An agent that sent dig_in, shelter or sleep
+// has decided how to get out of danger; running on instead made that job wait unseen until the bot
+// died (docs/VALIDATION.md, run 13). The job gets the body once there is the room the flee's own
+// dig-in waits for, and keeps it until it ends: stopping a half-dug hole is worse than finishing it.
+inline bool fleeYields(bool protectiveJob, bool yieldedAlready, float nearestMonster, float creeper) {
+    if (!protectiveJob) return false;
+    return yieldedAlready || (nearestMonster >= kDigInGap && creeper >= kDigInCreeperGap);
+}
+
 // Same-rules reach check (docs/DESIGN.md 8.1). The engine does not enforce reach for simulated
 // players (seen in spike 0: it broke and placed blocks 10 blocks away), so skills must.
 inline bool withinReach(float eyeX, float eyeY, float eyeZ, float tx, float ty, float tz, float reach) {

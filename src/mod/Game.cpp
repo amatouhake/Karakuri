@@ -16,6 +16,7 @@
 #include "mc/world/level/block/Block.h"
 #include "mc/world/phys/AABB.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace karakuri {
@@ -97,6 +98,18 @@ Actor* nearestThreat(Player& p, float melee, float ranged, int* count) {
             bestD2 = d2;
             best   = a;
         }
+    }
+    return best;
+}
+
+float monsterGap(Player& p) {
+    auto  c = p.getPosition();
+    AABB  box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
+    float best = 1e9f;
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
+        auto m = a->getPosition();
+        best   = std::min(best, std::hypot(c.x - m.x, c.z - m.z));
     }
     return best;
 }

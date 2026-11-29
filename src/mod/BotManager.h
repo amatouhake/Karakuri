@@ -29,8 +29,11 @@ struct Bot {
     std::unique_ptr<Job> job;    // the task given by a command or agent
     uint64_t             jobId{0};
     ItemCounts           invAtJobStart; // to report what the job picked up or used
-    std::unique_ptr<Job> reflex; // an L0 reflex that has taken over from `job`
+    std::unique_ptr<Job> reflex; // a reflex that has taken the body from `job`
     ReflexArbiter        arbiter;
+    Reflex               acting{Reflex::None}; // the reflex that has the body (none while a flee yields to the job)
+    Reflex               heldBy{Reflex::None}; // the reflex `job` is waiting behind, as last reported
+    bool                 yielded{false};       // the flee has left the body to a protective job
     bool                 reflexesEnabled{true};
     std::string          lastResult{"-"};
     int64_t              lastHurtTick{-100000};
@@ -81,6 +84,7 @@ public:
         std::string      job;
         uint64_t         jobId{0};
         std::string      reflex;
+        std::string      pausedBy; // the reflex the job is waiting behind, or empty
         bool             reflexesEnabled{true};
         std::string      lastResult;
     };
@@ -92,6 +96,8 @@ private:
     void             tickBot(Bot& bot, SimulatedPlayer& sp);
     void             avertEndermanGaze(Bot& bot, SimulatedPlayer& sp);
     void             finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind);
+    void             releaseReflex(Bot& bot, SimulatedPlayer* sp);
+    void             reportHold(Bot& bot);
     void             publishNames();
     using Facts = std::vector<std::pair<std::string, std::string>>;
     void emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {}, Facts facts = {});

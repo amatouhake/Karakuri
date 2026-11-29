@@ -23,6 +23,7 @@ public:
     virtual ~Job() = default;
 
     [[nodiscard]] virtual std::string describe() const = 0;
+    [[nodiscard]] virtual JobTraits   traits() const { return {}; }
 
     // Advances the job by one tick.
     virtual JobStep step(SimulatedPlayer& sp) = 0;

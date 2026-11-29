@@ -254,6 +254,16 @@ void reflexKeepsUp() {
     check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
 }
 
+void reflexYield() {
+    check(!fleeYields(false, false, 1e9f, 1e9f), "a flee never yields to ordinary work");
+    check(!fleeYields(false, true, 1e9f, 1e9f), "...even if it had yielded to an earlier job");
+    check(fleeYields(true, false, 7, 1e9f), "a protective job gets the body with 7 blocks of room");
+    check(!fleeYields(true, false, 6.9f, 1e9f), "not with a monster closer than that");
+    check(!fleeYields(true, false, 20, 11), "not with a creeper within 12");
+    check(fleeYields(true, false, 20, 12), "a creeper 12 off leaves room");
+    check(fleeYields(true, true, 1, 3), "once it has the body it keeps it: a half-dug hole is finished");
+}
+
 void reflexDeadly() {
     ReflexConfig cfg;
     cfg.fleeCalmTicks = 2;
@@ -335,6 +345,7 @@ int main() {
     reflexOutnumbered();
     reflexDeadly();
     reflexKeepsUp();
+    reflexYield();
     reach();
     flee();
     gaze();

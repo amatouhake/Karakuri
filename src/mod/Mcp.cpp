@@ -115,9 +115,14 @@ json   posJson(Vec3 const& v) { return {{"x", round2(v.x)}, {"y", round2(v.y)}, 
 json botStatus(std::string const& name) {
     auto i = BotManager::instance().info(name);
     need(i.has_value(), "no bot named " + name);
+    json job = nullptr;
+    if (!i->job.empty()) {
+        job = json{{"id", i->jobId}, {"description", i->job}};
+        if (!i->pausedBy.empty()) job["paused_by"] = i->pausedBy; // waiting behind that reflex
+    }
     json out{
         {"name", i->name},
-        {"job", i->job.empty() ? json(nullptr) : json{{"id", i->jobId}, {"description", i->job}}},
+        {"job", job},
         {"reflex", i->reflex},
         {"reflexes_enabled", i->reflexesEnabled},
         {"last_result", i->lastResult},
@@ -290,6 +295,18 @@ json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> ma
     // MCP clients time requests out (often around 60 s), so never hold one longer than this.
     double   wait = std::clamp(a.value("wait_seconds", 0.0), 0.0, 45.0);
     json     out{{"bot", name}, {"job_id", id}, {"state", "running"}};
+    // A job that is not finished is either running or waiting behind a reflex: say which.
+    auto     held = [&] {
+        auto r = onGame([=]() -> json {
+            auto i = BotManager::instance().info(name);
+            return {{"by", i && i->jobId == id ? i->pausedBy : std::string()}};
+        });
+        auto by = r.value("by", std::string());
+        if (by.empty()) return;
+        out["state"]     = "paused";
+        out["paused_by"] = by;
+    };
+    if (wait <= 0) held();
     if (wait > 0) {
         auto evs = BotManager::instance().events().wait(
             0,
@@ -303,6 +320,8 @@ json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> ma
             out["detail"] = evs[0].detail;
             out["inventory_change"] = ev.value("inventory_change", json::object());
             if (ev.contains("data")) out["data"] = ev["data"];
+        } else {
+            held();
         }
     }
     out["event_cursor"] = BotManager::instance().events().lastId();
@@ -437,7 +456,9 @@ std::vector<Tool> const& tools() {
          "monsters at once (3 with a weapon), from an angry enderman (it kills in three hits; digging in is the way out) or "
          "from a creeper within 4 blocks, until it is 16 away; eat when hunger <= 6). Bots turn their head away from an "
          "enderman's, reflexes on or off. "
-         "Reflexes pause the current job and resume it afterwards.",
+         "Reflexes pause the current job and resume it afterwards (job_paused and job_resumed events; a held job "
+         "shows state paused and paused_by). A flee does not hold dig_in, shelter or sleep back once the nearest "
+         "monster is 7 blocks off (a creeper 12): those are the bot's own way out.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
          [](json const& a) {
              return onGame([=] {
@@ -464,7 +485,8 @@ std::vector<Tool> const& tools() {
          [](json const& a) { return onGame([=] { return getBlock(a); }); }},
         {"wait_for_event",
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
-         "job_started, job_finished (state done/failed/cancelled, with inventory_change: items gained or used), "
+         "job_started, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
+         "the result as fields), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, and the world events dusk (about 75 s "
          "before night), night and day. "
          "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list.",
@@ -530,7 +552,9 @@ json handle(json const& msg) {
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
-             "their own (reflexes). Nights bring monsters: sleep in a bed, dig in or take shelter. An unarmed bot "
+             "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
+             "(paused_by), and runs on when the reflex lets go. Nights bring monsters: sleep in a bed, dig in or take "
+             "shelter; a flee lets those three run once the nearest monster is 7 blocks off. An unarmed bot "
              "loses to a spider (it keeps up with a running bot); with a wooden sword it wins."},
         });
     }

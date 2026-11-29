@@ -122,6 +122,7 @@ std::optional<BotManager::Info> BotManager::info(std::string const& name) {
     i.job             = bot->job ? bot->job->describe() : "";
     i.jobId           = bot->job ? bot->jobId : 0;
     i.reflex          = toString(bot->arbiter.current());
+    i.pausedBy        = bot->job && bot->heldBy != Reflex::None ? toString(bot->heldBy) : "";
     i.reflexesEnabled = bot->reflexesEnabled;
     i.lastResult      = bot->lastResult;
     return i;
@@ -194,7 +195,18 @@ std::string BotManager::assign(std::string const& name, std::unique_ptr<Job> job
     if (jobId) *jobId = bot->jobId;
     logger().info("{} job {} started", name, job->describe());
     emit(*bot, "job_started", job->describe(), bot->jobId);
-    bot->job = std::move(job);
+    bot->job     = std::move(job);
+    bot->heldBy  = Reflex::None;
+    bot->yielded = bot->yielded && bot->job->traits().protective;
+    // A reflex has the body: the job waits, unless it is the bot's own way out and there is room for it.
+    if (bot->acting == Reflex::Flee && bot->job->traits().protective) {
+        auto* c = nearestCreeper(*sp, kCreeperRadius);
+        if (fleeYields(true, false, monsterGap(*sp), c ? c->getPosition().distanceTo(sp->getFeetPos()) : 1e9f)) {
+            bot->yielded = true;
+            releaseReflex(*bot, sp);
+        }
+    }
+    reportHold(*bot);
     return {};
 }
 
@@ -212,6 +224,9 @@ std::string BotManager::stop(std::string const& name) {
     bot->job.reset();
     bot->reflex.reset();
     bot->arbiter.reset();
+    bot->acting  = Reflex::None;
+    bot->heldBy  = Reflex::None;
+    bot->yielded = false;
     return {};
 }
 
@@ -241,10 +256,11 @@ std::string BotManager::setReflexes(std::string const& name, bool on) {
     auto* bot = find(name);
     if (!bot) return fmt::format("no bot named {}", name);
     bot->reflexesEnabled = on;
-    if (!on && bot->reflex) {
-        if (auto* sp = resolve(*bot)) bot->reflex->cancel(*sp);
-        bot->reflex.reset();
+    if (!on) {
+        releaseReflex(*bot, resolve(*bot));
         bot->arbiter.reset();
+        bot->yielded = false;
+        reportHold(*bot);
     }
     return {};
 }
@@ -288,6 +304,9 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     bot->job.reset();
     bot->reflex.reset();
     bot->arbiter.reset();
+    bot->acting       = Reflex::None;
+    bot->heldBy       = Reflex::None;
+    bot->yielded      = false;
     bot->lastHurtTick = -100000; // do not respawn straight into a fight with the killer
     // A bot that dies before ever standing still (spawned in mid-air, killed by the landing)
     // gets its respawn point where it landed, if that spot is solid ground and open air.
@@ -303,6 +322,29 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     bot->respawnAt = mTick + kRespawnDelay;
     logger().info("{} died: {}", bot->name, describe(sp));
     emit(*bot, "died", describe(sp));
+}
+
+// Takes the body back from the acting reflex.
+void BotManager::releaseReflex(Bot& bot, SimulatedPlayer* sp) {
+    if (bot.reflex && sp) bot.reflex->cancel(*sp);
+    bot.reflex.reset();
+    bot.acting = Reflex::None;
+}
+
+// Says so when the job starts or stops waiting behind a reflex: a held job looks like a running
+// one from outside otherwise.
+void BotManager::reportHold(Bot& bot) {
+    Reflex holder = bot.job ? bot.acting : Reflex::None;
+    if (holder == bot.heldBy) return;
+    if (bot.job) {
+        if (holder != Reflex::None)
+            emit(
+                bot, "job_paused", fmt::format("{}: waiting behind the {} reflex", bot.job->describe(), toString(holder)), bot.jobId,
+                "paused", {}, {{"by", toString(holder)}}
+            );
+        else emit(bot, "job_resumed", bot.job->describe(), bot.jobId);
+    }
+    bot.heldBy = holder;
 }
 
 void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind) {
@@ -410,7 +452,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     // and sinks); moving straight up does (seen with /kr debug rise*). A running job moves through
     // water itself (PathJob swims toward its target with an upward component), so this only
     // handles an idle bot.
-    bool probing = bot.job && bot.job->describe() == "debug rise";
+    bool probing = bot.job && bot.job->traits().rawMotion;
     auto eye     = sp.getEyePos();
     bool eyesWet = sp.isInWater()
                 && sp.getDimensionBlockSource()
@@ -446,7 +488,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         logger().info("{} respawn point set to ({},{},{})", bot.name, feet.x, feet.y, feet.z);
     }
 
-    // L0: reflexes may take over from the job, which pauses and resumes afterwards.
+    // Reflexes may take the body from the job, which pauses and resumes afterwards. A flee leaves it
+    // to a protective job (dig in, shelter, sleep) once there is room for that: see fleeYields.
     if (bot.reflexesEnabled) {
         BodyState s;
         s.health         = (float)sp.getHealth();
@@ -469,15 +512,19 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
 
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);
-        if (now != before) {
-            if (bot.reflex) {
-                bot.reflex->cancel(sp);
-                bot.reflex.reset();
-            }
-            if (now != Reflex::None) {
+        bool   protective = bot.job && bot.job->traits().protective;
+        bot.yielded       = now == Reflex::Flee && fleeYields(protective, bot.yielded, monsterGap(sp), s.creeper);
+        Reflex acting     = bot.yielded ? Reflex::None : now;
+        if (acting != bot.acting) {
+            releaseReflex(bot, &sp);
+            bot.acting = acting;
+            if (acting != Reflex::None) {
                 if (bot.job) bot.job->pause(sp);
-                bot.reflex = makeReflexJob(now);
-            } else if (before == Reflex::Flee && bot.job && bot.job->describe() != "dig in" && enclosed(sp)) {
+                bot.reflex = makeReflexJob(acting);
+            }
+        }
+        if (now != before) {
+            if (now == Reflex::None && before == Reflex::Flee && bot.job && !protective && enclosed(sp)) {
                 // The flee ended in a hole: resuming the job would walk the bot back out to whatever
                 // chased it in. The agent decides when it is safe.
                 bot.job->cancel(sp);
@@ -502,6 +549,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.ticksSinceHurt
             );
         }
+        reportHold(bot);
     }
 
     [&] {
@@ -515,21 +563,22 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             }
             return;
         }
-        if (bot.arbiter.current() != Reflex::None) {
-            if (mTick >= bot.reflexRetryAt) {
-                bot.reflex = makeReflexJob(bot.arbiter.current());
-            }
-            return; // the job stays paused until the arbiter lets go
+        if (bot.acting != Reflex::None) {
+            if (mTick >= bot.reflexRetryAt) bot.reflex = makeReflexJob(bot.acting);
+            return; // the job stays paused until the reflex lets go
         }
 
         if (bot.job) {
             auto r = bot.job->step(sp);
-            if (r.finished()) finishJob(bot, bot.job, r, "job");
+            if (r.finished()) {
+                finishJob(bot, bot.job, r, "job");
+                bot.heldBy = Reflex::None;
+            }
         }
 
     }();
     // Whatever the skills pointed the head at, never at an enderman's head.
-    if (!bot.job || bot.job->describe() != "debug stare") avertEndermanGaze(bot, sp);
+    if (!bot.job || !bot.job->traits().rawGaze) avertEndermanGaze(bot, sp);
 }
 
 } // namespace karakuri
