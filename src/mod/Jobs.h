@@ -23,6 +23,10 @@ public:
     virtual ~Job() = default;
 
     [[nodiscard]] virtual std::string describe() const = 0;
+    [[nodiscard]] virtual JobTraits   traits() const { return {}; }
+    // In the middle of something that must not be dropped (a reflex closing the bot in): it keeps
+    // the body until it ends, even when the reason it started is gone.
+    [[nodiscard]] virtual bool        committed() const { return false; }
 
     // Advances the job by one tick.
     virtual JobStep step(SimulatedPlayer& sp) = 0;
@@ -46,8 +50,12 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop = true);
 std::unique_ptr<Job> makePlace(BlockPos pos);
 std::unique_ptr<Job> makeEat();
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
-// within reach: walks to one nearby, or places one from the hotbar.
-std::unique_ptr<Job> makeCraft(std::string item, int count);
+// within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the
+// recipe lacks is crafted from the inventory first (and a crafting table, when none is around).
+std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients = false);
+// Breaks `count` blocks matching `pattern` (a name, a list or a * pattern, as find_blocks takes),
+// nearest first within `radius`, picking up the drops after each.
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

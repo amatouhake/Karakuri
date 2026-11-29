@@ -1,6 +1,8 @@
 #include "mod/Jobs.h"
 
 #include "core/Flee.h"
+#include "core/Reflex.h"
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -19,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <vector>
 
 namespace karakuri {
@@ -77,7 +80,7 @@ public:
                 return JobStep::fail("engine refused to start breaking");
             mStarted = true;
         }
-        if (blockName(region, mPos) != mBlock) return JobStep::done(fmt::format("broke {}", mBlock));
+        if (blockName(region, mPos) != mBlock) return JobStep::done(fmt::format("broke {}", mBlock)).with("broke", mBlock);
         if (!withinReach(sp, center(mPos))) {
             sp.simulateStopDestroyingBlock();
             return JobStep::fail("moved out of reach");
@@ -221,9 +224,18 @@ public:
             return JobStep::done(fmt::format("{} item stacks left behind", mSkipped.size()));
         }
         ++mPicked;
-        mTarget  = item->getOrCreateUniqueID();
-        auto f   = item->getPosition();
-        mWalk    = makePathGoto(BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)}, 1.0f);
+        // Still there after walking up to it: standing next to an item does not always pick it up (one
+        // in the hole its block left, a step below). Step into its cell, and leave it if that fails too:
+        // walking up to the same item again and again ran the job to its time limit.
+        auto id = item->getOrCreateUniqueID();
+        mTries  = id == mTarget ? mTries + 1 : 0;
+        mTarget = id;
+        if (mTries >= 2) {
+            mSkipped.push_back(id);
+            return JobStep::running();
+        }
+        auto f = item->getPosition();
+        mWalk  = makePathGoto(BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)}, mTries == 0 ? 1.0f : 0.0f);
         return JobStep::running();
     }
 
@@ -248,10 +260,85 @@ private:
 
     float                      mRadius;
     int                        mPicked{0};
+    int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
     ActorUniqueID              mTarget{};
     std::vector<ActorUniqueID> mSkipped;
     std::unique_ptr<Job>       mWalk;
+};
+
+// find_blocks, mine and collect_items in a loop: what an agent otherwise spends three calls per
+// block on.
+class GatherJob final : public Job {
+public:
+    GatherJob(std::string pattern, int count, int radius) : mText(std::move(pattern)), mPattern(mText), mCount(std::max(1, count)), mRadius(radius) {}
+
+    std::string describe() const override { return fmt::format("gather {} {}", mCount, mText); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (mPattern.empty()) return JobStep::fail("block is empty");
+        if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+        if (++mTicks > 20 * 60 * 8) return finish(sp, "timed out");
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mMining) {
+                mMining = false;
+                if (r.state == JobState::Done) {
+                    ++mBroken;
+                    ++mByType[mBlock];
+                    mInner = makeCollect(6.0f); // the drop lands near the block
+                    return JobStep::running();
+                }
+                mSkip.push_back(mTarget);
+                mLastFailure = r.reason;
+                if (++mFailures >= 4) return finish(sp, "gave up after 4 blocks it could not break: " + mLastFailure);
+            }
+        }
+        if (mBroken >= mCount) return finish(sp, "");
+        auto hits = findBlocks(sp, mPattern, mRadius, 8 + (int)mSkip.size());
+        for (auto const& h : hits) {
+            if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
+            mTarget = h.pos;
+            mBlock  = blockName(sp.getDimensionBlockSource(), h.pos);
+            mInner  = makeMine(h.pos);
+            mMining = true;
+            return JobStep::running();
+        }
+        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks", mText, mRadius)
+                                    : fmt::format("no more {} it can break within {} blocks ({})", mText, mRadius, mLastFailure));
+    }
+
+private:
+    JobStep finish(SimulatedPlayer& sp, std::string why) {
+        // Back to what the bot held: mining switches to tools, and two agents found their bot
+        // holding an empty slot after a gather with the sword they had selected put away.
+        if (mHeld >= 0) sp.setSelectedSlot(mHeld);
+        if (mBroken == 0) return JobStep::fail(why.empty() ? "broke nothing" : why);
+        auto msg = fmt::format("broke {} of {}", mBroken, mCount);
+        if (!why.empty()) msg += ": " + why;
+        auto r = JobStep::done(msg);
+        for (auto const& [name, n] : mByType) r.facts.emplace_back("broke:" + name, std::to_string(n));
+        return r;
+    }
+
+    int                        mHeld{-1};    // the hotbar slot selected when the job started
+    std::string                mText;
+    BlockPattern               mPattern;
+    int                        mCount, mRadius;
+    int                        mBroken{0}, mFailures{0};
+    bool                       mMining{false};
+    BlockPos                   mTarget{};
+    std::string                mBlock, mLastFailure;
+    std::map<std::string, int> mByType;
+    std::vector<BlockPos>      mSkip;
+    std::unique_ptr<Job>       mInner;
 };
 
 class AttackJob final : public Job {
@@ -315,6 +402,7 @@ private:
 class FleeJob final : public Job {
 public:
     std::string describe() const override { return "flee"; }
+    bool        committed() const override { return mDigging; }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -348,33 +436,33 @@ public:
             }
         }
 
-        auto                c = sp.getPosition();
-        AABB                box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
-        std::vector<Threat> threats;
-        float               nearest = 1e9f, creeper = 1e9f;
-        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
-            if (!a || !a->isAlive() || !hostileTo(*a, sp)) continue;
-            auto m        = a->getPosition();
-            bool isCreeper = a->getTypeName() == "minecraft:creeper";
-            float d       = std::hypot(c.x - m.x, c.z - m.z);
-            threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
-            nearest = std::min(nearest, d);
-            if (isCreeper) creeper = std::min(creeper, (float)m.distanceTo(sp.getFeetPos()));
-        }
+        auto        c       = sp.getPosition();
+        auto const& seen    = BotManager::instance().observation(sp);
+        auto        view    = fleeView(seen);
+        auto const& threats = view.threats;
+        // An angry enderman cannot be outrun (it teleports to its target), so running for room to
+        // dig only loses the time the dig needs: with one after the bot, dig where it stands. It is
+        // still a race the bot mostly loses by hand (the enderman arrives in about 2 s and kills in
+        // 2 more; three blocks of dirt and a cap take about 4): 7 of 20 lived in clear weather.
+        bool noOutrunning = bodyState(seen).deadly;
+        float       nearest = view.nearest, creeper = view.creeper;
 
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
-        auto tryDigIn = [&](float minGap) {
+        auto tryDigIn = [&](bool cornered) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
-            if (mTicks < mDigRetryAt || nearest < minGap || creeper < kCreeperGap) return false;
+            if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
+            // Room from the monsters that are coming (after the bot, or able to see it). One sealed in
+            // a cave under it is not on its way: waiting for 11 blocks from that one too cost hits.
+            if (!cornered && view.pursuer < digInRoom(*t)) return false;
             mWalk    = makeDigIn();
             mDigging = true;
             return true;
         };
-        if (tryDigIn(7.0f)) return JobStep::running();
+        if (tryDigIn(noOutrunning)) return JobStep::running();
 
         auto  f  = sp.getFeetPos();
         int   fx = (int)std::floor(f.x), fy = (int)std::floor(f.y + 0.5f), fz = (int)std::floor(f.z);
@@ -400,7 +488,7 @@ public:
         if (!pick || mFailures >= 2) {
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
-            if (tryDigIn(0.0f)) return JobStep::running();
+            if (tryDigIn(true)) return JobStep::running();
             mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f);
         } else {
             auto const& o = options[*pick];
@@ -411,8 +499,7 @@ public:
     }
 
 private:
-    static constexpr int   kQuickDig   = 60;  // ticks: dirt by hand, or stone with a pickaxe
-    static constexpr float kCreeperGap = 12;  // blocks to the nearest creeper before digging in
+    static constexpr int kQuickDig = 60; // ticks: dirt by hand, or stone with a pickaxe
 
     std::unique_ptr<Job> mWalk;
     int                  mReplanAt{0};
@@ -427,6 +514,9 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_un
 std::unique_ptr<Job> makePlace(BlockPos pos) { return std::make_unique<PlaceJob>(pos); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius) {
+    return std::make_unique<GatherJob>(std::move(pattern), count, radius);
+}
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {
     return std::make_unique<AttackJob>(target, radius);

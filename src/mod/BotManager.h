@@ -4,13 +4,17 @@
 // death and respawn. Server thread only.
 
 #include "core/Events.h"
+#include "core/Observation.h"
 #include "core/Reflex.h"
 #include "mod/Jobs.h"
 
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/legacy/ActorUniqueID.h"
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <memory>
@@ -26,9 +30,15 @@ struct Bot {
     std::string          name;
     std::unique_ptr<Job> job;    // the task given by a command or agent
     uint64_t             jobId{0};
+    // Jobs to run after `job`, in order (id, job). A failure or a stop drops them: what was
+    // queued behind a step assumed that step worked.
+    std::deque<std::pair<uint64_t, std::unique_ptr<Job>>> queue;
     ItemCounts           invAtJobStart; // to report what the job picked up or used
-    std::unique_ptr<Job> reflex; // an L0 reflex that has taken over from `job`
+    std::unique_ptr<Job> reflex; // a reflex that has taken the body from `job`
     ReflexArbiter        arbiter;
+    Reflex               acting{Reflex::None}; // the reflex that has the body (none while a flee yields to the job)
+    Reflex               heldBy{Reflex::None}; // the reflex `job` is waiting behind, as last reported
+    bool                 yielded{false};       // the flee has left the body to a protective job
     bool                 reflexesEnabled{true};
     std::string          lastResult{"-"};
     int64_t              lastHurtTick{-100000};
@@ -39,6 +49,8 @@ struct Bot {
     bool                 respawnPointSet{false};
     int                  traceEvery{0}; // debug: log position every N ticks
     bool                 surfacing{false}; // swimming up because the head is under water
+    mutable Observation  seen;             // this tick's observation...
+    mutable int64_t      seenTick{-1};     // ...and the tick it was made in
 };
 
 class BotManager {
@@ -50,8 +62,9 @@ public:
     std::string remove(std::string const& name);
     void        removeAll();
 
-    // `jobId` receives the id that job_started / job_finished events carry.
-    std::string assign(std::string const& name, std::unique_ptr<Job> job, uint64_t* jobId = nullptr);
+    // `jobId` receives the id that job_started / job_finished events carry. A job replaces the
+    // current one and what is queued behind it; with `queued` it runs after them instead.
+    std::string assign(std::string const& name, std::unique_ptr<Job> job, uint64_t* jobId = nullptr, bool queued = false);
     std::string stop(std::string const& name);
     std::string status(std::string const& name);
     std::string hold(std::string const& name, int slot);
@@ -59,14 +72,22 @@ public:
     std::vector<std::string> names() const;
     std::string              setTrace(std::string const& name, int every);
     SimulatedPlayer*         player(std::string const& name);
+    // What the bot perceives this tick, made once per tick and shared by everything that asks.
+    Observation const&       observation(SimulatedPlayer& sp);
 
     void tick(Level& level);
     // `byEntity`: an attack (feeds the fight reflex); `cause`: a readable damage cause.
     void onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& cause);
     void onDeath(SimulatedPlayer& sp);
 
+    // Writes a `mark` line with every bot's state to the decision log: evaluation tools use marks
+    // to delimit runs and trials and to read how a trial ended.
+    void mark(std::string const& label);
+
     [[nodiscard]] int64_t now() const { return mTick; }
     EventLog&             events() { return mEvents; }
+    // Pathfinder nodes a planning job may expand this tick (shared by all bots).
+    int planNodes(int want) { return mPlanBudget.take(mTick, want); }
     [[nodiscard]] bool    isNight() const { return mNight; }
 
     struct Info {
@@ -75,6 +96,8 @@ public:
         std::string      job;
         uint64_t         jobId{0};
         std::string      reflex;
+        std::string      pausedBy; // the reflex the job is waiting behind, or empty
+        std::vector<std::pair<uint64_t, std::string>> queue; // jobs waiting behind it
         bool             reflexesEnabled{true};
         std::string      lastResult;
     };
@@ -83,11 +106,19 @@ public:
 private:
     Bot*             find(std::string const& name);
     SimulatedPlayer* resolve(Bot const& bot) const;
+    Observation const& observe(Bot const& bot, SimulatedPlayer& sp) const;
     void             tickBot(Bot& bot, SimulatedPlayer& sp);
     void             avertEndermanGaze(Bot& bot, SimulatedPlayer& sp);
     void             finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind);
+    void             releaseReflex(Bot& bot, SimulatedPlayer* sp);
+    void             startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> job, uint64_t id);
+    void             dropQueue(Bot& bot, char const* why);
+    void             reportHold(Bot& bot);
     void             publishNames();
-    void             emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {});
+    using Facts = std::vector<std::pair<std::string, std::string>>;
+    void emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {}, Facts facts = {});
+    void emitWorld(std::string kind, std::string detail);
+    nlohmann::json stateJson(Bot const& bot, SimulatedPlayer& sp) const;
 
     std::map<std::string, Bot> mBots;
     int64_t                    mTick{0};
@@ -95,6 +126,12 @@ private:
     bool                       mNight{false};
     bool                       mDusk{false};
     EventLog                   mEvents;
+    // Set while a damage or death listener runs. The game may be walking its own entity list then
+    // (an explosion hurting everything around it), and a scan of ours would reuse that list: events
+    // from there carry the tick's observation as it is.
+    bool                       mInListener{false};
+    // About 20 microseconds a node: 1200 nodes keep planning under half a tick, whatever the number of bots.
+    TickBudget                 mPlanBudget{1200, 800};
 };
 
 } // namespace karakuri

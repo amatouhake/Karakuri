@@ -12,20 +12,26 @@ agents. This file is the working manual for coding agents.
   on a live server.
 - [docs/VALIDATION.md](docs/VALIDATION.md): what the mod was seen to do, per
   build. A server result goes there with the DLL hash.
-- `src/core`: pure logic (jobs, reflex arbitration, the pathfinder search,
-  ingredient allocation, inventory diffs)
-  without game types, tested in `tests/` (the pathfinder on ASCII maps).
+- `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation
+  and the threat table, the closed-in check, the pathfinder search, craft
+  planning, inventory diffs) without game types, tested in `tests/` (the
+  pathfinder and the closed-in check on ASCII maps).
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`
   (L1 skills, path execution), `Crafting` (craft, smelt, chests), `Survival`
   (sleep, shelter, dig in), `World` (block classification for the
-  pathfinder), `Commands`, `Debug` (`/kr debug` probes), `Mcp` (the MCP
-  server and its tools), `Game` (helpers).
+  pathfinder, block search), `Commands`, `Debug` (`/kr debug` probes), `Mcp`
+  (the MCP server and its tools), `DecisionLog` (the JSONL log evaluation
+  reads), `Game` (helpers, and `observe`, which fills the observation).
 - `src/core/Events.h`: the thread-safe event log that `wait_for_event` reads.
 - `spike/`: the feasibility probe mod. Throwaway code with its own
   `xmake.lua`.
+- `tools/scenario.py`: repeats fixed fights (no agent) on floating arenas and
+  counts how they ended from the decision log. Run it before and after a
+  change to reflexes or survival skills and put both counts in VALIDATION.md.
+- `tools/world_reset.py`: puts the test world back to a saved template.
 - `tools/night_run.py`: sets up an agent night run on that server (clears the
-  spawn area's monsters through a ticking area) and runs the prompt in
-  `tools/night_prompt.txt`.
+  spawn area's monsters through a ticking area), runs the prompt in
+  `tools/night_prompt.txt` and scores it from the decision log.
 - `tools/bds_driver.py`: runs a test server and forwards console commands
   from a file.
 - Machine-specific paths: `AGENTS.local.md` if present (gitignored; never
@@ -55,6 +61,10 @@ xmake build KarakuriTests; xmake run KarakuriTests   # must print "all tests pas
   names, ids or positions and resolve them each tick.
 - Confirm a skill's result from world state; some `simulate*` calls report
   success when nothing happened.
+- Ask a job what it is through `Job::traits()`, never by comparing
+  `describe()` strings; results that tools read go in `JobStep` facts.
+- A new monster rule is a row in `profileOf` (`core/Observation.h`) and a
+  scenario, not a new scan in the mod.
 
 - Game types are in the SDK headers in the xmake package cache
   (`%LOCALAPPDATA%/.xmake/packages/l/levilamina/<version>/*/include/mc/`).

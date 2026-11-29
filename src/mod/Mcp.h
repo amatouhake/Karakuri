@@ -13,6 +13,7 @@ struct Config {
     bool        enabled{true};
     std::string host{"127.0.0.1"};
     int         port{47821};
+    bool        decisionLog{true}; // write data/decisions.jsonl (it only grows; delete it at will)
 };
 
 Config loadConfig(std::filesystem::path const& dir);

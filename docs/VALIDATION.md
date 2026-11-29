@@ -8,6 +8,146 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - LeviLamina 26.60.7 / BDS 1.26.60.6 / Windows 11, survival, normal difficulty.
 - No real client connected: everything was driven from the server console with
   [`tools/bds_driver.py`](../tools/bds_driver.py).
+- From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
+  read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
+
+## 2026-11-29: scenario runs, and what they changed
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `e3b0eecbbdcf11a99f6094947eaa3f821d03e1a3ad2affd617868bf113dcb1dc`, built from `72844cf`. It behaves
+  like `f10d7fe` (night runs 11 to 13) and adds only the decision log and `kr mark`.
+- After: `215892f4553caa62e7e65b24ffd336096cc9de0da2ab1a4d3a249e3dda7d7eb4`, built from `67907fd`, for the
+  scenario table. The closed-in table is on `bfc9f4b2…` (`72c9f49`) and the MCP table on `ea705a86…`
+  (`c2858aa`) unless a row names another; both are earlier builds of the same branch, and what
+  changed after them is in "Tried on the way".
+
+**Scenario runs.** `tools/scenario.py` builds a grass arena floating at y 100 for each of five lanes,
+200 blocks apart, rebuilds it before every trial, and puts one bot and its monsters on it the same
+way each time. Night, natural spawning off, normal difficulty, clear weather held; no agent, only
+reflexes and console commands. Ten trials each, five at a time. "Unhurt" counts trials with no damage
+at all.
+
+| Scenario | Before | After |
+|---|---|---|
+| A spider 3 blocks from a bot at 12 HP with a wooden sword | 10 of 10 alive | 10 of 10 alive (4 of 5 in a shorter run on `ea705a86…`) |
+| The same, unarmed | 10 alive, 8 unhurt | 10 alive, 8 unhurt |
+| A zombie 3 blocks from an unarmed bot at 12 HP | 9 alive, 8 unhurt | 10 alive, 10 unhurt |
+| Three zombies 3 to 4 blocks from an unarmed bot at 20 HP | **4 alive**, 3 unhurt | **9 alive**, 9 unhurt |
+| A skeleton 12 blocks from an unarmed bot at 12 HP | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| A creeper 6 blocks from an idle bot at 20 HP | 10 alive, **0 unhurt** (all blown up, ending at 12 HP) | 10 alive, **10 unhurt** |
+| An enderman 8 blocks off, angered at the bot | 8 of 20 alive | 3 of 10 alive (7 of 20 on `34a97e0c…`) |
+| A zombie 3 blocks off and a second one sealed in a cell under the floor, 4 blocks to the side | not run | 9 alive, 4 unhurt |
+| An unarmed bot at 12 HP sent `dig_in` with a zombie 3 blocks off | 8 alive; done after 10 s | 10 alive; done after 6.5 s (3 digs failed and the flee dug in instead) |
+| The same, the zombie 6 blocks off | 10 alive; done after 11 s | 9 alive; done after 11 s |
+| The same, the zombie 9 blocks off | 10 alive; done after 12.5 s | 10 alive, 10 unhurt; done after 8 to 12 s |
+
+Read as: three zombies and the creeper changed for certain; the rest are within what ten trials can
+tell apart. The enderman is as bad as before.
+
+What the "before" runs showed, read from the decision log of the first sweep (same source, build
+`e1ccdcae79e8b482ae3cc7a2102e08a4955c079a2cfb693e2904a064e2b1326a`, weather not held; its counts were
+within one trial of the table's, except for the enderman):
+
+| Seen | Changed |
+|---|---|
+| Creeper, 10 of 10: the flee ran about 24 blocks and started to dig in, and ended with the bot two blocks down the hole (y 99.2 in all ten; a creeper counts only while it sees the bot). The dig stopped there. The creeper walked up to a bot standing in an open pit and blew up (20 to 6 HP in the trial read in full) | A reflex that is closing the bot in finishes that first |
+| Three zombies, 6 deaths: three on the ground and three at the bottom of an uncapped hole. In the one of the first kind read in full, the flee ended once fewer than two zombies had been within 6 blocks for 5 s, with all three still walking up; the bot stood still, was hit by two at once and fled again at 14 HP, too late | Once fleeing, the bot keeps fleeing while a monster is within 16 blocks |
+| One zombie, both deaths: at the bottom of the hole (y 98). The flee dug in with the zombie 7 blocks behind; in the one read in full the zombie arrived before the cap, and the bot was hit five times in the open hole until it died | The flee digs in with 2.6 blocks of room for every second the dig takes (about 11 for dirt by hand) |
+| `dig_in` sent with a zombie 3 blocks off: the job waited behind the flee for 10 s, and nothing said so | A flee leaves the body to `dig_in`, `shelter` or `sleep` once there is that room; a job waiting behind a reflex reports `paused` |
+
+Tried on the way and dropped, each because of a count:
+
+| Tried | Seen |
+|---|---|
+| A `dig_in` that was already running keeps the body when a flee starts | Zombie 6 blocks off: 0 of 10 alive, each killed in its hole (10 of 10 before). Zombie 9 blocks off: 10 of 10 unhurt in 3.8 s. Dropped: it is held back like any job until there is room |
+| A paused `dig_in` resumes the column it had started | With the flee yielding to it, the job walked back to its old hole, toward the zombie: zombie 9 blocks off, 5 of 10 alive and no dig finished. Now it starts over where the bot stands |
+| The enderman flee waits for 11 blocks of room like the others | 4 of 10 alive (weather not held). An enderman is not outrun, so the flee digs where the bot stands, as before |
+| Every monster within 16 blocks counts as a pursuer and for the room a dig-in needs (`bfc9f4b2…`) | Three zombies 10 of 10 alive, one zombie 9 of 10. But it counts a monster in a cave under the bot, which never comes; not run with one |
+| Only monsters whose target is the bot count (`8855ad55…` for pursuit, `c43c58f4…` for the room too) | A summoned zombie takes about a second to pick its target (14 of 76 logged sightings were not flagged; all 44 at a hit were). A dig-in started in that second lost: one zombie 6 of 10 alive and none unhurt, three zombies 7 of 10, the cave case 7 of 10 |
+| A monster counts when the bot is its target or it sees the bot (the "after" build) | The table above; the cave case 9 of 10 against 7 |
+
+**Weather.** The enderman counts differed by server run on the same source: 10 of 10 alive in the
+first sweep (5 angered, all dug in unhurt), 7 of 10 in a second run, 20 of 20 unhurt in a third. With
+clear weather then held, that third run gave 8 of 20. In rain an enderman keeps teleporting and
+hardly attacks (the game's rule; the weather itself was not logged in those runs). Earlier enderman
+rows in this file did not record the weather.
+With clear weather the enderman reaches a digging bot about 2 s after it is angered and kills it in 2
+more; three blocks of dirt and a cap take about 4.
+
+One zombie that kept up with a sprinting bot and hit for 1 (20 ticks apart, 1.5 blocks behind for 30 s)
+looked like a baby zombie; the bot ended at 3 HP after falling off the arena. Not counted separately.
+
+**The closed-in check** (now a search for a sealed pocket), seen over MCP:
+
+| Case | Seen |
+|---|---|
+| `dig_in` on grass | `enclosed: true` |
+| A block mined out of the wall at head height from inside, then one at the feet, then one more beyond it (runs 4 and 11) | `enclosed: true` after each (the column check called the first one open) |
+| A zombie summoned on the cap of that widened hole | `enclosed: true`, no reflex, `threats: 0`, HP 20 |
+| The cap mined from inside | `enclosed: false`, `threats: 1` |
+
+Not tried on this build: a shelter with zombies pressed against its walls (run 10), a monster inside
+the pocket (run 9). Both are unit tested on ASCII maps only.
+
+**Over MCP** (a minimal JSON-RPC client; the bot on an arena):
+
+| Case | Seen |
+|---|---|
+| `tools/list` | 25 tools, `gather` among them |
+| `mine`, then `mine`, `collect_items`, `craft diamond_pickaxe` and `eat` with `queue: true` (on `50f083e0…`) | The four returned `state: queued`; `bot_status` listed them. Each started when the one before it ended `done` (`inventory +2 dirt` from the collect). The craft failed (`needs 3 diamond, 2 stick`), and `eat` ended `cancelled`: `not started (the job before it failed)` |
+| `gather grass_block,dirt` 3, radius 8 | First build (`1b6b977a…`): 2 blocks in about 70 s, then stopped by hand. Each drop lay in the hole its block left, and `collect_items` walked up to it again and again without picking it up (the hang recorded on 2026-11-28). After making the collect step into the item's cell: `done` within 45 s, `broke 3 of 3; inventory +3 dirt, +1 string`, `data: {"broke:minecraft:grass_block": "3"}` |
+| `craft wooden_pickaxe` with 3 oak logs | `failed: missing ingredients; wooden_pickaxe needs 3 any planks, 2 stick; ingredients=true would craft them from the inventory first` |
+| `craft iron_pickaxe`, `ingredients: true` | `failed: cannot make iron_pickaxe: short of 3 iron_ingot` (not the blocks or nuggets an ingot could be made from) |
+| `craft wooden_pickaxe`, `ingredients: true`, no crafting table near | `done: crafted 1; made on the way: 1 crafting_table, 12 oak_planks, 4 stick`; a crafting table stood next to the bot; inventory -3 oak_log, +3 oak_planks, +2 stick, +1 wooden_pickaxe |
+| A bot at 7 HP, a zombie summoned 5 blocks off, then `goto` | `state: paused`, `paused_by: flee`; `bot_status` showed the job with `paused_by: flee`; a `job_paused` event with `data: {"by": "flee"}` |
+| Then `dig_in` | Started at once (the flee had made room), `done: dug in` 75 ticks later, `enclosed: true` |
+
+**The tools.** `tools/night_run.py --setup-only` wrote its mark; with a bot spawned after it that
+gathered one block, `--check-only` printed `FAIL: deaths 0, spawns 1, day not seen, logs mined after
+day 0`, and before the mark `FAIL: no setup mark in the decision log`. `tools/world_reset.py` saved
+the world as a template before the first run of the day and put it back after the last (5.0 MB of
+arenas gone; the folders compared equal).
+
+**Agent night runs 14 to 16** (the "after" build `215892f4…`; `tools/night_prompt.txt` unchanged; the
+world reset from the template before each; scored by `tools/night_run.py` from the decision log):
+
+| Run | Score | What happened |
+|---|---|---|
+| 14 | **PASS** (`deaths 0, spawns 1, day seen, logs mined after day 3`) | `gather` 4 logs at dusk. A creeper 4 blocks off started the flee and blew up anyway (20 to 19 HP); the gather resumed and finished (4 broken, 3 picked up). Sword crafted with `ingredients`. At night, with a zombie 6 blocks off, the agent's `dig_in` ran at once. No hurt or reflex event until the `day` event. In the morning 3 logs; a burning zombie villager hit it (17 HP), the fight reflex won |
+| 15 | **PASS** (`… logs mined after day 4`) | 8 logs, a sword and a pickaxe by early night. `dig_in` failed (`could not close the top: no solid block next to the target`): the bot stood on the crafting table its craft had placed, so the hole went two blocks into the ground and the cap's cell was above it. The agent mined one block deeper and placed dirt overhead by hand (`enclosed: true`). No damage all night. In the morning 4 logs |
+| 16 | **PASS** (`… logs mined after day 4`) | 2 logs at dusk, then two zombies within 5 blocks (more in a cave below) started the flee; the agent's `dig_in`, sent during the flee, finished. Sword crafted in the hole after mining a side block for the table. No damage all night. In the morning two zombies and a creeper stood 2.6 blocks away at the bot's depth on a slope; the agent waited for the zombies to burn, then 4 logs (one creeper flee of 5 ticks on the way) |
+
+Task B: 3 of 3 on this build, against 1 of 3 on `ff8835cd…` (runs 11 to 13). Three runs do not
+settle a rate; no run met the cases that killed bots before (a spider on an unarmed bot, a camped
+respawn point), and in all three the bot was dug in before it was hit.
+
+Feedback from the three agents:
+
+| Feedback | Status |
+|---|---|
+| `dig_in` from on top of a block (the crafting table) leaves an open hole two deep (run 15) | Fixed on `044e05ea80d3aee0e081cef9acb1193d13ef5b50061d32846559d515b43109bf`: the dig starts higher and still ends three blocks into the ground. Seen: from on top of a crafting table at y 102 the bot dug in at y 98, took the table along, `enclosed: true`. On that build the `dig_in` scenario with a zombie 9 blocks off gave 10 of 10 alive, a zombie on an unarmed bot 9 of 10 |
+| After `gather` the bot holds an empty slot, the sword put away (runs 14, 16) | Fixed on the same build: `gather` selects the slot it started with (seen: slot 0 with a sword before and after) |
+| `gather`, like `goto`, spends planks and dirt as scaffold, also the dirt a `dig_in` needs for its cap (runs 14, 15, 16) | Open |
+| The creeper flee starts at 4 blocks and the creeper still blows up (run 14) | Open. In the creeper scenario (6 blocks, open grass) 10 of 10 were unhurt |
+| `craft` does not say that it placed a crafting table, or where (runs 14, 15) | Open |
+| `craft` in a 1x1 hole fails with `nothing was placed (something may be in the way)` (run 16; run 8) | Open |
+| `dig_in` accepts a spot with open ground one block away at the hole's depth (a slope) (run 16) | Open |
+| Enclosed, `threats` is 0 with a creeper 3 blocks outside; nothing warns before leaving the hole (run 16) | Open |
+| `nearby_entities` lists cave monsters like surface ones (run 15) | Open. The observation now knows which ones see or target the bot; the tool does not report it |
+| Waits stop at 45 s: a night takes 10 to 12 polls (runs 14, 16) | Open |
+| The fight reflex hits a burning zombie and catches fire (run 14) | Open |
+| `gather` reports 4 broken when 3 were picked up (run 14) | Open |
+
+**Not seen on a server**: night runs on the build with the two fixes above; the cases that killed
+bots in runs 12 and 13; the `rule` field of reflex events and
+`decision_log: false` (the log itself was written); `job_resumed` after a reflex lets go of
+a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the
+same tick (five fled at once in every scenario batch, but plan times were not read); `kr gather`
+from the console; the new tools listed by an MCP client that connected before the server was
+updated (the session's client kept its old list, so `gather` and `craft` with `ingredients` were
+called with a plain JSON-RPC client).
+
 
 ## 2026-11-28: the gaze guard's timing, spiders, the night-run setup
 
@@ -236,13 +376,13 @@ chased off by monsters left from run 6) and no agent went back to work in the mo
 | A monster hitting for 7 (likely an enderman) kills a 20 HP bot in about 2 s; the low-health flee starts after the first hit and is too late | Fixed for endermen (see "endermen"): bots no longer look at their heads, and flee and dig in at any health from an angry one. On stone without a pickaxe it still dies. Not yet tried in a night run |
 | `goto` walks past monsters at night with no detour or warning | Open (run 5) |
 | `spawn_bot` keeps the given y: 4 blocks above the ground meant fall damage | Open (run 5) |
-| The flee can run into a pit where the monsters follow and nothing can be placed | Open |
-| `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Open (run 4) |
+| The flee can run into a pit where the monsters follow and nothing can be placed | Open. Seen again 2026-11-29: a bot hit at the bottom of its own uncapped hole neither fights nor climbs out |
+| `enclosed` only checks the 1x1 column: a hole widened sideways is still sealed but not counted | Fixed 2026-11-29: a sealed pocket counts (run 4) |
 | `inventory_change` is empty for `mine` and `collect_items` when the pickup lands after the job ends | Open (run 4) |
 | `find_blocks` limited to 16 blocks, one block type (no "any log") | Fixed: 64 blocks, lists and `*` patterns (see "wider find_blocks"). In run 7 the agent used `*_log` and found a tree at once |
 | `dig_in` fails without suggesting where it would work (a cave under spawn, sand) | Open; the failure now names the blocks |
 | `goto` to a target with no floor searches 20000 nodes, or spends blocks building up to it | Open |
-| `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | Open |
+| `collect_items` sometimes hangs next to an item; `mine` leaves drops on the ground | The hang: fixed 2026-11-29 for a drop lying in a hole (the collect steps into its cell, then gives it up). `gather` mines and collects in one job |
 | `eat` picks the food (ate rotten flesh with an apple available) | Open |
 | `wait_for_event` from cursor 0 replays old events | By design (use the returned cursor) |
 | `goto` to a target below the surface digs down to it, saying so only in `inventory_change` | Open (run 6) |
@@ -250,12 +390,12 @@ chased off by monsters left from run 6) and no agent went back to work in the mo
 | Waits stop at 45 s: sitting out a night takes many polls | Open (runs 6, 8) |
 | `craft` needing a table in a closed hole fails without saying how to make room, and leaves the table in the wall | Open (run 8) |
 | No warning that dusk is near | Fixed: a `dusk` world event about 75 s before night (run 9 on) |
-| `enclosed` turns false while a niche is dug in the hole's wall, though the pocket is still sealed | Open (run 11) |
+| `enclosed` turns false while a niche is dug in the hole's wall, though the pocket is still sealed | Fixed 2026-11-29 (run 11) |
 | A fleeing bot hit every second by a monster that stays next to it (spider, or a zombie where the way out is blocked) | Open (runs 12, 13) |
 | Monsters camp the respawn point; the bot dies on every respawn | Open (run 12); only a bed moves the point (same rules) |
 | `attack` never targets animals, so a bot cannot hunt for food | Open (run 8) |
 | A spider keeps up with a fleeing bot and hits it again and again; the flee never fights back | Armed: fixed, the bot keeps fighting (4 of 4 won with a wooden sword). Unarmed: open; every tried strategy lost some trials, and the server instructions now tell agents to make a sword. Run 7's first group was left over from run 6 |
-| An agent's `dig_in` waits silently behind a running flee | Open (run 7) |
+| An agent's `dig_in` waits silently behind a running flee | Fixed 2026-11-29: the flee yields to it with room, and a waiting job reports `paused` (run 7) |
 | A creeper at about 3 blocks flickers the creeper flee on and off | Open (run 7) |
 | Test setup: `kill @e` before a run misses monsters in unloaded chunks, so runs start with the previous run's monsters | Fixed: `tools/night_run.py` loads the spawn area with a ticking area before killing monsters |
 

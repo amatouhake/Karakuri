@@ -15,8 +15,9 @@ A [LeviLamina](https://github.com/LiteLDev/LeviLamina) mod for Bedrock Dedicated
 
 What exists today:
 
-- Bots you can spawn and give jobs from commands: go somewhere, mine, place,
-  craft, smelt, use chests, pick up items, eat, attack, sleep, take shelter
+- Bots you can spawn and give jobs from commands: go somewhere, mine, gather
+  (find, mine and pick up in one job), place, craft (with its ingredients on
+  request), smelt, use chests, pick up items, eat, attack, sleep, take shelter
   and dig in, with reflexes that fight back (with the best weapon), flee at
   low health (away from every monster around, digging in once there is a
   gap), keep away from creepers, avoid looking endermen in the face, eat
@@ -32,6 +33,10 @@ What exists today:
 
 - An MCP server inside the mod, so AI agents such as Claude Code can drive the
   bots (see [Agents (MCP)](#agents-mcp)).
+- A decision log (`mods/Karakuri/data/decisions.jsonl`: every event with the
+  bot's state when it happened) and tools that score runs from it:
+  [`tools/scenario.py`](tools/scenario.py) repeats fixed fights with no agent
+  involved and counts how they ended.
 
 Not there yet: diving, armor and shields, ranged combat, and running scripts in
 one call (`run_script`).
@@ -62,6 +67,7 @@ The intended users are server operators and their players.
 | `kr status <bot>` | Position, health, hunger, current job, last result, inventory |
 | `kr goto <bot> <pos>` | Go to a position, digging, bridging and pillaring when needed (scaffold blocks such as dirt or cobblestone must be in the hotbar) |
 | `kr mine <bot> <pos>` | Walk within reach and break a block with the best tool in the hotbar |
+| `kr gather <bot> <block> [count]` | Break the nearest blocks matching a name or `*` pattern (`*_log`) within 32 blocks and pick up the drops |
 | `kr place <bot> <pos>` | Walk within reach and place the held block |
 | `kr hold <bot> <slot>` | Select a hotbar slot (0–8) |
 | `kr eat <bot>` | Eat food from the hotbar |
@@ -75,6 +81,7 @@ The intended users are server operators and their players.
 | `kr chest <bot> put\|take <item\|all> [count]` | Move items between the inventory and the nearest chest |
 | `kr stop <bot>` | Cancel the current job |
 | `kr reflexes <bot> on\|off` | Turn the automatic flee, fight and eat reflexes on or off |
+| `kr mark <label>` | Write a mark with every bot's state to the decision log (evaluation tools delimit runs with it) |
 | `kr debug ...` | Developer probes (block classification, movement primitives) |
 
 Jobs run in the background; their results go to the server log and to
@@ -87,7 +94,7 @@ reachable from the same machine only. Change the address or turn it off in
 `mods/Karakuri/config/config.json`, which is created on first start:
 
 ```json
-{ "mcp": { "enabled": true, "host": "127.0.0.1", "port": 47821 } }
+{ "mcp": { "enabled": true, "host": "127.0.0.1", "port": 47821 }, "decision_log": true }
 ```
 
 This repository's [`.mcp.json`](.mcp.json) points Claude Code at it; from
@@ -98,14 +105,24 @@ claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 ```
 
 Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `mine`,
-`place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`, `collect_items`,
-`eat`, `attack`, `sleep`, `shelter`, `dig_in`, `stop`, `set_reflexes`, `find_blocks`,
-`nearby_entities`, `get_block`, `wait_for_event`.
+`gather`, `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`,
+`collect_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `stop`,
+`set_reflexes`, `find_blocks`, `nearby_entities`, `get_block`, `wait_for_event`.
 
 Jobs run in the background. Pass `wait_seconds` to a job tool to get its
 result in the same call, or use `wait_for_event` with the returned
 `event_cursor` to hear about job results, reflexes, damage (with its cause),
 deaths, and nightfall and daybreak.
+
+- A job replaces the current one. With `queue: true` it runs after it, so a
+  sequence can be sent at once; a failure cancels what is queued behind it.
+- A reflex holds the job back while it acts: the job then reports
+  `state: paused` with `paused_by`, and `job_paused` / `job_resumed` events
+  say when. A flee does not hold back `dig_in`, `shelter` or `sleep` once
+  there is room to finish them.
+- `craft` with `ingredients: true` crafts what the recipe lacks first (logs to
+  planks to sticks, a crafting table when none is near), and otherwise says
+  what is missing.
 
 ## Platform
 
@@ -130,6 +147,10 @@ Copy `bin/Karakuri/` into the `mods/` folder of a LeviLamina server.
 
 For testing without a client, [`tools/bds_driver.py`](tools/bds_driver.py)
 runs the server and forwards lines appended to a file to its console.
+[`tools/scenario.py`](tools/scenario.py) runs the fight scenarios against it,
+[`tools/world_reset.py`](tools/world_reset.py) puts the world back to a saved
+template, and [`tools/night_run.py`](tools/night_run.py) sets up and scores an
+agent's night run.
 
 ## Contributing
 

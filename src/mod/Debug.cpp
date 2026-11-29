@@ -135,6 +135,7 @@ class RiseProbe final : public Job {
 public:
     explicit RiseProbe(int mode) : mMode(mode) {}
     std::string describe() const override { return "debug rise"; }
+    JobTraits   traits() const override { return {.rawMotion = true}; }
     JobStep     step(SimulatedPlayer& sp) override {
         switch (mMode) {
         case 0: sp.simulateJump(); break;
@@ -217,6 +218,7 @@ public:
     explicit StareProbe(int where) : mWhere(where) {}
     // "staresafe" looks at the head too, but leaves the gaze guard on (BotManager skips "debug stare").
     std::string describe() const override { return mWhere == 5 ? "debug stare (guarded)" : "debug stare"; }
+    JobTraits   traits() const override { return {.rawGaze = mWhere != 5}; }
     JobStep     step(SimulatedPlayer& sp) override {
         ++mTicks;
         auto   c = sp.getPosition();

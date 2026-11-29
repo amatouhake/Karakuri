@@ -8,6 +8,8 @@
 #include "mc/world/level/BlockPos.h"
 
 #include "core/Inventory.h"
+#include "core/Observation.h"
+#include "core/Pocket.h"
 
 #include <string>
 
@@ -35,19 +37,14 @@ bool hostileTo(Actor const& monster, Player const& p);
 
 // Nearest living monster hostile to the player within `radius`, or nullptr.
 Actor* nearestMonster(Player& p, float radius, bool creepers = true);
-// The nearest monster that can hurt the bot from where it is: within `melee` blocks, or within
-// `ranged` blocks for monsters that shoot (skeletons, strays, pillagers, witches, blazes...).
-Actor* nearestThreat(Player& p, float melee, float ranged, int* count = nullptr); // count: how many are in range
+// What the bot perceives this tick (core/Observation.h): its own state and every monster hostile
+// to it within 64 blocks. `ticksSinceHurt` comes from the bot's bookkeeping.
+Observation observe(SimulatedPlayer& sp, int ticksSinceHurt);
 
-// The nearest monster after the bot that kills it from full health in three hits (an angry
-// enderman: 7 a hit, one a second), within `radius`, or null.
-Actor* nearestDeadly(Player& p, float radius);
-
-// The nearest live creeper within `radius` blocks that can see the bot, or null.
-Actor* nearestCreeper(Player& p, float radius);
-bool   creeperFusing(Actor const& creeper); // swelling up to explode
-// Whether solid blocks close the bot in on all four sides at feet and head height and above the
-// head (a finished shelter or dug-in hole): monsters outside cannot reach it.
+// The open space the bot stands in, when walls close it on every side (core/Pocket.h).
+Pocket pocketOf(Player& p);
+// Whether the bot is closed in with no monster in there with it (a finished shelter, a dug-in
+// hole, also one widened from inside): monsters outside cannot reach it.
 bool enclosed(Player& p);
 // A hostile monster in the bot's own column (a hole it shares with the bot), or within `margin`
 // blocks of it.

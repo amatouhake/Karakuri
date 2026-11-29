@@ -7,12 +7,14 @@
 #include "core/Gaze.h"
 #include "core/Inventory.h"
 #include "core/Job.h"
+#include "core/Observation.h"
 #include "core/Reflex.h"
 
 #include <cmath>
 #include <cstdio>
 
 void pathfinderTests();
+void pocketTests();
 
 namespace {
 int gFailures = 0;
@@ -105,6 +107,23 @@ void events() {
     check(got.size() == 1 && got[0].kind == "died", "wait returns what is already there");
     log.shutdown();
     check(log.wait(4, std::chrono::seconds(5)).empty(), "shutdown wakes waiters");
+    check(log.missedSince(0) == 0, "asking for everything kept misses nothing");
+    check(log.missedSince(1) == 0 && log.missedSince(2) == 0, "a reader at the oldest kept event missed nothing");
+    log.push({.bot = "d", .kind = "hurt"});
+    log.push({.bot = "d", .kind = "hurt"});
+    check(log.missedSince(1) == 2, "a reader two events behind the oldest kept one is told so");
+}
+
+void tickBudget() {
+    TickBudget b(1200, 800);
+    check(b.take(1, 800) == 800, "one planner gets its full share");
+    check(b.take(2, 800) == 800, "and again the next tick");
+    check(b.take(2, 800) == 400, "a second in the same tick gets what is left");
+    check(b.take(3, 800) == 600 && b.take(3, 800) == 600, "from then on they split the tick evenly");
+    check(b.take(3, 800) == 0, "a third that tick finds it spent");
+    int sum = b.take(4, 800) + b.take(4, 800) + b.take(4, 800);
+    check(sum == 1200, "three split it three ways the tick after");
+    check(b.take(9, 50) == 50, "a small request is granted as asked");
 }
 
 void inventoryDiff() {
@@ -254,6 +273,103 @@ void reflexKeepsUp() {
     check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
 }
 
+void reflexYield() {
+    check(!fleeYields(false, false, 1e9f, 1e9f), "a flee never yields to ordinary work");
+    check(!fleeYields(false, true, 1e9f, 1e9f), "...even if it had yielded to an earlier job");
+    check(fleeYields(true, false, 11, 1e9f), "a protective job gets the body with 11 blocks of room");
+    check(!fleeYields(true, false, 10.9f, 1e9f), "not with a monster closer than that");
+    check(digInRoom(57) > 10 && digInRoom(57) < 11, "three blocks of dirt by hand need about 11 blocks of room");
+    check(digInRoom(0) < 4, "a hole that only needs its cap needs little");
+    check(!fleeYields(true, false, 20, 11), "not with a creeper within 12");
+    check(fleeYields(true, false, 20, 12), "a creeper 12 off leaves room");
+    check(fleeYields(true, true, 1, 3), "once it has the body it keeps it: a half-dug hole is finished");
+}
+
+// The reflex input derived from one observation. These pin how the separate scans it replaced
+// behaved on the server, so the swap changes nothing.
+void observation() {
+    Observation o;
+    o.eyeY = 1.62f; // eyes above the feet at the origin
+    auto at = [](char const* type, float x, float y, float z) {
+        SeenMonster m;
+        m.type = type;
+        m.x = x, m.y = y, m.z = z;
+        return m;
+    };
+    o.monsters = {at("zombie", 5.5f, 0, 0)};
+    check(bodyState(o).threats == 1 && bodyState(o).threatNear, "a zombie within 6 blocks of the eyes is a threat");
+    o.monsters = {at("zombie", 7, 0, 0)};
+    check(bodyState(o).threats == 0 && !bodyState(o).threatNear, "a zombie 7 blocks off is not");
+    check(!bodyState(o).pursued, "nor a pursuer, as long as it neither sees the bot nor is after it (one in a cave below)");
+    o.monsters[0].sees = true;
+    check(bodyState(o).pursued, "one that sees the bot will come");
+    o.monsters[0].sees  = false;
+    o.monsters[0].after = true;
+    check(bodyState(o).pursued, "one that is after the bot is on its way, seen or not");
+    o.monsters = {at("zombie", 17, 0, 0)};
+    o.monsters[0].after = true;
+    check(!bodyState(o).pursued, "one 17 blocks off is not");
+    o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
+    check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
+    o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};
+    check(bodyState(o).keepsUp, "the nearest threat is a spider: it keeps up");
+    o.monsters = {at("zombie", 2, 0, 0), at("cave_spider", 3, 0, 0)};
+    check(!bodyState(o).keepsUp, "a spider behind a nearer zombie does not decide it");
+
+    auto creeper = at("creeper", 3, 0, 0);
+    o.monsters   = {creeper};
+    check(bodyState(o).threats == 0 && bodyState(o).creeper > 1e8f, "a creeper that does not see the bot is ignored, and never a threat to fight");
+    creeper.sees = true;
+    creeper.y    = -4; // in a cave below: measured from the feet in 3D
+    o.monsters   = {creeper};
+    check(std::abs(bodyState(o).creeper - 5) < 1e-3f, "a creeper is measured from the feet in 3D");
+    creeper.fusing = true;
+    o.monsters     = {creeper, at("creeper", 30, 0, 0)};
+    check(bodyState(o).creeperFusing, "the nearest creeper's fuse is reported");
+
+    o.monsters = {at("enderman", 50, 0, 0)};
+    check(bodyState(o).deadly && bodyState(o).threats == 0, "an angry enderman 50 blocks off is deadly but not in reach");
+    o.monsters = {at("enderman", 70, 0, 0)};
+    check(!bodyState(o).deadly, "past 64 blocks it is not");
+
+    o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
+    o.enclosed = true;
+    auto shut  = bodyState(o);
+    check(!shut.threatNear && shut.threats == 0 && !shut.deadly && shut.creeper > 1e8f && !shut.pursued, "closed in, nothing counts");
+
+    // The flee looks at everything within 16 sideways and 8 up or down, seen or not.
+    o.enclosed = false;
+    creeper    = at("creeper", 0, 0, 10);
+    o.monsters = {at("zombie", 3, 0, 4), creeper, at("zombie", 17, 0, 0), at("zombie", 0, 10, 0)};
+    auto v     = fleeView(o);
+    check(v.threats.size() == 2 && std::abs(v.nearest - 5) < 1e-3f, "the flee sees the two within its box, by horizontal distance");
+    check(v.threats[1].weight == 2 && std::abs(v.creeper - 10) < 1e-3f, "a creeper weighs double there, with no line of sight needed");
+    check(v.pursuer > 1e8f, "none of them is coming: nothing races a dig-in");
+    o.monsters[1].sees = true;
+    check(std::abs(fleeView(o).pursuer - 10) < 1e-3f, "the room for a dig-in is measured to the one that is");
+}
+
+void reflexPursued() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 3;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.armed      = false;
+    s.threatNear = true;
+    s.threats    = 2;
+    s.pursued    = true;
+    check(a.choose(s) == Reflex::Flee, "outnumbered: flee");
+    // Out of their reach, but they are still coming.
+    s.threatNear = false;
+    s.threats    = 0;
+    for (int i = 0; i < 10; ++i) check(a.choose(s) == Reflex::Flee, "pursued: keep fleeing though none is in reach");
+    s.pursued = false;
+    check(a.choose(s) == Reflex::Flee && a.choose(s) == Reflex::Flee, "nothing within 16 blocks: calm ticks 1 and 2");
+    check(a.choose(s) == Reflex::None, "then the flee is over");
+    s.pursued = true;
+    check(a.choose(s) == Reflex::None, "a monster 10 blocks off alone does not start a flee");
+}
+
 void reflexDeadly() {
     ReflexConfig cfg;
     cfg.fleeCalmTicks = 2;
@@ -325,6 +441,49 @@ void blockMatch() {
 
 } // namespace
 
+void craftPlan() {
+    auto planks = [](char const* wood) {
+        return RecipeInfo{std::string(wood) + "_planks", 0, 4, false, {{{std::string(wood) + "_log"}, 1}}};
+    };
+    std::vector<std::string> anyPlanks{"oak_planks", "birch_planks"};
+    RecipeLookup             recipes = [&](std::string const& item) -> std::vector<RecipeInfo> {
+        if (item == "oak_planks") return {planks("oak")};
+        if (item == "birch_planks") return {planks("birch")};
+        if (item == "stick") return {{"stick", 0, 4, false, {{anyPlanks, 2}}}};
+        if (item == "crafting_table") return {{"crafting_table", 0, 1, false, {{anyPlanks, 4}}}};
+        if (item == "wooden_pickaxe") return {{"wooden_pickaxe", 0, 1, true, {{anyPlanks, 3}, {{"stick"}, 2}}}};
+        if (item == "iron_pickaxe") return {{"iron_pickaxe", 0, 1, true, {{{"iron_ingot"}, 3}, {{"stick"}, 2}}}};
+        if (item == "iron_ingot") return {{"iron_ingot", 0, 9, false, {{{"iron_block"}, 1}}}, {"iron_ingot", 0, 1, false, {{{"iron_nugget"}, 9}}}};
+        if (item == "iron_block") return {{"iron_block", 0, 1, true, {{{"iron_ingot"}, 9}}}};
+        if (item == "iron_nugget") return {{"iron_nugget", 0, 9, false, {{{"iron_ingot"}, 1}}}};
+        return {};
+    };
+
+    auto p = planCraft("wooden_pickaxe", 1, {{"birch_log", 2}}, recipes, true);
+    check(p.ok() && p.steps.size() == 4 && p.steps.back().recipe.result == "wooden_pickaxe", "a pickaxe from two logs: planks, sticks, planks, pickaxe");
+    check(p.steps.front().recipe.result == "birch_planks", "the planks are the kind the logs give");
+    check(p.after["wooden_pickaxe"] == 1 && p.after["birch_planks"] == 3 && p.after["stick"] == 2 && !p.after.count("birch_log"), "what is left over is known");
+    check(p.needsTable(), "and it needs a crafting table");
+
+    auto shallow = planCraft("wooden_pickaxe", 1, {{"birch_log", 2}}, recipes, false);
+    check(!shallow.ok() && shallow.missing["stick"] == 2 && shallow.missing["oak_planks"] == 3, "without ingredients it only says what the recipe lacks");
+    auto ready = planCraft("wooden_pickaxe", 1, {{"oak_planks", 3}, {"stick", 2}}, recipes, false);
+    check(ready.ok() && ready.steps.size() == 1, "with them it is one craft");
+
+    auto iron = planCraft("iron_pickaxe", 1, {{"oak_log", 1}}, recipes, true);
+    check(!iron.ok() && iron.missing.size() == 1 && iron.missing["iron_ingot"] == 3, "ingots are not made from blocks made of ingots: 3 ingots are missing");
+    auto none = planCraft("wooden_pickaxe", 1, {}, recipes, true);
+    check(!none.ok() && none.missing.size() == 1 && none.missing["oak_log"] == 2, "from nothing, the raw material is what is missing");
+    auto block = planCraft("iron_ingot", 9, {{"iron_block", 1}}, recipes, true);
+    check(block.ok() && block.steps.size() == 1 && block.after["iron_ingot"] == 9, "an ingot from a block the bot has is fine");
+
+    auto sticks = planCraft("stick", 5, {{"oak_planks", 4}}, recipes, false);
+    check(sticks.ok() && sticks.steps[0].crafts == 2 && sticks.after["stick"] == 8, "five sticks take two crafts");
+    auto table = planCraft("crafting_table", 1, {{"oak_planks", 2}, {"oak_log", 1}}, recipes, true);
+    check(table.ok() && table.steps.size() == 2 && table.after["oak_planks"] == 2, "what is there is used before more is made");
+    check(!planCraft("dirt", 1, {{"oak_log", 5}}, recipes, true).ok(), "no recipe, no plan");
+}
+
 int main() {
     progressWatch();
     cooldown();
@@ -335,14 +494,20 @@ int main() {
     reflexOutnumbered();
     reflexDeadly();
     reflexKeepsUp();
+    reflexYield();
+    reflexPursued();
+    observation();
     reach();
     flee();
     gaze();
     blockMatch();
     events();
+    tickBudget();
     inventoryDiff();
     crafting();
+    craftPlan();
     pathfinderTests();
+    pocketTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

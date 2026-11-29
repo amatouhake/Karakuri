@@ -19,6 +19,7 @@ struct BodyState {
     bool  creeperFusing{false};   // ...and that creeper is about to explode
     bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
     bool  keepsUp{false};         // the nearest threat runs as fast as a sprinting bot (a spider)
+    bool  pursued{false};         // a monster that is coming for the bot is within 16 blocks, not in reach yet
 };
 
 enum class Reflex { None, Flee, Fight, Eat };
@@ -63,8 +64,10 @@ public:
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
             float stop      = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
             bool  lowHealth = s.health < stop;
-            // Low health: calm once no monster is near. Outnumbered or deadly: once that is over.
-            bool danger = lowHealth ? s.threatNear : (mAnyHealth && anyHealthDanger(s));
+            // Calm once no monster that is coming is left within 16 blocks. Counting only those in reach let the
+            // flee end with the zombies it ran from still walking after the bot: it stood still, and
+            // they caught up and killed it (three zombies against an unarmed bot: 4 of 10 survived).
+            bool danger = s.pursued || (lowHealth ? s.threatNear : (mAnyHealth && anyHealthDanger(s)));
             mCalm       = danger ? 0 : mCalm + 1;
             if ((lowHealth || mAnyHealth) && !standAndFight(s) && mCalm < mCfg.fleeCalmTicks) return mCurrent;
             mCalm      = 0;
@@ -124,6 +127,26 @@ private:
     int          mCalm{0};
     bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
 };
+
+// A dig-in takes its digging time plus about 25 ticks to step to the middle, drop and cap, and a
+// monster that arrives before the cap hits the bot in an open hole it cannot leave. A zombie or a
+// creeper closes about 2.6 blocks a second, so that is the room it needs: 11 blocks for three
+// blocks of dirt by hand, 3 where only the cap is missing. With 7 the cap lost the race: of the
+// unarmed bots that died to one zombie, each died in its hole.
+inline float digInRoom(int digTicks) { return 2.6f * (float)(digTicks + 25) / 20.0f; }
+// The same room for a job that closes the bot in (dig in, shelter, sleep), and for a creeper, which
+// also needs 3 blocks to light its fuse.
+inline constexpr float kDigInGap        = 11;
+inline constexpr float kDigInCreeperGap = 12;
+
+// Whether a flee leaves the body to the bot's own job. An agent that sent dig_in, shelter or sleep
+// has decided how to get out of danger; running on instead made that job wait unseen until the bot
+// died (docs/VALIDATION.md, run 13). The job gets the body once there is the room the flee's own
+// dig-in waits for, and keeps it until it ends: stopping a half-dug hole is worse than finishing it.
+inline bool fleeYields(bool protectiveJob, bool yieldedAlready, float nearestMonster, float creeper) {
+    if (!protectiveJob) return false;
+    return yieldedAlready || (nearestMonster >= kDigInGap && creeper >= kDigInCreeperGap);
+}
 
 // Same-rules reach check (docs/DESIGN.md 8.1). The engine does not enforce reach for simulated
 // players (seen in spike 0: it broke and placed blocks 10 blocks away), so skills must.
