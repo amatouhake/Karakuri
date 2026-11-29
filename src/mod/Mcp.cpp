@@ -390,10 +390,11 @@ std::vector<Tool> const& tools() {
          }},
         {"gather",
          "Break `count` blocks matching `block` (a name, a list or a * pattern: *_log, cobblestone, *iron_ore), "
-         "walking to each and picking up the drops. They are taken in shells around the place where the bot stood "
-         "when the job started, within `radius` of it (default 32, max 64; 16 up and down at most), and within a "
-         "shell the nearest to the bot first: stone under the bot comes out as a pit around that place, not as a "
-         "shaft, and one tree is finished before the next. `count` is 1 to 256. It is find_blocks, mine and "
+         "walking to each and picking up the drops. It looks `radius` around the bot as it goes (default 32, max 64), "
+         "never farther than 64 from the place where the job started nor more than 16 above or below it, and takes "
+         "the blocks in shells around that place, within a shell the nearest to the bot first: stone under the bot "
+         "comes out as a pit around that place, not as a shaft, and a tree it has walked to is finished before the "
+         "next. `count` is 1 to 256. It is find_blocks, mine and "
          "collect_items in one job. Ends done with what it broke (data: broke:<block> counts), also when it ran out "
          "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"count", kInt}, {"radius", kInt}, {"wait_seconds", kWait},

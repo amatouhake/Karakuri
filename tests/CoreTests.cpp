@@ -610,6 +610,16 @@ void blockOrder() {
         logs.erase(logs.begin() + i);
     }
     check(walks == 1, "gather: two trees as far away, one walk between them");
+    // A tree at the edge of the radius: one log inside it from the start, three beyond. From the
+    // start only the first is in reach; standing at it, the next ones are.
+    std::vector<BlockOffset> row{{22, 0, 22}, {23, 0, 23}, {24, 0, 24}, {25, 0, 25}};
+    check(nextToGather(row, {0, 0, 0}, 32) == 0, "gather: from the start, the log inside the radius");
+    check(nextToGather({{23, 0, 23}, {24, 0, 24}}, {0, 0, 0}, 32) == -1, "gather: nothing in reach from the start");
+    check(nextToGather({{23, 0, 23}, {24, 0, 24}, {25, 0, 25}}, {21, 0, 21}, 32) == 0, "gather: from the tree, the rest of it");
+    check(gatherSearchRadius(32, {0, 0, 0}) == 32, "gather: at the start the search is as wide as the radius");
+    check(gatherSearchRadius(32, {21, 0, 21}) == 62, "gather: 30 blocks out, the search around the start is that much wider");
+    check(gatherSearchRadius(32, {40, 0, 40}) == 64 && gatherSearchRadius(64, {0, 0, 0}) == 64, "gather: never wider than its range");
+    check(nextToGather({{50, 0, 50}}, {48, 0, 48}, 32) == -1, "gather: no block beyond its range from the start, however near the bot");
     // A block far beyond the nearest is not taken while nearer ones are left, however near the bot is to it.
     std::vector<BlockOffset> two{{1, 0, 0}, {9, 0, 0}};
     check(nextToGather(two, {8, 0, 0}) == 0, "gather: the shell around the start comes before the bot's own distance");
