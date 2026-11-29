@@ -108,6 +108,8 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         }
     }
     b.threatNear = b.threats > 0;
+    for (auto const& m : o.monsters)
+        if (std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
 }
 

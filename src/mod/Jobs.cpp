@@ -317,6 +317,7 @@ private:
 class FleeJob final : public Job {
 public:
     std::string describe() const override { return "flee"; }
+    bool        committed() const override { return mDigging; }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -357,17 +358,18 @@ public:
 
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
-        auto tryDigIn = [&](float minGap) {
+        auto tryDigIn = [&](bool cornered) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
-            if (mTicks < mDigRetryAt || nearest < minGap || creeper < kDigInCreeperGap) return false;
+            if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
+            if (!cornered && nearest < digInRoom(*t)) return false;
             mWalk    = makeDigIn();
             mDigging = true;
             return true;
         };
-        if (tryDigIn(kDigInGap)) return JobStep::running();
+        if (tryDigIn(false)) return JobStep::running();
 
         auto  f  = sp.getFeetPos();
         int   fx = (int)std::floor(f.x), fy = (int)std::floor(f.y + 0.5f), fz = (int)std::floor(f.z);
@@ -393,7 +395,7 @@ public:
         if (!pick || mFailures >= 2) {
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
-            if (tryDigIn(0.0f)) return JobStep::running();
+            if (tryDigIn(true)) return JobStep::running();
             mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f);
         } else {
             auto const& o = options[*pick];

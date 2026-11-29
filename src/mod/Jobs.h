@@ -24,6 +24,9 @@ public:
 
     [[nodiscard]] virtual std::string describe() const = 0;
     [[nodiscard]] virtual JobTraits   traits() const { return {}; }
+    // In the middle of something that must not be dropped (a reflex closing the bot in): it keeps
+    // the body until it ends, even when the reason it started is gone.
+    [[nodiscard]] virtual bool        committed() const { return false; }
 
     // Advances the job by one tick.
     virtual JobStep step(SimulatedPlayer& sp) = 0;

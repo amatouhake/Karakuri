@@ -476,7 +476,7 @@ std::vector<Tool> const& tools() {
          "enderman's, reflexes on or off. "
          "Reflexes pause the current job and resume it afterwards (job_paused and job_resumed events; a held job "
          "shows state paused and paused_by). A flee does not hold dig_in, shelter or sleep back once the nearest "
-         "monster is 7 blocks off (a creeper 12): those are the bot's own way out.",
+         "monster is 11 blocks off (a creeper 12): those are the bot's own way out.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
          [](json const& a) {
              return onGame([=] {
@@ -577,7 +577,7 @@ json handle(json const& msg) {
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
              "(paused_by), and runs on when the reflex lets go. Nights bring monsters: sleep in a bed, dig in or take "
-             "shelter; a flee lets those three run once the nearest monster is 7 blocks off. An unarmed bot "
+             "shelter; a flee lets those three run once the nearest monster is 11 blocks off. An unarmed bot "
              "loses to a spider (it keeps up with a running bot); with a wooden sword it wins."},
         });
     }

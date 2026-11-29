@@ -276,8 +276,10 @@ void reflexKeepsUp() {
 void reflexYield() {
     check(!fleeYields(false, false, 1e9f, 1e9f), "a flee never yields to ordinary work");
     check(!fleeYields(false, true, 1e9f, 1e9f), "...even if it had yielded to an earlier job");
-    check(fleeYields(true, false, 7, 1e9f), "a protective job gets the body with 7 blocks of room");
-    check(!fleeYields(true, false, 6.9f, 1e9f), "not with a monster closer than that");
+    check(fleeYields(true, false, 11, 1e9f), "a protective job gets the body with 11 blocks of room");
+    check(!fleeYields(true, false, 10.9f, 1e9f), "not with a monster closer than that");
+    check(digInRoom(57) > 10 && digInRoom(57) < 11, "three blocks of dirt by hand need about 11 blocks of room");
+    check(digInRoom(0) < 4, "a hole that only needs its cap needs little");
     check(!fleeYields(true, false, 20, 11), "not with a creeper within 12");
     check(fleeYields(true, false, 20, 12), "a creeper 12 off leaves room");
     check(fleeYields(true, true, 1, 3), "once it has the body it keeps it: a half-dug hole is finished");
@@ -298,6 +300,9 @@ void observation() {
     check(bodyState(o).threats == 1 && bodyState(o).threatNear, "a zombie within 6 blocks of the eyes is a threat");
     o.monsters = {at("zombie", 7, 0, 0)};
     check(bodyState(o).threats == 0 && !bodyState(o).threatNear, "a zombie 7 blocks off is not");
+    check(bodyState(o).pursued, "but it is on its way");
+    o.monsters = {at("zombie", 17, 0, 0)};
+    check(!bodyState(o).pursued, "one 17 blocks off is not");
     o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
     check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
     o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};
@@ -324,7 +329,7 @@ void observation() {
     o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
     o.enclosed = true;
     auto shut  = bodyState(o);
-    check(!shut.threatNear && shut.threats == 0 && !shut.deadly && shut.creeper > 1e8f, "closed in, nothing counts");
+    check(!shut.threatNear && shut.threats == 0 && !shut.deadly && shut.creeper > 1e8f && !shut.pursued, "closed in, nothing counts");
 
     // The flee looks at everything within 16 sideways and 8 up or down, seen or not.
     o.enclosed = false;
@@ -333,6 +338,27 @@ void observation() {
     auto v     = fleeView(o);
     check(v.threats.size() == 2 && std::abs(v.nearest - 5) < 1e-3f, "the flee sees the two within its box, by horizontal distance");
     check(v.threats[1].weight == 2 && std::abs(v.creeper - 10) < 1e-3f, "a creeper weighs double there, with no line of sight needed");
+}
+
+void reflexPursued() {
+    ReflexConfig cfg;
+    cfg.fleeCalmTicks = 3;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.armed      = false;
+    s.threatNear = true;
+    s.threats    = 2;
+    s.pursued    = true;
+    check(a.choose(s) == Reflex::Flee, "outnumbered: flee");
+    // Out of their reach, but they are still coming.
+    s.threatNear = false;
+    s.threats    = 0;
+    for (int i = 0; i < 10; ++i) check(a.choose(s) == Reflex::Flee, "pursued: keep fleeing though none is in reach");
+    s.pursued = false;
+    check(a.choose(s) == Reflex::Flee && a.choose(s) == Reflex::Flee, "nothing within 16 blocks: calm ticks 1 and 2");
+    check(a.choose(s) == Reflex::None, "then the flee is over");
+    s.pursued = true;
+    check(a.choose(s) == Reflex::None, "a monster 10 blocks off alone does not start a flee");
 }
 
 void reflexDeadly() {
@@ -417,6 +443,7 @@ int main() {
     reflexDeadly();
     reflexKeepsUp();
     reflexYield();
+    reflexPursued();
     observation();
     reach();
     flee();

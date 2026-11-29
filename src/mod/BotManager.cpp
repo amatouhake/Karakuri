@@ -546,21 +546,25 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         bool   protective = bot.job && bot.job->traits().protective;
         bot.yielded       = now == Reflex::Flee && fleeYields(protective, bot.yielded, fleeView(seen).nearest, s.creeper);
         Reflex acting     = bot.yielded ? Reflex::None : now;
+        // A reflex that is closing the bot in finishes that first, whatever the arbiter says now. A
+        // creeper out of sight ended the flee halfway down the hole, and came back to a bot standing
+        // in an open pit (10 of 10 blown up).
+        if (bot.reflex && bot.reflex->committed() && !bot.yielded) acting = bot.acting;
         if (acting != bot.acting) {
+            Reflex was = bot.acting;
             releaseReflex(bot, &sp);
             bot.acting = acting;
             if (acting != Reflex::None) {
                 if (bot.job) bot.job->pause(sp);
                 bot.reflex = makeReflexJob(acting);
-            }
-        }
-        if (now != before) {
-            if (now == Reflex::None && before == Reflex::Flee && bot.job && !protective && enclosed(sp)) {
+            } else if (was == Reflex::Flee && !bot.yielded && bot.job && !protective && enclosed(sp)) {
                 // The flee ended in a hole: resuming the job would walk the bot back out to whatever
                 // chased it in. The agent decides when it is safe.
                 bot.job->cancel(sp);
                 finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
             }
+        }
+        if (now != before) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) why = fmt::format(" (creeper {:.0f} blocks away)", s.creeper);
