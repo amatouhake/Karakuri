@@ -94,7 +94,7 @@ reachable from the same machine only. Change the address or turn it off in
 `mods/Karakuri/config/config.json`, which is created on first start:
 
 ```json
-{ "mcp": { "enabled": true, "host": "127.0.0.1", "port": 47821 } }
+{ "mcp": { "enabled": true, "host": "127.0.0.1", "port": 47821 }, "decision_log": true }
 ```
 
 This repository's [`.mcp.json`](.mcp.json) points Claude Code at it; from

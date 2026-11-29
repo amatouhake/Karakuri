@@ -17,10 +17,10 @@ Builds (`Karakuri.dll` SHA-256):
 
 - Before: `e3b0eecbbdcf11a99f6094947eaa3f821d03e1a3ad2affd617868bf113dcb1dc`, built from `72844cf`. It behaves
   like `f10d7fe` (night runs 11 to 13) and adds only the decision log and `kr mark`.
-- After: `bfc9f4b24d748e4e46c3b69f61e72870fcdd888231539614ece96987cae1a318`, built from `72c9f49`, for the
-  three `digin` rows, the closed-in table and nothing else. The other "after" rows and the MCP table are on
-  `ea705a867db521fcbfa0393a5ce5e0c24ea04ba0e1423ca4df1a4dab29404523` (`c2858aa`), which differs from it
-  only in when a flee leaves the body to a `dig_in` that is already running.
+- After: `215892f4553caa62e7e65b24ffd336096cc9de0da2ab1a4d3a249e3dda7d7eb4`, built from `67907fd`, for the
+  scenario table. The closed-in table is on `bfc9f4b2…` (`72c9f49`) and the MCP table on `ea705a86…`
+  (`c2858aa`) unless a row names another; both are earlier builds of the same branch, and what
+  changed after them is in "Tried on the way".
 
 **Scenario runs.** `tools/scenario.py` builds a grass arena floating at y 100 for each of five lanes,
 200 blocks apart, rebuilds it before every trial, and puts one bot and its monsters on it the same
@@ -30,16 +30,20 @@ at all.
 
 | Scenario | Before | After |
 |---|---|---|
-| A spider 3 blocks from a bot at 12 HP with a wooden sword | 10 of 10 alive | 10 of 10 alive (4 of 5 in a shorter run on the same build) |
-| The same, unarmed | 10 alive, 8 unhurt | 10 alive, 9 unhurt |
-| A zombie 3 blocks from an unarmed bot at 12 HP | 9 alive, 8 unhurt | 9 alive, 9 unhurt |
-| Three zombies 3 to 4 blocks from an unarmed bot at 20 HP | **4 alive**, 3 unhurt | **10 alive**, 7 unhurt |
+| A spider 3 blocks from a bot at 12 HP with a wooden sword | 10 of 10 alive | 10 of 10 alive (4 of 5 in a shorter run on `ea705a86…`) |
+| The same, unarmed | 10 alive, 8 unhurt | 10 alive, 8 unhurt |
+| A zombie 3 blocks from an unarmed bot at 12 HP | 9 alive, 8 unhurt | 10 alive, 10 unhurt |
+| Three zombies 3 to 4 blocks from an unarmed bot at 20 HP | **4 alive**, 3 unhurt | **9 alive**, 9 unhurt |
 | A skeleton 12 blocks from an unarmed bot at 12 HP | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
 | A creeper 6 blocks from an idle bot at 20 HP | 10 alive, **0 unhurt** (all blown up, ending at 12 HP) | 10 alive, **10 unhurt** |
-| An enderman 8 blocks off, angered at the bot (20 trials before, 10 after) | 8 of 20 alive | 3 of 10 alive (7 of 20 on `34a97e0c…`, the same flee) |
-| An unarmed bot at 12 HP sent `dig_in` with a zombie 3 blocks off | 8 alive; done after 10 s | 10 alive; done after 6 s (3 digs failed and the flee dug in instead) |
-| The same, the zombie 6 blocks off | 10 alive; done after 11 s | 10 alive; done after 11 s |
-| The same, the zombie 9 blocks off | 10 alive; done after 12.5 s | 10 alive, 9 unhurt; done after 8 to 12 s |
+| An enderman 8 blocks off, angered at the bot | 8 of 20 alive | 3 of 10 alive (7 of 20 on `34a97e0c…`) |
+| A zombie 3 blocks off and a second one sealed in a cell under the floor, 4 blocks to the side | not run | 9 alive, 4 unhurt |
+| An unarmed bot at 12 HP sent `dig_in` with a zombie 3 blocks off | 8 alive; done after 10 s | 10 alive; done after 6.5 s (3 digs failed and the flee dug in instead) |
+| The same, the zombie 6 blocks off | 10 alive; done after 11 s | 9 alive; done after 11 s |
+| The same, the zombie 9 blocks off | 10 alive; done after 12.5 s | 10 alive, 10 unhurt; done after 8 to 12 s |
+
+Read as: three zombies and the creeper changed for certain; the rest are within what ten trials can
+tell apart. The enderman is as bad as before.
 
 What the "before" runs showed, read from the decision log of the first sweep (same source, build
 `e1ccdcae79e8b482ae3cc7a2102e08a4955c079a2cfb693e2904a064e2b1326a`, weather not held; its counts were
@@ -59,6 +63,9 @@ Tried on the way and dropped, each because of a count:
 | A `dig_in` that was already running keeps the body when a flee starts | Zombie 6 blocks off: 0 of 10 alive, each killed in its hole (10 of 10 before). Zombie 9 blocks off: 10 of 10 unhurt in 3.8 s. Dropped: it is held back like any job until there is room |
 | A paused `dig_in` resumes the column it had started | With the flee yielding to it, the job walked back to its old hole, toward the zombie: zombie 9 blocks off, 5 of 10 alive and no dig finished. Now it starts over where the bot stands |
 | The enderman flee waits for 11 blocks of room like the others | 4 of 10 alive (weather not held). An enderman is not outrun, so the flee digs where the bot stands, as before |
+| Every monster within 16 blocks counts as a pursuer and for the room a dig-in needs (`bfc9f4b2…`) | Three zombies 10 of 10 alive, one zombie 9 of 10. But it counts a monster in a cave under the bot, which never comes; not run with one |
+| Only monsters whose target is the bot count (`8855ad55…` for pursuit, `c43c58f4…` for the room too) | A summoned zombie takes about a second to pick its target (14 of 76 logged sightings were not flagged; all 44 at a hit were). A dig-in started in that second lost: one zombie 6 of 10 alive and none unhurt, three zombies 7 of 10, the cave case 7 of 10 |
+| A monster counts when the bot is its target or it sees the bot (the "after" build) | The table above; the cave case 9 of 10 against 7 |
 
 **Weather.** The enderman counts differed by server run on the same source: 10 of 10 alive in the
 first sweep (5 angered, all dug in unhurt), 7 of 10 in a second run, 20 of 20 unhurt in a third. With
@@ -103,7 +110,9 @@ the world as a template before the first run of the day and put it back after th
 arenas gone; the folders compared equal).
 
 **Not seen on a server**: an agent night run on these builds (task B stands at 1 of 3 on
-`ff8835cd…`), so nothing here says whether nights go better; `job_resumed` after a reflex lets go of
+`ff8835cd…`), so nothing here says whether nights go better: the arenas are flat, open grass, and
+natural ground has caves, water, stone and trees; the `rule` field of reflex events and
+`decision_log: false` (both added in the last build; the log itself was written); `job_resumed` after a reflex lets go of
 a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the
 same tick (five fled at once in every scenario batch, but plan times were not read); `kr gather`
 from the console; the new tools listed by an MCP client that connected before the server was
