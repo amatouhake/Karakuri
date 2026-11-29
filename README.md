@@ -20,8 +20,9 @@ What exists today:
   request), smelt, use chests, pick up items, eat, attack, sleep, take shelter
   and dig in, with reflexes that fight back (with the best weapon), flee at
   low health (away from every monster around, digging in once there is a
-  gap), keep away from creepers, avoid looking endermen in the face, eat
-  and keep their head above water on their own.
+  gap), keep away from creepers, avoid looking endermen in the face, eat,
+  keep their head above water and get to air when work has taken them under
+  it, on their own.
   Going somewhere uses Karakuri's own pathfinder, which digs through walls,
   bridges gaps, pillars up with blocks from the hotbar and swims. What
   was seen working on a live server, and what was not checked yet, is in
@@ -35,8 +36,8 @@ What exists today:
   bots (see [Agents (MCP)](#agents-mcp)).
 - A decision log (`mods/Karakuri/data/decisions.jsonl`: every event with the
   bot's state when it happened) and tools that score runs from it:
-  [`tools/scenario.py`](tools/scenario.py) repeats fixed fights with no agent
-  involved and counts how they ended.
+  [`tools/scenario.py`](tools/scenario.py) repeats fixed cases (fights, a bot
+  mining its way into water) with no agent involved and counts how they ended.
 
 Not there yet: diving, armor and shields, ranged combat, and running scripts in
 one call (`run_script`).
@@ -81,7 +82,7 @@ The intended users are server operators and their players.
 | `kr smelt <bot> <item> [count]` | Smelt in a furnace nearby (or place one), with fuel from the inventory |
 | `kr chest <bot> put\|take <item\|all> [count]` | Move items between the inventory and the nearest chest |
 | `kr stop <bot>` | Cancel the current job |
-| `kr reflexes <bot> on\|off` | Turn the automatic flee, fight and eat reflexes on or off |
+| `kr reflexes <bot> on\|off` | Turn the automatic reflexes (get to air, flee, fight, eat) on or off |
 | `kr say <bot> <message>` | Say something in chat as the bot |
 | `kr mark <label>` | Write a mark with every bot's state to the decision log (evaluation tools delimit runs with it) |
 | `kr debug ...` | Developer probes (block classification, movement primitives) |
@@ -124,7 +125,8 @@ deaths, and nightfall and daybreak.
 - A reflex holds the job back while it acts: the job then reports
   `state: paused` with `paused_by`, and `job_paused` / `job_resumed` events
   say when. A flee does not hold back `dig_in`, `shelter` or `sleep` once
-  there is room to finish them.
+  there is room to finish them. Getting to air from under water stops the
+  job instead (it fails with `stopped_by: surface`).
 - Jobs that walk place blocks from the hotbar when the way needs it (dirt,
   cobblestone and the like; never planks unless allowed). `set_scaffold` sets
   how many blocks to hold back and whether planks may be placed, and a job's
@@ -156,7 +158,7 @@ Copy `bin/Karakuri/` into the `mods/` folder of a LeviLamina server.
 
 For testing without a client, [`tools/bds_driver.py`](tools/bds_driver.py)
 runs the server and forwards lines appended to a file to its console.
-[`tools/scenario.py`](tools/scenario.py) runs the fight scenarios against it,
+[`tools/scenario.py`](tools/scenario.py) runs the scenarios against it,
 [`tools/world_reset.py`](tools/world_reset.py) puts the world back to a saved
 template, and [`tools/night_run.py`](tools/night_run.py),
 [`tools/iron_run.py`](tools/iron_run.py) and
