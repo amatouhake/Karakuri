@@ -489,10 +489,10 @@ public:
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
             if (tryDigIn(true)) return JobStep::running();
-            mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f);
+            mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
         } else {
             auto const& o = options[*pick];
-            mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f);
+            mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f, true);
         }
         mReplanAt = mTicks + 40; // re-aim every two seconds: the monsters move too
         return JobStep::running();

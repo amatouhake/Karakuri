@@ -135,6 +135,7 @@ std::optional<BotManager::Info> BotManager::info(std::string const& name) {
     i.reflex          = toString(bot->arbiter.current());
     i.pausedBy        = bot->job && bot->heldBy != Reflex::None ? toString(bot->heldBy) : "";
     for (auto const& [id, job] : bot->queue) i.queue.emplace_back(id, job->describe());
+    i.scaffold = bot->scaffold;
     i.reflexesEnabled = bot->reflexesEnabled;
     i.lastResult      = bot->lastResult;
     return i;
@@ -219,6 +220,7 @@ std::string BotManager::assign(std::string const& name, std::unique_ptr<Job> job
 void BotManager::startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> job, uint64_t id) {
     bot.jobId         = id;
     bot.invAtJobStart = inventoryCounts(sp);
+    bot.placed.clear();
     logger().info("{} job {} started", bot.name, job->describe());
     emit(bot, "job_started", job->describe(), bot.jobId);
     bot.job     = std::move(job);
@@ -252,7 +254,10 @@ std::string BotManager::stop(std::string const& name) {
     if (bot->job) {
         bot->lastResult = fmt::format("{}: cancelled", bot->job->describe());
         auto change     = sp ? diffCounts(bot->invAtJobStart, inventoryCounts(*sp)) : ItemChange{};
-        emit(*bot, "job_finished", bot->job->describe() + ": stopped", bot->jobId, "cancelled", std::move(change));
+        std::string why = "stopped";
+        Facts       facts;
+        addPlaced(*bot, why, facts);
+        emit(*bot, "job_finished", bot->job->describe() + ": " + why, bot->jobId, "cancelled", std::move(change), std::move(facts));
     }
     dropQueue(*bot, "stopped");
     bot->job.reset();
@@ -262,6 +267,41 @@ std::string BotManager::stop(std::string const& name) {
     bot->heldBy  = Reflex::None;
     bot->yielded = false;
     return {};
+}
+
+std::string BotManager::setScaffold(std::string const& name, std::optional<int> keep, std::optional<bool> planks) {
+    auto* bot = find(name);
+    if (!bot) return fmt::format("no bot named {}", name);
+    if (keep && *keep < 0) return "keep cannot be negative";
+    if (keep) bot->scaffold.keep = *keep;
+    if (planks) bot->scaffold.planks = *planks;
+    logger().info("{} scaffold: keep {}, planks {}", name, bot->scaffold.keep, bot->scaffold.planks ? "placed" : "not placed");
+    return {};
+}
+
+ScaffoldPolicy BotManager::scaffoldPolicy(SimulatedPlayer& sp) {
+    auto* bot = find(sp.getRealName());
+    return bot ? bot->scaffold : ScaffoldPolicy{};
+}
+
+void BotManager::notePlaced(SimulatedPlayer& sp, std::string const& block) {
+    auto* bot = find(sp.getRealName());
+    // A reflex's own paths (a flee pillaring up) are not the job's doing.
+    if (bot && bot->job && bot->acting == Reflex::None) ++bot->placed[block];
+}
+
+// "path placed 3 cobblestone, 3 oak_planks", and the same as data: what the job's inventory change
+// owes to the way there, not to the job itself.
+void BotManager::addPlaced(Bot const& bot, std::string& reason, Facts& facts) const {
+    if (bot.placed.empty()) return;
+    std::string list;
+    for (auto const& [block, n] : bot.placed) {
+        std::string_view shortName = block;
+        if (shortName.rfind("minecraft:", 0) == 0) shortName.remove_prefix(10);
+        list += (list.empty() ? "" : ", ") + std::to_string(n) + " " + std::string(shortName);
+        facts.emplace_back("placed:" + block, std::to_string(n));
+    }
+    reason += (reason.empty() ? "" : "; ") + std::string("path placed ") + list;
 }
 
 std::string BotManager::hold(std::string const& name, int slot) {
@@ -406,12 +446,14 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
     if (&slot == &bot.job) {
         std::string reason = r.reason;
         ItemChange  change;
+        Facts       facts = r.facts;
+        addPlaced(bot, reason, facts);
         if (auto* sp = resolve(bot)) {
             change = diffCounts(bot.invAtJobStart, inventoryCounts(*sp));
             if (!change.empty()) reason += (reason.empty() ? "" : "; ") + std::string("inventory ") + formatChange(change);
         }
         bot.lastResult = fmt::format("{}: {}{}", what, toString(r.state), reason.empty() ? "" : " (" + reason + ")");
-        emit(bot, "job_finished", reason.empty() ? what : what + ": " + reason, bot.jobId, toString(r.state), std::move(change), r.facts);
+        emit(bot, "job_finished", reason.empty() ? what : what + ": " + reason, bot.jobId, toString(r.state), std::move(change), std::move(facts));
         slot.reset();
         bot.heldBy = Reflex::None;
         // The next queued job starts where this one succeeded; after a failure the rest is dropped.

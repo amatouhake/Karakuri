@@ -55,7 +55,10 @@ ScriptModuleMinecraft::ScriptFacing faceFromTo(Pos support, Pos target) {
 
 class PathGotoJob final : public Job {
 public:
-    PathGotoJob(path::Goal goal, std::string label) : mGoal(goal), mLabel(std::move(label)) {}
+    PathGotoJob(path::Goal goal, std::string label, bool anyScaffold = false)
+    : mGoal(goal),
+      mLabel(std::move(label)),
+      mAnyScaffold(anyScaffold) {}
 
     std::string describe() const override { return mLabel; }
 
@@ -91,8 +94,10 @@ private:
         if (mReplans > 60) return JobStep::fail("too many replans");
         path::Options opt;
         opt.allowDig       = true;
-        opt.scaffoldBlocks = scaffoldCount(sp);
-        mScaffold = opt.scaffoldBlocks;
+        auto scaffold      = pathScaffold(sp, policy(sp));
+        opt.scaffoldBlocks = scaffold.count;
+        mScaffold          = scaffold.count;
+        mHeldBack          = scaffold.heldBack;
         mSearch.emplace(feet, mGoal, opt);
         mSearch->setMaxNodes(kMaxNodes);
         mPlanMs = 0;
@@ -138,10 +143,11 @@ private:
         if (mSteps.empty()) {
             sp.simulateStopMoving();
             return JobStep::fail(fmt::format(
-                "no path ({} nodes searched{}, {} scaffold blocks in the hotbar)",
+                "no path ({} nodes searched{}, {} scaffold blocks to place{})",
                 expanded,
                 expanded >= kMaxNodes ? ", search limit reached" : "",
-                mScaffold
+                mScaffold,
+                heldBackNote()
             ));
         }
         mIdx = 0;
@@ -211,10 +217,14 @@ private:
             Pos target = *s.place;
             if (classify(region.getBlock(toBlock(target))) != path::CellKind::Air
                 && classify(region.getBlock(toBlock(target))) != path::CellKind::Passable) {
+                // Placed: say so, the block came out of the bot's inventory for the path's sake.
+                if (mPlaceTries > 0) BotManager::instance().notePlaced(sp, blockName(region, toBlock(target)));
                 mPhase = Phase::Move;
             } else {
-                int slot = scaffoldSlot(sp);
-                if (slot < 0) return JobStep::fail("out of scaffold blocks");
+                auto scaffold = pathScaffold(sp, policy(sp));
+                int  slot     = scaffold.slot;
+                mHeldBack     = scaffold.heldBack;
+                if (slot < 0) return JobStep::fail("out of scaffold blocks to place" + heldBackNote());
                 if (s.move == Move::Pillar) {
                     if (!mJumped) {
                         sp.setSelectedSlot(slot);
@@ -288,6 +298,16 @@ private:
         return JobStep::running();
     }
 
+    // What the path may place: the bot's standing order, or anything when fleeing.
+    ScaffoldPolicy policy(SimulatedPlayer& sp) const {
+        return mAnyScaffold ? ScaffoldPolicy{0, true} : BotManager::instance().scaffoldPolicy(sp);
+    }
+
+    // Why there are fewer blocks to place than the hotbar holds, for a failure message.
+    std::string heldBackNote() const {
+        return mHeldBack > 0 ? fmt::format("; {} more are held back: planks, or kept by set_scaffold", mHeldBack) : "";
+    }
+
     // Whether the bot can walk on from `a` into `b` without stopping: both plain walks on one line.
     static bool flows(path::Step const& a, path::Step const& b) {
         auto plain = [](path::Step const& s) { return s.move == Move::Walk && s.breaks.empty() && !s.place; };
@@ -311,6 +331,8 @@ private:
     int                         mNoProgress{0};
     float                       mBestDist{1e30f};
     int                         mScaffold{0};
+    int                         mHeldBack{0};
+    bool                        mAnyScaffold{false};
 
     Phase  mPhase{Phase::Break};
     size_t mBreakIdx{0};
@@ -325,10 +347,11 @@ private:
 
 } // namespace
 
-std::unique_ptr<Job> makePathGoto(BlockPos target, float range) {
+std::unique_ptr<Job> makePathGoto(BlockPos target, float range, bool anyScaffold) {
     return std::make_unique<PathGotoJob>(
         path::Goal{{target.x, target.y, target.z}, range, false},
-        fmt::format("goto ({},{},{})", target.x, target.y, target.z)
+        fmt::format("goto ({},{},{})", target.x, target.y, target.z),
+        anyScaffold
     );
 }
 
