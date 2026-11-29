@@ -12,6 +12,53 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: a block over the next column (the surface reflex)
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `d4b5879787a25d0bb3ffe92b57ec6793635a904b5076c22a5bfe35a39c9fde7a`, `main` at `dda865a` (the
+  build of the second task C run, below).
+- After: `0db3df3be036c0c56fcf7c2f1046c9839798549d977b1bfc93c637c7032a46af`, built from `4ac21e1`.
+
+**The scenario.** `drown_ledge` in `tools/scenario.py` builds the place of the two deaths in the
+second task C run (below): two columns of water three deep in stone, side by side; the one under the
+bot open to the sky, the other with stone over it. The bot drops into the open one, and 2 s later is
+put 0.2 from the edge toward the other column (`tp`), so that 0.1 of its body is under that column's
+stone. It has no job. Ten trials, five at a time, 60 s.
+
+| Scenario | Before | After |
+|---|---|---|
+| `drown_ledge` | **0 of 10 alive.** The reflex fired once in each and never ended: `reflex surface failed: not rising at y 97.2: minecraft:air is over the bot`, 100 times in the ten trials; 11 `hurt` events each, dead 21 s after the reflex began (read in two lanes). y 97.2 is 1.8 under the stone over the other column | **10 of 10 alive, unhurt.** The reflex fired once in each: `moves clear of a block over the next column at y 97.2`, and `surface -> none` 0.95 s after it began (read in one lane of each batch). At the end the bot floated in the open column at y 97.4, air 299 or 300 |
+| `drown_mining` | (10 of 10 alive, unhurt, on `8619232b…`) | 10 of 10 alive, unhurt; `gather` stopped 6.2 to 6.5 s in, as before. The new move ran here too (`moves clear … at y 96.0` in every trial: the `gather` had opened a cell beside the column, under stone), and the reflex was over 2.5 s after it began (2.4 s before) |
+| `drown_flowing` | (10 of 10 alive, unhurt, on `8619232b…`) | 10 of 10 alive, unhurt; `closed the water off over its head` 1.1 s after the reflex began, as before; closed in at the end |
+| `swim_across` | (10 of 10 `done` after 16 s) | 10 of 10 `done` after 16 s, unhurt; the reflex did not fire |
+
+The before row is the task C deaths again, in a place that was built for it: the same message, the
+same height under the next column's block, and death. With the bot put in the middle instead (the
+respawned bots of the before trials dropped into the same column from above and ended at x .5, y
+97.4, air 299 or 300), it floats with its eyes out. So the reading of that run holds: the head stops under the edge of a block over
+the column next to the bot's own.
+
+**The change.** While it rises, the reflex looks at the columns the bot's body reaches into (within
+0.35 of an edge of its cell). Where one has a solid block at the height the head comes up to, with
+room under it, the bot swims toward the middle of its own cell as it goes up, for 2 s at most; then
+it moves straight up as before. A wall does not count (no room under it), so a bot in a 1x1 shaft is
+not moved.
+
+**Not covered, and not seen**
+
+- The task C run on this build: no agent run was made after the change.
+- The fight scenarios on this build. Nothing they run was changed (the reflex's own job only), and
+  the reflex fired in none of them on the build before.
+- A block over the bot's own column (a real roof): still not passed.
+- A bot that cannot get to the middle of its cell in 2 s (a current, something in the way): by the
+  code it then reports `its head is under a block over the next column, and it did not get clear of
+  it`, and tries again a second later; not seen.
+- The idle bot's own swimming up (no reflex, the first 5 s under water) still moves straight up; the
+  reflex takes over when the air is down by a third, as in the scenario.
+- A body that reaches into two columns at once, or into a corner: in the tests of the pure function,
+  not in a scenario.
+
 ## 2026-11-30: task C again, with the surface reflex
 
 Build: `Karakuri.dll` SHA-256 `d4b5879787a25d0bb3ffe92b57ec6793635a904b5076c22a5bfe35a39c9fde7a`,
@@ -48,11 +95,11 @@ Both times the bot stood 0.2 from the edge of its cell, so its body (0.6 wide) r
 next column, and the top of its head (50.2 + 1.8) was at y 52.0, the underside of the block there.
 Its eyes (y 51.8) were in the water cell at y 51, a block under open air. So the reading is that its
 head caught the edge of that block. That is what the positions, the blocks and the reflex's message
-fit; nobody watched it, and no collision was traced. The reflex looks only at the cell over the
-bot's own column, found air, and neither moved sideways nor broke anything; with air there it does
-not try to place a block either. Not tried: moving such a bot to the middle of its cell (nobody has
-seen that it then rises). The drowning scenarios do not have this case: their shaft has flush walls
-and open air over it.
+fit; nobody watched it, and no collision was traced. The reflex of this build looks only at the cell
+over the bot's own column, found air, and neither moved sideways nor broke anything; with air there
+it does not try to place a block either. The drowning scenarios of that build did not have this
+case (their shaft has flush walls and open air over it). `drown_ledge` was built from it afterwards,
+gave the same message and the same death, and passes on a later build (section above).
 
 Jobs: `gather` 12, `goto` 15, `craft` 4, `chest_put` 2, `mine` 2. The agent counted about 85 tool
 calls. Three of the twelve `gather` jobs dug down into water; each was stopped 5 s under it.
@@ -61,7 +108,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| The surface reflex can stay stuck and let the bot drown | Open. By the positions and the blocks read afterwards (above), the bot's head was under the edge of a block over the next column |
+| The surface reflex can stay stuck and let the bot drown | Fixed on `0db3df3b…` as far as the scenario goes (section above). By the positions and the blocks read afterwards, the bot's head was under the edge of a block over the next column; the reflex now swims clear of one. The run was not repeated |
 | `stopped_by: surface` reads as if the bot were safe; twice afterwards it was still in water, once with no air left | Open. The result is written when the reflex starts, before anything is known about how it ends |
 | `gather stone` digs down under the water level, next to known water, and cannot be told to stay above a height | Open |
 | `goto` takes the bot under water: one from a floating bot was stopped by the reflex, and one sent before a death walked the respawned bot back into the pit | Open. Getting out of each water hole took the agent a `goto` to a dry cell right next to the bot, once after mining a step by hand |
@@ -69,8 +116,8 @@ Feedback from the agent:
 | `gather` wore out a wooden pickaxe while the bot had a stone one (twice in the log) | Open; which slot was held was not read |
 | `craft` walked 11 blocks to a crafting table it had placed earlier, out of sight | As built (a table within 16 blocks is used); the result does not say where it went |
 
-Not seen: the same run with the bot kept from catching its head (no fix was built); a run in which
-no `gather` digs into water; a request from a real player.
+Not seen: the run on the build with the fix; a run in which no `gather` digs into water; a request
+from a real player.
 
 ## 2026-11-29: getting to air (the surface reflex)
 
@@ -183,6 +230,8 @@ block was one of the two cobblestone the `gather` had picked up.
   bot twice, and the block was not even over the bot's own column: by its position and the blocks
   read afterwards its head was under the edge of a block over the next one, and the reflex, which
   looks only at its own column, reported `not rising at y 50.2: minecraft:air is over the bot`.
+  From `0db3df3b…` on it swims clear of such a block (2026-11-30, at the top); a block over its own
+  column still stops it.
 - Falling water with no block in the hotbar to place, or nothing solid next to the cell over the
   head to place it against (an open waterfall): by the code the reflex gives up and tries again a
   second later; not run. The scenario's bot always had cobblestone.
