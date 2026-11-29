@@ -620,6 +620,9 @@ void blockOrder() {
     check(gatherSearchRadius(32, {21, 0, 21}) == 62, "gather: 30 blocks out, the search around the start is that much wider");
     check(gatherSearchRadius(32, {40, 0, 40}) == 64 && gatherSearchRadius(64, {0, 0, 0}) == 64, "gather: never wider than its range");
     check(nextToGather({{50, 0, 50}}, {48, 0, 48}, 32) == -1, "gather: no block beyond its range from the start, however near the bot");
+    // A bot that a flee took 40 blocks from its pit still has the pit's stone to go back to.
+    check(nextToGather({{1, -1, 0}, {2, -1, 0}}, {40, 0, 0}, 32) == 1, "gather: what is near the start stays in reach of a bot far from it (of one shell, the nearer to the bot)");
+    check(nextToGather({{1, -1, 0}, {45, 0, 0}}, {40, 0, 0}, 32) == 0, "gather: and comes before what is near the bot, as the nearer shell");
     // A block far beyond the nearest is not taken while nearer ones are left, however near the bot is to it.
     std::vector<BlockOffset> two{{1, 0, 0}, {9, 0, 0}};
     check(nextToGather(two, {8, 0, 0}) == 0, "gather: the shell around the start comes before the bot's own distance");

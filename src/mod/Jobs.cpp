@@ -330,8 +330,9 @@ public:
             mMining = true;
             return JobStep::running();
         }
-        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot", mText, mRadius)
-                                    : fmt::format("no more {} it can break within {} blocks of the bot ({})", mText, mRadius, mLastFailure));
+        // In reach: within the radius of the bot or of the start, and no farther than the range from the start.
+        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot or of where it started (it goes {} from there at most)", mText, mRadius, kGatherRange)
+                                    : fmt::format("no more {} it can break within {} blocks of the bot or of where it started ({})", mText, mRadius, mLastFailure));
     }
 
 private:

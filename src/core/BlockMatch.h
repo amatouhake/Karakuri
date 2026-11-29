@@ -82,10 +82,12 @@ inline bool listedBefore(BlockOffset const& a, BlockOffset const& b) {
 // shell lets it finish one tree before it walks to the next: nearest to the start alone, two trees
 // as far away were taken a log at a time, back and forth (seen: 8 logs not done in 75 s).
 //
-// `radius` is how far the bot looks, from where it is now: the order is around the start, the reach
-// is not. A tree at the edge of the radius around the start gave one log, the rest of it two blocks
-// from the bot and out of the search (seen: 1 of 8); around the bot the search follows the tree,
-// and the next one. `kGatherRange` is as far from the start as it ever goes.
+// `radius` is how far the bot looks, from where it is now and from where it started: the order is
+// around the start, the reach is not only. A tree at the edge of the radius around the start gave
+// one log, the rest of it two blocks from the bot and out of the search (seen: 1 of 8); around the
+// bot the search follows the tree, and the next one. What is near the start stays in reach for a
+// bot that something has taken away from it (a flee): it walks back. `kGatherRange` is as far from
+// the start as it ever goes.
 inline constexpr float kGatherShell = 1.5f; // how much farther from the start than the nearest block a pick may be
 inline constexpr int   kGatherRange = 64;   // a gather takes no block farther than this from where it started
 // How far around the start to search so that everything within `radius` of the bot is found.
@@ -97,15 +99,15 @@ inline int nextToGather(std::vector<BlockOffset> const& fromStart, BlockOffset c
     auto  len     = [](BlockOffset const& o) { return std::sqrt((float)(o.x * o.x + o.y * o.y + o.z * o.z)); };
     auto  off     = [&](BlockOffset const& c) { return len({c.x - bot.x, c.y - bot.y, c.z - bot.z}); };
     float nearest = 1e30f;
+    auto  inReach = [&](BlockOffset const& c) { return (off(c) <= radius || len(c) <= radius) && len(c) <= kGatherRange; };
     for (auto const& c : fromStart)
-        if (off(c) <= radius && len(c) <= kGatherRange) nearest = std::min(nearest, len(c));
+        if (inReach(c)) nearest = std::min(nearest, len(c));
     int   best  = -1;
     float bestD = 1e30f;
     for (int i = 0; i < (int)fromStart.size(); ++i) {
         auto const& c = fromStart[i];
-        if (len(c) > nearest + shell || len(c) > kGatherRange) continue;
+        if (len(c) > nearest + shell || !inReach(c)) continue;
         float d = off(c);
-        if (d > radius) continue;
         if (best < 0 || d < bestD - 1e-4f || (d < bestD + 1e-4f && listedBefore(c, fromStart[best]))) {
             best  = i;
             bestD = d;
