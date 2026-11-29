@@ -33,11 +33,11 @@ on**. The first run took 13.7 min and 16 jobs with one death.
 | 139 s | A `goto` to the chest sent to the floating bot: it sank while the job ran | The same: job stopped, eyes out 1.5 s later |
 | 166 s | A `goto` to a cell 2 blocks off had just failed (`no progress after 3 replans`), the bot under water again | Eyes out 0.7 s later. A `goto` to a dry cell next to the bot then got it out, 62 s after the first reflex |
 | 369 s | `gather 82 stone`, digging down next to the chest, at (6,48,1) | Job stopped. The bot rose from y 48.0 to 50.2 and stayed there, eyes under water: `reflex surface failed: not rising at y 50.2: minecraft:air is over the bot` 16 times, 2 s apart. Drowning damage from 11 s after the reflex began (24 `hurt` events, air -19); **dead 34 s after it began**, the reflex still `surface` |
-| 425 s | A `goto (6,52,1)` started 0.4 s after the respawn walked the bot back into the same water; cancelled with the bot under at (5,49,0) | The same one column over: `not rising at y 50.2: minecraft:air is over the bot` 14 times, a `goto` waiting behind the reflex the whole time; **dead 34 s after it began** |
-| 903 s | `gather 40 stone`, digging down at (21,46,-1) | Job stopped, eyes out 1.4 s later. A `goto` out failed (`no progress after 3 replans`); the agent mined two blocks beside the column and sent a `goto` there: out 37 s after the reflex |
+| 425 s | A `goto (6,52,1)` started 0.4 s after the respawn walked the bot back into the same water; cancelled with the bot under at (5,49,0) | The same in the column diagonal to the first: `not rising at y 50.2: minecraft:air is over the bot` 14 times, a `goto` waiting behind the reflex the whole time; **dead 34 s after it began** |
+| 903 s | `gather 40 stone`, digging down at (20,46,-1) | Job stopped, eyes out 1.4 s later. A `goto` out failed (`no progress after 3 replans`); the agent mined two blocks beside the column and sent a `goto` there: out 37 s after the reflex |
 
-**Why it did not rise**, read from the world after the run (`get_block`, the server started again on
-the world as the run left it):
+**Where it did not rise.** The bot's positions are from the decision log; the blocks were read from
+the world after the run (`get_block`, the server started again on the world as the run left it):
 
 | Death | The bot | Its column | The next column |
 |---|---|---|---|
@@ -46,10 +46,13 @@ the world as the run left it):
 
 Both times the bot stood 0.2 from the edge of its cell, so its body (0.6 wide) reached 0.1 into the
 next column, and the top of its head (50.2 + 1.8) was at y 52.0, the underside of the block there.
-Its eyes (y 51.8) were in the water cell at y 51, a block under open air. The reflex looks only at
-the cell over the bot's own column, found air, and neither moved sideways nor broke anything; with
-air there it does not try to place a block either. Not tried: moving such a bot to the middle of its
-cell (nobody has seen that it then rises).
+Its eyes (y 51.8) were in the water cell at y 51, a block under open air. So the reading is that its
+head caught the edge of that block. That is what the positions, the blocks and the reflex's message
+fit; nobody watched it, and no collision was traced. The reflex looks only at the cell over the
+bot's own column, found air, and neither moved sideways nor broke anything; with air there it does
+not try to place a block either. Not tried: moving such a bot to the middle of its cell (nobody has
+seen that it then rises). The drowning scenarios do not have this case: their shaft has flush walls
+and open air over it.
 
 Jobs: `gather` 12, `goto` 15, `craft` 4, `chest_put` 2, `mine` 2. The agent counted about 85 tool
 calls. Three of the twelve `gather` jobs dug down into water; each was stopped 5 s under it.
@@ -58,7 +61,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| The surface reflex can stay stuck and let the bot drown | Open. Read from the world as above: the bot's head was under the edge of a block over the next column |
+| The surface reflex can stay stuck and let the bot drown | Open. By the positions and the blocks read afterwards (above), the bot's head was under the edge of a block over the next column |
 | `stopped_by: surface` reads as if the bot were safe; twice afterwards it was still in water, once with no air left | Open. The result is written when the reflex starts, before anything is known about how it ends |
 | `gather stone` digs down under the water level, next to known water, and cannot be told to stay above a height | Open |
 | `goto` takes the bot under water: one from a floating bot was stopped by the reflex, and one sent before a death walked the respawned bot back into the pit | Open. Getting out of each water hole took the agent a `goto` to a dry cell right next to the bot, once after mining a step by hand |
@@ -177,9 +180,9 @@ block was one of the two cobblestone the `gather` had picked up.
 - Something solid over the bot's head (a ledge, a cave roof, ice): the reflex does not get past
   it. Seen once here, in the resume variant above; with the job stopped at the first sign the
   scenario no longer gets a bot there. In the second task C run (2026-11-30, above) it killed the
-  bot twice, and the block was not even over the bot's own column: its head caught the edge of a
-  block over the next one, and the reflex, which looks only at its own column, reported
-  `not rising at y 50.2: minecraft:air is over the bot`.
+  bot twice, and the block was not even over the bot's own column: by its position and the blocks
+  read afterwards its head was under the edge of a block over the next one, and the reflex, which
+  looks only at its own column, reported `not rising at y 50.2: minecraft:air is over the bot`.
 - Falling water with no block in the hotbar to place, or nothing solid next to the cell over the
   head to place it against (an open waterfall): by the code the reflex gives up and tries again a
   second later; not run. The scenario's bot always had cobblestone.
