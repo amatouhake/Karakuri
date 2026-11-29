@@ -17,7 +17,8 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 Builds (`Karakuri.dll` SHA-256):
 
 - Before: `eb0d971082fba4ecd9e534514485bb9f1f34990af0182e68e074642ed4191a29`, `main` at `7c135ce`.
-- After: `8ab71815cb7fd15211d909b6f116415b3bb724132d310ce8cff2db57026b918b`, built from `5a7e9c1`.
+- After: `8ab71815cb7fd15211d909b6f116415b3bb724132d310ce8cff2db57026b918b`, built from `5a7e9c1`
+  (one code comment was reworded after it; nothing else in the mod changed).
 - On the way: `5b4f1e501235cb3223a0da6afa69c08d2595e09eae63af74dc4b2a3d56126fb1` (the planner change
   and the head kept up, `291f2f3`), `607f77a7e9e12e5821596269c63487b74e4b2e06c3f85ba6049a0ae5527c6338`
   (`f29c617`: the same with a path step's waits counted from the end of its digging).
@@ -30,12 +31,12 @@ the pickaxe and has it `mine` the block of the wall over the water's edge. Ten t
 
 | Scenario | Before | After |
 |---|---|---|
-| `shaft_goto` | **0 of 10 `done`.** Every plan began with pillar steps out of the water (`pillar 5`, nothing to break), and ended `did not land` or `pillar jump did not rise`, the bot sinking meanwhile. 4 trials: `no progress after 4` (or 5) `replans`; 6: `stopped_by: surface`. The reflex fired in 9 trials. All ten bots floated in the shaft at the end | **10 of 10 `done`**, 15.7 to 16.0 s after the `goto`, on the grass, unhurt; the reflex fired in none. The first plan: `ascend 2, bridge 1, pillar 4; 3 blocks to break`. Two replans in every trial (below) |
-| `shaft_mine` | 6 `done`, 4 `failed` with `stopped_by: surface`; the reflex fired in 9 trials. The bot sank as soon as the job had its body, and the block took 5.2 to 5.5 s from under water: a race with the reflex's 5 s | **10 of 10 `done`** after 3.6 to 3.9 s; the reflex fired in none; the bot floated at the end, air 298 or more |
+| `shaft_goto` | **0 of 10 `done`.** In the lane that was read, every plan began with pillar steps out of the water (`pillar 5`, nothing to break) and ended `did not land` or `pillar jump did not rise`. 4 trials: `no progress after 4` (or 5) `replans`; 6: `stopped_by: surface`. The reflex fired in 9 trials. All ten bots floated in the shaft at the end | **10 of 10 `done`**, 15.7 to 16.0 s after the `goto`, on the grass, unhurt; the reflex fired in none. The first plan: `ascend 2, bridge 1, pillar 4; 3 blocks to break`. Two replans in every trial (below) |
+| `shaft_mine` | 6 `done`, 4 `failed` with `stopped_by: surface`; the reflex fired in 9 trials. Five of the six took 5.2 to 5.5 s, as long as the four that were stopped (one took 3.2 s, with no reflex): a race with the reflex's 5 s | **10 of 10 `done`** after 3.6 to 3.9 s; the reflex fired in none; the bot floated at the end, air 298 or more |
 | `drown_mining` | (10 of 10 alive, unhurt; `gather` stopped 6.2 to 6.5 s in) | The same: 10 of 10, `gather` `failed` with `stopped_by: surface` 6.2 to 6.5 s in, one reflex a trial |
 | `drown_flowing` | (10 of 10 alive, unhurt, closed in) | The same: 10 of 10, closed in at y 95.0 |
 | `drown_ledge` | (10 of 10 alive, unhurt) | The same |
-| `swim_across` | (10 of 10 `done` after 16.1 s, one replan) | 10 of 10 `done` after 15.1 to 15.4 s, no replan; the reflex did not fire |
+| `swim_across` | (10 of 10 `done` after 16.1 s, one replan) | 10 of 10 `done` after 15.1 to 15.3 s, no replan; the reflex did not fire |
 
 The fight scenarios on the after build, ten trials each, beside the last sweep (`8619232b…`, in the
 surface reflex section below). The planner and the per-tick driver changed, and all of them run both.
@@ -60,8 +61,10 @@ In that scenario a bot is unhurt when its `dig_in` ends `done` before the zombie
 again alone, twenty trials each: on `main` (`8d2211d56d3f07118d7c46b1ddf78e4142f7f21d088abeb6bde9fd8067977487`,
 `7c135ce` built again) 18 of 20 alive and 12 unhurt; on the after build 20 of 20 alive and 9 unhurt.
 Twenty trials do not tell 12 from 9. Over every run so far it is 30 of 50 unhurt before and 15 of
-40 after, which is more than nothing; but the scenario has no water and no path step that digs, and
-apart from one more cell read per planned node the code it runs is the same in both builds. Open.
+40 after, which is more than nothing. But the scenario has no water, and no plan in either
+twenty-trial run had a block to break (76 and 87 plans in the server logs, all `0 blocks to
+break`), so neither the head kept up nor the step's waits ran there; what is left is one more cell
+read per planned node. Open.
 
 **What was wrong**, from the third task C run's server log and from the before rows:
 
@@ -89,14 +92,16 @@ apart from one more cell read per planned node the code it runs is the same in b
   the column; the other nine ended a block higher than before (y 96.0, not 95.0). Why was not
   looked into. With a `gather` left to sink, both rows are back to what they were.
 - A path step's waits (a pillar jump, a swim, a walk) count from the end of its digging. On
-  `5b4f1e50…` the climb out of the water ended `swim step timed out` after the two blocks had taken
-  seven seconds to break, and was planned again: three replans a trial, two since.
+  `5b4f1e50…` the climb out of the water ended `swim step timed out` 7 s after the plan, the two
+  blocks' breaking included, and was planned again: three replans a trial, two since. That is all
+  the change was seen to do: `pillar jump did not rise` still comes in every trial, after a plan
+  with nothing to break.
 
 **Seen besides, on the after build**
 
 | Case | Seen |
 |---|---|
-| The way out, one lane read | Out by the wall onto (x+1,97) 10.7 s after the plan (the two blocks broken from the water take most of it); `replan #1 …: placing failed` there (a bridge step back over the shaft); `replan #2 at (x,97): pillar jump did not rise`, the bot by then over the shaft on the block it had placed; the third plan (`pillar 3`) went through. Both replans in all ten trials |
+| The way out, one lane read | `replan #1 at (x+1,97): placing failed` 10.7 s after the first plan: the bot was out of the water by then, on the wall's side. The next plan had `bridge 1`. `replan #2 at (x,97): pillar jump did not rise` 1.4 s later, the bot over the shaft's column; the third plan (`pillar 3`) went through. Which step failed to place, and what the bot stood on over the shaft, was not read. Two replans in all ten trials |
 | `mine` from a floating bot, one lane read | `done: broke minecraft:stone` 3.6 s after it started; no `reflex` line |
 
 **Not covered, and not seen**

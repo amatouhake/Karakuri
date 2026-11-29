@@ -212,8 +212,8 @@ private:
             }
             mPhase = s.place ? Phase::Place : Phase::Move;
             // The waits below (a pillar jump, a swim, a walk) count from here, not from the first
-            // swing: after a block that took a second to break the jump "did not rise" on its
-            // first tick, and a climb out of water "timed out" before it began.
+            // swing: a climb out of water "timed out" after the two blocks before it had taken
+            // most of the time to break (seen), and the other waits are as short.
             if (!s.breaks.empty()) mStepTicks = 1;
         }
 
