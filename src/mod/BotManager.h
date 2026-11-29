@@ -14,6 +14,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <memory>
@@ -29,6 +30,9 @@ struct Bot {
     std::string          name;
     std::unique_ptr<Job> job;    // the task given by a command or agent
     uint64_t             jobId{0};
+    // Jobs to run after `job`, in order (id, job). A failure or a stop drops them: what was
+    // queued behind a step assumed that step worked.
+    std::deque<std::pair<uint64_t, std::unique_ptr<Job>>> queue;
     ItemCounts           invAtJobStart; // to report what the job picked up or used
     std::unique_ptr<Job> reflex; // a reflex that has taken the body from `job`
     ReflexArbiter        arbiter;
@@ -58,8 +62,9 @@ public:
     std::string remove(std::string const& name);
     void        removeAll();
 
-    // `jobId` receives the id that job_started / job_finished events carry.
-    std::string assign(std::string const& name, std::unique_ptr<Job> job, uint64_t* jobId = nullptr);
+    // `jobId` receives the id that job_started / job_finished events carry. A job replaces the
+    // current one and what is queued behind it; with `queued` it runs after them instead.
+    std::string assign(std::string const& name, std::unique_ptr<Job> job, uint64_t* jobId = nullptr, bool queued = false);
     std::string stop(std::string const& name);
     std::string status(std::string const& name);
     std::string hold(std::string const& name, int slot);
@@ -92,6 +97,7 @@ public:
         uint64_t         jobId{0};
         std::string      reflex;
         std::string      pausedBy; // the reflex the job is waiting behind, or empty
+        std::vector<std::pair<uint64_t, std::string>> queue; // jobs waiting behind it
         bool             reflexesEnabled{true};
         std::string      lastResult;
     };
@@ -105,6 +111,8 @@ private:
     void             avertEndermanGaze(Bot& bot, SimulatedPlayer& sp);
     void             finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind);
     void             releaseReflex(Bot& bot, SimulatedPlayer* sp);
+    void             startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> job, uint64_t id);
+    void             dropQueue(Bot& bot, char const* why);
     void             reportHold(Bot& bot);
     void             publishNames();
     using Facts = std::vector<std::pair<std::string, std::string>>;

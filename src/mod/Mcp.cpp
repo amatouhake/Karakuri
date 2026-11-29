@@ -120,9 +120,12 @@ json botStatus(std::string const& name) {
         job = json{{"id", i->jobId}, {"description", i->job}};
         if (!i->pausedBy.empty()) job["paused_by"] = i->pausedBy; // waiting behind that reflex
     }
+    json queue = json::array();
+    for (auto const& [id, what] : i->queue) queue.push_back({{"id", id}, {"description", what}});
     json out{
         {"name", i->name},
         {"job", job},
+        {"queue", queue},
         {"reflex", i->reflex},
         {"reflexes_enabled", i->reflexesEnabled},
         {"last_result", i->lastResult},
@@ -274,6 +277,10 @@ json obj(json props, std::vector<std::string> required) {
 
 json const kBot  = {{"type", "string"}, {"description", "Bot name"}};
 json const kInt  = {{"type", "integer"}};
+json const kQueue = {{"type", "boolean"},
+                     {"description",
+                      "true: run after the current job and those already queued, instead of replacing them. If a job "
+                      "fails or is stopped, the ones queued behind it are cancelled (job_finished, state cancelled)."}};
 json const kWait = {{"type", "number"},
                     {"description",
                      "Seconds to wait for the job to finish before returning (0 = return at once, max 45; longer jobs "
@@ -284,13 +291,15 @@ using decisions::eventJson;
 // Starts a job on the server thread; optionally waits for its job_finished event.
 json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> make) {
     auto name   = a.value("bot", "");
+    bool queued = a.value("queue", false);
     auto start  = onGame([=]() -> json {
         need(!name.empty(), "missing string argument: bot");
         bot(name);
         uint64_t id  = 0;
-        auto     err = BotManager::instance().assign(name, make(a), &id);
+        auto     err = BotManager::instance().assign(name, make(a), &id, queued);
         need(err.empty(), err);
-        return {{"job_id", id}};
+        auto i = BotManager::instance().info(name);
+        return {{"job_id", id}, {"queued", i && i->jobId != id}};
     });
     if (start.contains("error")) return start;
     uint64_t id   = start["job_id"];
@@ -301,8 +310,15 @@ json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> ma
     auto     held = [&] {
         auto r = onGame([=]() -> json {
             auto i = BotManager::instance().info(name);
-            return {{"by", i && i->jobId == id ? i->pausedBy : std::string()}};
+            if (!i) return json::object();
+            for (auto const& q : i->queue)
+                if (q.first == id) return {{"queued", true}};
+            return {{"by", i->jobId == id ? i->pausedBy : std::string()}};
         });
+        if (r.value("queued", false)) {
+            out["state"] = "queued";
+            return;
+        }
         auto by = r.value("by", std::string());
         if (by.empty()) return;
         out["state"]     = "paused";
@@ -367,17 +383,17 @@ std::vector<Tool> const& tools() {
          "Move a bot so its feet are in block (x,y,z). It plans its own path: walks, climbs, drops up to 3 blocks, digs "
          "through, bridges and pillars with plain blocks (dirt, cobblestone, planks...) from its hotbar. Replaces the "
          "current job.",
-         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}}, {"bot", "x", "y", "z"}),
+         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePathGoto(blockArg(a)); }); }},
         {"mine",
          "Break block (x,y,z), walking within reach first, with the best tool in the hotbar. The drop stays on the "
          "ground unless the bot stands on it: call collect_items afterwards. Replaces the current job.",
-         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}}, {"bot", "x", "y", "z"}),
+         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeMine(blockArg(a)); }); }},
         {"place",
          "Place the held block at (x,y,z), walking within reach first. The spot must be empty with a solid "
          "neighbor. Replaces the current job.",
-         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}}, {"bot", "x", "y", "z"}),
+         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePlace(blockArg(a)); }); }},
         {"hold", "Select hotbar slot 0-8.", obj({{"bot", kBot}, {"slot", kInt}}, {"bot", "slot"}), [](json const& a) {
              return onGame([=] {
@@ -386,12 +402,12 @@ std::vector<Tool> const& tools() {
                  return botStatus(str(a, "bot"));
              });
          }},
-        {"eat", "Eat food from the hotbar (only works when not full).", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+        {"eat", "Eat food from the hotbar (only works when not full).", obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeEat(); }); }},
         {"collect_items",
          "Walk over dropped items near the bot (radius max 16) to pick them up. Mining leaves drops on the ground; "
          "the result's inventory_change says what was picked up.",
-         obj({{"bot", kBot}, {"radius", kInt}, {"wait_seconds", kWait}}, {"bot"}),
+         obj({{"bot", kBot}, {"radius", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) {
              return startJob(a, [](json const& a) { return makeCollect((float)std::clamp(optInt(a, "radius", 8), 1, 16)); });
          }},
@@ -399,7 +415,7 @@ std::vector<Tool> const& tools() {
          "Craft items by name (e.g. oak_planks, stick, crafting_table, wooden_pickaxe, furnace, iron_pickaxe) from "
          "the inventory, using the game's recipes. 3x3 recipes need a crafting table within reach: the bot walks to one "
          "within 16 blocks or places one from its hotbar. inventory_change in the result shows what was made and used.",
-         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}}, {"bot", "item"}),
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
          [](json const& a) {
              return startJob(a, [](json const& a) { return makeCraft(str(a, "item"), optInt(a, "count", 1)); });
          }},
@@ -407,7 +423,7 @@ std::vector<Tool> const& tools() {
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "
          "result is taken back into the inventory.",
-         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}}, {"bot", "item"}),
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
          [](json const& a) {
              return startJob(a, [](json const& a) { return makeSmelt(str(a, "item"), optInt(a, "count", 1)); });
          }},
@@ -415,36 +431,36 @@ std::vector<Tool> const& tools() {
          "Put items from the inventory into a chest: the nearest one within 16 blocks, or the one at x,y,z. Omit item "
          "for any item, omit count for all.",
          obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"x", kInt}, {"y", kInt}, {"z", kInt},
-              {"wait_seconds", kWait}},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return chestJob(a, true); }); }},
         {"chest_take",
          "Take items from a chest into the inventory: the nearest one within 16 blocks, or the one at x,y,z. Omit item "
          "for any item, omit count for all.",
          obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"x", kInt}, {"y", kInt}, {"z", kInt},
-              {"wait_seconds", kWait}},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return chestJob(a, false); }); }},
         {"sleep",
          "Sleep in a bed within 16 blocks (or place one from the inventory) until morning. Only works at night; "
          "sleeping skips the night. Monsters nearby prevent sleeping.",
-         obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeSleep(); }); }},
         {"shelter",
          "Wall the bot in with scaffold blocks from the inventory (sides at feet and head height, a corner and a "
          "roof; up to 10 blocks). Finishes when closed (the bot stays inside; goto digs back out), or fails naming "
          "the gaps it could not close.",
-         obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeShelter(); }); }},
         {"dig_in",
          "Dig a 1x1 hole three blocks straight down, drop in and close the top with a block (the dug dirt will do). "
          "The quickest way through a night: monsters cannot reach the bot, and the reflexes stand down while it is "
          "enclosed. Fails at once where it would be unsafe or slow (water or lava nearby, a cave below, stone without "
          "a pickaxe). goto digs back out.",
-         obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDigIn(); }); }},
         {"attack", "Attack the nearest hostile monster within 16 blocks, with the best weapon in the hotbar. Never a creeper (the bot "
-         "keeps away from those) and never a calm enderman or zombie pigman (hitting one turns it on the bot).", obj({{"bot", kBot}, {"wait_seconds", kWait}}, {"bot"}),
+         "keeps away from those) and never a calm enderman or zombie pigman (hitting one turns it on the bot).", obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeAttack(std::nullopt); }); }},
         {"stop", "Cancel the current job.", obj({{"bot", kBot}}, {"bot"}), [](json const& a) {
              return onGame([=] {
@@ -487,7 +503,7 @@ std::vector<Tool> const& tools() {
          [](json const& a) { return onGame([=] { return getBlock(a); }); }},
         {"wait_for_event",
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
-         "job_started, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
+         "job_started, job_queued, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
          "the result as fields), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, and the world events dusk (about 75 s "
          "before night), night and day. "
@@ -556,7 +572,8 @@ json handle(json const& msg) {
              "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, place, craft, smelt, chest_put, "
              "chest_take, collect_items, eat, attack) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
-             "event_cursor. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
+             "event_cursor. A job replaces the current one; with queue=true it runs after it instead, so a sequence "
+             "(mine, collect_items, craft) can be sent at once. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
              "(paused_by), and runs on when the reflex lets go. Nights bring monsters: sleep in a bed, dig in or take "

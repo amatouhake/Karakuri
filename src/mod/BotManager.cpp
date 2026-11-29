@@ -134,6 +134,7 @@ std::optional<BotManager::Info> BotManager::info(std::string const& name) {
     i.jobId           = bot->job ? bot->jobId : 0;
     i.reflex          = toString(bot->arbiter.current());
     i.pausedBy        = bot->job && bot->heldBy != Reflex::None ? toString(bot->heldBy) : "";
+    for (auto const& [id, job] : bot->queue) i.queue.emplace_back(id, job->describe());
     i.reflexesEnabled = bot->reflexesEnabled;
     i.lastResult      = bot->lastResult;
     return i;
@@ -176,6 +177,7 @@ std::string BotManager::remove(std::string const& name) {
     if (!bot) return fmt::format("no bot named {}", name);
     if (auto* sp = resolve(*bot)) sp->simulateDisconnect();
     if (bot->job) emit(*bot, "job_finished", bot->job->describe() + ": bot removed", bot->jobId, "cancelled");
+    dropQueue(*bot, "bot removed");
     emit(*bot, "removed", "");
     mBots.erase(name);
     publishNames();
@@ -190,35 +192,55 @@ void BotManager::removeAll() {
     mBots.clear();
 }
 
-std::string BotManager::assign(std::string const& name, std::unique_ptr<Job> job, uint64_t* jobId) {
+std::string BotManager::assign(std::string const& name, std::unique_ptr<Job> job, uint64_t* jobId, bool queued) {
     auto* bot = find(name);
     if (!bot) return fmt::format("no bot named {}", name);
     auto* sp = resolve(*bot);
     if (!sp) return fmt::format("{} is not in the world", name);
     if (!sp->isAlive()) return fmt::format("{} is dead and respawns in a moment; try again after the respawned event", name);
+    uint64_t id = mNextJobId++;
+    if (jobId) *jobId = id;
+    if (queued && bot->job) {
+        logger().info("{} job {} queued", name, job->describe());
+        emit(*bot, "job_queued", job->describe(), id);
+        bot->queue.emplace_back(id, std::move(job));
+        return {};
+    }
     if (bot->job) {
         bot->job->cancel(*sp);
         logger().info("{} job {} cancelled: replaced", name, bot->job->describe());
         emit(*bot, "job_finished", bot->job->describe() + ": replaced", bot->jobId, "cancelled");
     }
-    bot->jobId         = mNextJobId++;
-    bot->invAtJobStart = inventoryCounts(*sp);
-    if (jobId) *jobId = bot->jobId;
-    logger().info("{} job {} started", name, job->describe());
-    emit(*bot, "job_started", job->describe(), bot->jobId);
-    bot->job     = std::move(job);
-    bot->heldBy  = Reflex::None;
-    bot->yielded = bot->yielded && bot->job->traits().protective;
+    dropQueue(*bot, "replaced");
+    startJob(*bot, *sp, std::move(job), id);
+    return {};
+}
+
+void BotManager::startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> job, uint64_t id) {
+    bot.jobId         = id;
+    bot.invAtJobStart = inventoryCounts(sp);
+    logger().info("{} job {} started", bot.name, job->describe());
+    emit(bot, "job_started", job->describe(), bot.jobId);
+    bot.job     = std::move(job);
+    bot.heldBy  = Reflex::None;
+    bot.yielded = bot.yielded && bot.job->traits().protective;
     // A reflex has the body: the job waits, unless it is the bot's own way out and there is room for it.
-    if (bot->acting == Reflex::Flee && bot->job->traits().protective) {
-        auto const& seen = observe(*bot, *sp);
+    if (bot.acting == Reflex::Flee && bot.job->traits().protective) {
+        auto const& seen = observe(bot, sp);
         if (fleeYields(true, false, fleeView(seen).nearest, bodyState(seen).creeper)) {
-            bot->yielded = true;
-            releaseReflex(*bot, sp);
+            bot.yielded = true;
+            releaseReflex(bot, &sp);
         }
     }
-    reportHold(*bot);
-    return {};
+    reportHold(bot);
+}
+
+void BotManager::dropQueue(Bot& bot, char const* why) {
+    for (auto const& [id, job] : bot.queue) {
+        logger().info("{} job {} cancelled: {}", bot.name, job->describe(), why);
+        emit(bot, "job_finished", fmt::format("{}: not started ({})", job->describe(), why), id, "cancelled");
+    }
+    bot.queue.clear();
 }
 
 std::string BotManager::stop(std::string const& name) {
@@ -232,6 +254,7 @@ std::string BotManager::stop(std::string const& name) {
         auto change     = sp ? diffCounts(bot->invAtJobStart, inventoryCounts(*sp)) : ItemChange{};
         emit(*bot, "job_finished", bot->job->describe() + ": stopped", bot->jobId, "cancelled", std::move(change));
     }
+    dropQueue(*bot, "stopped");
     bot->job.reset();
     bot->reflex.reset();
     bot->arbiter.reset();
@@ -312,6 +335,7 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
         logger().info("{} job {} failed: died", bot->name, bot->job->describe());
         emit(*bot, "job_finished", bot->job->describe() + ": died", bot->jobId, "failed");
     }
+    dropQueue(*bot, "the bot died");
     bot->job.reset();
     bot->reflex.reset();
     bot->arbiter.reset();
@@ -378,6 +402,19 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
         }
         bot.lastResult = fmt::format("{}: {}{}", what, toString(r.state), reason.empty() ? "" : " (" + reason + ")");
         emit(bot, "job_finished", reason.empty() ? what : what + ": " + reason, bot.jobId, toString(r.state), std::move(change), r.facts);
+        slot.reset();
+        bot.heldBy = Reflex::None;
+        // The next queued job starts where this one succeeded; after a failure the rest is dropped.
+        if (r.state != JobState::Done) {
+            dropQueue(bot, "the job before it failed");
+        } else if (!bot.queue.empty()) {
+            if (auto* sp = resolve(bot)) {
+                auto [id, next] = std::move(bot.queue.front());
+                bot.queue.pop_front();
+                startJob(bot, *sp, std::move(next), id);
+            }
+        }
+        return;
     }
     slot.reset();
 }
