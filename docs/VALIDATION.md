@@ -12,6 +12,59 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: night run 17, four deaths
+
+Build: `Karakuri.dll` SHA-256 `2a7d5056df5a049a8e37036f47f61bcad7a7675a5cd8e39ab051ecc360157fa1`
+(`main` at `af0dd4f`). One agent night run with `tools/night_run.py`, the prompt in
+`tools/night_prompt.txt` unchanged, world reset. The first night run since runs 14 to 16, which all
+passed on `215892f4…` (2026-11-29, before the reflex for drowning and the changes to `gather`).
+
+`FAIL: deaths 4, spawns 1, day seen, logs mined after day 6`
+
+Times are from the bot's spawn; night fell 42 s in.
+
+| When | What | Seen |
+|---|---|---|
+| 2 to 43 s | `gather 5 *_log`, at a tree by a pond 30 blocks from the spawn | `broke 3 of 5: gave up after 4 blocks it could not break: could not get within reach: no path (1 nodes searched …)`, the bot under water at y 59.3 (air 276). Five plans in a row with one node: it had sunk in the pond. The gathers of runs 14 and 15 ended at trees 50 blocks off, `4 of 4` |
+| 45 to 61 s | `craft wooden_sword` in the water; a `goto` onto the bank; `dig_in` | `dig in: water, lava, falling blocks or unloaded chunks next to (-20,62,21)`: refused beside the pond |
+| 63 to 98 s | A zombie hit the bot; the agent sent `goto (0,67,0)`, the spawn's coordinates, a cell in the air | The fight reflex held the `goto` twice (`job_paused`, `job_resumed`); zombies and a spider took the bot to hp 12; the `goto` ended `no path (20000 nodes searched, search limit reached …)` two blocks from the place |
+| 101 to 110 s | `dig_in` at the spawn, with three monsters near | Held behind `fight`, then `flee` (`low_health`), `fight`, `flee` (`outnumbered`) within five seconds, a fall of three points among them; **dead** at hp 0, the `dig_in` still waiting |
+| 111 to 136 s | Three respawns at the spawn point, with 3, then 2, then 7 monsters near | **Dead** after 10, 8 and 5 s. `flee` began at once each time; a `dig_in` and a `goto` sent meanwhile waited behind it until the bot died |
+| 137 to 150 s | The fifth life: `flee` (4 monsters near) took the bot 16 blocks off; the agent switched the reflexes off (by its report) and sent `dig_in` | `dug in at (-10,64,12)` 4 s later, one spider hit on the way |
+| 150 to 588 s | In the hole | No event until `day broke` |
+| 793 to 909 s | The morning: a `goto` to a tree | `flee` (2 monsters near) took the bot the same way and dug it in; the `goto` ended `stopped: the bot dug in while fleeing`. Then `gather 6 *_log`: `broke 6 of 6`, and the score's logs after day |
+
+31 `hurt` events, 14 `reflex` events, 9 `job_paused`, 2 `job_resumed`. The surface reflex did not
+fire.
+
+**What this is, and what it is not.** One run against three, and the difference began with where
+the first gather went: to a tree whose logs are over a pond, where the bot sank between its paths
+(the same pond and the same end as in the fourth task C run, on a build before the order of a
+gather changed). Nightfall found it in the water with three logs. Nothing in the run points at one
+of the changes since run 16; whether nights go worse on this build would take more runs to say.
+What it does show are three things that were open already:
+
+- A `gather` that swims is not kept afloat (it is the one job left to sink, so that it is stopped
+  when it digs into water), and from more than two blocks under the surface it has no path.
+- A respawn point with monsters around it: three lives of 5 to 10 s. The flee holds a `dig_in`
+  back until the nearest monster is 11 blocks off, which it never was; the bot respawns with
+  nothing, in the same place.
+- `dig_in` refuses a place beside water, and says so only when asked.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| A respawn death loop: each respawn in the middle of the same pack, `dig_in` held behind the flee until death, and nothing says the bot is in such a loop. Switching the reflexes off was the way out | Open (the camped respawn point of DESIGN.md's "Next"); seen four deaths long here |
+| `craft` left the bot swimming after dark, and its result does not say where the bot is | The bot was in the water before the craft (the gather left it there); a job's result does not carry the bot's place, which `bot_status` does |
+| `goto (0,67,0)`: `no path` after 20000 nodes, two blocks from the place | The cell is in the air over the spawn (the bot is spawned at y 67 and lands at 63). Open: an unreachable goal costs the whole search and the message does not say that the goal is the trouble (known since 2026-11-28) |
+| `gather`: `no path (1 nodes searched)` | Open, as above: the bot had sunk |
+| The sword may not have been in hand while fighting: every `died` event shows `held=-` | Not shown by that: the inventory is dropped before the event is written. Whether the fight reflex held the sword was not read |
+| Zombies near the hole did not burn for three minutes after day broke, and no tool tells the weather | Open: no weather in `bot_status` |
+| `craft` does not say where it put the crafting table | Open (known) |
+
+Not seen: a second night on this build; the same night with the first gather at another tree.
+
 ## 2026-11-30: task A a fourth time, on the build with the radius around the bot
 
 Build: `Karakuri.dll` SHA-256 `2a7d5056df5a049a8e37036f47f61bcad7a7675a5cd8e39ab051ecc360157fa1`
