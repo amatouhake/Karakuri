@@ -345,6 +345,30 @@ void reflexSurface() {
     check(cellOverHead(95.0f) == 97, "standing on a floor at 95: the body ends in cell 96, a block fits in 97");
     check(cellOverHead(95.2f) == 97, "feet at 95.2: the head just reaches 97, where the block goes");
     check(cellOverHead(95.4f) == 98, "feet at 95.4: the head is in cell 97, so the block goes in 98");
+
+    // The two deaths of the second task C run: 0.2 from the west edge, a block over the column to the west.
+    auto west = [](int dx, int dz) { return dx == -1 && dz == 0; };
+    auto none = [](int, int) { return false; };
+    auto all  = [](int, int) { return true; };
+    auto side = clearOfLedges(6.2f, 1.5f, west);
+    check(side.dx > 0.25f && side.dz == 0, "0.2 from the edge under the next column's block: toward the middle of the cell");
+    check(clearOfLedges(5.2f, 0.5f, west).dx > 0.25f, "the same in the other column");
+    check(!clearOfLedges(6.2f, 1.5f, none).any(), "nothing over the next column: no move");
+    check(!clearOfLedges(6.5f, 1.5f, all).any(), "in the middle of the cell the body reaches into no other column");
+    check(!clearOfLedges(6.36f, 1.64f, all).any(), "a little room from each edge is enough");
+    check(!clearOfLedges(6.8f, 1.5f, west).any(), "the block is on the other side from the one the body reaches into");
+    check(clearOfLedges(6.8f, 1.5f, all).dx < -0.25f, "near the east edge: west, toward the middle");
+    side = clearOfLedges(6.2f, 1.9f, all);
+    check(side.dx > 0 && side.dz < 0, "in a corner with blocks on both sides: clear of both");
+    auto corner = [](int dx, int dz) { return dx == -1 && dz == 1; };
+    side        = clearOfLedges(6.2f, 1.9f, corner);
+    check(side.dx > 0 && side.dz == 0, "only the block over the corner: one axis, the one with less to move");
+    side = clearOfLedges(6.1f, 1.7f, corner);
+    check(side.dx == 0 && side.dz < 0, "the corner again, deeper on x: z is the shorter way out");
+    side = clearOfLedges(6.3f, 1.95f, corner);
+    check(side.dx > 0 && side.dz == 0, "the corner, deeper on z: x is the shorter way out");
+    check(clearOfLedges(-40.8f, 36.5f, west).dx > 0.25f, "negative coordinates: 0.2 from the west edge of cell -41");
+    check(!clearOfLedges(-40.2f, 36.5f, west).any(), "negative coordinates: near the east edge, the block is to the west");
 }
 
 void reflexYield() {

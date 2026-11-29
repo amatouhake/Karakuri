@@ -407,16 +407,33 @@ public:
         } else {
             ++mStuck;
         }
+        // A block over the next column stops the head of a bot that stands off the middle of its
+        // cell (seen: drowned a block under open air). It swims to the middle on its way up. Only a
+        // block with room under it counts: next to a wall the body cannot be in that column.
+        BlockPos over{(int)std::floor(f.x), cellOverHead(f.y), (int)std::floor(f.z)};
+        auto     side = clearOfLedges(f.x, f.z, [&](int dx, int dz) {
+            BlockPos c{over.x + dx, over.y, over.z + dz};
+            return isSolid(region, c) && !isSolid(region, BlockPos{c.x, c.y - 1, c.z});
+        });
+        if (side.any() && mSideTicks < kSideTicks) {
+            if (mSideTicks++ == 0)
+                logger().info("{} moves clear of a block over the next column at y {:.1f}", sp.getRealName(), f.y);
+            float len = std::hypot(side.dx, side.dz);
+            sp.simulateWorldMove(Vec3{side.dx / len * 0.8f, 0.6f, side.dz / len * 0.8f}, 1.0f);
+            mStuck = 0;
+            return JobStep::running();
+        }
         sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f);
         if (mStuck < kStuckTicks) return JobStep::running();
 
-        BlockPos over{(int)std::floor(f.x), cellOverHead(f.y), (int)std::floor(f.z)};
         if (!region.getBlock(over).getMaterial().mLiquid) {
             if (mPlaced && isSolid(region, over)) { // the block is in: wait for the water under it to run off
                 if (!mSaid) logger().info("{} closed the water off over its head at ({},{},{})", sp.getRealName(), over.x, over.y, over.z);
                 mSaid = true;
                 return ++mDrain > 60 ? giveUp(sp, "closed the water off over its head, and is still under water") : JobStep::running();
             }
+            if (side.any())
+                return giveUp(sp, fmt::format("not rising at y {:.1f}: its head is under a block over the next column, and it did not get clear of it", f.y));
             return giveUp(sp, fmt::format("not rising at y {:.1f}: {} is over the bot", f.y, blockName(region, over)));
         }
         int slot = scaffoldSlot(sp);
@@ -434,9 +451,11 @@ private:
     }
 
     static constexpr int kStuckTicks = 20; // in still water it gains a quarter block in 4 ticks
+    static constexpr int kSideTicks  = 40; // the way to the middle of a cell is under half a block
 
     float mBest{-1e9f};
     int   mStuck{0};
+    int   mSideTicks{0};
     int   mTries{0};
     int   mDrain{0};
     bool  mPlaced{false};
