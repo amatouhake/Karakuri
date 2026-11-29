@@ -109,10 +109,39 @@ day 0`, and before the mark `FAIL: no setup mark in the decision log`. `tools/wo
 the world as a template before the first run of the day and put it back after the last (5.0 MB of
 arenas gone; the folders compared equal).
 
-**Not seen on a server**: an agent night run on these builds (task B stands at 1 of 3 on
-`ff8835cd…`), so nothing here says whether nights go better: the arenas are flat, open grass, and
-natural ground has caves, water, stone and trees; the `rule` field of reflex events and
-`decision_log: false` (both added in the last build; the log itself was written); `job_resumed` after a reflex lets go of
+**Agent night runs 14 to 16** (the "after" build `215892f4…`; `tools/night_prompt.txt` unchanged; the
+world reset from the template before each; scored by `tools/night_run.py` from the decision log):
+
+| Run | Score | What happened |
+|---|---|---|
+| 14 | **PASS** (`deaths 0, spawns 1, day seen, logs mined after day 3`) | `gather` 4 logs at dusk. A creeper 4 blocks off started the flee and blew up anyway (20 to 19 HP); the gather resumed and finished (4 broken, 3 picked up). Sword crafted with `ingredients`. At night, with a zombie 6 blocks off, the agent's `dig_in` ran at once. No hurt or reflex event until the `day` event. In the morning 3 logs; a burning zombie villager hit it (17 HP), the fight reflex won |
+| 15 | **PASS** (`… logs mined after day 4`) | 8 logs, a sword and a pickaxe by early night. `dig_in` failed (`could not close the top: no solid block next to the target`): the bot stood on the crafting table its craft had placed, so the hole went two blocks into the ground and the cap's cell was above it. The agent mined one block deeper and placed dirt overhead by hand (`enclosed: true`). No damage all night. In the morning 4 logs |
+| 16 | **PASS** (`… logs mined after day 4`) | 2 logs at dusk, then two zombies within 5 blocks (more in a cave below) started the flee; the agent's `dig_in`, sent during the flee, finished. Sword crafted in the hole after mining a side block for the table. No damage all night. In the morning two zombies and a creeper stood 2.6 blocks away at the bot's depth on a slope; the agent waited for the zombies to burn, then 4 logs (one creeper flee of 5 ticks on the way) |
+
+Task B: 3 of 3 on this build, against 1 of 3 on `ff8835cd…` (runs 11 to 13). Three runs do not
+settle a rate; no run met the cases that killed bots before (a spider on an unarmed bot, a camped
+respawn point), and in all three the bot was dug in before it was hit.
+
+Feedback from the three agents:
+
+| Feedback | Status |
+|---|---|
+| `dig_in` from on top of a block (the crafting table) leaves an open hole two deep (run 15) | Fixed on `044e05ea80d3aee0e081cef9acb1193d13ef5b50061d32846559d515b43109bf`: the dig starts higher and still ends three blocks into the ground. Seen: from on top of a crafting table at y 102 the bot dug in at y 98, took the table along, `enclosed: true`. On that build the `dig_in` scenario with a zombie 9 blocks off gave 10 of 10 alive, a zombie on an unarmed bot 9 of 10 |
+| After `gather` the bot holds an empty slot, the sword put away (runs 14, 16) | Fixed on the same build: `gather` selects the slot it started with (seen: slot 0 with a sword before and after) |
+| `gather`, like `goto`, spends planks and dirt as scaffold, also the dirt a `dig_in` needs for its cap (runs 14, 15, 16) | Open |
+| The creeper flee starts at 4 blocks and the creeper still blows up (run 14) | Open. In the creeper scenario (6 blocks, open grass) 10 of 10 were unhurt |
+| `craft` does not say that it placed a crafting table, or where (runs 14, 15) | Open |
+| `craft` in a 1x1 hole fails with `nothing was placed (something may be in the way)` (run 16; run 8) | Open |
+| `dig_in` accepts a spot with open ground one block away at the hole's depth (a slope) (run 16) | Open |
+| Enclosed, `threats` is 0 with a creeper 3 blocks outside; nothing warns before leaving the hole (run 16) | Open |
+| `nearby_entities` lists cave monsters like surface ones (run 15) | Open. The observation now knows which ones see or target the bot; the tool does not report it |
+| Waits stop at 45 s: a night takes 10 to 12 polls (runs 14, 16) | Open |
+| The fight reflex hits a burning zombie and catches fire (run 14) | Open |
+| `gather` reports 4 broken when 3 were picked up (run 14) | Open |
+
+**Not seen on a server**: night runs on the build with the two fixes above; the cases that killed
+bots in runs 12 and 13; the `rule` field of reflex events and
+`decision_log: false` (the log itself was written); `job_resumed` after a reflex lets go of
 a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the
 same tick (five fled at once in every scenario batch, but plan times were not read); `kr gather`
 from the console; the new tools listed by an MCP client that connected before the server was

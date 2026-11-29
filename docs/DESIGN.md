@@ -1,7 +1,7 @@
 # Karakuri design notes (draft)
 
 - Started: 2026-11-27
-- Status: prototype. Steps 1 and 3 of the first prototype (7) are done and step 2 mostly: a bot manager, L1 skills (pathfinding, mining, gathering, building, crafting with its ingredients, smelting, chests, sleeping, shelter, digging in) and reflexes (fight, flee, eat, creepers, crowds, endermen, spiders), driven by agents over MCP. Runs are recorded in a decision log, and fixed fight scenarios are counted from it with no agent involved (5.4). Of the representative tasks (8.3), agents passed A once and B in 1 of 3 runs (night runs 11 to 13); C is not tried yet. What was seen on a server is in [VALIDATION.md](VALIDATION.md).
+- Status: prototype. Steps 1 and 3 of the first prototype (7) are done and step 2 mostly: a bot manager, L1 skills (pathfinding, mining, gathering, building, crafting with its ingredients, smelting, chests, sleeping, shelter, digging in) and reflexes (fight, flee, eat, creepers, crowds, endermen, spiders), driven by agents over MCP. Runs are recorded in a decision log, and fixed fight scenarios are counted from it with no agent involved (5.4). Of the representative tasks (8.3), agents passed A once and B in 3 of 3 runs on the latest measured build (night runs 14 to 16; 1 of 3 before, runs 11 to 13); C is not tried yet. What was seen on a server is in [VALIDATION.md](VALIDATION.md).
 
 ## 1. In one sentence
 
