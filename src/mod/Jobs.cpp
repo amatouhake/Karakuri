@@ -310,8 +310,12 @@ public:
             }
         }
         if (mBroken >= mCount) return finish(sp, "");
-        // Enough of the nearest to hold a whole shell of them (in stone a shell is that many blocks).
-        auto                     hits = findBlocksAround(sp, *mStart, mPattern, mRadius, 96 + (int)mSkip.size());
+        // The order is around the start; the radius is around the bot, which may have walked to a
+        // tree at its edge. Enough of the nearest to hold a whole shell of them (in stone a shell
+        // is that many blocks).
+        auto        f = sp.getFeetPos();
+        BlockOffset bot{(int)std::floor(f.x) - mStart->x, (int)std::floor(f.y) - mStart->y, (int)std::floor(f.z) - mStart->z};
+        auto        hits = findBlocksAround(sp, *mStart, mPattern, gatherSearchRadius(mRadius, bot), 96 + (int)mSkip.size());
         std::vector<BlockOffset> from;
         std::vector<BlockPos>    at;
         for (auto const& h : hits) {
@@ -319,17 +323,16 @@ public:
             from.push_back({h.pos.x - mStart->x, h.pos.y - mStart->y, h.pos.z - mStart->z});
             at.push_back(h.pos);
         }
-        auto        f = sp.getFeetPos();
-        BlockOffset bot{(int)std::floor(f.x) - mStart->x, (int)std::floor(f.y) - mStart->y, (int)std::floor(f.z) - mStart->z};
-        if (int i = nextToGather(from, bot); i >= 0) {
+        if (int i = nextToGather(from, bot, (float)mRadius); i >= 0) {
             mTarget = at[i];
             mBlock  = blockName(sp.getDimensionBlockSource(), mTarget);
             mInner  = makeMine(mTarget);
             mMining = true;
             return JobStep::running();
         }
-        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of where it started", mText, mRadius)
-                                    : fmt::format("no more {} it can break within {} blocks of where it started ({})", mText, mRadius, mLastFailure));
+        // In reach: within the radius of the bot or of the start, and no farther than the range from the start.
+        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot or of where it started (it goes {} from there at most)", mText, mRadius, kGatherRange)
+                                    : fmt::format("no more {} it can break within {} blocks of the bot or of where it started ({})", mText, mRadius, mLastFailure));
     }
 
 private:

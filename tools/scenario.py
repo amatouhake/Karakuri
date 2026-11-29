@@ -94,6 +94,12 @@ SCENARIOS = {
     # send the bot back and forth between them. Two columns of four logs, four blocks east and west.
     "gather_logs":     dict(setup=["fill {x+4} {y} {z} {x+4} {y+3} {z} oak_log", "fill {x-4} {y} {z} {x-4} {y+3} {z} oak_log"],
                             monsters=[], seconds=75, after=[(0.0, 'kr gather {bot} "*_log" 8')], job=True),
+    # A tree at the edge of the radius, as the nearest one was in task A: four logs in a row away
+    # from the bot, the first 31 blocks off and inside the default radius of 32, the others beyond
+    # it. A bot that has walked to the first must find the rest.
+    "gather_edge":     dict(setup=["setblock {x+22} {y} {z+22} oak_log", "setblock {x+23} {y} {z+23} oak_log",
+                                   "setblock {x+24} {y} {z+24} oak_log", "setblock {x+25} {y} {z+25} oak_log"],
+                            monsters=[], seconds=60, after=[(0.0, 'kr gather {bot} "*_log" 4')], job=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
