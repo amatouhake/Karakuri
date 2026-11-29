@@ -159,72 +159,26 @@ json botStatus(std::string const& name) {
     return out;
 }
 
-// Within 16 blocks every matching block counts, as before; farther out only ones with a face open
-// to the air, which the bot could see from somewhere (a tree, not an ore inside a hill).
-constexpr int kSeeThroughRadius = 16;
-
-json findBlocks(json const& a) {
+json findBlocksTool(json const& a) {
     auto&        sp = bot(str(a, "bot"));
     BlockPattern pattern(str(a, "block"));
     need(!pattern.empty(), "block is empty");
-    int   radius = std::clamp(optInt(a, "radius", 8), 1, 64);
-    int   height = std::min(radius, kSeeThroughRadius); // up and down
-    int   limit  = std::clamp(optInt(a, "limit", 10), 1, 50);
-    auto& region = sp.getDimensionBlockSource();
-    auto  feet   = sp.getFeetPos();
-    BlockPos c{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)};
-    struct Hit {
-        BlockPos p;
-        float    d;
-    };
-    std::vector<Hit>                         hits;
-    std::unordered_map<Block const*, bool>   matches; // few distinct block states: match each once
-    auto is = [&](Block const& b) {
-        auto [it, fresh] = matches.try_emplace(&b, false);
-        if (fresh) it->second = pattern.matches(b.getTypeName());
-        return it->second;
-    };
-    auto exposed = [&](BlockPos const& p) {
-        for (BlockPos o : {BlockPos{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}})
-            if (!isSolid(region, {p.x + o.x, p.y + o.y, p.z + o.z})) return true;
-        return false;
-    };
-    int  searched = 0;
-    auto t0       = std::chrono::steady_clock::now();
-    // Square rings outward, so a search that has its `limit` nearest can stop early.
-    for (int r = 0; r <= radius; ++r) {
-        if ((int)hits.size() >= limit) {
-            std::nth_element(hits.begin(), hits.begin() + (limit - 1), hits.end(), [](Hit const& l, Hit const& r) { return l.d < r.d; });
-            if ((float)r > hits[limit - 1].d) break; // every block on this ring and beyond is farther
-        }
-        searched = r;
-        for (int x = -r; x <= r; ++x)
-            for (int z = -r; z <= r; ++z) {
-                if (std::max(std::abs(x), std::abs(z)) != r) continue;
-                BlockPos col{c.x + x, c.y, c.z + z};
-                if (!region.getChunkAt(col)) continue;
-                for (int y = -height; y <= height; ++y) {
-                    BlockPos p{c.x + x, c.y + y, c.z + z};
-                    if (!is(region.getBlock(p))) continue;
-                    float d = std::sqrt((float)(x * x + y * y + z * z));
-                    if (d > radius) continue;
-                    if (d > kSeeThroughRadius && !exposed(p)) continue;
-                    hits.push_back({p, d});
-                }
-            }
-    }
-    std::sort(hits.begin(), hits.end(), [](Hit const& l, Hit const& r) { return l.d < r.d; });
+    int    radius   = std::clamp(optInt(a, "radius", 8), 1, 64);
+    int    limit    = std::clamp(optInt(a, "limit", 10), 1, 50);
+    int    searched = 0;
+    size_t found    = 0;
+    auto   t0       = std::chrono::steady_clock::now();
+    auto   hits     = findBlocks(sp, pattern, radius, limit, &searched, &found);
     logger().info(
         "{} find_blocks {}: {} found within {} of {} ({:.1f} ms)",
-        sp.getRealName(), str(a, "block"), hits.size(), searched, radius,
+        sp.getRealName(), str(a, "block"), found, searched, radius,
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()
     );
-    json out = json::array();
-    for (size_t k = 0; k < hits.size() && (int)k < limit; ++k) {
-        auto const& h = hits[k];
-        out.push_back({{"block", region.getBlock(h.p).getTypeName()}, {"x", h.p.x}, {"y", h.p.y}, {"z", h.p.z}, {"distance", round1(h.d)}});
-    }
-    return {{"block", str(a, "block")}, {"radius", radius}, {"searched_radius", searched}, {"found", hits.size()}, {"nearest", out}};
+    auto& region = sp.getDimensionBlockSource();
+    json  out    = json::array();
+    for (auto const& h : hits)
+        out.push_back({{"block", region.getBlock(h.pos).getTypeName()}, {"x", h.pos.x}, {"y", h.pos.y}, {"z", h.pos.z}, {"distance", round1(h.distance)}});
+    return {{"block", str(a, "block")}, {"radius", radius}, {"searched_radius", searched}, {"found", found}, {"nearest", out}};
 }
 
 json nearbyEntities(json const& a) {
@@ -428,6 +382,19 @@ std::vector<Tool> const& tools() {
                  return makeCraft(str(a, "item"), optInt(a, "count", 1), a.value("ingredients", false));
              });
          }},
+        {"gather",
+         "Break `count` blocks matching `block` (a name, a list or a * pattern: *_log, cobblestone, *iron_ore), nearest "
+         "first within `radius` (default 32, max 64), walking to each and picking up the drops: find_blocks, mine and "
+         "collect_items in one job. Ends done with what it broke (data: broke:<block> counts), also when it ran out "
+         "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest.",
+         obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"count", kInt}, {"radius", kInt}, {"wait_seconds", kWait},
+              {"queue", kQueue}},
+             {"bot", "block"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 return makeGather(str(a, "block"), std::clamp(optInt(a, "count", 1), 1, 64), std::clamp(optInt(a, "radius", 32), 1, 64));
+             });
+         }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "
@@ -502,7 +469,7 @@ std::vector<Tool> const& tools() {
          "open to the air (trees and surface blocks, not ores inside the ground). The search stops once it has the "
          "`limit` nearest (default 10, max 50), so `found` counts what it saw up to `searched_radius`.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"radius", kInt}, {"limit", kInt}}, {"bot", "block"}),
-         [](json const& a) { return onGame([=] { return findBlocks(a); }); }},
+         [](json const& a) { return onGame([=] { return findBlocksTool(a); }); }},
         {"nearby_entities", "Mobs, players and items near a bot (radius max 48), nearest first. `hostile`: it will attack the bot (an "
          "enderman or zombie pigman only once angry).",
          obj({{"bot", kBot}, {"radius", kInt}}, {"bot"}),
@@ -578,8 +545,8 @@ json handle(json const& msg) {
             {"capabilities", {{"tools", json::object()}}},
             {"serverInfo", {{"name", "karakuri"}, {"version", "0.1.0"}}},
             {"instructions",
-             "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, place, craft, smelt, chest_put, "
-             "chest_take, collect_items, eat, attack) run "
+             "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, gather, place, craft, smelt, "
+             "chest_put, chest_take, collect_items, eat, attack) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. A job replaces the current one; with queue=true it runs after it instead, so a sequence "
              "(mine, collect_items, craft) can be sent at once. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "

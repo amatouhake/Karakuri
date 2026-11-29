@@ -53,6 +53,9 @@ std::unique_ptr<Job> makeEat();
 // within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the
 // recipe lacks is crafted from the inventory first (and a crafting table, when none is around).
 std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients = false);
+// Breaks `count` blocks matching `pattern` (a name, a list or a * pattern, as find_blocks takes),
+// nearest first within `radius`, picking up the drops after each.
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

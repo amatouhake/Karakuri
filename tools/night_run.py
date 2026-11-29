@@ -43,9 +43,13 @@ def check():
         return print("FAIL: the bot never spawned")
     deaths = sum(l["kind"] == "died" for l in mine)
     day    = next((i for i, l in enumerate(run) if l.get("kind") == "day"), None)
-    logs   = 0 if day is None else sum(
-        l.get("bot") == bot and l["kind"] == "job_finished" and l.get("state") == "done"
-        and l.get("data", {}).get("broke", "").endswith("_log") for l in run[day:])
+    logs = 0
+    for l in ([] if day is None else run[day:]):
+        if l.get("bot") != bot or l["kind"] != "job_finished" or l.get("state") != "done":
+            continue
+        data = l.get("data", {})
+        logs += data.get("broke", "").endswith("_log")  # mine
+        logs += sum(int(n) for k, n in data.items() if k.startswith("broke:") and k.endswith("_log"))  # gather
     ok = deaths == 0 and spawns == 1 and day is not None and logs >= 3
     print(f"{'PASS' if ok else 'FAIL'}: deaths {deaths}, spawns {spawns}, day {'seen' if day is not None else 'not seen'}, logs mined after day {logs}")
 

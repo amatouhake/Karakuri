@@ -3,7 +3,12 @@
 // Game-side adapter for the pathfinder: classifies blocks into path::Cell, and picks tools and
 // scaffold blocks from the hotbar. Server thread only; never keep one across ticks.
 
+#include "core/BlockMatch.h"
 #include "core/Pathfinder.h"
+
+#include "mc/world/level/BlockPos.h"
+
+#include <vector>
 
 class Block;
 class BlockSource;
@@ -36,6 +41,17 @@ bool hasWeapon(Player const& p);
 // The best hotbar slot that also gets the block's drops when the block needs a proper tool;
 // -1 when the block needs one and no hotbar item qualifies.
 int harvestSlot(Player const& p, Block const& b);
+
+// The nearest blocks whose name matches `pattern` around the player, nearest first: `radius`
+// sideways (at most 64) and at most 16 up and down. Within 16 blocks every match counts; farther out
+// only blocks with a face open to the air, which the bot could see from somewhere (a tree, not an
+// ore inside a hill). Stops once it has the `limit` nearest; `searched` gets how far it looked and
+// `found` how many matches it saw up to there.
+struct BlockHit {
+    BlockPos pos;
+    float    distance;
+};
+std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr);
 
 // Hotbar slot holding a plain building block for bridging and pillaring, or -1.
 int  scaffoldSlot(Player const& p);

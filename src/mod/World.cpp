@@ -9,8 +9,11 @@
 #include "mc/world/level/block/BlockType.h"
 #include "mc/world/level/material/Material.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <string_view>
+#include <unordered_map>
 
 namespace karakuri {
 
@@ -166,6 +169,61 @@ int scaffoldCount(Player const& p) {
     for (int i = 0; i < 9; ++i)
         if (isScaffold(inv.getItem(i))) n += inv.getItem(i).mCount;
     return n;
+}
+
+std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found) {
+    constexpr int kSeeThroughRadius = 16;
+    radius       = std::clamp(radius, 1, 64);
+    limit        = std::max(1, limit);
+    int   height = std::min(radius, kSeeThroughRadius); // up and down
+    auto& region = p.getDimensionBlockSource();
+    auto  feet   = p.getFeetPos();
+    BlockPos c{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)};
+    std::vector<BlockHit>                  hits;
+    std::unordered_map<Block const*, bool> matches; // few distinct block states: match each once
+    auto is = [&](Block const& b) {
+        auto [it, fresh] = matches.try_emplace(&b, false);
+        if (fresh) it->second = pattern.matches(b.getTypeName());
+        return it->second;
+    };
+    auto solid = [&](BlockPos const& q) {
+        auto const& b = region.getBlock(q);
+        return !b.isAir() && b.getMaterial().mSolid;
+    };
+    auto exposed = [&](BlockPos const& q) {
+        for (BlockPos o : {BlockPos{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}})
+            if (!solid({q.x + o.x, q.y + o.y, q.z + o.z})) return true;
+        return false;
+    };
+    int  searched = 0;
+    auto nearer   = [](BlockHit const& l, BlockHit const& r) { return l.distance < r.distance; };
+    // Square rings outward, so a search that has its `limit` nearest can stop early.
+    for (int r = 0; r <= radius; ++r) {
+        if ((int)hits.size() >= limit) {
+            std::nth_element(hits.begin(), hits.begin() + (limit - 1), hits.end(), nearer);
+            if ((float)r > hits[limit - 1].distance) break; // every block on this ring and beyond is farther
+        }
+        searched = r;
+        for (int x = -r; x <= r; ++x)
+            for (int z = -r; z <= r; ++z) {
+                if (std::max(std::abs(x), std::abs(z)) != r) continue;
+                BlockPos col{c.x + x, c.y, c.z + z};
+                if (!region.getChunkAt(col)) continue;
+                for (int y = -height; y <= height; ++y) {
+                    BlockPos q{c.x + x, c.y + y, c.z + z};
+                    if (!is(region.getBlock(q))) continue;
+                    float d = std::sqrt((float)(x * x + y * y + z * z));
+                    if (d > radius) continue;
+                    if (d > kSeeThroughRadius && !exposed(q)) continue;
+                    hits.push_back({q, d});
+                }
+            }
+    }
+    std::sort(hits.begin(), hits.end(), nearer);
+    if (searchedOut) *searchedOut = searched;
+    if (found) *found = hits.size();
+    if ((int)hits.size() > limit) hits.resize(limit);
+    return hits;
 }
 
 path::Cell BlockWorld::cell(path::Pos p) const {

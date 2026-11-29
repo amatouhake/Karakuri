@@ -160,6 +160,11 @@ void registerCommands() {
             reply(out, bots.assign(p.bot, makeCraft(p.item, p.count.has_value() ? *p.count : 1)), "craft started");
         }
     );
+    cmd.overload<BotItem>().text("gather").required("bot").required("item").optional("count").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
+            reply(out, bots.assign(p.bot, makeGather(p.item, p.count.has_value() ? *p.count : 1, 32)), "gather started");
+        }
+    );
     cmd.overload<BotItem>().text("smelt").required("bot").required("item").optional("count").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
             reply(out, bots.assign(p.bot, makeSmelt(p.item, p.count.has_value() ? *p.count : 1)), "smelt started");

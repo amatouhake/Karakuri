@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <vector>
 
 namespace karakuri {
@@ -256,6 +257,75 @@ private:
     std::unique_ptr<Job>       mWalk;
 };
 
+// find_blocks, mine and collect_items in a loop: what an agent otherwise spends three calls per
+// block on.
+class GatherJob final : public Job {
+public:
+    GatherJob(std::string pattern, int count, int radius) : mText(std::move(pattern)), mPattern(mText), mCount(std::max(1, count)), mRadius(radius) {}
+
+    std::string describe() const override { return fmt::format("gather {} {}", mCount, mText); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (mPattern.empty()) return JobStep::fail("block is empty");
+        if (++mTicks > 20 * 60 * 8) return finish("timed out");
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mMining) {
+                mMining = false;
+                if (r.state == JobState::Done) {
+                    ++mBroken;
+                    ++mByType[mBlock];
+                    mInner = makeCollect(6.0f); // the drop lands near the block
+                    return JobStep::running();
+                }
+                mSkip.push_back(mTarget);
+                mLastFailure = r.reason;
+                if (++mFailures >= 4) return finish("gave up after 4 blocks it could not break: " + mLastFailure);
+            }
+        }
+        if (mBroken >= mCount) return finish("");
+        auto hits = findBlocks(sp, mPattern, mRadius, 8 + (int)mSkip.size());
+        for (auto const& h : hits) {
+            if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
+            mTarget = h.pos;
+            mBlock  = blockName(sp.getDimensionBlockSource(), h.pos);
+            mInner  = makeMine(h.pos);
+            mMining = true;
+            return JobStep::running();
+        }
+        return finish(mSkip.empty() ? fmt::format("no more {} within {} blocks", mText, mRadius)
+                                    : fmt::format("no more {} it can break within {} blocks ({})", mText, mRadius, mLastFailure));
+    }
+
+private:
+    JobStep finish(std::string why) {
+        if (mBroken == 0) return JobStep::fail(why.empty() ? "broke nothing" : why);
+        auto msg = fmt::format("broke {} of {}", mBroken, mCount);
+        if (!why.empty()) msg += ": " + why;
+        auto r = JobStep::done(msg);
+        for (auto const& [name, n] : mByType) r.facts.emplace_back("broke:" + name, std::to_string(n));
+        return r;
+    }
+
+    std::string                mText;
+    BlockPattern               mPattern;
+    int                        mCount, mRadius;
+    int                        mBroken{0}, mFailures{0};
+    bool                       mMining{false};
+    BlockPos                   mTarget{};
+    std::string                mBlock, mLastFailure;
+    std::map<std::string, int> mByType;
+    std::vector<BlockPos>      mSkip;
+    std::unique_ptr<Job>       mInner;
+};
+
 class AttackJob final : public Job {
 public:
     AttackJob(std::optional<ActorUniqueID> target, float radius) : mTarget(target), mRadius(radius) {}
@@ -421,6 +491,9 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_un
 std::unique_ptr<Job> makePlace(BlockPos pos) { return std::make_unique<PlaceJob>(pos); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius) {
+    return std::make_unique<GatherJob>(std::move(pattern), count, radius);
+}
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {
     return std::make_unique<AttackJob>(target, radius);
