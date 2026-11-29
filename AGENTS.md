@@ -25,8 +25,8 @@ agents. This file is the working manual for coding agents.
 - `src/core/Events.h`: the thread-safe event log that `wait_for_event` reads.
 - `spike/`: the feasibility probe mod. Throwaway code with its own
   `xmake.lua`.
-- `tools/scenario.py`: repeats fixed fights (no agent) on floating arenas and
-  counts how they ended from the decision log. Run it before and after a
+- `tools/scenario.py`: repeats fixed cases (fights, a bot mining into water; no
+  agent) on floating arenas and counts how they ended from the decision log. Run it before and after a
   change to reflexes or survival skills and put both counts in VALIDATION.md.
 - `tools/world_reset.py`: puts the test world back to a saved template.
 - `tools/night_run.py`: sets up an agent night run on that server (clears the

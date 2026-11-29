@@ -283,6 +283,70 @@ void reflexKeepsUp() {
     check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
 }
 
+// Drowning: the air supply is the game's (300 ticks full, damage at 0).
+void reflexSurface() {
+    ReflexConfig cfg;
+    cfg.surfaceHoldTicks = 2;
+    cfg.fleeCalmTicks    = 3;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.submerged = true;
+    s.air       = 250;
+    check(a.choose(s) == Reflex::None, "a dip under water with most of the air left: keep working (a swimming bot bobs)");
+    s.submerged = false;
+    s.air       = 100;
+    check(a.choose(s) == Reflex::None, "little air but the head is out: nothing to do");
+    s.submerged = true;
+    s.air       = 200;
+    check(a.choose(s) == Reflex::Surface, "under water with a third of the air gone: swim up");
+    check(a.current() == Reflex::Surface, "...and it says so");
+    s.air = 290;
+    check(a.choose(s) == Reflex::Surface, "it does not stop for the air count alone (hysteresis)");
+    s.submerged = false;
+    check(a.choose(s) == Reflex::Surface, "head out, tick 1: keep at it (a surfacing bot bobs)");
+    s.submerged = true;
+    check(a.choose(s) == Reflex::Surface, "under again: the count starts over");
+    s.submerged = false;
+    check(a.choose(s) == Reflex::Surface, "head out again, tick 1");
+    check(a.choose(s) == Reflex::None, "head out for long enough: done");
+    s.submerged = true;
+    check(a.choose(s) == Reflex::None, "under again with the air back: not yet");
+
+    // Air comes before everything else, and what was decided underneath is still there afterwards.
+    ReflexArbiter b(cfg);
+    BodyState     t;
+    t.threatNear = true;
+    t.threats    = 1;
+    t.health     = 7;
+    check(b.choose(t) == Reflex::Flee, "low health with a threat: flee");
+    t.health    = 11;
+    t.submerged = true;
+    t.air       = 120;
+    check(b.choose(t) == Reflex::Surface, "running out of air mid-flee: swim up first");
+    t.submerged = false;
+    check(b.choose(t) == Reflex::Surface, "head out, tick 1");
+    check(b.choose(t) == Reflex::Flee, "air again: the flee goes on at 11 HP, where a new one would not start");
+    check(b.current() == Reflex::Flee, "...and it says so");
+    ReflexArbiter fresh(cfg);
+    check(fresh.choose(t) != Reflex::Flee, "(a new one does not start at 11 HP)");
+
+    ReflexArbiter c(cfg);
+    BodyState     u;
+    u.submerged      = true;
+    u.air            = 0;
+    u.threatNear     = true;
+    u.ticksSinceHurt = 1;
+    u.hunger         = 2;
+    u.hasFood        = true;
+    check(c.choose(u) == Reflex::Surface, "hurt and hungry under water with no air: air first");
+    c.reset();
+    check(c.current() == Reflex::None, "reset clears it");
+
+    check(cellOverHead(95.0f) == 97, "standing on a floor at 95: the body ends in cell 96, a block fits in 97");
+    check(cellOverHead(95.2f) == 97, "feet at 95.2: the head just reaches 97, where the block goes");
+    check(cellOverHead(95.4f) == 98, "feet at 95.4: the head is in cell 97, so the block goes in 98");
+}
+
 void reflexYield() {
     check(!fleeYields(false, false, 1e9f, 1e9f), "a flee never yields to ordinary work");
     check(!fleeYields(false, true, 1e9f, 1e9f), "...even if it had yielded to an earlier job");
@@ -325,6 +389,15 @@ void observation() {
     check(bodyState(o).keepsUp, "the nearest threat is a spider: it keeps up");
     o.monsters = {at("zombie", 2, 0, 0), at("cave_spider", 3, 0, 0)};
     check(!bodyState(o).keepsUp, "a spider behind a nearer zombie does not decide it");
+
+    {
+        Observation w;
+        w.submerged = true;
+        w.air       = 80;
+        w.enclosed  = true;
+        check(bodyState(w).submerged && bodyState(w).air == 80, "under water counts closed in or not: a flooded hole drowns");
+        check(bodyState(Observation{}).air == 300 && !bodyState(Observation{}).submerged, "a full supply of air by default");
+    }
 
     auto creeper = at("creeper", 3, 0, 0);
     o.monsters   = {creeper};
@@ -505,6 +578,7 @@ int main() {
     reflexDeadly();
     reflexKeepsUp();
     reflexYield();
+    reflexSurface();
     reflexPursued();
     observation();
     reach();

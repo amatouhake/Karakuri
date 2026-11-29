@@ -28,7 +28,7 @@ namespace karakuri {
 namespace dbg {
 using ll::command::SoftEnum;
 enum class DebugPosOp : int { probe, moveto, waypoints, stepto };
-enum class DebugOp : int { pillar, sneak, unsneak, jump, risejump, risemove, riselocal, risenothing, stare, starebody, starefeet, stareside, staredown, staresafe };
+enum class DebugOp : int { pillar, sneak, unsneak, jump, risejump, risemove, riselocal, risenothing, riseboth, risefast, stare, starebody, starefeet, stareside, staredown, staresafe };
 enum class Dir : int { east, west, north, south };
 struct PosParams {
     DebugPosOp           op;
@@ -151,6 +151,11 @@ public:
         case 0: sp.simulateJump(); break;
         case 1: sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f); break;
         case 2: sp.simulateLocalMove(Vec3{0, 1, 0}, 1.0f); break;
+        case 4:
+            sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f);
+            sp.simulateJump();
+            break;
+        case 5: sp.simulateWorldMove(Vec3{0, 1, 0}, 3.0f); break;
         default: break;
         }
         if (mTicks % 10 == 0) {
@@ -333,6 +338,8 @@ void registerDebugCommands(ll::command::CommandHandle& cmd) {
             case DebugOp::risemove:
             case DebugOp::riselocal:
             case DebugOp::risenothing:
+            case DebugOp::riseboth:
+            case DebugOp::risefast:
                 return out.success(
                     bots.assign(p.bot, std::make_unique<RiseProbe>((int)p.op - (int)DebugOp::risejump)).empty() ? "ok" : "failed"
                 );

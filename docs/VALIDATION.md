@@ -12,6 +12,132 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-29: getting to air (the surface reflex)
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `873fc43c2f14b74e935b22a990be23456022abfb0bcdf05a34bf519fb99d0e83`, `main` at `05fc364` (the
+  build of the task C section's last table; nothing in the mod changed after it).
+- After: `8619232b2c89421ec4c597b5140073dd63c77105c5e1f480ce93d625d48ccd03`, built from `62b1efa`, the
+  commit that adds the reflex.
+- On the way, none of them committed as built: `84ff5682…` (the reflex with the job paused and
+  resumed, and the position trace printing the game's own under-water tests), `c8be5b27…` (the job
+  stopped; swimming up only), `06e1ee34…` (the same with two more rise probes), `38d04c5c…` (closing
+  falling water off; differs from the after build in tool descriptions and in `air_seconds` never going
+  below zero).
+
+**The scenarios.** Three cases without monsters, in `tools/scenario.py`. Under the arena's center a
+block of stone 9 by 9 wide, 21 deep, with a 1x1 column of water four deep in it, under the stone the
+bot stands on. The bot gets a stone pickaxe and `gather stone 40`: the nearest stone is the one
+under its feet, so it opens the column itself and goes on gathering at the bottom, as in the task C
+run. `drown_mining` fills the column with water sources; `drown_flowing` has one source at the top
+and the water falling from it, as it does into a pit dug under a lake. `swim_across` is the case
+that must not change: a moat six blocks wide and four deep around the bot, its surface one block
+under the grass, and a `goto` to the far side. Ten trials each, five at a time, 90 s (the crossing
+40 s).
+
+| Scenario | Before | After |
+|---|---|---|
+| `drown_mining` | **0 of 10 alive.** Every bot died with `gather` still running, 27 s in: under water from about 2 s, drowning damage from 17 s (11 `hurt` events a second apart, 2 HP each), dead 5 blocks further down its own pit | **10 of 10 alive, unhurt.** The reflex fired once in each, 6.2 to 6.5 s in; `gather` ended `failed` with the reason below; the bot was up 2.4 s later and floated in the column for the 80 s left (hp 20, air 299 or 300 at the end) |
+| `drown_flowing` | **0 of 10 alive.** The same death, 27 s in, deeper in its own pit; each bot then respawned over the open column twice more, fell in with no job and drowned again | **10 of 10 alive, unhurt.** The reflex fired once in each, 6.2 to 6.4 s in; `gather` ended the same way; the bot closed the water off over its head and stood in a dry pit at the end (`enclosed: true`, air 300) |
+| `swim_across` | 10 of 10 `done` after 16 s, unhurt | 10 of 10 `done` after 16 s, unhurt; the reflex did not fire |
+
+The scenarios that were there before, on the same two builds and on `c8be5b27…` between them
+(ten trials each; "unhurt" counts trials with no damage at all). None has water, and the surface
+reflex fired in none of them on the after build.
+
+| Scenario | Before | `c8be5b27…` | After |
+|---|---|---|---|
+| A spider 3 blocks from a bot at 12 HP with a wooden sword | 10 of 10 alive | 10 alive | 10 alive |
+| The same, unarmed | 10 alive, 10 unhurt | 9 alive, 8 unhurt | 10 alive, 8 unhurt |
+| A zombie 3 blocks from an unarmed bot at 12 HP | 10 alive, 10 unhurt | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| Three zombies 3 to 4 blocks from an unarmed bot at 20 HP | 9 alive, 8 unhurt | 9 alive, 6 unhurt | 9 alive, 6 unhurt |
+| A skeleton 12 blocks from an unarmed bot at 12 HP | 10 alive, 10 unhurt | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| A creeper 6 blocks from an idle bot at 20 HP | 10 alive, 10 unhurt | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| An enderman 8 blocks off, angered at the bot | 4 alive | 5 alive | 3 alive |
+| A zombie 3 blocks off and a second one sealed in a cell under the floor | 9 alive, 3 unhurt | 10 alive, 3 unhurt | 9 alive, 5 unhurt |
+| An unarmed bot at 12 HP sent `dig_in` with a zombie 3 blocks off | 9 alive, 5 unhurt | 9 alive, 5 unhurt | 9 alive, 8 unhurt |
+| The same, the zombie 6 blocks off | 10 alive, 10 unhurt | 9 alive, 9 unhurt | 8 alive, 8 unhurt |
+| The same, the zombie 9 blocks off | 10 alive, 10 unhurt | 10 alive, 10 unhurt | 10 alive, 9 unhurt |
+
+Read as: the two drowning rows changed for certain, and the crossing did not change. The others
+move by a trial or two between the two later builds as well, which differ in nothing these
+scenarios run (closing falling water off, and tool descriptions). `dig_in` with the zombie 6 blocks
+off went 10, 9, 8: both deaths on the after build were read, and in both the zombie stayed on the
+running bot until it died on open grass (in one it hit the bot 27 blocks from the start, 6 s after
+the flee began; in the other the flee ended with the zombie beside the bot, and the resumed `dig_in`
+refused with `a monster is right next to the bot`). No water in either. Whether that row moved
+would take more than ten trials to say.
+
+**What the game does**, read from the position trace (`kr debug trace`) on `84ff5682…`:
+
+| What | Seen |
+|---|---|
+| The air supply (the synched `AirSupply` value, read from the data items: the SDK's `getShort` has no symbol in 26.60) | 300 with the head out; one less every tick with the eyes under water; four more every tick with them out. It runs on below zero: the `hurt (Drowning)` events, a second apart and about 2 HP each, all carried `air: -19`. From 20 HP that is 10 s |
+| The eyes under water: the block at the eyes is a liquid, with the bot in water (what the idle bot's swimming up always used) against the game's `isUnderLiquid` | The same on every trace line read (one every 10 ticks, through four dives). `isImmersedInWater`, which the decision log's `submerged` came from, lagged at the surface, and was false in some `hurt (Drowning)` events of the before runs; `submerged` is now the eye test |
+| Moving straight up from the floor of the column | 96.0 to 98.8 in 2 s, eyes out; about 1.4 blocks a second |
+
+So the reflex starts with the eyes under water and 200 of 300 ticks of air left (5 s under), which
+leaves 10 s of air and 10 s of damage to get up, and ends once the eyes have been out for 10 ticks.
+
+**What happens to the job.** Paused and resumed like under any other reflex (`84ff5682…`),
+`drown_mining` gave 9 of 10 alive, but the reflex fired 86 times in the ten trials: each resumed
+`gather` let the bot sink again, and 5 s later it swam up again, every 9.5 s, with `job_paused` and
+`job_resumed` each time and the job still running at the end. The one that died had moved one block
+sideways at the bottom on its fifth resume, under the stone: there the reflex did not lift it (the
+server log said `not rising … something is over the bot` every 3 s) and it drowned 21 s later. So
+the job is stopped when the reflex takes the body: `job_finished`, `failed`, `gather 40 stone:
+stopped: the bot was running out of air under water and gets its head out first; the job took it
+under, so it is not resumed`, with `stopped_by: surface` in its data. On `c8be5b27…` that gave 10 of
+10 alive and unhurt, one reflex per trial, 6.2 s in.
+
+**Falling water.** On `c8be5b27…`, which only swims up, `drown_flowing` gave **0 of 10**: the job
+was stopped at 6.2 s as above, and the bot then rose from y 95.0 to 95.6 in the 21 s it had left.
+Each respawned bot fell back into the column with no job and drowned there too (three deaths a
+trial): the idle bot's swimming up does not lift it either. With water breathing and the reflexes
+off (`06e1ee34…`), a bot in a ten-deep column of falling water rose 0.03 blocks in every 10 ticks
+whatever it did: moving up, moving up and jumping, moving up at three times the speed, and nothing
+at all (`kr debug risemove`, `riseboth`, `risefast`, `risenothing`, 3 s each; by the time jumping
+alone and the local move had their turn its head was out at the top). Falling water holds a
+simulated player where it is. So when the bot does not gain a quarter of a block in a second with
+its eyes under water, the reflex places a block from the hotbar in the first cell over its head
+(against the shaft's wall), and the water under that block runs off. Seen in all ten trials of the
+after column: `closed the water off over its head at (1000,97,1000)` 1.1 s after the reflex started,
+and the reflex over 0.6 s later, with the bot standing on the floor of a dry pit, closed in. The
+block was one of the two cobblestone the `gather` had picked up.
+
+**Seen besides**
+
+| Case | Seen |
+|---|---|
+| A flee that takes the bot under water (`digin_zombie_3` on `c8be5b27…`: one bot ran off the arena's edge and fell into water 40 blocks below, a zombie after it) | `flee -> surface` after 5 s under water at y 59 (air 200), up at y 62.1 2.3 s later, `surface -> flee` with rule `low_health`: the flee went on. Alive at 6 HP at the end |
+| A `goto` sent while the bot swam up (`c8be5b27…`) | `job_paused … waiting behind the surface reflex`, `job_resumed` 1 s later when the reflex ended |
+| That `goto`, and a second one sent to the floating bot: out of the 1x1 column to the grass 6 blocks away (`c8be5b27…`) | Both failed (`no progress after 3 replans`, `no path`). The plan was `pillar 1, ascend 1, walk 5`, and a pillar jump out of water does not land. While the `goto` ran the bot sank, and the reflex brought it up again, both times |
+| `shelter` on the after build (its block placing moved into a helper the reflex shares) | `done: sheltered at (1000,101,1000); inventory -10 dirt`, `enclosed: true` |
+
+**Not covered, and not seen**
+
+- Something solid over the bot's head (a ledge, a cave roof, ice): the reflex does not get past
+  it. Seen once, in the resume variant above; with the job stopped at the first sign the scenario
+  no longer gets a bot there, so the after build's own message for it (`not rising …: <block> is
+  over the bot`) was not seen.
+- Falling water with no block in the hotbar to place, or nothing solid next to the cell over the
+  head to place it against (an open waterfall): by the code the reflex gives up and tries again a
+  second later; not run. The scenario's bot always had cobblestone.
+- A bot held in the middle of a falling column when it is closed off (it drops with the water); a
+  current that carries the bot sideways; water deeper than 10 s of swimming (about 14 blocks, then
+  another 14 while taking damage); bubble columns; lava (the test is for water).
+- A job that was waiting behind a flee when the flee took the bot under water: it is stopped like
+  any other, with a reason that is wrong there (`the job took it under`). In the one flee seen under
+  water the bot had no job.
+- Longer swims. `swim_across` is one crossing of six blocks, and only the air at its end was read
+  (300): how close a `goto` over wider water comes to the 5 s is not known.
+- The standing order for scaffold blocks: closing the water off uses any scaffold block in the
+  hotbar, whatever `set_scaffold` holds back; only cobblestone was seen placed.
+- What the bot does next. It is left floating in the column (10 of 10 still there after 80 s, hp
+  20, air 299 or 300), or standing in the pit it closed, and a `goto` out of the column failed.
+- The task C run itself was not repeated with an agent, and nobody watched from a client.
+
 ## 2026-11-29: first look from a client
 
 Build: `Karakuri.dll` SHA-256 `97683996e421b56bed96939432fc613f40b59952bf03ef54ee7e17305ec34eb4`. One
@@ -82,7 +208,7 @@ spawns 1, jobs started 16 (2 failed), chat replies 2`
 - **It died once, by drowning.** `gather stone` with radius 32 dug down from y 63; at y 42 the bot was
   under water in the pit and kept mining, losing 1 HP a second (24 `hurt` events, each with
   `in_water: true, submerged: true` in its state) until it died at y 36, with two stone pickaxes and
-  about 66 cobblestone on it. Nothing reacts to drowning (DESIGN 5.2, L0). It started over from the
+  about 66 cobblestone on it. Nothing reacted to drowning then (DESIGN 5.2, L0). It started over from the
   respawn point with a smaller radius and delivered in two batches.
 - The scorer first counted the death as a failure. DESIGN 8.3 asks only that the chest holds the
   amount, so the scorer now passes on that and prints the deaths beside it. By either reading the
@@ -93,7 +219,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| Nothing reacts to drowning: the job ran straight to death | Open, and the first death the hazard fields recorded. A reflex for it is the next thing to build |
+| Nothing reacts to drowning: the job ran straight to death | Fixed on `8619232b…` as far as the scenarios go ("getting to air", above): a `gather` that mines into water is stopped after 5 s under it and the bot gets its head out. The run itself was not repeated |
 | `gather` with `count: 128` ran as `gather 64`, cut without a word | Fixed on `873fc43c…`: counts up to 256 run as asked, more is refused (seen: `count is 1 to 256; send the rest as another gather` for 300, and 128 accepted) |
 | `gather` with a large radius digs down without limit (y 63 to y 36) | Open; the tool's description now says a large radius can lead far underground |
 | Paths placed 11, 3 and 7 of the cobblestone being delivered; `set_scaffold keep` would stop that but also the climb out | Open: the policy cannot say "anything but this item" |

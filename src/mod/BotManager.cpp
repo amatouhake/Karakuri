@@ -32,6 +32,8 @@ constexpr float kRangedRadius = 14.0f; // the fight reflex takes on monsters thi
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
+    case Reflex::Surface:
+        return makeSurface();
     case Reflex::Flee:
         return makeFlee();
     case Reflex::Fight:
@@ -572,8 +574,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         auto f = sp.getFeetPos();
         auto d = sp.getPosDelta();
         logger().info(
-            "[trace] {} pos=({:.2f},{:.2f},{:.2f}) delta=({:.2f},{:.2f},{:.2f}) onGround={} sneaking={}",
-            bot.name, f.x, f.y, f.z, d.x, d.y, d.z, sp.isOnGround(), sp.isSneaking()
+            "[trace] {} pos=({:.2f},{:.2f},{:.2f}) delta=({:.2f},{:.2f},{:.2f}) onGround={} sneaking={} inWater={} eyesUnder={} air={}",
+            bot.name, f.x, f.y, f.z, d.x, d.y, d.z, sp.isOnGround(), sp.isSneaking(), sp.isInWater(), eyesUnderWater(sp), airSupply(sp)
         );
     }
     if (!sp.isAlive()) {
@@ -588,15 +590,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     // Keep the head above water. Jumping does not lift a simulated player in deep water (it bobs
     // and sinks); moving straight up does (seen with /kr debug rise*). A running job moves through
     // water itself (PathJob swims toward its target with an upward component), so this only
-    // handles an idle bot.
+    // handles an idle bot; a working one that runs short of air is the surface reflex's.
     bool probing = bot.job && bot.job->traits().rawMotion;
-    auto eye     = sp.getEyePos();
-    bool eyesWet = sp.isInWater()
-                && sp.getDimensionBlockSource()
-                       .getBlock(BlockPos{(int)std::floor(eye.x), (int)std::floor(eye.y), (int)std::floor(eye.z)})
-                       .getMaterial()
-                       .mLiquid;
-    bool idle = !bot.job && !bot.reflex;
+    bool eyesWet = eyesUnderWater(sp);
+    bool idle    = !bot.job && !bot.reflex;
     if (!probing && idle && eyesWet) {
         sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f);
         bot.surfacing = true;
@@ -630,6 +627,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
 
     // Reflexes may take the body from the job, which pauses and resumes afterwards. A flee leaves it
     // to a protective job (dig in, shelter, sleep) once there is room for that: see fleeYields.
+    // Getting to air comes before all of it and stops the job.
     if (bot.reflexesEnabled) {
         auto const& seen = observe(bot, sp);
         BodyState   s    = bodyState(seen);
@@ -644,13 +642,25 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         Reflex acting     = bot.yielded ? Reflex::None : now;
         // A reflex that is closing the bot in finishes that first, whatever the arbiter says now. A
         // creeper out of sight ended the flee halfway down the hole, and came back to a bot standing
-        // in an open pit (10 of 10 blown up).
-        if (bot.reflex && bot.reflex->committed() && !bot.yielded) acting = bot.acting;
+        // in an open pit (10 of 10 blown up). Not when the bot is drowning in that hole.
+        if (bot.reflex && bot.reflex->committed() && !bot.yielded && now != Reflex::Surface) acting = bot.acting;
         if (acting != bot.acting) {
             Reflex was = bot.acting;
             releaseReflex(bot, &sp);
             bot.acting = acting;
             if (acting != Reflex::None) {
+                if (acting == Reflex::Surface && bot.job) {
+                    // The job took the bot under water, and resumed it does so again: a gather in a
+                    // flooded pit went back down nine times in 90 s, and one of ten moved under a
+                    // ledge on the way, could not rise and drowned. The agent decides what next.
+                    bot.job->cancel(sp);
+                    finishJob(
+                        bot, bot.job,
+                        JobStep::fail("stopped: the bot was running out of air under water and gets its head out first; the job took it under, so it is not resumed")
+                            .with("stopped_by", "surface"),
+                        "job"
+                    );
+                }
                 if (bot.job) bot.job->pause(sp);
                 bot.reflex = makeReflexJob(acting);
             } else if (was == Reflex::Flee && !bot.yielded && bot.job && !protective && enclosed(sp)) {
@@ -665,7 +675,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             std::string why;
             // The rule that fired, as data for the decision log.
             char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : "over";
-            if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) {
+            if (now == Reflex::Surface) {
+                why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
+                rule = "drowning";
+            } else if (now == Reflex::Flee && bot.arbiter.creeperClose(s)) {
                 why  = fmt::format(" (creeper {:.0f} blocks away)", s.creeper);
                 rule = "creeper";
             } else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) {
@@ -680,7 +693,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 {{"from", toString(before)}, {"to", toString(now)}, {"rule", rule}}
             );
             logger().info(
-                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threats {}, creeper {:.1f}{}, hurt {} ticks ago)",
+                "{} reflex {} -> {} (hp {:.0f}, hunger {:.0f}, threats {}, creeper {:.1f}{}, hurt {} ticks ago, air {})",
                 bot.name,
                 toString(before),
                 toString(now),
@@ -689,7 +702,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.threats,
                 std::min(s.creeper, 99.0f),
                 std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : ""),
-                s.ticksSinceHurt
+                s.ticksSinceHurt,
+                s.air
             );
         }
         reportHold(bot);
