@@ -149,8 +149,9 @@ For testing without a client, [`tools/bds_driver.py`](tools/bds_driver.py)
 runs the server and forwards lines appended to a file to its console.
 [`tools/scenario.py`](tools/scenario.py) runs the fight scenarios against it,
 [`tools/world_reset.py`](tools/world_reset.py) puts the world back to a saved
-template, and [`tools/night_run.py`](tools/night_run.py) sets up and scores an
-agent's night run.
+template, and [`tools/night_run.py`](tools/night_run.py) and
+[`tools/iron_run.py`](tools/iron_run.py) set up and score an agent's night run
+and its way to an iron pickaxe.
 
 ## Contributing
 

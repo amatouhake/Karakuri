@@ -139,7 +139,33 @@ Feedback from the three agents:
 | The fight reflex hits a burning zombie and catches fire (run 14) | Open |
 | `gather` reports 4 broken when 3 were picked up (run 14) | Open |
 
-**Not seen on a server**: night runs on the build with the two fixes above; the cases that killed
+**Task A: an iron pickaxe from nothing** (`044e05ea…`, the build with the two fixes above;
+`tools/iron_run.py` with the prompt in `tools/iron_prompt.txt`; the world reset from the template;
+peaceful, daytime with the daylight cycle off, as on 2026-11-28). The setup removed 7 crafting tables,
+furnaces and chests that earlier runs had left within 64 blocks of the spawn, then wrote its mark.
+
+| | 2026-11-28 (`f68b6fe`) | This run |
+|---|---|---|
+| Score | Succeeded, no deaths (read from the log by hand) | `PASS: iron pickaxe after 3648 ticks (3.0 min of game time), deaths 0, spawns 1, jobs started 9 (0 failed)` |
+| Jobs | 68 | 9: `gather` 3 (6 logs, 12 stone, 3 iron ore), `craft` 5 (wooden pickaxe with `ingredients`, stone pickaxe, furnace, sticks, iron pickaxe), `smelt` 1 |
+| Game time | About 12.5 min | 3.0 min |
+| Tool calls by the agent's count | Not recorded | 17, of them 11 that drove the bot |
+
+One run. The iron ore lay 20 s of `gather` from where the stone was; a world without ore that near
+has not been tried. No job was queued: each returned within `wait_seconds` except the first gather.
+The scorer sees the inventory, deaths, spawns and jobs; it does not see how many tool calls the agent
+made (the count above is the agent's own) or what the bot spent on the way.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| The furnace craft reported -11 cobblestone and -3 planks for a recipe of 8 cobblestone | The agent guessed path building, and the server log agrees: the walk back to the crafting table planned `ascend 4, pillar 6`, which placed six blocks. Open, the same as `gather` and `goto` spending scaffold: a job's `inventory_change` does not tell what went into the recipe from what went into the path |
+| `craft` and `smelt` do not say where they placed the crafting table or furnace | Open (also night runs 14 and 15) |
+| `smelt` picks its fuel without saying how much it needs (it took 2 logs for 3 iron; the agent crafted its sticks first so the wood was not burned) | Open |
+| `gather` lists what it mined on the way to the target (7 cobblestone, dirt, gravel) only in `inventory_change`, not under `broke:` | Open |
+
+**Not seen on a server**: task A a second time or in another place; night runs on the build with the two fixes above; the cases that killed
 bots in runs 12 and 13; the `rule` field of reflex events and
 `decision_log: false` (the log itself was written); `job_resumed` after a reflex lets go of
 a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the

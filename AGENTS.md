@@ -32,6 +32,8 @@ agents. This file is the working manual for coding agents.
 - `tools/night_run.py`: sets up an agent night run on that server (clears the
   spawn area's monsters through a ticking area), runs the prompt in
   `tools/night_prompt.txt` and scores it from the decision log.
+- `tools/iron_run.py`: the same for task A (an iron pickaxe from nothing,
+  prompt in `tools/iron_prompt.txt`).
 - `tools/bds_driver.py`: runs a test server and forwards console commands
   from a file.
 - Machine-specific paths: `AGENTS.local.md` if present (gitignored; never
