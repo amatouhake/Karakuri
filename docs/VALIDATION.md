@@ -12,6 +12,58 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: task C a fifth time, on the build whose gather stays where it started
+
+Build: `Karakuri.dll` SHA-256 `79d352f78a8b45d3c38cd640cc00e5a03892c228d9ba7f2db2396e73f61998a3`
+(the after build of the next section). One agent run with `tools/chest_run.py`, the same prompt and
+request as the four before, world reset, peaceful, daytime.
+
+`PASS: chest at 4,61,0 holds 128 of 128 cobblestone (7.0 min of game time after the request), deaths 0,
+spawns 1, jobs started 6 (0 failed), chat replies 2`
+
+| Run | Build | Chest | Deaths | Game time | Jobs (failed) |
+|---|---|---|---|---|---|
+| First | `892b8e4f…`, no surface reflex | 151 of 128 | 1, drowned | 13.7 min | 16 (2) |
+| Second | `d4b58797…`, the surface reflex | 128 of 128 | 2, drowned | 17.5 min | 35 (7) |
+| Third | `0db3df3b…`, the reflex swims clear of a ledge | 133 of 128 | 0 | 12.4 min | 23 (9) |
+| Fourth | `8ab71815…`, a way out of a flooded shaft | 128 of 128 | 0 | 18.4 min | 10 (0) |
+| Fifth | `79d352f7…`, a gather stays where it started | 128 of 128 | 0 | 7.0 min | 6 (0) |
+
+One run each. This one is the first with no failed job, and the agent counted about 25 tool calls
+(45 to 85 before).
+
+**The gather for stone**, the same request as in the fourth run (`gather 130 stone,cobblestone`):
+
+| | Fourth run | Fifth run |
+|---|---|---|
+| Where it started and ended | y 66, and y 1 when the agent stopped it | y 59.0, and y 56.0 when it was done, 5 blocks away sideways |
+| How it ended | `cancelled` by the agent after 244 s | `done: broke 130 of 130` after 294 s |
+| Damage on the way | `hurt hp 9 (Fall)`, 11 points | none |
+| The way to the chest afterwards | 12.1 min (two `goto`) | 21 s (inside `chest_put`, `path placed 5 dirt`) |
+
+A job sends no event while it runs, so where the bot was in between is known only from the eight
+replans inside the gather: between y 55 and y 59 at each of them. It ended three blocks under its
+start.
+
+No job took the bot under water, the surface reflex did not fire, and the only `hurt` event is the
+fall at the spawn. So the run says nothing about water. Jobs: `gather` 3, `craft` 2, `chest_put` 1.
+The server log has 11 replans (`pillar jump did not rise` 5, `did not land` 3, `partial path done`
+2, `not where the step starts` 1): eight in the gather for stone, two in the one for logs, one on
+the way to the chest.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| The gather's counts do not add up: `broke 130 of 130`, and the inventory gained 155 cobblestone, 3 diorite, 1 granite and 7 raw copper | Open. `count` is the blocks of the kind asked for that the job broke itself; the blocks its paths broke on the way are picked up and not counted (their plans had 51 blocks to break in this run), and the result does not say so |
+| The wooden pickaxe was used up during the gather with the stone one in the hotbar, and nothing said it broke | Open (seen in the second run too) |
+| Paths can spend the cargo; `set_scaffold keep=128` is the only guard and stops pillaring too. After it was set the bot still placed 5 dirt | Open, as before. The 5 dirt are as built: with 155 cobblestone and some dirt, `keep=128` leaves the rest to place, cheapest first |
+| The long gather sent no progress for five minutes | Open |
+| `craft` leaves its crafting table standing, and the result does not say where | Open (known) |
+
+Not seen: a second run on this build; a gather that meets water or a cave; a request from a real
+player.
+
 ## 2026-11-30: where a gather takes its blocks
 
 Builds (`Karakuri.dll` SHA-256):
@@ -71,7 +123,9 @@ drowned.
 
 **Not covered, and not seen**
 
-- The task C run on this build: no agent run was made after the change.
+- A second task C run on this build. The one that was made (section above) had the same request
+  for 130 stone as the run before it, and ended three blocks under its start where that one was 65
+  down.
 - The fight scenarios on this build. The change is inside `gather` and in the order `find_blocks`
   lists blocks as near in; no fight scenario runs either.
 - Real ground: dirt over the stone, caves under it, trees of different heights at different
@@ -133,7 +187,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| `gather` dove to y 1 for stone that was asked for at the surface: 60 blocks under the chest, through deepslate, with lava and caves down there, and a very long way back. A limit on the depth, or nearer blocks first, is wanted | Fixed on `79d352f7…` as far as the scenarios go ("where a gather takes its blocks", at the top): the blocks come in shells around where the job started, and 16 stone leave the bot one to three blocks down, not 15. There is no limit the agent can set. The run was not repeated |
+| `gather` dove to y 1 for stone that was asked for at the surface: 60 blocks under the chest, through deepslate, with lava and caves down there, and a very long way back. A limit on the depth, or nearer blocks first, is wanted | Fixed on `79d352f7…` as far as the scenarios go ("where a gather takes its blocks", at the top): the blocks come in shells around where the job started, and 16 stone leave the bot one to three blocks down, not 15. There is no limit the agent can set. In the fifth run (at the top) the same gather ended three blocks under its start |
 | `gather 4 *_log` broke 2 logs and 1 reached the inventory; the job did not say so, and reported `no path (1 nodes searched)` with the bot floating in water | As above: the bot had sunk. The result's `broke 2 of 4` and inventory change were there; a drop left behind is not named |
 | `set_scaffold keep=64` left `placeable: 65`, against "keep 64 or more means paths place nothing" in its description: the bot had more than a stack of blocks | Open: the description is wrong for a bot with more than 64 blocks to place |
 | With `keep=256` the climb back made 4 blocks in 90 s | Open: without blocks to place the way up is dug as stairs |
