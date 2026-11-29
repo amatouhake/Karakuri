@@ -6,8 +6,9 @@
 # The setup puts a stand-in player (a second bot, ann) near the spawn with an empty chest next to
 # her. Once the agent has spawned its bot, ann asks in chat for `count` of `item` in that chest; the
 # agent's prompt (chest_prompt.txt) does not say what she will ask. The run passes when the bot
-# spawned once, never died, and its last chest job at that chest left at least `count` of `item` in
-# it: printed as PASS or FAIL at the end. The score is read from the decision log
+# spawned once and its last chest job at that chest left at least `count` of `item` in it (the
+# condition of DESIGN.md 8.3: "the given chest holds the given amount"): printed as PASS or FAIL at
+# the end, with the deaths on the way, which do not fail the run but are what to look at next. The score is read from the decision log
 # (mods/Karakuri/data/decisions.jsonl): a chest job reports what the chest holds, read back from it.
 #
 # Peaceful, daytime with the daylight cycle off, and no crafting table, furnace or other chest within
@@ -68,7 +69,7 @@ def check():
     jobs = sum(l["kind"] == "job_started" and (end is None or l["tick"] <= end) for l in mine)
     failed = sum(l["kind"] == "job_finished" and l.get("state") == "failed" and (end is None or l["tick"] <= end) for l in mine)
     replies = sum(l.get("kind") == "chat" and l.get("data", {}).get("from") == bot for l in run)
-    ok = holds >= count and deaths == 0 and len(spawned) == 1
+    ok = holds >= count and len(spawned) == 1
     took = f"{(end - asked['tick']) / 1200:.1f} min of game time after the request" if done else "never complete"
     print(f"{'PASS' if ok else 'FAIL'}: chest at {chest} holds {holds} of {count} {item} ({took}), deaths {deaths}, "
           f"spawns {len(spawned)}, jobs started {jobs} ({failed} failed), chat replies {replies}")
