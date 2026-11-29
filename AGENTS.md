@@ -14,7 +14,7 @@ agents. This file is the working manual for coding agents.
   build. A server result goes there with the DLL hash.
 - `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation
   and the threat table, the closed-in check, the pathfinder search, craft
-  planning, inventory diffs) without game types, tested in `tests/` (the
+  planning, the scaffold policy, inventory diffs) without game types, tested in `tests/` (the
   pathfinder and the closed-in check on ASCII maps).
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`
   (L1 skills, path execution), `Crafting` (craft, smelt, chests), `Survival`

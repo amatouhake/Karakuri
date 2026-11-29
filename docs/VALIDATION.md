@@ -128,7 +128,7 @@ Feedback from the three agents:
 |---|---|
 | `dig_in` from on top of a block (the crafting table) leaves an open hole two deep (run 15) | Fixed on `044e05ea80d3aee0e081cef9acb1193d13ef5b50061d32846559d515b43109bf`: the dig starts higher and still ends three blocks into the ground. Seen: from on top of a crafting table at y 102 the bot dug in at y 98, took the table along, `enclosed: true`. On that build the `dig_in` scenario with a zombie 9 blocks off gave 10 of 10 alive, a zombie on an unarmed bot 9 of 10 |
 | After `gather` the bot holds an empty slot, the sword put away (runs 14, 16) | Fixed on the same build: `gather` selects the slot it started with (seen: slot 0 with a sword before and after) |
-| `gather`, like `goto`, spends planks and dirt as scaffold, also the dirt a `dig_in` needs for its cap (runs 14, 15, 16) | Open |
+| `gather`, like `goto`, spends planks and dirt as scaffold, also the dirt a `dig_in` needs for its cap (runs 14, 15, 16) | Fixed on `97683996…`: paths do not place planks unless `set_scaffold` allows it, `set_scaffold keep` holds blocks back, and a job's result says what its paths placed (see "What paths may place") |
 | The creeper flee starts at 4 blocks and the creeper still blows up (run 14) | Open. In the creeper scenario (6 blocks, open grass) 10 of 10 were unhurt |
 | `craft` does not say that it placed a crafting table, or where (runs 14, 15) | Open |
 | `craft` in a 1x1 hole fails with `nothing was placed (something may be in the way)` (run 16; run 8) | Open |
@@ -160,12 +160,38 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| The furnace craft reported -11 cobblestone and -3 planks for a recipe of 8 cobblestone | The agent guessed path building, and the server log agrees: the walk back to the crafting table planned `ascend 4, pillar 6`, which placed six blocks. Open, the same as `gather` and `goto` spending scaffold: a job's `inventory_change` does not tell what went into the recipe from what went into the path |
+| The furnace craft reported -11 cobblestone and -3 planks for a recipe of 8 cobblestone | The agent guessed path building, and the server log agrees: the walk back to the crafting table planned `ascend 4, pillar 6`, which placed six blocks. Fixed on `97683996…`: the result now says `path placed …`, and planks are not placed by default |
 | `craft` and `smelt` do not say where they placed the crafting table or furnace | Open (also night runs 14 and 15) |
 | `smelt` picks its fuel without saying how much it needs (it took 2 logs for 3 iron; the agent crafted its sticks first so the wood was not burned) | Open |
 | `gather` lists what it mined on the way to the target (7 cobblestone, dirt, gravel) only in `inventory_change`, not under `broke:` | Open |
 
-**Not seen on a server**: task A a second time or in another place; night runs on the build with the two fixes above; the cases that killed
+**What paths may place** (`Karakuri.dll` SHA-256
+`97683996e421b56bed96939432fc613f40b59952bf03ef54ee7e17305ec34eb4`, the commit that adds `set_scaffold`).
+Over MCP, a bot on an arena, each `goto` to a cell straight above it:
+
+| Case | Seen |
+|---|---|
+| 8 planks in the hotbar, nothing else; `goto` 3 up | `bot_status`: `scaffold: {keep: 0, planks: false, placeable: 0}`. `failed: no path (20000 nodes searched, search limit reached, 0 scaffold blocks to place; 8 more are held back: planks, or kept by set_scaffold)`; the planks untouched |
+| `set_scaffold planks: true`, the same `goto` | `done: 0 replans; path placed 3 oak_planks; inventory -3 oak_planks`, `data: {"placed:minecraft:oak_planks": "3"}` |
+| 5 dirt added, `set_scaffold keep: 3, planks: false`; `goto` 3 up | `placeable: 2`. It pillared two up, then `failed: no path (… 0 scaffold blocks to place; 8 more are held back …); path placed 2 dirt`; 3 dirt and the 5 planks left |
+| `set_scaffold keep: 2`, the same `goto` | `done: path placed 1 dirt`; 2 dirt left |
+| `set_scaffold` with neither argument | `give keep, planks or both` |
+
+The flee does not follow the policy. On this build: three zombies on an unarmed bot 10 of 10 alive,
+one zombie 10 of 10 unhurt.
+
+Task A again on this build: `PASS: iron pickaxe after 3650 ticks (3.0 min of game time), deaths 0,
+spawns 1, jobs started 9 (0 failed)`. The walk back to the crafting table again pillared out of the
+pit, now without planks, and said so: `craft 1 iron_pickaxe: crafted 1; path placed 5 cobblestone, 1
+dirt; inventory -5 cobblestone, -1 dirt, -3 iron_ingot, +1 iron_pickaxe, -2 stick`. The agent's
+report named it ("the result reported those placed blocks"). New in its feedback: `smelt` takes the
+furnace out of the inventory to place it and leaves it standing, without saying so; a path that fails
+partway has already placed blocks (the third row above).
+
+Not seen: an agent using `set_scaffold` (none had a reason to in task A); a night run on this build;
+`kr scaffold` from the console.
+
+**Not seen on a server**: task A in another place; night runs on the build with the two fixes above; the cases that killed
 bots in runs 12 and 13; the `rule` field of reflex events and
 `decision_log: false` (the log itself was written); `job_resumed` after a reflex lets go of
 a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the
