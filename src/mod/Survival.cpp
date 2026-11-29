@@ -403,7 +403,7 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         auto& region = sp.getDimensionBlockSource();
         auto  f      = sp.getFeetPos();
-        if (mDig) return dig(sp, region);
+        if (mDig || mSettling) return dig(sp, region);
         if (!BotManager::instance().observation(sp).submerged || f.y > mBest + 0.25f) {
             mBest  = f.y;
             mStuck = 0;
@@ -443,20 +443,15 @@ public:
         }
         int slot = scaffoldSlot(sp);
         if (slot < 0) {
-            if (auto wall = wallBlock(sp, region, f)) {
-                mDig      = *wall;
-                mDigTicks = mDropTicks = 0;
-                if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
-                logger().info(
-                    "{} has no block to close the water off with: breaks {} at ({},{},{}) for one", sp.getRealName(),
-                    blockName(region, *wall), wall->x, wall->y, wall->z
-                );
-                return JobStep::running();
-            }
-            return giveUp(sp, fmt::format(
-                "not rising at y {:.1f}, and no block in the hotbar to close the water off with{}", f.y,
-                mDug.empty() ? ", nor one in the wall that it can break for one" : ": what it broke out of the wall did not reach the hotbar"
-            ));
+            if (mNoWall)
+                return giveUp(sp, fmt::format(
+                    "not rising at y {:.1f}, and no block in the hotbar to close the water off with{}", f.y,
+                    mDug.empty() ? ", nor one in the wall that it can break for one" : ": what it broke out of the wall did not reach the hotbar"
+                ));
+            // One out of the wall, then: first down to where the bot will stand while it breaks it.
+            settle(f);
+            if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+            return JobStep::running();
         }
         if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
         if (++mTries > 6 || !placeAgainstNeighbor(sp, over, slot))
@@ -504,18 +499,58 @@ private:
         return i < 0 ? std::nullopt : std::optional<BlockPos>(at[i]);
     }
 
-    // Breaks the chosen wall block and waits for what it drops. Not given up halfway: the job is
-    // made anew after a failure, and would start on the same block again.
+    void settle(Vec3 const& f) {
+        mSettling    = true;
+        mSettleTicks = mStill = 0;
+        mLow         = f.y;
+    }
+
+    // Gets a block out of the wall: down to the floor, then the wall cell chosen from there, broken,
+    // and what it drops waited for. Not given up halfway: the job is made anew after a failure,
+    // and would start on the same block again.
     JobStep dig(SimulatedPlayer& sp, BlockSource& region) {
-        auto const& b = region.getBlock(*mDig);
-        // Down to the floor while it digs: off the ground a block takes five times as long to
-        // break, and the try at swimming up has lifted the bot off it.
+        // Down, and kept down: off the ground a block takes five times as long to break, and the
+        // try at swimming up has lifted the bot off the floor. Falling water lets a body down.
         sp.simulateWorldMove(Vec3{0, -1, 0}, 1.0f);
+        auto f = sp.getFeetPos();
+        if (mSettling) {
+            if (f.y < mLow - 0.02f) {
+                mLow   = f.y;
+                mStill = 0;
+            } else {
+                ++mStill;
+            }
+            // On the floor, or as low as the water lets it: the cell is chosen from where it stays.
+            if (!sp.isOnGround() && mStill < 10 && ++mSettleTicks < 60) return JobStep::running();
+            mSettling = false;
+            auto wall = wallBlock(sp, region, f);
+            if (!wall) {
+                mNoWall = true;
+                mStuck  = kStuckTicks;
+                return JobStep::running();
+            }
+            mDig      = *wall;
+            mDigTicks = mDropTicks = 0;
+            logger().info(
+                "{} has no block to close the water off with: breaks {} at ({},{},{}) for one (feet at y {:.1f}, on the ground: {})",
+                sp.getRealName(), blockName(region, *wall), wall->x, wall->y, wall->z, f.y, sp.isOnGround()
+            );
+            return JobStep::running();
+        }
+        auto const& b = region.getBlock(*mDig);
+        // Same rules as a player: not a block out of reach. It was chosen beside the bot, so this is
+        // a bot that moved since (sank further, was pushed): choose again from where it is now.
+        if (!withinReach(sp, center(*mDig))) {
+            sp.simulateStopDestroyingBlock();
+            mDig.reset();
+            settle(f);
+            return JobStep::running();
+        }
         if (b.isAir() || b.getMaterial().mLiquid) {
             if (scaffoldSlot(sp) >= 0) {
                 logger().info(
                     "{} has a block from the wall: {} ticks to break it (feet at y {:.1f}, on the ground: {}), {} more to pick it up",
-                    sp.getRealName(), mDigTicks, sp.getFeetPos().y, sp.isOnGround(), mDropTicks
+                    sp.getRealName(), mDigTicks, f.y, sp.isOnGround(), mDropTicks
                 );
                 mDug.push_back(*mDig);
                 mDig.reset();
@@ -557,7 +592,11 @@ private:
     std::optional<BlockPos> mDig;  // the wall block being broken for a block to place
     std::vector<BlockPos>   mDug;  // wall blocks already broken or given up
     int                     mDigTicks{0}, mDropTicks{0};
-    int                     mHeld{-1}; // the slot the bot held before it dug or placed
+    bool                    mSettling{false}; // going down to the floor before a wall block is chosen
+    int                     mSettleTicks{0}, mStill{0};
+    float                   mLow{0};
+    bool                    mNoWall{false}; // nothing in the wall to break for a block
+    int                     mHeld{-1};      // the slot the bot held before it dug or placed
     float mBest{-1e9f};
     int   mStuck{0};
     int   mSideTicks{0};

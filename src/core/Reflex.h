@@ -222,8 +222,8 @@ struct WallCell {
 // no danger behind it. Beside the head before beside the feet: falling water does not spread into
 // a hole in the wall above the floor, so what falls out of it lies still within reach, while at
 // the floor the water runs into the hole and carries the drop along. Then the quickest to break.
-// The cells the block is placed against are a level higher (beside the cell over the head) and
-// are never among these.
+// The cells are those beside the bot where it stands when the choice is made; the block is then
+// placed against the ones beside the cell over its head, a level higher.
 inline int wallCellToBreak(std::vector<WallCell> const& cells) {
     int best = -1;
     for (int i = 0; i < (int)cells.size(); ++i) {
