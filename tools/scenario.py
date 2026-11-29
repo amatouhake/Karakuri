@@ -48,6 +48,13 @@ SCENARIOS = {
     "drown_flowing":   dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
                                    "fill {x} 96 {z} {x} 99 {z} air", "setblock {x} 99 {z} water"],
                             monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
+    # The two deaths of the second task C run: a bot under water, 0.2 from the edge of its cell, with
+    # air over its own column and a block over the next one, at the height its head comes up to. Two
+    # columns of water three deep in stone, the one under the bot open to the sky; the bot drops in and
+    # is then put off the middle, 0.1 of its body under the other column's roof.
+    "drown_ledge":     dict(setup=["fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x-1} 96 {z} {x} 98 {z} water",
+                                   "fill {x} 99 {z} {x} 100 {z} air"],
+                            monsters=[], seconds=60, after=[(2.0, "tp {bot} {x}.2 96 {z}.5")], water=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
