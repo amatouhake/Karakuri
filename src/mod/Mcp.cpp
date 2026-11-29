@@ -3,6 +3,7 @@
 #include "core/BlockMatch.h"
 
 #include "mod/BotManager.h"
+#include "mod/DecisionLog.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -271,17 +272,7 @@ json const kWait = {{"type", "number"},
                      "Seconds to wait for the job to finish before returning (0 = return at once, max 45; longer jobs "
                      "keep running: follow them with wait_for_event and the returned event_cursor)"}};
 
-json eventJson(Event const& e) {
-    json j{{"id", e.id}, {"tick", e.tick}, {"bot", e.bot}, {"kind", e.kind}, {"detail", e.detail}};
-    if (e.jobId) j["job_id"] = e.jobId;
-    if (!e.state.empty()) j["state"] = e.state;
-    if (!e.inventoryChange.empty()) {
-        json c = json::object();
-        for (auto const& [name, d] : e.inventoryChange) c[name] = d;
-        j["inventory_change"] = c;
-    }
-    return j;
-}
+using decisions::eventJson;
 
 // Starts a job on the server thread; optionally waits for its job_finished event.
 json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> make) {
@@ -311,6 +302,7 @@ json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> ma
             out["state"]  = evs[0].state;
             out["detail"] = evs[0].detail;
             out["inventory_change"] = ev.value("inventory_change", json::object());
+            if (ev.contains("data")) out["data"] = ev["data"];
         }
     }
     out["event_cursor"] = BotManager::instance().events().lastId();

@@ -1,6 +1,7 @@
 #include "mod/BotManager.h"
 
 #include "core/Gaze.h"
+#include "mod/DecisionLog.h"
 #include "mod/Game.h"
 #include "mod/World.h"
 #include "mod/Mod.h"
@@ -74,8 +75,42 @@ SimulatedPlayer* BotManager::resolve(Bot const& bot) const {
     return p && p->isSimulated() ? static_cast<SimulatedPlayer*>(p) : nullptr;
 }
 
-void BotManager::emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId, std::string state, ItemChange change) {
-    mEvents.push({0, mTick, bot.name, std::move(kind), jobId, std::move(state), std::move(detail), std::move(change)});
+nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {
+    auto s      = decisions::snapshot(sp);
+    s["job"]    = bot.job ? nlohmann::json(bot.job->describe()) : nlohmann::json(nullptr);
+    s["reflex"] = toString(bot.arbiter.current());
+    return s;
+}
+
+void BotManager::emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId, std::string state, ItemChange change, Facts facts) {
+    Event e{0, mTick, bot.name, std::move(kind), jobId, std::move(state), std::move(detail), std::move(change), std::move(facts)};
+    e.id = mEvents.push(e);
+    // A removed bot is still in the level for a moment, but its state is no longer worth recording.
+    auto* sp = e.kind == "removed" ? nullptr : resolve(bot);
+    if (sp) {
+        auto snap = stateJson(bot, *sp);
+        decisions::write(e, &snap);
+    } else {
+        decisions::write(e);
+    }
+}
+
+void BotManager::emitWorld(std::string kind, std::string detail) {
+    Event e{0, mTick, "", std::move(kind), 0, "", std::move(detail), {}, {}};
+    e.id = mEvents.push(e);
+    decisions::write(e);
+}
+
+void BotManager::mark(std::string const& label) {
+    Event e{0, mTick, "", "mark", 0, "", label, {}, {}};
+    e.id      = mEvents.push(e);
+    auto line = decisions::eventJson(e);
+    auto bots = nlohmann::json::object();
+    for (auto const& [name, bot] : mBots)
+        if (auto* sp = resolve(bot)) bots[name] = stateJson(bot, *sp);
+    line["bots"] = std::move(bots);
+    decisions::writeRaw(std::move(line));
+    logger().info("mark: {}", label);
 }
 
 std::optional<BotManager::Info> BotManager::info(std::string const& name) {
@@ -289,7 +324,7 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
             if (!change.empty()) reason += (reason.empty() ? "" : "; ") + std::string("inventory ") + formatChange(change);
         }
         bot.lastResult = fmt::format("{}: {}{}", what, toString(r.state), reason.empty() ? "" : " (" + reason + ")");
-        emit(bot, "job_finished", reason.empty() ? what : what + ": " + reason, bot.jobId, toString(r.state), std::move(change));
+        emit(bot, "job_finished", reason.empty() ? what : what + ": " + reason, bot.jobId, toString(r.state), std::move(change), r.facts);
     }
     slot.reset();
 }
@@ -302,15 +337,12 @@ void BotManager::tick(Level& level) {
         if (night != mNight) {
             mNight = night;
             logger().info("world: {}", night ? "night fell" : "day broke");
-            mEvents.push({0, mTick, "", night ? "night" : "day", 0, "", night ? "night fell" : "day broke", {}});
+            emitWorld(night ? "night" : "day", night ? "night fell" : "day broke");
         }
         bool dusk = isDusk(time);
         if (dusk && !mDusk) logger().info("world: dusk");
         if (dusk && !mDusk)
-            mEvents.push(
-                {0, mTick, "", "dusk", 0, "",
-                 fmt::format("night falls in about {} s: monsters come out then", (12542 - time % 24000) / 20), {}}
-            );
+            emitWorld("dusk", fmt::format("night falls in about {} s: monsters come out then", (12542 - time % 24000) / 20));
         mDusk = dusk;
     }
     for (auto& [name, bot] : mBots) {

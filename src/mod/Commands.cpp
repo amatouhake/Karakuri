@@ -59,6 +59,9 @@ struct BotSlot {
     SoftEnum<BotName> bot;
     int               slot;
 };
+struct Label {
+    std::string label;
+};
 } // namespace cmd
 
 namespace {
@@ -196,6 +199,12 @@ void registerCommands() {
     cmd.overload<OneBot>().text("attack").required("bot").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
             reply(out, bots.assign(p.bot, makeAttack(std::nullopt)), "attack started");
+        }
+    );
+    cmd.overload<Label>().text("mark").required("label").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, Label const& p) {
+            bots.mark(p.label);
+            out.success("marked " + p.label);
         }
     );
     registerDebugCommands(cmd);

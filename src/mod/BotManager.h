@@ -10,6 +10,8 @@
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/legacy/ActorUniqueID.h"
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -65,6 +67,10 @@ public:
     void onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& cause);
     void onDeath(SimulatedPlayer& sp);
 
+    // Writes a `mark` line with every bot's state to the decision log: evaluation tools use marks
+    // to delimit runs and trials and to read how a trial ended.
+    void mark(std::string const& label);
+
     [[nodiscard]] int64_t now() const { return mTick; }
     EventLog&             events() { return mEvents; }
     [[nodiscard]] bool    isNight() const { return mNight; }
@@ -87,7 +93,10 @@ private:
     void             avertEndermanGaze(Bot& bot, SimulatedPlayer& sp);
     void             finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind);
     void             publishNames();
-    void             emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {});
+    using Facts = std::vector<std::pair<std::string, std::string>>;
+    void emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {}, Facts facts = {});
+    void emitWorld(std::string kind, std::string detail);
+    nlohmann::json stateJson(Bot const& bot, SimulatedPlayer& sp) const;
 
     std::map<std::string, Bot> mBots;
     int64_t                    mTick{0};

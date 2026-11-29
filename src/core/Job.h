@@ -4,6 +4,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace karakuri {
 
@@ -12,10 +13,18 @@ enum class JobState { Running, Done, Failed };
 struct JobStep {
     JobState    state{JobState::Running};
     std::string reason;
+    // What the job did, as data (e.g. broke = minecraft:oak_log): results are scored and read by
+    // agents from these, not from the wording of `reason`.
+    std::vector<std::pair<std::string, std::string>> facts;
 
     static JobStep running() { return {}; }
-    static JobStep done(std::string why = {}) { return {JobState::Done, std::move(why)}; }
-    static JobStep fail(std::string why) { return {JobState::Failed, std::move(why)}; }
+    static JobStep done(std::string why = {}) { return {JobState::Done, std::move(why), {}}; }
+    static JobStep fail(std::string why) { return {JobState::Failed, std::move(why), {}}; }
+
+    JobStep with(std::string key, std::string value) && {
+        facts.emplace_back(std::move(key), std::move(value));
+        return std::move(*this);
+    }
 
     [[nodiscard]] bool finished() const { return state != JobState::Running; }
 };
