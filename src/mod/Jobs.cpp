@@ -422,8 +422,14 @@ public:
         }
 
         auto        c       = sp.getPosition();
-        auto        view    = fleeView(BotManager::instance().observation(sp));
+        auto const& seen    = BotManager::instance().observation(sp);
+        auto        view    = fleeView(seen);
         auto const& threats = view.threats;
+        // An angry enderman cannot be outrun (it teleports to its target), so running for room to
+        // dig only loses the time the dig needs: with one after the bot, dig where it stands. It is
+        // still a race the bot mostly loses by hand (the enderman arrives in about 2 s and kills in
+        // 2 more; three blocks of dirt and a cap take about 4): 7 of 20 lived in clear weather.
+        bool noOutrunning = bodyState(seen).deadly;
         float       nearest = view.nearest, creeper = view.creeper;
 
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
@@ -439,7 +445,7 @@ public:
             mDigging = true;
             return true;
         };
-        if (tryDigIn(false)) return JobStep::running();
+        if (tryDigIn(noOutrunning)) return JobStep::running();
 
         auto  f  = sp.getFeetPos();
         int   fx = (int)std::floor(f.x), fy = (int)std::floor(f.y + 0.5f), fz = (int)std::floor(f.z);

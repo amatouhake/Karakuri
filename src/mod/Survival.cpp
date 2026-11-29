@@ -230,7 +230,12 @@ public:
         Job::pause(sp);
         if (mInner) mInner->pause(sp);
         mInner.reset();
-        if (mPhase == Phase::Drop) mPhase = Phase::Dig; // the column is re-checked on resume
+        // Whatever took the body may have moved the bot: start over where it stands then. Resuming
+        // the old column walked the bot back to it, toward the monster it had just run from. In the
+        // same place, starting over finds the hole as far as it got.
+        mPhase      = Phase::Start;
+        mWait       = 0;
+        mCloseTries = 0;
     }
 
     JobStep step(SimulatedPlayer& sp) override {
@@ -271,7 +276,7 @@ public:
                     ));
             }
             if (*t > 20 * 15) return JobStep::fail(fmt::format("digging in here would take about {} s with the hotbar's tools", *t / 20));
-            mPrevSlot = sp.getSelectedItemSlot(); // digging switches to tools; switched back at the end
+            if (mPrevSlot < 0) mPrevSlot = sp.getSelectedItemSlot(); // digging switches to tools; switched back at the end
             if (inShaft(sp)) { // only the cap is missing: close it over the head
                 auto f = feetBlock(sp);
                 mTop   = {f.x, f.y + 3, f.z};

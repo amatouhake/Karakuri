@@ -544,7 +544,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);
         bool   protective = bot.job && bot.job->traits().protective;
-        bot.yielded       = now == Reflex::Flee && fleeYields(protective, bot.yielded, fleeView(seen).nearest, s.creeper);
+        // A protective job that is already running keeps the body, like one the flee yielded to.
+        bool hasBody = bot.yielded || (protective && bot.acting == Reflex::None);
+        bot.yielded  = now == Reflex::Flee && fleeYields(protective, hasBody, fleeView(seen).nearest, s.creeper);
         Reflex acting     = bot.yielded ? Reflex::None : now;
         // A reflex that is closing the bot in finishes that first, whatever the arbiter says now. A
         // creeper out of sight ended the flee halfway down the hole, and came back to a bot standing
