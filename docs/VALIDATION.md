@@ -12,6 +12,106 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: out of a flooded shaft
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `eb0d971082fba4ecd9e534514485bb9f1f34990af0182e68e074642ed4191a29`, `main` at `7c135ce`.
+- After: `8ab71815cb7fd15211d909b6f116415b3bb724132d310ce8cff2db57026b918b`, built from `5a7e9c1`.
+- On the way: `5b4f1e501235cb3223a0da6afa69c08d2595e09eae63af74dc4b2a3d56126fb1` (the planner change
+  and the head kept up, `291f2f3`), `607f77a7e9e12e5821596269c63487b74e4b2e06c3f85ba6049a0ae5527c6338`
+  (`f29c617`: the same with a path step's waits counted from the end of its digging).
+
+**The scenarios.** Two in `tools/scenario.py`, from where the third task C run (next section) lost
+five minutes: a 1x1 shaft in stone, water three deep at its bottom, the walls five blocks higher
+than the water. The bot drops in and floats. `shaft_goto` gives it a stone pickaxe and 32
+cobblestone and sends it, 4 s later, to a place on the grass six blocks away. `shaft_mine` gives it
+the pickaxe and has it `mine` the block of the wall over the water's edge. Ten trials each.
+
+| Scenario | Before | After |
+|---|---|---|
+| `shaft_goto` | **0 of 10 `done`.** Every plan began with pillar steps out of the water (`pillar 5`, nothing to break), and ended `did not land` or `pillar jump did not rise`, the bot sinking meanwhile. 4 trials: `no progress after 4` (or 5) `replans`; 6: `stopped_by: surface`. The reflex fired in 9 trials. All ten bots floated in the shaft at the end | **10 of 10 `done`**, 15.7 to 16.0 s after the `goto`, on the grass, unhurt; the reflex fired in none. The first plan: `ascend 2, bridge 1, pillar 4; 3 blocks to break`. Two replans in every trial (below) |
+| `shaft_mine` | 6 `done`, 4 `failed` with `stopped_by: surface`; the reflex fired in 9 trials. The bot sank as soon as the job had its body, and the block took 5.2 to 5.5 s from under water: a race with the reflex's 5 s | **10 of 10 `done`** after 3.6 to 3.9 s; the reflex fired in none; the bot floated at the end, air 298 or more |
+| `drown_mining` | (10 of 10 alive, unhurt; `gather` stopped 6.2 to 6.5 s in) | The same: 10 of 10, `gather` `failed` with `stopped_by: surface` 6.2 to 6.5 s in, one reflex a trial |
+| `drown_flowing` | (10 of 10 alive, unhurt, closed in) | The same: 10 of 10, closed in at y 95.0 |
+| `drown_ledge` | (10 of 10 alive, unhurt) | The same |
+| `swim_across` | (10 of 10 `done` after 16.1 s, one replan) | 10 of 10 `done` after 15.1 to 15.4 s, no replan; the reflex did not fire |
+
+The fight scenarios on the after build, ten trials each, beside the last sweep (`8619232b…`, in the
+surface reflex section below). The planner and the per-tick driver changed, and all of them run both.
+
+| Scenario | `8619232b…` | After |
+|---|---|---|
+| A spider, the bot armed | 10 alive | 10 alive |
+| A spider, unarmed | 10 alive, 8 unhurt | 10 alive, 8 unhurt |
+| A zombie | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| Three zombies | 9 alive, 6 unhurt | 9 alive, 8 unhurt |
+| A skeleton | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| A creeper | 10 alive, 10 unhurt | 10 alive, 10 unhurt |
+| An angry enderman | 3 alive | 3 alive |
+| A zombie and one sealed under the floor | 9 alive, 5 unhurt | 10 alive, 8 unhurt |
+| `dig_in`, a zombie 3 blocks off | 9 alive, 8 unhurt | 9 alive, 3 unhurt |
+| The same, 6 blocks off | 8 alive, 8 unhurt | 10 alive, 10 unhurt |
+| The same, 9 blocks off | 10 alive, 9 unhurt | 10 alive, 10 unhurt |
+
+Read as: no row moved by more than a trial or two in who lived. `dig_in` at 3 blocks has fewer
+unhurt bots (3, and 3 on `607f77a7…`; it was 5, 5 and 8 on the three builds of the earlier sweep).
+In that scenario a bot is unhurt when its `dig_in` ends `done` before the zombie reaches it. Run
+again alone, twenty trials each: on `main` (`8d2211d56d3f07118d7c46b1ddf78e4142f7f21d088abeb6bde9fd8067977487`,
+`7c135ce` built again) 18 of 20 alive and 12 unhurt; on the after build 20 of 20 alive and 9 unhurt.
+Twenty trials do not tell 12 from 9. Over every run so far it is 30 of 50 unhurt before and 15 of
+40 after, which is more than nothing; but the scenario has no water and no path step that digs, and
+apart from one more cell read per planned node the code it runs is the same in both builds. Open.
+
+**What was wrong**, from the third task C run's server log and from the before rows:
+
+- A `goto` from a floating bot planned to pillar up the shaft. A jump does not lift a body in water,
+  and the path executor takes the water under the bot for the block it was to place, so the step
+  waited two seconds and ended `did not land`. The bot sank while it waited; from more than two
+  blocks under the surface the next plan had no move at all (`no path (1 nodes searched …)`).
+- Only an idle bot's head was kept up. A job that does not move the body (`mine`, `shelter`, a path
+  step that breaks blocks first) let the bot sink, and after 5 s under water the reflex stopped it.
+
+**The changes**
+
+- The planner makes no pillar step from a cell of water (`core/Pathfinder.cpp`, tested on a flooded
+  shaft in `tests/PathfinderTests.cpp`). From water the ways out are a bank, or the wall: two
+  blocks dug over the water's edge and a climb onto it.
+- The head is kept above water while a job or a reflex has the body too, before the job's own step,
+  so a job that moves the body that tick still decides.
+- Not for `gather` (a job trait, `digsOn`). On `607f77a7…`, where a `gather` was kept up as well,
+  `drown_mining` gave 10 of 10 alive and unhurt but the `gather` was never stopped: it went on
+  digging under the flooded pit for 72 to 84 s, ended `done` with `broke 21` (to 26) `of 40: gave up
+  after 4 blocks it could not break`, and the bot was at y 61 at the end, in the sea under the
+  arena, having dug out through the bottom of the scenario's stone 20 blocks down. And
+  `drown_flowing` gave 9 of 10: one bot had no block (`not rising at y 97.0, and no block in the
+  hotbar to close the water off with`) and drowned three times, twice more after respawning over
+  the column; the other nine ended a block higher than before (y 96.0, not 95.0). Why was not
+  looked into. With a `gather` left to sink, both rows are back to what they were.
+- A path step's waits (a pillar jump, a swim, a walk) count from the end of its digging. On
+  `5b4f1e50…` the climb out of the water ended `swim step timed out` after the two blocks had taken
+  seven seconds to break, and was planned again: three replans a trial, two since.
+
+**Seen besides, on the after build**
+
+| Case | Seen |
+|---|---|
+| The way out, one lane read | Out by the wall onto (x+1,97) 10.7 s after the plan (the two blocks broken from the water take most of it); `replan #1 …: placing failed` there (a bridge step back over the shaft); `replan #2 at (x,97): pillar jump did not rise`, the bot by then over the shaft on the block it had placed; the third plan (`pillar 3`) went through. Both replans in all ten trials |
+| `mine` from a floating bot, one lane read | `done: broke minecraft:stone` 3.6 s after it started; no `reflex` line |
+
+**Not covered, and not seen**
+
+- The task C run on this build: no agent run was made after the change.
+- A shaft into a lake or a cave (the scenario's water is a 1x1 column in whole stone), walls that
+  cannot be broken, a bot without a pickaxe (the two blocks are then broken by hand, from water).
+- A bot more than two blocks under the surface when a plan is made: its start is still a cell with
+  no moves. With the head kept up a `goto` no longer gets there by itself.
+- The two replans a trial (`placing failed`, `pillar jump did not rise`): open; the way out costs
+  16 s where the plan's steps would take about half.
+- `place` still refuses a cell with water in it. A `gather` still digs down into water, and is
+  stopped there as before. Nothing takes the bot to dry ground by itself: the agent sends the `goto`.
+- A job that needs the bot on the bottom of deep water: it is lifted off it now. None exists.
+
 ## 2026-11-30: task C a third time, on the build that swims clear of a ledge
 
 Build: `Karakuri.dll` SHA-256 `0db3df3be036c0c56fcf7c2f1046c9839798549d977b1bfc93c637c7032a46af`
@@ -57,10 +157,10 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| No way out of a flooded shaft with the reflexes on: any job takes the body from the swimming up, the bot sinks, and the reflex stops the job before it is done. The way out was to switch the reflexes off | Open, and what this run cost most. Nothing keeps a working bot's head up, and nothing takes it to dry ground |
+| No way out of a flooded shaft with the reflexes on: any job takes the body from the swimming up, the bot sinks, and the reflex stops the job before it is done. The way out was to switch the reflexes off | Fixed on `8ab71815…` as far as the scenarios go ("out of a flooded shaft", at the top): the head is kept up while a job the agent aimed has the body, and a `goto` leaves by the wall. Nothing takes the bot to dry ground by itself. The run was not repeated |
 | `gather` digs straight down into water; the result says only `stopped_by: surface`, and the job queued behind it is cancelled | Open, as in the second run |
 | `place` refuses a cell with water in it | Open |
-| `goto` from water fails with `no path, 1 nodes searched`, which does not say that the start is the problem | Open |
+| `goto` from water fails with `no path, 1 nodes searched`, which does not say that the start is the problem | A floating bot's `goto` goes through on `8ab71815…` (it had sunk under the surface while a pillar step waited). The message for a start with no moves is as it was |
 | A `goto` said `done` while the bot was still in the water in the next column | Not found in the log: the two `goto (-28,50,21)` that ended `done` have the bot at (-27.9,50.0) and (-27.8,50.0), in that cell. The first `goto` from there did end with the bot back in the water |
 | `gather 3 stone` left its three cobblestone lying a few blocks down | Open: `broke 3 of 3` with no cobblestone in the inventory change; `collect_items` fetched them |
 | Paths can spend the cargo: one cobblestone placed on the way to the chest | Open, as before (6, 1, 15, 10 and 5 in the second run) |
@@ -304,8 +404,10 @@ block was one of the two cobblestone the `gather` had picked up.
   hotbar, whatever `set_scaffold` holds back; only cobblestone was seen placed.
 - What the bot does next. It is left floating in the column (10 of 10 still there after 80 s, hp
   20, air 299 or 300), or standing in the pit it closed, and a `goto` out of the column failed. In
-  the third task C run (2026-11-30, at the top) getting a floating bot out took the agent 5.4 minutes
-  and the reflexes switched off: every job sent to it sank it, and the reflex stopped the job.
+  the third task C run (2026-11-30, above) getting a floating bot out took the agent 5.4 minutes
+  and the reflexes switched off: every job sent to it sank it, and the reflex stopped the job. From
+  `8ab71815…` on a `goto` or a `mine` sent to a floating bot goes through ("out of a flooded shaft",
+  at the top).
 - Nobody watched from a client. The task C run was repeated with an agent on a later build of the
   same sources (2026-11-30, above): the reflex got the bot's head out four times of six.
 
