@@ -9,14 +9,17 @@
 # Each lane is a grass arena floating at y 100, 200 blocks from the next, rebuilt before every
 # trial; one bot per lane, so `lanes` trials run at once. Night, no natural spawning, normal
 # difficulty, clear weather.
-import argparse, hashlib, json, os, sys, time
+import argparse, hashlib, json, os, re, sys, time
 
 ARENA_Y = 100          # the grass layer; bots stand at y 101
 ARENA_R = 32
 LANE_X0, LANE_Z, LANE_STEP = 1000, 1000, 200
 
 # setup: commands before the monsters; monsters: (type, dx, dz); after: (delay s, command).
-# In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height.
+# In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height; {x+3}
+# and the like are offsets from it. A case may build under the arena, down to y UNDER_Y within
+# UNDER_R blocks of the center: that is cleared with the arena. water: the case is about water, and
+# its line says how the job ended and how often the surface reflex fired.
 SCENARIOS = {
     "spider_armed":    dict(setup=["give {bot} wooden_sword", "damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
     "spider_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
@@ -28,13 +31,30 @@ SCENARIOS = {
                             after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
     # A second zombie sealed in a cell under the floor, 3 blocks to the side: it never sees the bot, and
     # must not keep the flee from digging in or from ending.
-    "zombie_cave":     dict(setup=["damage {bot} 8", "fill {x3} 97 {z3} {x3} 98 {z3} air", "summon zombie {x3} 97 {z3}"],
+    "zombie_cave":     dict(setup=["damage {bot} 8", "fill {x-3} 97 {z+3} {x-3} 98 {z+3} air", "summon zombie {x-3} 97 {z+3}"],
                             monsters=[("zombie", 3, 0)], seconds=45),
     # The agent's own dig_in while a monster closes in: does asking for it help or hurt?
     "digin_zombie_3":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 3, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     "digin_zombie_6":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 6, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     "digin_zombie_9":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 9, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
+    # The death of the task C run: a bot gathering stone mines its way into water and goes on working
+    # under it. A block of stone under the bot with a 1x1 column of water in it, four deep, under the
+    # stone the bot stands on: that one is the nearest stone, so the bot opens the column itself.
+    "drown_mining":    dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
+                                   "fill {x} 96 {z} {x} 99 {z} water"],
+                            monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
+    # The same with one source at the top and the water falling down the column from it, as it does
+    # into a pit dug under a lake or an aquifer.
+    "drown_flowing":   dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
+                                   "fill {x} 96 {z} {x} 99 {z} air", "setblock {x} 99 {z} water"],
+                            monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
+    # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
+    # one block under the grass, and a goto to the far side.
+    "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
+                                   "fill {x-2} 96 {z-2} {x+2} 99 {z+2} dirt", "fill {x-2} 100 {z-2} {x+2} 100 {z+2} grass_block"],
+                            monsters=[], seconds=40, after=[(0.0, "kr goto {bot} {x+14} {y} {z}")], water=True),
 }
+UNDER_Y, UNDER_R = 78, 5
 
 ap = argparse.ArgumentParser()
 ap.add_argument("workdir")
@@ -61,6 +81,11 @@ def send(*lines, wait=0.4):
 def lane(k):
     return LANE_X0 + LANE_STEP * k, ARENA_Y + 1, LANE_Z
 
+def fill_in(command, bot, x, y, z):
+    at = dict(x=x, y=y, z=z)
+    command = re.sub(r"\{([xyz])([+-]\d+)?\}", lambda m: str(at[m.group(1)] + int(m.group(2) or 0)), command)
+    return command.replace("{bot}", bot)
+
 def read_log():
     out = []
     with open(args.decisions, encoding="utf-8", errors="replace") as f:
@@ -84,6 +109,7 @@ def build_arena(k):
     x1, x2, z1, z2 = x - ARENA_R, x + ARENA_R, z - ARENA_R, z + ARENA_R
     g = ARENA_Y
     return [
+        f"fill {x - UNDER_R} {UNDER_Y} {z - UNDER_R} {x + UNDER_R} {g - 6} {z + UNDER_R} air",
         f"fill {x1} {g + 1} {z1} {x2} {g + 5} {z2} air",
         f"fill {x1} {g - 5} {z1} {x2} {g - 1} {z2} dirt",
         f"fill {x1} {g} {z1} {x2} {g} {z2} grass_block",
@@ -101,7 +127,7 @@ def run_batch(name, sc, batch, lanes):
     time.sleep(2.5)  # land and settle; the respawn point pins here
     for k, b in enumerate(bots):
         x, y, z = lane(k)
-        send(*[c.format(bot=b, x=x, y=y, z=z, x3=x - 3, z3=z + 3) for c in sc["setup"]], wait=0.1)
+        send(*[fill_in(c, b, x, y, z) for c in sc["setup"]], wait=0.1)
     time.sleep(1.0)
     begin, end = f"sc:{name}:{batch}:begin", f"sc:{name}:{batch}:end"
     send(f"kr mark {begin}", wait=0.5)
@@ -113,7 +139,7 @@ def run_batch(name, sc, batch, lanes):
         time.sleep(max(0.0, t0 + delay - time.time()))
         for k, b in enumerate(bots):
             x, y, z = lane(k)
-            send(c.format(bot=b, x=x, y=y, z=z), wait=0.02)
+            send(fill_in(c, b, x, y, z), wait=0.02)
     time.sleep(max(0.0, t0 + sc["seconds"] - time.time()))
     send(f"kr mark {end}", wait=1.5)
     events, last = between(begin, end)
@@ -125,6 +151,7 @@ def run_batch(name, sc, batch, lanes):
         mine = [e for e in events if e.get("bot") == b]
         snap = last.get("bots", {}).get(b, {})
         digs = [e for e in mine if e["kind"] == "job_finished" and e["detail"].startswith("dig in")]
+        ends = [e for e in mine if e["kind"] == "job_finished"]
         out.append(dict(
             deaths=sum(e["kind"] == "died" for e in mine),
             hurts=sum(e["kind"] == "hurt" for e in mine),
@@ -132,6 +159,13 @@ def run_batch(name, sc, batch, lanes):
             enclosed=bool(snap.get("enclosed")),
             flees=sum(e["kind"] == "reflex" and "-> flee" in e["detail"] for e in mine),
             dig=(digs[0]["state"], round((digs[0]["tick"] - t_begin) / 20, 1)) if digs else None,
+            surfaces=sum(e["kind"] == "reflex" and e.get("data", {}).get("to") == "surface" for e in mine),
+            # How the bot's job ended: (state, seconds in, what it said), or None while it still runs.
+            job=(ends[-1]["state"], round((ends[-1]["tick"] - t_begin) / 20, 1), ends[-1]["detail"]) if ends else None,
+            died_working=any(e["detail"].endswith(": died") for e in ends),
+            wet=bool(snap.get("in_water")),
+            air=snap.get("air", 300),  # ticks of air left of 300 (builds before the surface reflex do not log it)
+            y=(snap.get("pos") or [None, None, None])[1],
         ))
     return out
 
@@ -168,6 +202,19 @@ try:
         print("   " + " ".join(
             ("D" if t["deaths"] else "a") + str(t["hp"] if not t["deaths"] else "") + ("e" if t["enclosed"] else "")
             + (f"[dig {t['dig'][0]} {t['dig'][1]}s]" if t["dig"] else "") for t in trials))
+        if sc.get("water"):
+            states = {}
+            for t in trials:
+                key = t["job"][0] if t["job"] else "running"
+                states[key] = states.get(key, 0) + 1
+            print(f"   died with the job running {sum(t['died_working'] for t in trials)}, surface reflex in "
+                  f"{sum(t['surfaces'] > 0 for t in trials)} trials ({sum(t['surfaces'] for t in trials)} times), "
+                  f"job at the end: " + ", ".join(f"{k} {v}" for k, v in sorted(states.items()))
+                  + f", in water at the end {sum(t['wet'] for t in alive)}"
+                  + (f", least air at the end {min(t['air'] for t in alive)} of 300" if alive else ""))
+            for t in trials:
+                print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} job "
+                      + (f"{t['job'][0]} after {t['job'][1]} s: {t['job'][2][:90]}" if t["job"] else "still running"))
         sys.stdout.flush()
 finally:
     send(*[f"kr remove s{k}" for k in range(args.lanes)], "kill @e[family=monster]", wait=0.5)
