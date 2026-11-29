@@ -19,7 +19,8 @@ LANE_X0, LANE_Z, LANE_STEP = 1000, 1000, 200
 # In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height; {x+3}
 # and the like are offsets from it. A case may build under the arena, down to y UNDER_Y within
 # UNDER_R blocks of the center: that is cleared with the arena. water: the case is about water, and
-# its line says how the job ended and how often the surface reflex fired.
+# its lines say how the job ended, where the bot was and how often the surface reflex fired; job: the
+# same lines for a case about a job.
 SCENARIOS = {
     "spider_armed":    dict(setup=["give {bot} wooden_sword", "damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
     "spider_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
@@ -68,6 +69,11 @@ SCENARIOS = {
     "shaft_mine":      dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
                                    "fill {x} 93 {z} {x} 95 {z} water", "fill {x} 96 {z} {x} 100 {z} air"],
                             monsters=[], seconds=40, after=[(4.0, "kr mine {bot} {x+1} 96 {z}")], water=True),
+    # How deep a gather goes: the fourth task C run asked for stone at the surface and had the bot
+    # 65 blocks down. A mass of stone under the bot, 22 deep, and a gather of fewer blocks than
+    # that: the height the bot ends at is the measure.
+    "gather_stone":    dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone"],
+                            monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 16")], job=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
@@ -222,7 +228,7 @@ try:
         print("   " + " ".join(
             ("D" if t["deaths"] else "a") + str(t["hp"] if not t["deaths"] else "") + ("e" if t["enclosed"] else "")
             + (f"[dig {t['dig'][0]} {t['dig'][1]}s]" if t["dig"] else "") for t in trials))
-        if sc.get("water"):
+        if sc.get("water") or sc.get("job"):
             states = {}
             for t in trials:
                 key = t["job"][0] if t["job"] else "running"
