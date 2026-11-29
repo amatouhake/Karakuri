@@ -13,6 +13,7 @@
 #include <cstdio>
 
 void pathfinderTests();
+void pocketTests();
 
 namespace {
 int gFailures = 0;
@@ -354,6 +355,7 @@ int main() {
     inventoryDiff();
     crafting();
     pathfinderTests();
+    pocketTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

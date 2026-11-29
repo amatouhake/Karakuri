@@ -8,6 +8,7 @@
 #include "mc/world/level/BlockPos.h"
 
 #include "core/Inventory.h"
+#include "core/Pocket.h"
 
 #include <string>
 
@@ -50,8 +51,10 @@ float monsterGap(Player& p);
 // The nearest live creeper within `radius` blocks that can see the bot, or null.
 Actor* nearestCreeper(Player& p, float radius);
 bool   creeperFusing(Actor const& creeper); // swelling up to explode
-// Whether solid blocks close the bot in on all four sides at feet and head height and above the
-// head (a finished shelter or dug-in hole): monsters outside cannot reach it.
+// The open space the bot stands in, when walls close it on every side (core/Pocket.h).
+Pocket pocketOf(Player& p);
+// Whether the bot is closed in with no monster in there with it (a finished shelter, a dug-in
+// hole, also one widened from inside): monsters outside cannot reach it.
 bool enclosed(Player& p);
 // A hostile monster in the bot's own column (a hole it shares with the bot), or within `margin`
 // blocks of it.

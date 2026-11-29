@@ -14,6 +14,7 @@
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/ShapeType.h"
 #include "mc/world/level/block/Block.h"
+#include "mc/world/level/material/Material.h"
 #include "mc/world/phys/AABB.h"
 
 #include <algorithm>
@@ -151,20 +152,40 @@ Actor* nearestCreeper(Player& p, float radius) {
 
 bool creeperFusing(Actor const& creeper) { return creeper.getStatusFlag(ActorFlags::Ignited); }
 
-bool enclosed(Player& p) {
+Pocket pocketOf(Player& p) {
     auto& region = p.getDimensionBlockSource();
     auto  f      = p.getFeetPos();
     // Standing, round up from a slab or soil top; still dropping into a hole, the feet are in the
-    // block they are falling through (rounding up there checked the cap one block too high).
+    // block they are falling through.
     float up = p.isOnGround() ? 0.5f : 0.0f;
-    int   x = (int)std::floor(f.x), y = (int)std::floor(f.y + up), z = (int)std::floor(f.z);
-    if (!isSolid(region, {x, y + 2, z})) return false;
-    for (int dy = 0; dy < 2; ++dy)
-        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
-            if (!isSolid(region, {x + dx, y + dy, z + dz})) return false;
+    return findPocket({(int)std::floor(f.x), (int)std::floor(f.y + up), (int)std::floor(f.z)}, [&](path::Pos q) {
+        BlockPos bp{q.x, q.y, q.z};
+        if (!region.getChunkAt(bp)) return PocketCell::Leak;
+        auto const& b = region.getBlock(bp);
+        if (b.isAir()) return PocketCell::Open;
+        auto const& mat = b.getMaterial();
+        if (mat.mLiquid) return PocketCell::Leak;
+        if (!mat.mBlocksMotion) return PocketCell::Open; // grass, torches: a monster walks through
+        // What a wall has always been here: a block of a solid material (dirt, stone, planks). Fences,
+        // doors, leaves and the like are not counted on to keep monsters and arrows out.
+        return mat.mSolid ? PocketCell::Wall : PocketCell::Leak;
+    });
+}
+
+bool enclosed(Player& p) {
+    auto pocket = pocketOf(p);
+    if (!pocket.sealed) return false;
     // Closed in with a monster is not safe: an agent's dig_in capped a pit a zombie stood in, and the
-    // zombie killed the bot inside.
-    return !monsterInside(p, 0.0f);
+    // zombie killed the bot inside. Only a monster whose own cell is in the pocket counts: one pressed
+    // against a shelter wall from outside let the flee walk the bot out into arrows (run 10).
+    auto c = p.getFeetPos();
+    AABB box{c - Vec3{8, 8, 8}, c + Vec3{8, 8, 8}};
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
+        auto m = a->getFeetPos();
+        if (pocket.holdsBody({(int)std::floor(m.x), (int)std::floor(m.y + 0.01f), (int)std::floor(m.z)})) return false;
+    }
+    return true;
 }
 
 bool monsterInside(Player& p, float margin) {
