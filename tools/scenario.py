@@ -1,0 +1,167 @@
+# Runs fixed combat scenarios against a server started with bds_driver.py, several times each, and
+# counts how they ended from the decision log (mods/Karakuri/data/decisions.jsonl). No agent is
+# involved: the bots act on their reflexes and on console commands, so a run costs nothing and the
+# counts of two builds can be compared (docs/VALIDATION.md, "Scenario runs").
+#
+# Usage: python -I scenario.py <workdir> <decisions.jsonl> [--dll Karakuri.dll] [--trials 10]
+#                              [--lanes 5] [--only name,name] [--list]
+#
+# Each lane is a grass arena floating at y 100, 200 blocks from the next, rebuilt before every
+# trial; one bot per lane, so `lanes` trials run at once. Night, no natural spawning, normal
+# difficulty.
+import argparse, hashlib, json, os, sys, time
+
+ARENA_Y = 100          # the grass layer; bots stand at y 101
+ARENA_R = 32
+LANE_X0, LANE_Z, LANE_STEP = 1000, 1000, 200
+
+# setup: commands before the monsters; monsters: (type, dx, dz); after: (delay s, command).
+# In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height.
+SCENARIOS = {
+    "spider_armed":    dict(setup=["give {bot} wooden_sword", "damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
+    "spider_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
+    "zombie_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 3, 0)], seconds=45),
+    "zombies3_unarmed": dict(setup=[], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4)], seconds=45),
+    "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
+    "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
+    "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
+                            after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
+    # The agent's own dig_in while a monster closes in: does asking for it help or hurt?
+    "digin_zombie_3":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 3, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
+    "digin_zombie_6":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 6, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
+    "digin_zombie_9":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 9, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
+}
+
+ap = argparse.ArgumentParser()
+ap.add_argument("workdir")
+ap.add_argument("decisions")
+ap.add_argument("--dll")
+ap.add_argument("--trials", type=int, default=10)
+ap.add_argument("--lanes", type=int, default=5)
+ap.add_argument("--only", default="")
+ap.add_argument("--list", action="store_true")
+args = ap.parse_args()
+
+if args.list:
+    print("\n".join(SCENARIOS))
+    sys.exit(0)
+
+cmd_path = os.path.join(args.workdir, "cmd.txt")
+
+def send(*lines, wait=0.4):
+    with open(cmd_path, "a", encoding="utf-8") as f:
+        for line in lines:
+            f.write(line + "\n")
+    time.sleep(wait)
+
+def lane(k):
+    return LANE_X0 + LANE_STEP * k, ARENA_Y + 1, LANE_Z
+
+def read_log():
+    out = []
+    with open(args.decisions, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass  # a line still being written
+    return out
+
+def between(label_begin, label_end):
+    lines = read_log()
+    b = max((i for i, l in enumerate(lines) if l.get("kind") == "mark" and l.get("detail") == label_begin), default=None)
+    e = max((i for i, l in enumerate(lines) if l.get("kind") == "mark" and l.get("detail") == label_end), default=None)
+    if b is None or e is None or e < b:
+        return None, None
+    return lines[b + 1:e], lines[e]
+
+def build_arena(k):
+    x, y, z = lane(k)
+    x1, x2, z1, z2 = x - ARENA_R, x + ARENA_R, z - ARENA_R, z + ARENA_R
+    g = ARENA_Y
+    return [
+        f"fill {x1} {g + 1} {z1} {x2} {g + 5} {z2} air",
+        f"fill {x1} {g - 5} {z1} {x2} {g - 1} {z2} dirt",
+        f"fill {x1} {g} {z1} {x2} {g} {z2} grass_block",
+    ]
+
+def run_batch(name, sc, batch, lanes):
+    bots = [f"s{k}" for k in range(lanes)]
+    send(*[f"kr remove {b}" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
+    for k in range(lanes):
+        send(*build_arena(k), wait=0.3)
+    send("time set 18000", wait=0.5)
+    for k, b in enumerate(bots):
+        x, y, z = lane(k)
+        send(f"kr spawn {b} {x}.5 {y} {z}.5", wait=0.1)
+    time.sleep(2.5)  # land and settle; the respawn point pins here
+    for k, b in enumerate(bots):
+        x, y, z = lane(k)
+        send(*[c.format(bot=b, x=x, y=y, z=z) for c in sc["setup"]], wait=0.1)
+    time.sleep(1.0)
+    begin, end = f"sc:{name}:{batch}:begin", f"sc:{name}:{batch}:end"
+    send(f"kr mark {begin}", wait=0.5)
+    for k, b in enumerate(bots):
+        x, y, z = lane(k)
+        send(*[f"summon {m} {x + dx} {y} {z + dz}" for m, dx, dz in sc["monsters"]], wait=0.05)
+    t0 = time.time()
+    for delay, c in sorted(sc.get("after", [])):
+        time.sleep(max(0.0, t0 + delay - time.time()))
+        for k, b in enumerate(bots):
+            x, y, z = lane(k)
+            send(c.format(bot=b, x=x, y=y, z=z), wait=0.02)
+    time.sleep(max(0.0, t0 + sc["seconds"] - time.time()))
+    send(f"kr mark {end}", wait=1.5)
+    events, last = between(begin, end)
+    if events is None:
+        sys.exit(f"{name}: the marks did not reach the decision log (is the server running this build?)")
+    t_begin = min((e["tick"] for e in events), default=0)
+    out = []
+    for b in bots:
+        mine = [e for e in events if e.get("bot") == b]
+        snap = last.get("bots", {}).get(b, {})
+        digs = [e for e in mine if e["kind"] == "job_finished" and e["detail"].startswith("dig in")]
+        out.append(dict(
+            deaths=sum(e["kind"] == "died" for e in mine),
+            hurts=sum(e["kind"] == "hurt" for e in mine),
+            hp=snap.get("hp"),
+            enclosed=bool(snap.get("enclosed")),
+            flees=sum(e["kind"] == "reflex" and "-> flee" in e["detail"] for e in mine),
+            dig=(digs[0]["state"], round((digs[0]["tick"] - t_begin) / 20, 1)) if digs else None,
+        ))
+    return out
+
+def median(v):
+    v = sorted(v)
+    return v[len(v) // 2] if v else None
+
+if args.dll:
+    print("Karakuri.dll SHA-256", hashlib.sha256(open(args.dll, "rb").read()).hexdigest())
+names = [n for n in args.only.split(",") if n] or list(SCENARIOS)
+for n in names:
+    if n not in SCENARIOS:
+        sys.exit(f"unknown scenario {n}")
+
+send("gamerule dodaylightcycle false", "gamerule domobspawning false", "difficulty normal", "time set 18000")
+for k in range(args.lanes):
+    x, y, z = lane(k)
+    send(f"tickingarea add circle {x} {y} {z} 3 kr_lane{k} true", wait=0.3)
+time.sleep(8)  # chunks load
+
+try:
+    for name in names:
+        sc, trials, batch = SCENARIOS[name], [], 0
+        while len(trials) < args.trials:
+            lanes = min(args.lanes, args.trials - len(trials))
+            trials += run_batch(name, sc, batch, lanes)
+            batch += 1
+        alive = [t for t in trials if t["deaths"] == 0]
+        print(f"{name}: survived {len(alive)}/{len(trials)}, enclosed at the end {sum(t['enclosed'] for t in alive)}, "
+              f"unhurt {sum(t['hurts'] == 0 for t in trials)}, median end hp of survivors {median([t['hp'] for t in alive])}")
+        print("   " + " ".join(
+            ("D" if t["deaths"] else "a") + str(t["hp"] if not t["deaths"] else "") + ("e" if t["enclosed"] else "")
+            + (f"[dig {t['dig'][0]} {t['dig'][1]}s]" if t["dig"] else "") for t in trials))
+        sys.stdout.flush()
+finally:
+    send(*[f"kr remove s{k}" for k in range(args.lanes)], "kill @e[family=monster]", wait=0.5)
+    send(*[f"tickingarea remove kr_lane{k}" for k in range(args.lanes)])
