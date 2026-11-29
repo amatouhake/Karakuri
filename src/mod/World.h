@@ -53,6 +53,10 @@ struct BlockHit {
     float    distance;
 };
 std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr);
+// The same search around `center` instead of the player's feet (distances are from `center`).
+std::vector<BlockHit> findBlocksAround(
+    Player& p, BlockPos center, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr
+);
 
 // Hotbar slot holding a plain building block for bridging and pillaring, or -1.
 int  scaffoldSlot(Player const& p);

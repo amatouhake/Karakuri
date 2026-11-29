@@ -546,6 +546,68 @@ void blockMatch() {
     check(BlockPattern(" , ").empty(), "empty items dropped");
 }
 
+void blockOrder() {
+    check(listedBefore({0, -1, 0}, {1, -1, 0}), "the nearer block first");
+    check(listedBefore({2, -1, 0}, {1, -2, 0}) && !listedBefore({1, -2, 0}, {2, -1, 0}), "as near: the higher one first");
+    check(listedBefore({-1, 0, 2}, {1, 0, 2}) && listedBefore({1, 0, -2}, {1, 0, 2}), "as near and as high: by x, then z");
+    check(!listedBefore({1, 2, 3}, {1, 2, 3}), "a block is not before itself");
+
+    // Stone everywhere under the feet, as under a bot on a stone floor: what a gather takes, in
+    // order. With the search around the bot instead of around the start it was a shaft, the block
+    // under the feet every time (seen: 15 down for 16 blocks).
+    std::vector<BlockOffset> stone;
+    for (int x = -8; x <= 8; ++x)
+        for (int z = -8; z <= 8; ++z)
+            for (int y = -8; y <= -1; ++y) stone.push_back({x, y, z});
+    std::sort(stone.begin(), stone.end(), listedBefore);
+    auto lowest = [&](size_t n) {
+        int y = 0;
+        for (size_t i = 0; i < n; ++i) y = std::min(y, stone[i].y);
+        return y;
+    };
+    check(stone[0].x == 0 && stone[0].y == -1 && stone[0].z == 0, "the first block is the one under the feet");
+    check(lowest(16) == -2, "listed around the start, 16 blocks are a bowl two deep");
+
+    // What a gather takes from that stone, the bot dropping into every hole it makes (the worst
+    // case: it then stands as low as it can).
+    auto dig = [&](int count) {
+        auto        left = stone;
+        BlockOffset at{0, 0, 0};
+        int         low = 0;
+        for (int n = 0; n < count; ++n) {
+            int i = nextToGather(left, at);
+            if (i < 0) return 99;
+            at  = left[i];
+            low = std::min(low, at.y);
+            left.erase(left.begin() + i);
+        }
+        return -low;
+    };
+    check(nextToGather(stone, {0, 0, 0}) >= 0 && stone[nextToGather(stone, {0, 0, 0})].y == -1, "gather: the first block is under the feet");
+    check(dig(16) <= 3, "gather: 16 blocks of stone, three deep at most");
+    check(dig(128) <= 6, "gather: 128 blocks, six deep at most");
+    check(dig(256) <= 7, "gather: 256 blocks, seven deep at most");
+    check(nextToGather({}, {0, 0, 0}) == -1, "gather: nothing to take");
+
+    // Two trees as far from the start, four logs each: one is finished before the other is begun.
+    std::vector<BlockOffset> logs;
+    for (int y = 0; y < 4; ++y) logs.push_back({4, y, 0}), logs.push_back({-4, y, 0});
+    BlockOffset bot{0, 0, 0};
+    int         walks = 0, side = 0;
+    while (!logs.empty()) {
+        int  i = nextToGather(logs, bot);
+        auto c = logs[i];
+        if (side != 0 && (c.x > 0) != (side > 0)) ++walks;
+        side = c.x > 0 ? 1 : -1;
+        bot  = {c.x > 0 ? 3 : -3, 0, 0}; // it stands next to the tree it works on
+        logs.erase(logs.begin() + i);
+    }
+    check(walks == 1, "gather: two trees as far away, one walk between them");
+    // A block far beyond the nearest is not taken while nearer ones are left, however near the bot is to it.
+    std::vector<BlockOffset> two{{1, 0, 0}, {9, 0, 0}};
+    check(nextToGather(two, {8, 0, 0}) == 0, "gather: the shell around the start comes before the bot's own distance");
+}
+
 } // namespace
 
 void craftPlan() {
@@ -609,6 +671,7 @@ int main() {
     flee();
     gaze();
     blockMatch();
+    blockOrder();
     events();
     tickBudget();
     scaffoldPolicy();
