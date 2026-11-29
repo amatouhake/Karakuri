@@ -58,6 +58,13 @@ SCENARIOS = {
     "drown_flowing_noblock": dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
                                          "fill {x} 96 {z} {x} 99 {z} air", "setblock {x} 99 {z} water"],
                                   monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 40")], water=True),
+    # The same with a bot that has no block for certain: what it picked up is taken from it just
+    # before the reflex begins (5 s under water, about 6 s after the gather starts). It keeps its
+    # pickaxe, and the pit's walls are stone.
+    "drown_flowing_bare": dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
+                                      "fill {x} 96 {z} {x} 99 {z} air", "setblock {x} 99 {z} water"],
+                               monsters=[], seconds=60,
+                               after=[(0.0, "kr gather {bot} stone 40"), (5.6, "clear {bot} cobblestone")], water=True),
     # The two deaths of the second task C run: a bot under water, 0.2 from the edge of its cell, with
     # air over its own column and a block over the next one, at the height its head comes up to. Two
     # columns of water three deep in stone, the one under the bot open to the sky; the bot drops in and
