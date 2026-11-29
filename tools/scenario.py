@@ -55,6 +55,19 @@ SCENARIOS = {
     "drown_ledge":     dict(setup=["fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x-1} 96 {z} {x} 98 {z} water",
                                    "fill {x} 99 {z} {x} 100 {z} air"],
                             monsters=[], seconds=60, after=[(2.0, "tp {bot} {x}.2 96 {z}.5")], water=True),
+    # Where the third task C run lost five minutes: a bot floating in the shaft it dug, the walls
+    # five blocks higher than the water. A 1x1 shaft in stone with water three deep at its bottom;
+    # the bot drops in, floats, and is sent to a place on the grass. It has a pickaxe and blocks to
+    # place, as the bot of that run had: with blocks the plan was to pillar up out of the water.
+    "shaft_goto":      dict(setup=["give {bot} stone_pickaxe", "give {bot} cobblestone 32",
+                                   "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x} 93 {z} {x} 95 {z} water",
+                                   "fill {x} 96 {z} {x} 100 {z} air"],
+                            monsters=[], seconds=75, after=[(4.0, "kr goto {bot} {x+6} {y} {z}")], water=True),
+    # The same bot told to break a block of the shaft's wall, the one over the water's edge: a job
+    # that does not move the body must not let it sink.
+    "shaft_mine":      dict(setup=["give {bot} stone_pickaxe", "fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone",
+                                   "fill {x} 93 {z} {x} 95 {z} water", "fill {x} 96 {z} {x} 100 {z} air"],
+                            monsters=[], seconds=40, after=[(4.0, "kr mine {bot} {x+1} 96 {z}")], water=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
