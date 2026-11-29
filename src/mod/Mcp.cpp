@@ -491,7 +491,8 @@ std::vector<Tool> const& tools() {
          "the result as fields), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, and the world events dusk (about 75 s "
          "before night), night and day. "
-         "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list.",
+         "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list. `missed` in the "
+         "result counts events between `after` and the oldest one still kept, when the reader fell that far behind.",
          obj({{"after", kInt}, {"bot", kBot}, {"kinds", {{"type", "array"}, {"items", {{"type", "string"}}}}},
               {"timeout_seconds", {{"type", "number"}}}},
              {}),
@@ -515,7 +516,10 @@ std::vector<Tool> const& tools() {
              json list = json::array();
              for (auto const& e : evs) list.push_back(eventJson(e));
              uint64_t cursor = evs.empty() ? BotManager::instance().events().lastId() : evs.back().id;
-             return json{{"events", list}, {"cursor", cursor}};
+             json     out{{"events", list}, {"cursor", cursor}};
+             // The log keeps the last 2048 events: say so when the reader fell behind that.
+             if (auto missed = BotManager::instance().events().missedSince(after)) out["missed"] = missed;
+             return out;
          }},
     };
     return t;

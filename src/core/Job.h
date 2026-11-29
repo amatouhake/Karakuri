@@ -2,6 +2,7 @@
 
 // Pure job bookkeeping shared by every skill. No game types here, so it is unit tested.
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -75,6 +76,34 @@ private:
     double mMinGain;
     double mBest{1e18};
     int    mTicks{0};
+};
+
+// Shares a per-tick budget of work units (pathfinder nodes) between the bots that ask for some.
+// One bot planning costs up to a third of a tick; without a shared limit every planning bot would
+// take that much. Each asker gets an equal share of the tick's budget, by how many asked last tick.
+class TickBudget {
+public:
+    explicit TickBudget(int perTick, int perAsker) : mPerTick(perTick), mPerAsker(perAsker) {}
+
+    // Units granted to one asker in tick `tick` (at most `want`; at least 1 while any are left).
+    int take(long long tick, int want) {
+        if (tick != mTick) {
+            mTick      = tick;
+            mLastAsked = mAsked;
+            mAsked     = 0;
+            mLeft      = mPerTick;
+        }
+        ++mAsked;
+        int share = std::min(mPerAsker, mPerTick / std::max(1, std::max(mLastAsked, mAsked)));
+        int grant = std::max(0, std::min({want, std::max(1, share), mLeft}));
+        mLeft -= grant;
+        return grant;
+    }
+
+private:
+    int       mPerTick, mPerAsker;
+    long long mTick{-1};
+    int       mAsked{0}, mLastAsked{0}, mLeft{0};
 };
 
 // Counts down an action cooldown in ticks (attacks and item use are limited by the engine).

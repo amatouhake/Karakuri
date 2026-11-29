@@ -31,7 +31,7 @@ struct Event {
 
 class EventLog {
 public:
-    explicit EventLog(size_t capacity = 512) : mCapacity(capacity) {}
+    explicit EventLog(size_t capacity = 2048) : mCapacity(capacity) {}
 
     uint64_t push(Event e) {
         std::lock_guard lock(mMutex);
@@ -63,6 +63,14 @@ public:
             return !out.empty() || mShutdown;
         });
         return out;
+    }
+
+    // How many events newer than `after` were dropped before a reader got to them: the log keeps
+    // only the last `capacity`. 0 for after = 0, which asks for whatever is kept.
+    [[nodiscard]] uint64_t missedSince(uint64_t after) {
+        std::lock_guard lock(mMutex);
+        uint64_t        oldest = mEvents.empty() ? mNext : mEvents.front().id;
+        return after > 0 && oldest > after + 1 ? oldest - after - 1 : 0;
     }
 
     [[nodiscard]] uint64_t lastId() {

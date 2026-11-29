@@ -4,6 +4,7 @@
 
 #include "mod/Jobs.h"
 
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -101,8 +102,11 @@ private:
     JobStep continuePlan(SimulatedPlayer& sp) {
         BlockWorld w(sp.getDimensionBlockSource(), sp);
         auto       t0 = std::chrono::steady_clock::now();
-        // About 20 microseconds per node on the test machine: keep each tick's share small.
-        auto       st = mSearch->step(w, kNodesPerTick);
+        // About 20 microseconds per node on the test machine: keep each tick's share small, and the
+        // sum over all planning bots bounded.
+        int        nodes = BotManager::instance().planNodes(kNodesPerTick);
+        if (nodes <= 0) return JobStep::running();
+        auto       st = mSearch->step(w, nodes);
         mPlanMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         if (st == path::SearchState::Running) return JobStep::running();
         mSteps = mSearch->path();

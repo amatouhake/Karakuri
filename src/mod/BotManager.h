@@ -81,6 +81,8 @@ public:
 
     [[nodiscard]] int64_t now() const { return mTick; }
     EventLog&             events() { return mEvents; }
+    // Pathfinder nodes a planning job may expand this tick (shared by all bots).
+    int planNodes(int want) { return mPlanBudget.take(mTick, want); }
     [[nodiscard]] bool    isNight() const { return mNight; }
 
     struct Info {
@@ -116,6 +118,8 @@ private:
     bool                       mNight{false};
     bool                       mDusk{false};
     EventLog                   mEvents;
+    // About 20 microseconds a node: 1200 nodes keep planning under half a tick, whatever the number of bots.
+    TickBudget                 mPlanBudget{1200, 800};
 };
 
 } // namespace karakuri

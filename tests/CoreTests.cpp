@@ -107,6 +107,23 @@ void events() {
     check(got.size() == 1 && got[0].kind == "died", "wait returns what is already there");
     log.shutdown();
     check(log.wait(4, std::chrono::seconds(5)).empty(), "shutdown wakes waiters");
+    check(log.missedSince(0) == 0, "asking for everything kept misses nothing");
+    check(log.missedSince(1) == 0 && log.missedSince(2) == 0, "a reader at the oldest kept event missed nothing");
+    log.push({.bot = "d", .kind = "hurt"});
+    log.push({.bot = "d", .kind = "hurt"});
+    check(log.missedSince(1) == 2, "a reader two events behind the oldest kept one is told so");
+}
+
+void tickBudget() {
+    TickBudget b(1200, 800);
+    check(b.take(1, 800) == 800, "one planner gets its full share");
+    check(b.take(2, 800) == 800, "and again the next tick");
+    check(b.take(2, 800) == 400, "a second in the same tick gets what is left");
+    check(b.take(3, 800) == 600 && b.take(3, 800) == 600, "from then on they split the tick evenly");
+    check(b.take(3, 800) == 0, "a third that tick finds it spent");
+    int sum = b.take(4, 800) + b.take(4, 800) + b.take(4, 800);
+    check(sum == 1200, "three split it three ways the tick after");
+    check(b.take(9, 50) == 50, "a small request is granted as asked");
 }
 
 void inventoryDiff() {
@@ -406,6 +423,7 @@ int main() {
     gaze();
     blockMatch();
     events();
+    tickBudget();
     inventoryDiff();
     crafting();
     pathfinderTests();
