@@ -183,6 +183,34 @@ inline bool fleeYields(bool protectiveJob, bool yieldedAlready, float nearestMon
 // the bot's head without touching it (the surface reflex closes falling water off there).
 inline int cellOverHead(float feetY) { return (int)std::ceil(feetY + 1.8f - 1e-3f); }
 
+// Which way a rising body has to move to come clear of blocks over the columns next to its own. A
+// body 0.6 wide that stands off the middle of its cell reaches into the next column, and when that
+// one has a block at the height the head comes up to, the head stops under its edge with air over
+// the bot's own column (seen: 0.1 of the body under the edge was enough, and the bot drowned a block
+// under open air). `solidOver(dx, dz)` says whether the column at that offset has something solid
+// there. The answer is the way to the middle of the cell on each axis that has to be cleared.
+struct Sidestep {
+    float dx{0}, dz{0};
+    bool  any() const { return dx != 0 || dz != 0; }
+};
+template <class SolidOver>
+Sidestep clearOfLedges(float x, float z, SolidOver&& solidOver) {
+    constexpr float kNear = 0.3f + 0.05f; // half the body, and a little room
+    float           fx = x - std::floor(x), fz = z - std::floor(z);
+    int             sx = fx < kNear ? -1 : fx > 1 - kNear ? 1 : 0;
+    int             sz = fz < kNear ? -1 : fz > 1 - kNear ? 1 : 0;
+    Sidestep        s;
+    if (sx && solidOver(sx, 0)) s.dx = 0.5f - fx;
+    if (sz && solidOver(0, sz)) s.dz = 0.5f - fz;
+    if (!s.any() && sx && sz && solidOver(sx, sz)) { // only the corner is in the way: the shorter way out
+        float needX = sx < 0 ? kNear - fx : fx - (1 - kNear);
+        float needZ = sz < 0 ? kNear - fz : fz - (1 - kNear);
+        if (needX <= needZ) s.dx = 0.5f - fx;
+        else s.dz = 0.5f - fz;
+    }
+    return s;
+}
+
 // Same-rules reach check (docs/DESIGN.md 8.1). The engine does not enforce reach for simulated
 // players (seen in spike 0: it broke and placed blocks 10 blocks away), so skills must.
 inline bool withinReach(float eyeX, float eyeY, float eyeZ, float tx, float ty, float tz, float reach) {
