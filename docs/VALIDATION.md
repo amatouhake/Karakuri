@@ -12,6 +12,80 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: falling water and no block to close it off with
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `4338c5adc8ba82c486d6a92fe84d024ea5af23a92ef00f3073a0b194650b2854`, `main` at `197ce3c`,
+  built again.
+- On the way: `f8d43c2057a5f61d75ad5aaee00f835ed2363753ae8a606a852d7a1ff660f038`, not committed as
+  built: the same change without the move down to the floor.
+- `dddb4b1dd0a3f3ea31d83bd3b8392f0909ba3b05b7b9779419800655bee47f41`, built from `05860f2`: the
+  wall block chosen where the try at swimming up left the bot, which then went down. All ten rows
+  of the table were run on it.
+- After: `ce282106f7d161c7bf114d341649717a5e09f3eb6c596d0f79ff9101511aca25`, built from `cbedc12`:
+  down to the floor first, the wall block chosen from there, and not broken from out of reach. The
+  three falling-water rows were run again on it, with the same counts; the other seven rows never
+  logged a dig on `dddb4b1d…`, and what changed since is inside the dig.
+
+**The scenario.** `drown_flowing_bare` in `tools/scenario.py` is `drown_flowing_noblock` (a `gather`
+opens falling water under the bot; stone walls, a stone pickaxe) with the bot's cobblestone taken
+away 5.6 s after the gather starts, just before the reflex begins: it has no block for certain,
+where `drown_flowing_noblock` has none in about two trials of ten. A first try at this, with glass
+that drops nothing, did not do it: the gather's path broke a stone block on the way and the bot
+had its drop. Ten trials each.
+
+| Scenario | Before | After |
+|---|---|---|
+| `drown_flowing_bare` | **0 of 10 alive.** `not rising …, and no block in the hotbar to close the water off with` until the bot drowned; each then respawned over the column, dropped in and drowned again | **10 of 10 alive, unhurt**, closed in at y 96.0 |
+| `drown_flowing_noblock` | 8 of 10 alive (`79d352f7…`, the section on where a gather takes its blocks) | **10 of 10 alive, unhurt**, on both builds. On `dddb4b1d…` four of the ten bots broke a block out of the wall; on the after build none had to |
+| `drown_flowing` (four cobblestone given) | 10 of 10 alive, unhurt | The same |
+| `drown_mining`, `drown_ledge` | 10 of 10 alive, unhurt | The same |
+| `shaft_goto`, `shaft_mine` | 10 of 10 `done` | The same (15.7 to 16.0 s and two replans; 3.6 to 3.9 s) |
+| `gather_stone`, `gather_logs` | 10 of 10 `done` | The same (y 99 or 100; `broke 7 of 8` in three trials of the logs) |
+| `swim_across` | 10 of 10 `done` | The same |
+
+**The change.** When the bot does not rise, the water is over its head and the hotbar has no block,
+the reflex breaks one out of the wall: a cell beside the head before one beside the feet, only one
+that the tool at hand makes drop something, not one with lava behind it (`wallCellToBreak` in
+`core/Reflex.h`, tested there). It stands on the floor while it breaks it, and then goes on as
+before: the block over its head, and the column under it runs dry. One lane of the after build:
+`has no block to close the water off with: breaks minecraft:stone at (1001,97,1000) for one (feet
+at y 96.0, on the ground: true)` 1.2 s after the reflex began; `has a block from the wall: 58 ticks
+to break it (feet at y 96.0, on the ground: true), 11 more to pick it up`; `closed the water off
+over its head at (1000,98,1000)` and `surface -> none` 5.4 s after the reflex began, air 142 of
+300. A wall block was broken 24 times on the two builds, counted between each scenario's marks (10
+and 4 on `dddb4b1d…`, 10 on the after build): every time the one beside the head, 58 or 59 ticks,
+and the drop in the hotbar 11 ticks later.
+
+**What the game does**
+
+| What | Seen |
+|---|---|
+| Breaking the wall block from where the try at swimming up leaves the bot (`f8d43c20…`) | 14 s for stone with a stone pickaxe (one lane), about 25 times the 0.56 s it takes on dry ground. By the game's rule that is five times for the head under water and five for the feet off the floor; that build did not log where the feet were. 10 of 10 alive, none unhurt: seven `hurt (Drowning)` each, the reflex over at hp 7 in all ten |
+| Moving straight down in the falling water (both later builds) | `on the ground: true`, feet at y 96.0, and the block broke in 58 or 59 ticks: falling water lets a simulated player down to the floor, though nothing takes it up. The floor was one block under where the bot floated |
+| The drop of a wall block beside the head | In the hotbar 11 ticks after the block broke, 14 times of 14. The falling water did not run into that hole (by the rule that falling water spreads only where it lands; the hole itself was not read) |
+
+**Not covered, and not seen**
+
+- A wall the tool at hand gets nothing from: stone by hand drops nothing, so a bot without a
+  pickaxe in stone still drowns. By the code it reports `… nor one in the wall that it can break
+  for one`; not run.
+- Slower breaks. Stone with a stone pickaxe is 3 s; a wooden one would be about 6 s and dirt by
+  hand about 4 s by the same factors, neither run. The air lasts 10 s from the start of the
+  reflex.
+- A bot that respawns over the open column (the second deaths of the before row): it is held under
+  the single source at the top with air over it, the reflex reports `not rising …: minecraft:air is
+  over the bot`, and it drowns with or without blocks. Not touched by this change; it did not
+  happen after it only because no bot died.
+- A full hotbar (the drop then goes to a slot the reflex does not look at), lava behind the wall,
+  a wall that is not whole blocks, falling water in the open with no wall at all.
+- A deep column of falling water, the floor far under the bot. By the code it goes down until it
+  stands or stops sinking (3 s at most), chooses the wall block there, and chooses again if it is
+  carried out of reach. Nothing built has such a column.
+- The fight scenarios on this build: the change is inside the surface reflex's own job, which runs
+  in none of them. The task C run was not repeated.
+
 ## 2026-11-30: task C a fifth time, on the build whose gather stays where it started
 
 Build: `Karakuri.dll` SHA-256 `79d352f78a8b45d3c38cd640cc00e5a03892c228d9ba7f2db2396e73f61998a3`
@@ -116,7 +190,8 @@ it. The old order then took the pit's floor, and the bot had two cobblestone whe
 needed one (it ended a block lower, y 95.0). The new order's next blocks are up at the rim, so all
 the bot can have is the drop of the first block, and twice it did not. A bot with no block to place
 could not close falling water off before either (the surface reflex section's "not covered" list);
-it is now a row that can be counted. With four cobblestone given, 10 of 10. The cobblestone each
+it is now a row that can be counted (and 10 of 10 again from `dddb4b1d…` on, where the reflex
+breaks a block out of the wall: the section at the top). With four cobblestone given, 10 of 10. The cobblestone each
 bot held when the reflex began, from the decision log: before, 2 (seven bots) or 1 (three), feet at
 y 95.0; after, 1 (eight bots) or 0 (two), feet at y 96.0. The two with none are the two that
 drowned.
@@ -583,7 +658,9 @@ block was one of the two cobblestone the `gather` had picked up.
   column still stops it.
 - Falling water with no block in the hotbar to place, or nothing solid next to the cell over the
   head to place it against (an open waterfall): by the code the reflex gives up and tries again a
-  second later; not run. The scenario's bot always had cobblestone.
+  second later; not run here. The scenario's bot always had cobblestone. Without a block the bot
+  drowned (0 of 10 in a scenario built for it); from `dddb4b1d…` on the reflex breaks one out of
+  the wall first (2026-11-30, at the top).
 - A bot held in the middle of a falling column when it is closed off (it drops with the water); a
   current that carries the bot sideways; water deeper than 10 s of swimming (about 14 blocks, then
   another 14 while taking damage); bubble columns; lava (the test is for water).
