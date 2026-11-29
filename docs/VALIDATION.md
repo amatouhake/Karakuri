@@ -54,8 +54,9 @@ on two trees). Blocks as near are listed the higher one first, then by x and z, 
 - The shells are what keeps the bot near where it was sent. In the tests, with the bot dropping
   into every hole it makes, 16 blocks of stone are three deep at most, 128 six, 256 seven.
 - The bot's own distance within a shell is for blocks in clumps. Nearest to the start alone
-  (`5b19a51e…`), two trees as far away were taken a log at a time, the bot walking the eight blocks
-  between them for each.
+  (`5b19a51e…`), two trees as far away were taken a log at a time: in the lane that was read, the
+  bot's plans were a walk of 4 to 6 steps before every log, where `main` and the after build have
+  one walk between the trees (3, 1, 4, 3, 1 steps on `main`).
 
 **`drown_flowing_noblock` lost two of ten, and that is this change.** The scenario's first block is
 the one under the bot's feet in both orders, and the bot falls into the shaft of falling water with
@@ -63,7 +64,10 @@ it. The old order then took the pit's floor, and the bot had two cobblestone whe
 needed one (it ended a block lower, y 95.0). The new order's next blocks are up at the rim, so all
 the bot can have is the drop of the first block, and twice it did not. A bot with no block to place
 could not close falling water off before either (the surface reflex section's "not covered" list);
-it is now a row that can be counted. With four cobblestone given, 10 of 10.
+it is now a row that can be counted. With four cobblestone given, 10 of 10. The cobblestone each
+bot held when the reflex began, from the decision log: before, 2 (seven bots) or 1 (three), feet at
+y 95.0; after, 1 (eight bots) or 0 (two), feet at y 96.0. The two with none are the two that
+drowned.
 
 **Not covered, and not seen**
 
@@ -75,6 +79,12 @@ it is now a row that can be counted. With four cobblestone given, 10 of 10.
   under it: the fall of the fourth task C run (11 points) is not addressed.
 - `gather_logs` ends `broke 7 of 8` now and then (once before, twice after) and one log short in
   the inventory a few times, on both builds: not looked into.
+- One `gather_stone` trial on the after build ended `path placed 1 cobblestone; inventory +15
+  cobblestone`: moving about its pit, a gather can place what it gathers. The scaffold order
+  (`set_scaffold`) is what holds blocks back, and it was at its default.
+- What the search costs. A gather asks for the 96 nearest blocks now, not 8, so that a whole shell
+  is among them. For a kind of block with fewer than that in reach (logs, ore) the search goes to
+  the full radius either way; for stone it reads more than before. Not measured.
 - A `gather` that is paused by a reflex far from where it started walks back there. Not run.
 
 ## 2026-11-30: task C a fourth time, and how deep a gather goes
