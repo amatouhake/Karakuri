@@ -52,6 +52,58 @@ or a quoted pattern or list (`kr gather t "*_log" 1` started, `kr gather t "dirt
 Not looked at: fighting, eating, sleeping, swimming and digging in as they look from a client; a
 second player; the bot in the player's chat; anything at night.
 
+## 2026-11-29: task C, a delivery asked for in chat
+
+Builds (`Karakuri.dll` SHA-256): the agent run on
+`892b8e4f06eaa7bcdbccf484808003e2818b1ba1e708f9e3bbf263543efe198e` (the commit that adds chat events);
+the last table's `gather` row on `873fc43c2f14b74e935b22a990be23456022abfb0bcdf05a34bf519fb99d0e83`.
+
+**The pieces**, over MCP and from the console, with two bots (`ann`, `vex`) in the world:
+
+| Case | Seen |
+|---|---|
+| `kr say ann vex, please put 5 cobblestone in the chest next to me` | A `chat` event: `<ann> vex, please put 5 …`, `data: {from: ann, message: …, x: 3, y: 61, z: 0, bot: true}`. The game's chat event fires for a simulated player's chat |
+| `say` as `vex`, the second bot | First build: the event named `ann` as the speaker (simulated players share one network identity, and the event picked the first). Fixed: `<vex> On my way.` with vex's position |
+| `chest_put` 5 cobblestone at the chest, then 3 more at the nearest chest | `data: {chest: "4,61,0", holds:minecraft:cobblestone: "5", moved: "5"}`, then `holds: 8` |
+| `tools/chest_run.py --setup-only`, then a bot delivering 4 of 6 by hand, then the other 2 | `FAIL: the bot never spawned`; `FAIL: chest at 4,61,0 holds 4 of 6 cobblestone (never complete) …`; `PASS: chest at 4,61,0 holds 6 of 6 cobblestone …, chat replies 1` |
+
+A real player's chat has not been seen arriving (no client was connected for this).
+
+**The agent run** (`tools/chest_run.py`, prompt in `tools/chest_prompt.txt`; world reset; peaceful,
+daytime). The prompt does not say what will be asked. Once the agent's bot had spawned, the stand-in
+said `vex, please bring 128 cobblestone and put it in the chest next to me`.
+
+`PASS: chest at 4,61,0 holds 151 of 128 cobblestone (13.7 min of game time after the request), deaths 1,
+spawns 1, jobs started 16 (2 failed), chat replies 2`
+
+- The bot answered within 3 s (`On it, ann: 128 cobblestone into the chest next to you. I start with
+  nothing, so I need wood and a pickaxe first.`) and at the end (`Done, ann: the chest next to you at
+  4,61,0 now holds 151 cobblestone …`). It found the chest from the speaker's position in the event.
+- **It died once, by drowning.** `gather stone` with radius 32 dug down from y 63; at y 42 the bot was
+  under water in the pit and kept mining, losing 1 HP a second (24 `hurt` events, each with
+  `in_water: true, submerged: true` in its state) until it died at y 36, with two stone pickaxes and
+  about 66 cobblestone on it. Nothing reacts to drowning (DESIGN 5.2, L0). It started over from the
+  respawn point with a smaller radius and delivered in two batches.
+- The scorer first counted the death as a failure. DESIGN 8.3 asks only that the chest holds the
+  amount, so the scorer now passes on that and prints the deaths beside it. By either reading the
+  delivery was made and the bot died once.
+- Jobs: `gather` 8, `craft` 4, `goto` 2, `chest_put` 2. The agent counted about 45 tool calls.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| Nothing reacts to drowning: the job ran straight to death | Open, and the first death the hazard fields recorded. A reflex for it is the next thing to build |
+| `gather` with `count: 128` ran as `gather 64`, cut without a word | Fixed on `873fc43c…`: counts up to 256 run as asked, more is refused (seen: `count is 1 to 256; send the rest as another gather` for 300, and 128 accepted) |
+| `gather` with a large radius digs down without limit (y 63 to y 36) | Open; the tool's description now says a large radius can lead far underground |
+| Paths placed 11, 3 and 7 of the cobblestone being delivered; `set_scaffold keep` would stop that but also the climb out | Open: the policy cannot say "anything but this item" |
+| A tool about to break gives no warning; it shows only in the next `inventory_change` | Open |
+| `craft` with `ingredients` makes a new crafting table whenever none is within 16 blocks: three stand in the world | Open |
+| `goto` to an unreachable cell fails after 20000 nodes without saying why | Open (known since 2026-11-28) |
+
+Not seen: a second run; a request from a real player; a request that needs judgment ("some wood",
+"enough for a house") or a second speaker.
+
 ## 2026-11-29: scenario runs, and what they changed
 
 Builds (`Karakuri.dll` SHA-256):

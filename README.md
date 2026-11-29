@@ -82,6 +82,7 @@ The intended users are server operators and their players.
 | `kr chest <bot> put\|take <item\|all> [count]` | Move items between the inventory and the nearest chest |
 | `kr stop <bot>` | Cancel the current job |
 | `kr reflexes <bot> on\|off` | Turn the automatic flee, fight and eat reflexes on or off |
+| `kr say <bot> <message>` | Say something in chat as the bot |
 | `kr mark <label>` | Write a mark with every bot's state to the decision log (evaluation tools delimit runs with it) |
 | `kr debug ...` | Developer probes (block classification, movement primitives) |
 
@@ -107,7 +108,7 @@ claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 
 Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `mine`,
 `gather`, `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`,
-`collect_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `stop`,
+`collect_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `say`, `stop`,
 `set_reflexes`, `set_scaffold`, `find_blocks`, `nearby_entities`, `get_block`,
 `wait_for_event`.
 
@@ -116,6 +117,8 @@ result in the same call, or use `wait_for_event` with the returned
 `event_cursor` to hear about job results, reflexes, damage (with its cause),
 deaths, and nightfall and daybreak.
 
+- What players (and bots) say in chat arrives as `chat` events with the
+  speaker's name and position; `say` answers as the bot.
 - A job replaces the current one. With `queue: true` it runs after it, so a
   sequence can be sent at once; a failure cancels what is queued behind it.
 - A reflex holds the job back while it acts: the job then reports
@@ -155,9 +158,10 @@ For testing without a client, [`tools/bds_driver.py`](tools/bds_driver.py)
 runs the server and forwards lines appended to a file to its console.
 [`tools/scenario.py`](tools/scenario.py) runs the fight scenarios against it,
 [`tools/world_reset.py`](tools/world_reset.py) puts the world back to a saved
-template, and [`tools/night_run.py`](tools/night_run.py) and
-[`tools/iron_run.py`](tools/iron_run.py) set up and score an agent's night run
-and its way to an iron pickaxe.
+template, and [`tools/night_run.py`](tools/night_run.py),
+[`tools/iron_run.py`](tools/iron_run.py) and
+[`tools/chest_run.py`](tools/chest_run.py) set up and score an agent's night
+run, its way to an iron pickaxe, and a delivery asked for in chat.
 
 ## Contributing
 

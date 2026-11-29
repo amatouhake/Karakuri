@@ -15,6 +15,7 @@
 #include "mc/server/commands/CommandOutput.h"
 #include "mc/server/commands/CommandPermissionLevel.h"
 #include "mc/server/commands/CommandPositionFloat.h"
+#include "mc/server/commands/CommandRawText.h"
 #include "mc/world/actor/Actor.h"
 
 #include <cmath>
@@ -66,6 +67,10 @@ struct BotSlot {
 };
 struct Label {
     std::string label;
+};
+struct BotText {
+    SoftEnum<BotName> bot;
+    CommandRawText    message;
 };
 struct BotScaffold {
     SoftEnum<BotName> bot;
@@ -223,6 +228,11 @@ void registerCommands() {
             auto err    = bots.setScaffold(p.bot, p.keep, planks);
             auto policy = bots.info(p.bot);
             reply(out, err, policy ? fmt::format("{} keeps {} scaffold blocks back; planks {}", std::string(p.bot), policy->scaffold.keep, policy->scaffold.planks ? "may be placed" : "are not placed") : "");
+        }
+    );
+    cmd.overload<BotText>().text("say").required("bot").required("message").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotText const& p) {
+            reply(out, bots.say(p.bot, p.message.mText), fmt::format("{} said it", std::string(p.bot)));
         }
     );
     cmd.overload<Label>().text("mark").required("label").execute(
