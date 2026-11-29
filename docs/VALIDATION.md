@@ -29,7 +29,7 @@ stone. It has no job. Ten trials, five at a time, 60 s.
 | Scenario | Before | After |
 |---|---|---|
 | `drown_ledge` | **0 of 10 alive.** The reflex fired once in each and never ended: `reflex surface failed: not rising at y 97.2: minecraft:air is over the bot`, 100 times in the ten trials; 11 `hurt` events each, dead 21 s after the reflex began (read in two lanes). y 97.2 is 1.8 under the stone over the other column | **10 of 10 alive, unhurt.** The reflex fired once in each: `moves clear of a block over the next column at y 97.2`, and `surface -> none` 0.95 s after it began (read in one lane of each batch). At the end the bot floated in the open column at y 97.4, air 299 or 300 |
-| `drown_mining` | (10 of 10 alive, unhurt, on `8619232b…`) | 10 of 10 alive, unhurt; `gather` stopped 6.2 to 6.5 s in, as before. The new move ran here too (`moves clear … at y 96.0` in every trial: the `gather` had opened a cell beside the column, under stone), and the reflex was over 2.5 s after it began (2.4 s before) |
+| `drown_mining` | (10 of 10 alive, unhurt, on `8619232b…`) | 10 of 10 alive, unhurt; `gather` stopped 6.2 to 6.5 s in, as before. The new move ran here too: `moves clear … at y 96.0` in every trial. By the rule that takes an open cell beside the bot with stone over it, which the `gather` would have dug; it was not read from the world. The reflex was over 2.5 s after it began (read in one lane of each batch; 2.4 s before) |
 | `drown_flowing` | (10 of 10 alive, unhurt, on `8619232b…`) | 10 of 10 alive, unhurt; `closed the water off over its head` 1.1 s after the reflex began, as before; closed in at the end |
 | `swim_across` | (10 of 10 `done` after 16 s) | 10 of 10 `done` after 16 s, unhurt; the reflex did not fire |
 
@@ -42,8 +42,8 @@ the column next to the bot's own.
 **The change.** While it rises, the reflex looks at the columns the bot's body reaches into (within
 0.35 of an edge of its cell). Where one has a solid block at the height the head comes up to, with
 room under it, the bot swims toward the middle of its own cell as it goes up, for 2 s at most; then
-it moves straight up as before. A wall does not count (no room under it), so a bot in a 1x1 shaft is
-not moved.
+it moves straight up as before. A wall does not count (no room under it), so by the code a bot in a shaft
+with whole walls is not moved (in `drown_flowing` the move ran in no trial).
 
 **Not covered, and not seen**
 
