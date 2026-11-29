@@ -127,6 +127,13 @@ block was one of the two cobblestone the `gather` had picked up.
 - A bot held in the middle of a falling column when it is closed off (it drops with the water); a
   current that carries the bot sideways; water deeper than 10 s of swimming (about 14 blocks, then
   another 14 while taking damage); bubble columns; lava (the test is for water).
+- A job that was waiting behind a flee when the flee took the bot under water: it is stopped like
+  any other, with a reason that is wrong there (`the job took it under`). In the one flee seen under
+  water the bot had no job.
+- Longer swims. `swim_across` is one crossing of six blocks, and only the air at its end was read
+  (300): how close a `goto` over wider water comes to the 5 s is not known.
+- The standing order for scaffold blocks: closing the water off uses any scaffold block in the
+  hotbar, whatever `set_scaffold` holds back; only cobblestone was seen placed.
 - What the bot does next. It is left floating in the column (10 of 10 still there after 80 s, hp
   20, air 299 or 300), or standing in the pit it closed, and a `goto` out of the column failed.
 - The task C run itself was not repeated with an agent, and nobody watched from a client.
