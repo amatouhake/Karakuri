@@ -8,7 +8,7 @@
 #
 # Each lane is a grass arena floating at y 100, 200 blocks from the next, rebuilt before every
 # trial; one bot per lane, so `lanes` trials run at once. Night, no natural spawning, normal
-# difficulty.
+# difficulty, clear weather.
 import argparse, hashlib, json, os, sys, time
 
 ARENA_Y = 100          # the grass layer; bots stand at y 101
@@ -90,7 +90,7 @@ def run_batch(name, sc, batch, lanes):
     send(*[f"kr remove {b}" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
     for k in range(lanes):
         send(*build_arena(k), wait=0.3)
-    send("time set 18000", wait=0.5)
+    send("time set 18000", "weather clear", wait=0.5)
     for k, b in enumerate(bots):
         x, y, z = lane(k)
         send(f"kr spawn {b} {x}.5 {y} {z}.5", wait=0.1)
@@ -142,7 +142,10 @@ for n in names:
     if n not in SCENARIOS:
         sys.exit(f"unknown scenario {n}")
 
-send("gamerule dodaylightcycle false", "gamerule domobspawning false", "difficulty normal", "time set 18000")
+# Clear weather, held: in rain an enderman keeps teleporting away and hardly attacks, and whole
+# server runs differed by it (20 of 20 unhurt in one, 7 of 10 alive in the next, same build).
+send("gamerule dodaylightcycle false", "gamerule domobspawning false", "gamerule doweathercycle false", "weather clear",
+     "difficulty normal", "time set 18000")
 for k in range(args.lanes):
     x, y, z = lane(k)
     send(f"tickingarea add circle {x} {y} {z} 3 kr_lane{k} true", wait=0.3)
