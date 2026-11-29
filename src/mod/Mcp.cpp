@@ -126,6 +126,7 @@ json botStatus(std::string const& name) {
         {"name", i->name},
         {"job", job},
         {"queue", queue},
+        {"scaffold", {{"keep", i->scaffold.keep}, {"planks", i->scaffold.planks}}},
         {"reflex", i->reflex},
         {"reflexes_enabled", i->reflexesEnabled},
         {"last_result", i->lastResult},
@@ -156,6 +157,7 @@ json botStatus(std::string const& name) {
         inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
     }
     out["inventory"] = inv;
+    out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold).count; // blocks a path may place right now
     return out;
 }
 
@@ -335,8 +337,9 @@ std::vector<Tool> const& tools() {
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},
         {"goto",
          "Move a bot so its feet are in block (x,y,z). It plans its own path: walks, climbs, drops up to 3 blocks, digs "
-         "through, bridges and pillars with plain blocks (dirt, cobblestone, planks...) from its hotbar. Replaces the "
-         "current job.",
+         "through, bridges and pillars with plain blocks (dirt, cobblestone and the like) from its hotbar; see "
+         "set_scaffold for what it may place. The result says what it placed (path placed ..., data placed:<block>). "
+         "Replaces the current job.",
          obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePathGoto(blockArg(a)); }); }},
         {"mine",
@@ -464,6 +467,26 @@ std::vector<Tool> const& tools() {
                  return botStatus(str(a, "bot"));
              });
          }},
+        {"set_scaffold",
+         "What a bot's paths may place from its hotbar to bridge and pillar. Every job that walks (goto, mine, gather, "
+         "collect_items, craft and smelt on the way to a station) places blocks when the way needs it, cheapest first: "
+         "dirt, then stone kinds. `keep`: how many scaffold blocks to hold back (default 0; e.g. 3 keeps dirt for a "
+         "dig_in cap; 64 or more means paths place nothing). `planks`: whether planks may be placed too (default false: "
+         "they are crafting material). The setting stays until changed. A fleeing bot ignores it, and shelter and dig_in "
+         "use what they need. bot_status shows it with `placeable`, the blocks a path may place now.",
+         obj({{"bot", kBot}, {"keep", kInt}, {"planks", {{"type", "boolean"}}}}, {"bot"}),
+         [](json const& a) {
+             return onGame([=] {
+                 std::optional<int>  keep;
+                 std::optional<bool> planks;
+                 if (a.contains("keep") && a["keep"].is_number()) keep = (int)a["keep"].get<double>();
+                 if (a.contains("planks") && a["planks"].is_boolean()) planks = a["planks"].get<bool>();
+                 need(keep || planks, "give keep, planks or both");
+                 auto err = BotManager::instance().setScaffold(str(a, "bot"), keep, planks);
+                 need(err.empty(), err);
+                 return botStatus(str(a, "bot"));
+             });
+         }},
         {"find_blocks",
          "Find the nearest blocks matching `block` around a bot, nearest first. `block` is a name (oak_log), a list "
          "(oak_log,birch_log) or a pattern with * (*_log, *iron_ore). `radius` (default 8, max 64) reaches that far "
@@ -550,7 +573,8 @@ json handle(json const& msg) {
              "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, gather, place, craft, smelt, "
              "chest_put, chest_take, collect_items, eat, attack) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
-             "event_cursor. A job replaces the current one; with queue=true it runs after it instead, so a sequence "
+             "event_cursor. Paths place blocks from the hotbar when the way needs it (never planks unless set_scaffold "
+             "allows; set_scaffold keep=N holds blocks back), and a job's result says what its paths placed. A job replaces the current one; with queue=true it runs after it instead, so a sequence "
              "(mine, collect_items, craft) can be sent at once. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "

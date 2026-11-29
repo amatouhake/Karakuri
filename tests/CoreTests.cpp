@@ -9,6 +9,7 @@
 #include "core/Job.h"
 #include "core/Observation.h"
 #include "core/Reflex.h"
+#include "core/Scaffold.h"
 
 #include <cmath>
 #include <cstdio>
@@ -112,6 +113,15 @@ void events() {
     log.push({.bot = "d", .kind = "hurt"});
     log.push({.bot = "d", .kind = "hurt"});
     check(log.missedSince(1) == 2, "a reader two events behind the oldest kept one is told so");
+}
+
+void scaffoldPolicy() {
+    check(spendable(5, 8, {}) == 5, "by default a path places plain blocks, not planks");
+    check(spendable(0, 8, {}) == 0 && heldBack(0, 8, {}) == 8, "with only planks it places nothing, and says they are held back");
+    check(spendable(5, 8, {.planks = true}) == 13, "planks count once allowed");
+    check(spendable(5, 0, {.keep = 3}) == 2 && heldBack(5, 0, {.keep = 3}) == 3, "keep holds blocks back");
+    check(spendable(2, 0, {.keep = 3}) == 0 && heldBack(2, 0, {.keep = 3}) == 2, "fewer than the reserve: nothing is placed");
+    check(spendable(5, 8, {.keep = 64, .planks = true}) == 0, "a large keep places nothing at all");
 }
 
 void tickBudget() {
@@ -503,6 +513,7 @@ int main() {
     blockMatch();
     events();
     tickBudget();
+    scaffoldPolicy();
     inventoryDiff();
     crafting();
     craftPlan();

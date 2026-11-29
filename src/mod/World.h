@@ -5,6 +5,7 @@
 
 #include "core/BlockMatch.h"
 #include "core/Pathfinder.h"
+#include "core/Scaffold.h"
 
 #include "mc/world/level/BlockPos.h"
 
@@ -61,5 +62,15 @@ int  cheapScaffoldSlot(Player const& p);
 // with a pickaxe gives cobblestone).
 bool dropsScaffold(Player const& p, Block const& b);
 int  scaffoldCount(Player const& p);
+
+// What a path may place under the bot's policy (core/Scaffold.h): how many blocks, how many of the
+// hotbar's scaffold blocks the policy holds back, and the slot to place from next (the cheapest
+// kind first: dirt, then stone kinds, planks last and only when allowed; -1 when none may be placed).
+struct PathScaffold {
+    int count{0};
+    int heldBack{0};
+    int slot{-1};
+};
+PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy);
 
 } // namespace karakuri

@@ -6,6 +6,7 @@
 #include "core/Events.h"
 #include "core/Observation.h"
 #include "core/Reflex.h"
+#include "core/Scaffold.h"
 #include "mod/Jobs.h"
 
 #include "mc/deps/core/math/Vec3.h"
@@ -34,6 +35,8 @@ struct Bot {
     // queued behind a step assumed that step worked.
     std::deque<std::pair<uint64_t, std::unique_ptr<Job>>> queue;
     ItemCounts           invAtJobStart; // to report what the job picked up or used
+    ItemCounts           placed;        // blocks the job's paths placed as scaffold, by name
+    ScaffoldPolicy       scaffold;      // what paths may place: the agent's standing order
     std::unique_ptr<Job> reflex; // a reflex that has taken the body from `job`
     ReflexArbiter        arbiter;
     Reflex               acting{Reflex::None}; // the reflex that has the body (none while a flee yields to the job)
@@ -69,6 +72,11 @@ public:
     std::string status(std::string const& name);
     std::string hold(std::string const& name, int slot);
     std::string setReflexes(std::string const& name, bool on);
+    // What the bot's paths may place (core/Scaffold.h). Unset arguments keep their value.
+    std::string    setScaffold(std::string const& name, std::optional<int> keep, std::optional<bool> planks);
+    ScaffoldPolicy scaffoldPolicy(SimulatedPlayer& sp);
+    // A path placed a block for the bot's job: reported with the job's result.
+    void           notePlaced(SimulatedPlayer& sp, std::string const& block);
     std::vector<std::string> names() const;
     std::string              setTrace(std::string const& name, int every);
     SimulatedPlayer*         player(std::string const& name);
@@ -98,6 +106,7 @@ public:
         std::string      reflex;
         std::string      pausedBy; // the reflex the job is waiting behind, or empty
         std::vector<std::pair<uint64_t, std::string>> queue; // jobs waiting behind it
+        ScaffoldPolicy   scaffold;
         bool             reflexesEnabled{true};
         std::string      lastResult;
     };
@@ -113,6 +122,7 @@ private:
     void             releaseReflex(Bot& bot, SimulatedPlayer* sp);
     void             startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> job, uint64_t id);
     void             dropQueue(Bot& bot, char const* why);
+    void             addPlaced(Bot const& bot, std::string& reason, std::vector<std::pair<std::string, std::string>>& facts) const;
     void             reportHold(Bot& bot);
     void             publishNames();
     using Facts = std::vector<std::pair<std::string, std::string>>;

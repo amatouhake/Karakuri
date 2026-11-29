@@ -62,6 +62,11 @@ struct BotSlot {
 struct Label {
     std::string label;
 };
+struct BotScaffold {
+    SoftEnum<BotName> bot;
+    int               keep;
+    Optional<Toggle>  planks;
+};
 } // namespace cmd
 
 namespace {
@@ -204,6 +209,15 @@ void registerCommands() {
     cmd.overload<OneBot>().text("attack").required("bot").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
             reply(out, bots.assign(p.bot, makeAttack(std::nullopt)), "attack started");
+        }
+    );
+    cmd.overload<BotScaffold>().text("scaffold").required("bot").required("keep").optional("planks").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotScaffold const& p) {
+            std::optional<bool> planks;
+            if (p.planks.has_value()) planks = *p.planks == Toggle::on;
+            auto err    = bots.setScaffold(p.bot, p.keep, planks);
+            auto policy = bots.info(p.bot);
+            reply(out, err, policy ? fmt::format("{} keeps {} scaffold blocks back; planks {}", std::string(p.bot), policy->scaffold.keep, policy->scaffold.planks ? "may be placed" : "are not placed") : "");
         }
     );
     cmd.overload<Label>().text("mark").required("label").execute(

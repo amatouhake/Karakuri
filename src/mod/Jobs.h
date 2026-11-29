@@ -41,8 +41,10 @@ protected:
     int  mTicks{0};
 };
 
-// Pathfinder movement (src/core/Pathfinder.h): walks, digs, bridges and pillars as needed.
-std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0);
+// Pathfinder movement (src/core/Pathfinder.h): walks, digs, bridges and pillars as needed. It places
+// what the bot's scaffold policy allows (core/Scaffold.h); with `anyScaffold` every scaffold block in
+// the hotbar, for a flee.
+std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaffold = false);
 // Moves until `block` is within `reach` of the eyes.
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach);
 // Breaks `pos`. With `needDrop`, refuses blocks the hotbar cannot harvest (they would drop nothing).

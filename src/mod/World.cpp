@@ -39,14 +39,17 @@ constexpr std::array kScaffold{
     "minecraft:deepslate",  "minecraft:tuff",        "minecraft:blackstone",        "minecraft:end_stone",
 };
 
-bool isScaffold(ItemStack const& it) {
+bool isPlanks(ItemStack const& it) { return !it.isNull() && endsWith(it.getTypeName(), "_planks"); }
+
+bool isPlainScaffold(ItemStack const& it) {
     if (it.isNull()) return false;
     auto const& name = it.getTypeName();
-    if (endsWith(name, "_planks")) return true;
     for (auto const* s : kScaffold)
         if (name == s) return true;
     return false;
 }
+
+bool isScaffold(ItemStack const& it) { return isPlanks(it) || isPlainScaffold(it); }
 
 } // namespace
 
@@ -224,6 +227,25 @@ std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int rad
     if (found) *found = hits.size();
     if ((int)hits.size() > limit) hits.resize(limit);
     return hits;
+}
+
+PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy) {
+    auto& inv   = p.getInventory();
+    int   plain = 0, planks = 0;
+    for (int i = 0; i < 9; ++i) {
+        if (isPlainScaffold(inv.getItem(i))) plain += inv.getItem(i).mCount;
+        if (isPlanks(inv.getItem(i))) planks += inv.getItem(i).mCount;
+    }
+    PathScaffold out;
+    out.count    = spendable(plain, planks, policy);
+    out.heldBack = heldBack(plain, planks, policy);
+    if (out.count <= 0) return out;
+    for (auto const* s : kScaffold)
+        for (int i = 0; i < 9 && out.slot < 0; ++i)
+            if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == s) out.slot = i;
+    for (int i = 0; i < 9 && out.slot < 0 && policy.planks; ++i)
+        if (isPlanks(inv.getItem(i))) out.slot = i;
+    return out;
 }
 
 path::Cell BlockWorld::cell(path::Pos p) const {

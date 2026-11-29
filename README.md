@@ -66,6 +66,7 @@ The intended users are server operators and their players.
 | `kr remove <bot>` / `kr list` | Remove a bot / list bots |
 | `kr status <bot>` | Position, health, hunger, current job, last result, inventory |
 | `kr goto <bot> <pos>` | Go to a position, digging, bridging and pillaring when needed (scaffold blocks such as dirt or cobblestone must be in the hotbar) |
+| `kr scaffold <bot> <keep> [on\|off]` | How many scaffold blocks paths hold back, and whether they may place planks (off by default) |
 | `kr mine <bot> <pos>` | Walk within reach and break a block with the best tool in the hotbar |
 | `kr gather <bot> <block> [count]` | Break the nearest blocks matching a name or `*` pattern (`*_log`) within 32 blocks and pick up the drops |
 | `kr place <bot> <pos>` | Walk within reach and place the held block |
@@ -107,7 +108,8 @@ claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `mine`,
 `gather`, `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`,
 `collect_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `stop`,
-`set_reflexes`, `find_blocks`, `nearby_entities`, `get_block`, `wait_for_event`.
+`set_reflexes`, `set_scaffold`, `find_blocks`, `nearby_entities`, `get_block`,
+`wait_for_event`.
 
 Jobs run in the background. Pass `wait_seconds` to a job tool to get its
 result in the same call, or use `wait_for_event` with the returned
@@ -120,6 +122,10 @@ deaths, and nightfall and daybreak.
   `state: paused` with `paused_by`, and `job_paused` / `job_resumed` events
   say when. A flee does not hold back `dig_in`, `shelter` or `sleep` once
   there is room to finish them.
+- Jobs that walk place blocks from the hotbar when the way needs it (dirt,
+  cobblestone and the like; never planks unless allowed). `set_scaffold` sets
+  how many blocks to hold back and whether planks may be placed, and a job's
+  result says what its paths placed.
 - `craft` with `ingredients: true` crafts what the recipe lacks first (logs to
   planks to sticks, a crafting table when none is near), and otherwise says
   what is missing.
