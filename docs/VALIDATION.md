@@ -12,6 +12,63 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: task C a third time, on the build that swims clear of a ledge
+
+Build: `Karakuri.dll` SHA-256 `0db3df3be036c0c56fcf7c2f1046c9839798549d977b1bfc93c637c7032a46af`
+(the after build of the next section). One agent run with `tools/chest_run.py`, the same prompt and
+request as the two before, world reset, peaceful, daytime.
+
+`PASS: chest at 4,61,0 holds 133 of 128 cobblestone (12.4 min of game time after the request), deaths 0,
+spawns 1, jobs started 23 (9 failed), chat replies 2`
+
+| Run | Build | Chest | Deaths | Game time | Jobs (failed) |
+|---|---|---|---|---|---|
+| First | `892b8e4f…`, no surface reflex | 151 of 128 | 1, drowned | 13.7 min | 16 (2) |
+| Second | `d4b58797…`, the surface reflex | 128 of 128 | 2, drowned | 17.5 min | 35 (7) |
+| Third | `0db3df3b…`, the reflex swims clear of a ledge | 133 of 128 | 0 | 12.4 min | 23 (9) |
+
+One run each: the three differ in where the agent sent the bot to dig as much as in the build.
+
+**The surface reflex fired nine times and got the bot's eyes out nine times**, 1.0 to 2.5 s after it
+began. The only `hurt` event of the run is the fall at the spawn; the least air logged with the
+reflex on was 200 of 300. All nine were in one place: `gather 135 stone` dug down from y 61 into
+water and was stopped at (-29,46,21), 92 s in; the other eight came while the agent tried to get the
+bot out of that shaft. In six of the nine the server log has `moves clear of a block over the next
+column at y 46.2`. Whether the bot would have stayed under without that move is not known: the
+blocks there were not read, and the move also runs in `drown_mining`, which passed before it
+existed.
+
+**Getting out took 5.4 minutes and the reflexes switched off.** From the first reflex (225 s after
+the spawn) to the bot standing on stone (548 s):
+
+| What the agent sent to the floating bot | Seen |
+|---|---|
+| `goto` to the chest, and to the trees | Both `no path (1 nodes searched, 55 scaffold blocks to place; …)` after 4 s, the bot under water by then; the reflex brought it up again |
+| `goto` to the cell beside it, `mine` of a block in the shaft's wall (twice), `shelter` | Each `failed`, `stopped_by: surface`, 5 to 7 s after it started: the bot sinks while a job has its body, and the reflex stops the job |
+| `place` of a block under the bot | `occupied by minecraft:water` |
+| `mine (-28,50,21)` and `mine (-28,51,21)` with the reflexes off (by the agent's report; the log has the first `done` after 9.4 s with air 120, and the reflex starting at air 118 as soon as it was on again) | Both `done`; a `goto (-28,50,21)` then put the bot on the step, out of the water |
+| `goto` to the trees from the step | `no path (1 nodes searched, …)`, and the bot back in the shaft's water 6 s later; up by the reflex, onto the step again, and a `goto` to the chest then went through (`4 replans; path placed 12 dirt`) |
+
+Jobs: `goto` 7, `gather` 5, `mine` 4, `craft` 2, `chest_put` 2, `collect_items`, `place`, `shelter`
+1 each. The agent counted about 65 tool calls, about 25 of them to get out of the shaft. One of the
+five `gather` jobs dug into water.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| No way out of a flooded shaft with the reflexes on: any job takes the body from the swimming up, the bot sinks, and the reflex stops the job before it is done. The way out was to switch the reflexes off | Open, and what this run cost most. Nothing keeps a working bot's head up, and nothing takes it to dry ground |
+| `gather` digs straight down into water; the result says only `stopped_by: surface`, and the job queued behind it is cancelled | Open, as in the second run |
+| `place` refuses a cell with water in it | Open |
+| `goto` from water fails with `no path, 1 nodes searched`, which does not say that the start is the problem | Open |
+| A `goto` said `done` while the bot was still in the water in the next column | Not found in the log: the two `goto (-28,50,21)` that ended `done` have the bot at (-27.9,50.0) and (-27.8,50.0), in that cell. The first `goto` from there did end with the bot back in the water |
+| `gather 3 stone` left its three cobblestone lying a few blocks down | Open: `broke 3 of 3` with no cobblestone in the inventory change; `collect_items` fetched them |
+| Paths can spend the cargo: one cobblestone placed on the way to the chest | Open, as before (6, 1, 15, 10 and 5 in the second run) |
+| `wait_seconds` is capped at 45 s | Open (known) |
+
+Not seen: a run in which the bot's head is held under the edge of a block as in the second run (the
+blocks at this run's shaft were not read); a second run on this build; a request from a real player.
+
 ## 2026-11-30: a block over the next column (the surface reflex)
 
 Builds (`Karakuri.dll` SHA-256):
@@ -47,7 +104,8 @@ with whole walls is not moved (in `drown_flowing` the move ran in no trial).
 
 **Not covered, and not seen**
 
-- The task C run on this build: no agent run was made after the change.
+- Whether the move made the difference in task C. The run on this build (section above) had no
+  death and the move ran six times in it, but nothing shows the bot would have been held without it.
 - The fight scenarios on this build. Nothing they run was changed (the reflex's own job only), and
   the reflex fired in none of them on the build before.
 - A block over the bot's own column (a real roof): still not passed.
@@ -108,7 +166,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| The surface reflex can stay stuck and let the bot drown | Fixed on `0db3df3b…` as far as the scenario goes (section above). By the positions and the blocks read afterwards, the bot's head was under the edge of a block over the next column; the reflex now swims clear of one. The run was not repeated |
+| The surface reflex can stay stuck and let the bot drown | Fixed on `0db3df3b…` as far as the scenario goes (section above). By the positions and the blocks read afterwards, the bot's head was under the edge of a block over the next column; the reflex now swims clear of one. The third run (at the top) had no death |
 | `stopped_by: surface` reads as if the bot were safe; twice afterwards it was still in water, once with no air left | Open. The result is written when the reflex starts, before anything is known about how it ends |
 | `gather stone` digs down under the water level, next to known water, and cannot be told to stay above a height | Open |
 | `goto` takes the bot under water: one from a floating bot was stopped by the reflex, and one sent before a death walked the respawned bot back into the pit | Open. Getting out of each water hole took the agent a `goto` to a dry cell right next to the bot, once after mining a step by hand |
@@ -116,8 +174,7 @@ Feedback from the agent:
 | `gather` wore out a wooden pickaxe while the bot had a stone one (twice in the log) | Open; which slot was held was not read |
 | `craft` walked 11 blocks to a crafting table it had placed earlier, out of sight | As built (a table within 16 blocks is used); the result does not say where it went |
 
-Not seen: the run on the build with the fix; a run in which no `gather` digs into water; a request
-from a real player.
+Not seen: a run in which no `gather` digs into water; a request from a real player.
 
 ## 2026-11-29: getting to air (the surface reflex)
 
@@ -246,7 +303,9 @@ block was one of the two cobblestone the `gather` had picked up.
 - The standing order for scaffold blocks: closing the water off uses any scaffold block in the
   hotbar, whatever `set_scaffold` holds back; only cobblestone was seen placed.
 - What the bot does next. It is left floating in the column (10 of 10 still there after 80 s, hp
-  20, air 299 or 300), or standing in the pit it closed, and a `goto` out of the column failed.
+  20, air 299 or 300), or standing in the pit it closed, and a `goto` out of the column failed. In
+  the third task C run (2026-11-30, at the top) getting a floating bot out took the agent 5.4 minutes
+  and the reflexes switched off: every job sent to it sank it, and the reflex stopped the job.
 - Nobody watched from a client. The task C run was repeated with an agent on a later build of the
   same sources (2026-11-30, above): the reflex got the bot's head out four times of six.
 
