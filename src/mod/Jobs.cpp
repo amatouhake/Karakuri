@@ -224,9 +224,18 @@ public:
             return JobStep::done(fmt::format("{} item stacks left behind", mSkipped.size()));
         }
         ++mPicked;
-        mTarget  = item->getOrCreateUniqueID();
-        auto f   = item->getPosition();
-        mWalk    = makePathGoto(BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)}, 1.0f);
+        // Still there after walking up to it: standing next to an item does not always pick it up (one
+        // in the hole its block left, a step below). Step into its cell, and leave it if that fails too:
+        // walking up to the same item again and again ran the job to its time limit.
+        auto id = item->getOrCreateUniqueID();
+        mTries  = id == mTarget ? mTries + 1 : 0;
+        mTarget = id;
+        if (mTries >= 2) {
+            mSkipped.push_back(id);
+            return JobStep::running();
+        }
+        auto f = item->getPosition();
+        mWalk  = makePathGoto(BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)}, mTries == 0 ? 1.0f : 0.0f);
         return JobStep::running();
     }
 
@@ -251,6 +260,7 @@ private:
 
     float                      mRadius;
     int                        mPicked{0};
+    int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
     ActorUniqueID              mTarget{};
     std::vector<ActorUniqueID> mSkipped;
