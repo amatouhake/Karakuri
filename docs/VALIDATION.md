@@ -29,9 +29,25 @@ player watched and answered; the last row is the player's own command.
 | Killed with `kill`, respawned a second later | Fell over and dropped its items; visible again at the respawn point. Given a sword and sent walking, it showed the sword and walked: not invisible after its first death |
 | `/kr ` and `/kr status ` typed in the chat box | The subcommands were offered, then the bot's name |
 | The player's own `/kr goto vex ~ ~ ~` from a few blocks away | The bot walked to the player (`goto (-56,69,19) done` in the log) |
+| The player hit the bot | It flashed red and was knocked back, like a player |
+| The player dug out the block under the bot | It fell, naturally |
 
 The held item shows without sending an equipment packet by hand, and the bot stays visible after
 dying: neither of the two problems CFSP works around or reports was seen here.
+
+**The command list.** With `/kr` typed, the chat box listed one usage line per subcommand, 26 in all
+(a screenshot from the player). Bot arguments read `<bot: string>`, small enums show their values
+(`<off|on>`, `<take|put>`, `<east|west|north|south>`), and positions `<pos: x y z>`. Two lines read
+badly: `/kr debug <op: karakuri::dbg::DebugOp> <bot: string>` (an enum with 14 values shows its C++
+type name instead), and `/kr gather <bot: string> <item: string> [count: int]` (it takes blocks). The
+debug probes are listed to every operator.
+
+Changed after the look, on `26fef1cfd77f4225702a9ae7a18fdb4913dfd38b021f3621f5251ac882233769`: the
+gather argument is named `block`, and the debug enum is named `KarakuriDebugOp`. Not seen in a
+client. From the console on that build: `kr debug jump` and `kr debug stare` ran, `kr scaffold t 2 on`
+answered `t keeps 2 scaffold blocks back; planks may be placed`, and `kr gather` took a plain name
+or a quoted pattern or list (`kr gather t "*_log" 1` started, `kr gather t "dirt,grass_block" 1` ended
+`broke 1 of 1`); unquoted, `*_log` and `dirt,grass_block` are syntax errors.
 
 Not looked at: fighting, eating, sleeping, swimming and digging in as they look from a client; a
 second player; the bot in the player's chat; anything at night.
@@ -214,14 +230,13 @@ furnace out of the inventory to place it and leaves it standing, without saying 
 partway has already placed blocks (the third row above).
 
 Not seen: an agent using `set_scaffold` (none had a reason to in task A); a night run on this build;
-`kr scaffold` from the console.
+`kr scaffold` from the console (seen later, see "first look from a client").
 
 **Not seen on a server**: task A in another place; night runs on the build with the two fixes above; the cases that killed
 bots in runs 12 and 13; the `rule` field of reflex events and
 `decision_log: false` (the log itself was written); `job_resumed` after a reflex lets go of
 a waiting job; `missed` in `wait_for_event`; the shared planning budget when several bots plan in the
-same tick (five fled at once in every scenario batch, but plan times were not read); `kr gather`
-from the console; the new tools listed by an MCP client that connected before the server was
+same tick (five fled at once in every scenario batch, but plan times were not read); the new tools listed by an MCP client that connected before the server was
 updated (the session's client kept its old list, so `gather` and `craft` with `ingredients` were
 called with a plain JSON-RPC client).
 
