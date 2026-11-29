@@ -18,7 +18,12 @@ Builds (`Karakuri.dll` SHA-256):
 
 - Before: `5c1b7e7adcb124f0822652f40aa5a250aa10aa425cc01279a3ad833b18a7c8c3`, `main` at `48c9e0b`,
   built again.
-- After: `56fc2a4d2e4011a41f0627a0a411bad64d115c4480f1be2d8cbe3a58936d344f`, built from `6425a34`.
+- `56fc2a4d2e4011a41f0627a0a411bad64d115c4480f1be2d8cbe3a58936d344f`, built from `6425a34`: a block
+  counts when it is within the radius of the bot. All seven rows of the table were run on it.
+- After: `2a7d5056df5a049a8e37036f47f61bcad7a7675a5cd8e39ab051ecc360157fa1`, built from `49f1ced`: or
+  within the radius of where the job started. The three `gather_*` rows were run again on it and
+  are the ones in the table; in the four `drown_*` rows the bot never leaves its start, where the
+  two builds do the same.
 
 **What was wrong** is in the next section: since a `gather` takes its blocks around where it
 started, its radius was a fence around that place, and the nearest tree of task A stood at the
@@ -30,14 +35,16 @@ first 31 blocks off (inside the default radius of 32), the others 32.5, 33.9 and
 
 | Scenario | Before | After |
 |---|---|---|
-| `gather_edge` | **`broke 1 of 4: no more *_log within 32 blocks of where it started`** in all ten, 16.4 to 18.1 s | **`broke 4 of 4`** in all ten, 29.4 to 31.4 s |
-| `gather_stone` | (y 98 to 100, 24 to 29 s) | 10 of 10 `done` in 22.2 to 26.9 s, at y 98 (1), 99 (6), 100 (2) or 101 (1) |
-| `gather_logs` | (10 `done`, 40 to 46 s) | 10 `done` in 40.4 to 46.0 s; `broke 7 of 8` in three |
-| `drown_mining`, `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare` | (10 of 10 alive, unhurt) | The same; a block out of the wall in the ten `drown_flowing_bare` trials, none in the others |
+| `gather_edge` | **`broke 1 of 4: no more *_log within 32 blocks of where it started`** in all ten, 16.4 to 18.1 s | **`broke 4 of 4`** in all ten, 29.6 to 31.1 s (29.4 to 31.4 s on `56fc2a4d…`) |
+| `gather_stone` | (y 98 to 100, 24 to 29 s) | 10 of 10 `done` in 23.6 to 28.1 s, at y 99 (8) or 100 (2); `path placed 1 cobblestone` in two (three on `56fc2a4d…`, where one bot ended at y 101 and one at 98) |
+| `gather_logs` | (10 `done`, 40 to 46 s) | 10 `done` in 40.5 to 47.2 s; `broke 7 of 8` in three, and one log short in the inventory in two more (one trial on `56fc2a4d…` gained 6 logs for 8 broken) |
+| `drown_mining`, `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare` | (10 of 10 alive, unhurt) | The same, on `56fc2a4d…`; ten blocks broken out of the wall in all |
 
 **The change.** The order is as it was: shells around where the job started, and within a shell the
 block nearest to the bot. The reach is the bot's again: a block counts when it is within `radius`
-of where the bot is now. The search around the start is made wide enough for that
+of where the bot is now, or of where the job started (so a bot that a flee has taken away from its
+pit walks back to it, as it did before this change). The search around the start is made wide
+enough for that
 (`gatherSearchRadius` in `core/BlockMatch.h`), and no block farther than 64 from the start is taken
 whatever the bot's place, so the job cannot wander off without end as the search around the bot
 could (57 blocks from its start in the second task A run). Up and down the search still ends 16
@@ -46,9 +53,9 @@ from the start.
 **Not covered, and not seen**
 
 - Task A on this build: no agent run was made after the change.
-- A kind of block that is plentiful near the start with the bot far from it: the search keeps the
-  96 nearest to the start, and if none of those is within the radius of the bot the job ends
-  `no more … within 32 blocks of the bot`. By the code; not run.
+- A bot taken far from the start of its gather (a flee that ends without digging in): by the
+  tests the blocks near the start stay in reach and it goes back to them; no scenario has it. On
+  `56fc2a4d…` such a gather would have ended `no more … within 32 blocks of the bot`.
 - The fight scenarios, the shaft scenarios, `drown_ledge` and `swim_across`: none of them runs a
   `gather`, and the change is inside it.
 - What the wider search costs: up to 64 blocks around the start for every block of a kind that is
