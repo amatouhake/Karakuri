@@ -175,13 +175,16 @@ int scaffoldCount(Player const& p) {
 }
 
 std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found) {
+    auto feet = p.getFeetPos();
+    return findBlocksAround(p, BlockPos{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)}, pattern, radius, limit, searchedOut, found);
+}
+
+std::vector<BlockHit> findBlocksAround(Player& p, BlockPos c, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found) {
     constexpr int kSeeThroughRadius = 16;
     radius       = std::clamp(radius, 1, 64);
     limit        = std::max(1, limit);
     int   height = std::min(radius, kSeeThroughRadius); // up and down
     auto& region = p.getDimensionBlockSource();
-    auto  feet   = p.getFeetPos();
-    BlockPos c{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)};
     std::vector<BlockHit>                  hits;
     std::unordered_map<Block const*, bool> matches; // few distinct block states: match each once
     auto is = [&](Block const& b) {
@@ -222,7 +225,9 @@ std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int rad
                 }
             }
     }
-    std::sort(hits.begin(), hits.end(), nearer);
+    // Nearest first, and of blocks as near always the same one (core/BlockMatch.h).
+    auto offset = [&](BlockHit const& h) { return BlockOffset{h.pos.x - c.x, h.pos.y - c.y, h.pos.z - c.z}; };
+    std::sort(hits.begin(), hits.end(), [&](BlockHit const& l, BlockHit const& r) { return listedBefore(offset(l), offset(r)); });
     if (searchedOut) *searchedOut = searched;
     if (found) *found = hits.size();
     if ((int)hits.size() > limit) hits.resize(limit);

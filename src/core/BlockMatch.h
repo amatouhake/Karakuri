@@ -4,6 +4,8 @@
 // each may use `*` for any run of characters, and `minecraft:` is implied when no namespace is
 // given: "oak_log", "*_log", "oak_log,birch_log", "minecraft:*_ore".
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,5 +58,46 @@ public:
 private:
     std::vector<std::string> mParts;
 };
+
+// The order a search lists blocks in, as offsets from its center: the nearer first; of two as
+// near, the higher (taking it does not undermine the floor), then by x and z, so the order is the
+// same every time.
+struct BlockOffset {
+    int x{0}, y{0}, z{0};
+};
+inline bool listedBefore(BlockOffset const& a, BlockOffset const& b) {
+    int da = a.x * a.x + a.y * a.y + a.z * a.z, db = b.x * b.x + b.y * b.y + b.z * b.z;
+    if (da != db) return da < db;
+    if (a.y != b.y) return a.y > b.y;
+    if (a.x != b.x) return a.x < b.x;
+    return a.z < b.z;
+}
+
+// Which block a gather takes next: `fromStart` are the candidates as offsets from where the job
+// started, `bot` is the cell the bot is in, as such an offset too. Returns an index, or -1.
+//
+// The blocks come in shells around the start, and within a shell the one nearest to the bot. The
+// shells keep the bot near where it was sent: nearest to the bot alone, the block under its feet
+// always won and it dug a shaft (seen: 16 stone, 15 blocks down). The bot's own distance within a
+// shell lets it finish one tree before it walks to the next: nearest to the start alone, two trees
+// as far away were taken a log at a time, back and forth (seen: 8 logs not done in 75 s).
+inline constexpr float kGatherShell = 1.5f; // how much farther from the start than the nearest block a pick may be
+inline int nextToGather(std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float shell = kGatherShell) {
+    auto  len     = [](BlockOffset const& o) { return std::sqrt((float)(o.x * o.x + o.y * o.y + o.z * o.z)); };
+    float nearest = 1e30f;
+    for (auto const& c : fromStart) nearest = std::min(nearest, len(c));
+    int   best  = -1;
+    float bestD = 1e30f;
+    for (int i = 0; i < (int)fromStart.size(); ++i) {
+        auto const& c = fromStart[i];
+        if (len(c) > nearest + shell) continue;
+        float d = len({c.x - bot.x, c.y - bot.y, c.z - bot.z});
+        if (best < 0 || d < bestD - 1e-4f || (d < bestD + 1e-4f && listedBefore(c, fromStart[best]))) {
+            best  = i;
+            bestD = d;
+        }
+    }
+    return best;
+}
 
 } // namespace karakuri

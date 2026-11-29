@@ -268,7 +268,10 @@ private:
 };
 
 // find_blocks, mine and collect_items in a loop: what an agent otherwise spends three calls per
-// block on.
+// block on. The blocks are taken in shells around where the job started, and within a shell the
+// nearest to the bot (core/BlockMatch.h, nextToGather): the block under a bot's feet is always its
+// nearest, so a search that followed the bot dug a shaft (seen: 16 stone, 15 blocks down; 130 stone
+// asked for at the surface, the bot at y 1).
 class GatherJob final : public Job {
 public:
     GatherJob(std::string pattern, int count, int radius) : mText(std::move(pattern)), mPattern(mText), mCount(std::max(1, count)), mRadius(radius) {}
@@ -284,6 +287,10 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         if (mPattern.empty()) return JobStep::fail("block is empty");
         if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+        if (!mStart) {
+            auto f = sp.getFeetPos();
+            mStart = BlockPos{(int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)};
+        }
         if (++mTicks > 20 * (120 + 8 * mCount)) return finish(sp, "timed out"); // about 8 s a block, and a start
         if (mInner) {
             auto r = mInner->step(sp);
@@ -303,17 +310,26 @@ public:
             }
         }
         if (mBroken >= mCount) return finish(sp, "");
-        auto hits = findBlocks(sp, mPattern, mRadius, 8 + (int)mSkip.size());
+        // Enough of the nearest to hold a whole shell of them (in stone a shell is that many blocks).
+        auto                     hits = findBlocksAround(sp, *mStart, mPattern, mRadius, 96 + (int)mSkip.size());
+        std::vector<BlockOffset> from;
+        std::vector<BlockPos>    at;
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
-            mTarget = h.pos;
-            mBlock  = blockName(sp.getDimensionBlockSource(), h.pos);
-            mInner  = makeMine(h.pos);
+            from.push_back({h.pos.x - mStart->x, h.pos.y - mStart->y, h.pos.z - mStart->z});
+            at.push_back(h.pos);
+        }
+        auto        f = sp.getFeetPos();
+        BlockOffset bot{(int)std::floor(f.x) - mStart->x, (int)std::floor(f.y) - mStart->y, (int)std::floor(f.z) - mStart->z};
+        if (int i = nextToGather(from, bot); i >= 0) {
+            mTarget = at[i];
+            mBlock  = blockName(sp.getDimensionBlockSource(), mTarget);
+            mInner  = makeMine(mTarget);
             mMining = true;
             return JobStep::running();
         }
-        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks", mText, mRadius)
-                                    : fmt::format("no more {} it can break within {} blocks ({})", mText, mRadius, mLastFailure));
+        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of where it started", mText, mRadius)
+                                    : fmt::format("no more {} it can break within {} blocks of where it started ({})", mText, mRadius, mLastFailure));
     }
 
 private:
@@ -330,6 +346,7 @@ private:
     }
 
     int                        mHeld{-1};    // the hotbar slot selected when the job started
+    std::optional<BlockPos>    mStart;       // where the bot stood when the job started: the search's center
     std::string                mText;
     BlockPattern               mPattern;
     int                        mCount, mRadius;
