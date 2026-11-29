@@ -211,6 +211,10 @@ private:
                 return JobStep::running();
             }
             mPhase = s.place ? Phase::Place : Phase::Move;
+            // The waits below (a pillar jump, a swim, a walk) count from here, not from the first
+            // swing: after a block that took a second to break the jump "did not rise" on its
+            // first tick, and a climb out of water "timed out" before it began.
+            if (!s.breaks.empty()) mStepTicks = 1;
         }
 
         if (mPhase == Phase::Place) {
