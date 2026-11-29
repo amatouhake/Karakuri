@@ -12,6 +12,48 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: task A a fourth time, on the build with the radius around the bot
+
+Build: `Karakuri.dll` SHA-256 `2a7d5056df5a049a8e37036f47f61bcad7a7675a5cd8e39ab051ecc360157fa1`
+(the after build of the next section). One agent run with `tools/iron_run.py`, the same prompt,
+world reset, peaceful, daytime.
+
+`PASS: iron pickaxe after 5368 ticks (4.5 min of game time), deaths 0, spawns 1, jobs started 9 (0 failed)`
+
+The three runs since `gather` and `craft` with its ingredients exist, from the decision log:
+
+| What | Second run (before `gather` changed) | Third (`ce282106…`, the radius around the start) | Fourth (this build) |
+|---|---|---|---|
+| Logs | `gather 6`: 6 of 6 in 67.5 s, 57 blocks from the start | `gather 8`: **1 of 8** in 24.3 s; then a `collect_items` and a second `gather 8` (64.5 s) | `gather 8`: **8 of 8** in 95.5 s, 40 blocks from the start |
+| Stone | `gather 12`: 32.6 s | `gather 14`: 78.3 s | `gather 12`: 33.8 s, five blocks under its start |
+| Iron ore | `gather 3`: 21.6 s | `gather 3`: 71.0 s | `gather 3`: 27.1 s, from y 58 to y 47 |
+| Coal | none | none | `gather 2 *coal_ore`, queued behind the iron: 53.8 s |
+| Total | 3.0 min, 9 jobs | 5.3 min, 10 jobs | 4.5 min, 9 jobs |
+
+- The first gather brought all eight logs from a tree 40 blocks from where it started, beyond the
+  radius around the start and within it around the bot: what the change of the next section is
+  for. No gather ended `no more …`.
+- Stone and ore took about as long as before `gather` changed. The third run's two to three times
+  as long did not come back; one run each, in other places (this bot went east, the others west),
+  so that says no more than that.
+- This agent fetched coal for the furnace, which the others did not (they burned logs): 54 s of
+  the total are that.
+
+No job took the bot under water and no reflex fired; the only `hurt` event is the fall at the
+spawn. The agent counted 19 tool calls.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| The log gather said `broke 8 of 8` and seven logs reached the inventory | Open (seen in the third run and the fourth task C run too) |
+| The bot is spawned in the air at the height asked for and takes a point of fall damage | Open: `spawn_bot` does not look at what is under the place |
+| 22 diorite and other things picked up on the way fill the hotbar; nothing throws away or caps what is picked up | Open |
+| `craft` and `smelt` do not say where they put the crafting table and the furnace; the furnace craft walked back to the table and placed 3 cobblestone on the way | Open (known) |
+| `wait_seconds` ends at 45 s | Open (known) |
+
+Not seen: a second run on this build.
+
 ## 2026-11-30: a gather's radius, around the bot again
 
 Builds (`Karakuri.dll` SHA-256):
@@ -52,7 +94,8 @@ from the start.
 
 **Not covered, and not seen**
 
-- Task A on this build: no agent run was made after the change.
+- A second task A run on this build. The one that was made (section above) brought eight logs of
+  eight with its first gather, from a tree 40 blocks from its start.
 - A bot taken far from the start of its gather (a flee that ends without digging in): by the
   tests the blocks near the start stay in reach and it goes back to them; no scenario has it. On
   `56fc2a4d…` such a gather would have ended `no more … within 32 blocks of the bot`.
@@ -100,7 +143,7 @@ Feedback from the agent:
 
 | Feedback | Status |
 |---|---|
-| The first gather said `no more *_log within 32 blocks` with two logs two blocks from the bot | Fixed on `56fc2a4d…` as far as the scenario goes (section above): the radius is the bot's again. The run was not repeated |
+| The first gather said `no more *_log within 32 blocks` with two logs two blocks from the bot | Fixed on `56fc2a4d…` as far as the scenario goes ("a gather's radius", above): the radius is the bot's again. In the fourth run (at the top) the first gather brought 8 of 8 |
 | That gather left its one log on the ground: `broke 1 of 8` with an empty inventory change | Open (seen in the fourth task C run too) |
 | Paths spent material the next recipe needed: 6 cobblestone placed while gathering stone, 2 more and 5 dirt on the walk back to the crafting table, 11 cobblestone left for a pickaxe and a furnace | Open: nothing holds blocks back for a recipe unless the agent sets `set_scaffold keep` beforehand |
 | `craft` and `smelt` leave their stations standing and do not say where; the next `craft` walked back to the table | Open (known) |
