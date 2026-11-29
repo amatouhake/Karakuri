@@ -8,8 +8,11 @@
 #include "core/Inventory.h"
 
 #include <algorithm>
+#include <functional>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace karakuri {
@@ -47,5 +50,165 @@ inline std::optional<ItemCounts> allocate(std::vector<Requirement> const& reqs, 
 
 // Number of crafts needed for `wanted` items when one craft yields `perCraft`.
 inline int craftsFor(int wanted, int perCraft) { return perCraft <= 0 ? 0 : (wanted + perCraft - 1) / perCraft; }
+
+// ---- Planning a craft with its ingredients (docs/DESIGN.md 5.2, the exact part of L3) ----------
+//
+// "Make a wooden pickaxe" from two logs is four crafts: planks, planks, sticks, pickaxe. The
+// dependencies are exact, so they are solved here instead of by an agent calling craft once per
+// step. Pure: the mod supplies the game's recipes through a lookup.
+
+struct RecipeInfo {
+    std::string              result;
+    int                      resultAux{0};
+    int                      perCraft{1};
+    bool                     needsTable{false};
+    std::vector<Requirement> reqs;
+};
+
+// The recipes that make an item, the preferred one first. Empty for raw materials.
+using RecipeLookup = std::function<std::vector<RecipeInfo>(std::string const&)>;
+
+struct CraftStep {
+    RecipeInfo recipe;
+    int        crafts{1};
+};
+
+struct CraftPlan {
+    std::vector<CraftStep> steps;   // in order; the last one makes the wanted item
+    ItemCounts             missing; // what the inventory lacks for it, down to raw materials when planning deep
+    ItemCounts             after;   // the inventory once every step is done (as if the missing items were there)
+
+    [[nodiscard]] bool ok() const { return missing.empty() && !steps.empty(); }
+    [[nodiscard]] bool needsTable() const {
+        for (auto const& s : steps)
+            if (s.recipe.needsTable) return true;
+        return false;
+    }
+};
+
+namespace detail {
+
+// The first requirement the inventory cannot cover for `times` crafts, and by how much. Same order
+// and choices as allocate().
+inline std::optional<std::pair<Requirement const*, int>>
+firstShortfall(std::vector<Requirement> const& reqs, ItemCounts inv, int times) {
+    std::vector<Requirement const*> order;
+    for (auto const& r : reqs) order.push_back(&r);
+    std::stable_sort(order.begin(), order.end(), [](auto* a, auto* b) { return a->accepts.size() < b->accepts.size(); });
+    for (auto const* r : order) {
+        int need = r->count * times;
+        for (auto const& name : r->accepts) {
+            int use = std::min(need, inv[name]);
+            inv[name] -= use;
+            need      -= use;
+        }
+        if (need > 0) return std::pair{r, need};
+    }
+    return std::nullopt;
+}
+
+struct CraftPlanner {
+    RecipeLookup const&      recipes;
+    bool                     deep;
+    ItemCounts               inv;
+    std::vector<CraftStep>   steps;
+    ItemCounts               missing;
+    std::vector<std::string> making; // the items being planned up the stack: a recipe must not need itself
+    std::vector<std::string> loops;  // items up the stack this plan ran back into (ingot from block from ingot)
+
+    void lack(std::string const& item, int n) {
+        missing[item] += n;
+        inv[item]     += n; // carry on as if it were there, so the list of what is missing is complete
+    }
+
+    // Plans `count` more of `item`. False when no recipe can be planned at all (a raw material, or
+    // only recipes that lead back to it: ingot from block from ingot).
+    bool make(std::string const& item, int count, int depth) {
+        if (depth > 6 || std::find(making.begin(), making.end(), item) != making.end()) {
+            loops.push_back(item);
+            return false;
+        }
+        auto options = recipes(item);
+        if (options.empty()) return false;
+        making.push_back(item);
+        // The first recipe that works with what is there; else the first that only lacks raw
+        // materials, noting them. One that leads back to an item being made is no way to make it.
+        bool                     done = false;
+        std::vector<std::string> outer; // loops back to items above this one: the caller's problem too
+        for (int pass = 0; pass < 2 && !done; ++pass) {
+            for (auto const& r : options) {
+                CraftPlanner trial = *this;
+                trial.loops.clear();
+                if (!trial.use(r, craftsFor(count, r.perCraft), depth)) continue;
+                if (!trial.loops.empty()) {
+                    for (auto const& l : trial.loops)
+                        if (l != item) outer.push_back(l);
+                    continue;
+                }
+                if (pass == 0 && trial.missing.size() != missing.size()) continue;
+                adopt(trial);
+                done = true;
+                break;
+            }
+        }
+        if (!done) loops.insert(loops.end(), outer.begin(), outer.end());
+        making.pop_back();
+        return done;
+    }
+
+    void adopt(CraftPlanner const& t) {
+        inv     = t.inv;
+        steps   = t.steps;
+        missing = t.missing;
+    }
+
+    bool use(RecipeInfo const& r, int crafts, int depth) {
+        for (int round = 0; round < 16; ++round) {
+            auto shortfall = firstShortfall(r.reqs, inv, crafts);
+            if (!shortfall) {
+                auto take = allocate(r.reqs, inv, crafts);
+                if (!take) return false;
+                for (auto const& [name, n] : *take) inv[name] -= n;
+                inv[r.result] += crafts * r.perCraft;
+                steps.push_back({r, crafts});
+                return true;
+            }
+            auto const& [req, need] = *shortfall;
+            if (req->accepts.empty()) return false;
+            bool made = false;
+            if (deep) {
+                // An alternative that can be made from what is there (birch planks from birch logs).
+                for (auto const& alt : req->accepts) {
+                    CraftPlanner trial = *this;
+                    trial.loops.clear();
+                    if (trial.make(alt, need, depth + 1) && trial.missing.size() == missing.size()) {
+                        adopt(trial);
+                        made = true;
+                        break;
+                    }
+                }
+                // None: plan the first, which records the raw materials it lacks.
+                if (!made) made = make(req->accepts.front(), need, depth + 1);
+            }
+            if (!made) lack(req->accepts.front(), need);
+        }
+        return false;
+    }
+};
+
+} // namespace detail
+
+// Plans crafting `count` of `item` from `inv`. With `deep`, ingredients the inventory lacks are
+// crafted first where a recipe allows; `missing` then lists the raw materials still lacking.
+// Without it, `missing` lists the ingredients of the item's own recipe.
+inline CraftPlan planCraft(std::string const& item, int count, ItemCounts inv, RecipeLookup const& recipes, bool deep) {
+    detail::CraftPlanner p{recipes, deep, std::move(inv), {}, {}, {}, {}};
+    CraftPlan            out;
+    if (p.make(item, count, 0)) out.steps = std::move(p.steps);
+    out.missing = std::move(p.missing);
+    out.after   = std::move(p.inv);
+    for (auto it = out.after.begin(); it != out.after.end();) it = it->second == 0 ? out.after.erase(it) : std::next(it);
+    return out;
+}
 
 } // namespace karakuri

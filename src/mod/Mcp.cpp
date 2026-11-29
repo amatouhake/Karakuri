@@ -415,9 +415,18 @@ std::vector<Tool> const& tools() {
          "Craft items by name (e.g. oak_planks, stick, crafting_table, wooden_pickaxe, furnace, iron_pickaxe) from "
          "the inventory, using the game's recipes. 3x3 recipes need a crafting table within reach: the bot walks to one "
          "within 16 blocks or places one from its hotbar. inventory_change in the result shows what was made and used.",
-         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt},
+              {"ingredients",
+               {{"type", "boolean"},
+                {"description",
+                 "true: craft what the recipe lacks from the inventory first (logs to planks to sticks, and a crafting "
+                 "table when a 3x3 recipe has none nearby). Off by default: it spends items you may want to keep."}}},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "item"}),
          [](json const& a) {
-             return startJob(a, [](json const& a) { return makeCraft(str(a, "item"), optInt(a, "count", 1)); });
+             return startJob(a, [](json const& a) {
+                 return makeCraft(str(a, "item"), optInt(a, "count", 1), a.value("ingredients", false));
+             });
          }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "

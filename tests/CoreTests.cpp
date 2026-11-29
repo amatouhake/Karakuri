@@ -432,6 +432,49 @@ void blockMatch() {
 
 } // namespace
 
+void craftPlan() {
+    auto planks = [](char const* wood) {
+        return RecipeInfo{std::string(wood) + "_planks", 0, 4, false, {{{std::string(wood) + "_log"}, 1}}};
+    };
+    std::vector<std::string> anyPlanks{"oak_planks", "birch_planks"};
+    RecipeLookup             recipes = [&](std::string const& item) -> std::vector<RecipeInfo> {
+        if (item == "oak_planks") return {planks("oak")};
+        if (item == "birch_planks") return {planks("birch")};
+        if (item == "stick") return {{"stick", 0, 4, false, {{anyPlanks, 2}}}};
+        if (item == "crafting_table") return {{"crafting_table", 0, 1, false, {{anyPlanks, 4}}}};
+        if (item == "wooden_pickaxe") return {{"wooden_pickaxe", 0, 1, true, {{anyPlanks, 3}, {{"stick"}, 2}}}};
+        if (item == "iron_pickaxe") return {{"iron_pickaxe", 0, 1, true, {{{"iron_ingot"}, 3}, {{"stick"}, 2}}}};
+        if (item == "iron_ingot") return {{"iron_ingot", 0, 9, false, {{{"iron_block"}, 1}}}, {"iron_ingot", 0, 1, false, {{{"iron_nugget"}, 9}}}};
+        if (item == "iron_block") return {{"iron_block", 0, 1, true, {{{"iron_ingot"}, 9}}}};
+        if (item == "iron_nugget") return {{"iron_nugget", 0, 9, false, {{{"iron_ingot"}, 1}}}};
+        return {};
+    };
+
+    auto p = planCraft("wooden_pickaxe", 1, {{"birch_log", 2}}, recipes, true);
+    check(p.ok() && p.steps.size() == 4 && p.steps.back().recipe.result == "wooden_pickaxe", "a pickaxe from two logs: planks, sticks, planks, pickaxe");
+    check(p.steps.front().recipe.result == "birch_planks", "the planks are the kind the logs give");
+    check(p.after["wooden_pickaxe"] == 1 && p.after["birch_planks"] == 3 && p.after["stick"] == 2 && !p.after.count("birch_log"), "what is left over is known");
+    check(p.needsTable(), "and it needs a crafting table");
+
+    auto shallow = planCraft("wooden_pickaxe", 1, {{"birch_log", 2}}, recipes, false);
+    check(!shallow.ok() && shallow.missing["stick"] == 2 && shallow.missing["oak_planks"] == 3, "without ingredients it only says what the recipe lacks");
+    auto ready = planCraft("wooden_pickaxe", 1, {{"oak_planks", 3}, {"stick", 2}}, recipes, false);
+    check(ready.ok() && ready.steps.size() == 1, "with them it is one craft");
+
+    auto iron = planCraft("iron_pickaxe", 1, {{"oak_log", 1}}, recipes, true);
+    check(!iron.ok() && iron.missing.size() == 1 && iron.missing["iron_ingot"] == 3, "ingots are not made from blocks made of ingots: 3 ingots are missing");
+    auto none = planCraft("wooden_pickaxe", 1, {}, recipes, true);
+    check(!none.ok() && none.missing.size() == 1 && none.missing["oak_log"] == 2, "from nothing, the raw material is what is missing");
+    auto block = planCraft("iron_ingot", 9, {{"iron_block", 1}}, recipes, true);
+    check(block.ok() && block.steps.size() == 1 && block.after["iron_ingot"] == 9, "an ingot from a block the bot has is fine");
+
+    auto sticks = planCraft("stick", 5, {{"oak_planks", 4}}, recipes, false);
+    check(sticks.ok() && sticks.steps[0].crafts == 2 && sticks.after["stick"] == 8, "five sticks take two crafts");
+    auto table = planCraft("crafting_table", 1, {{"oak_planks", 2}, {"oak_log", 1}}, recipes, true);
+    check(table.ok() && table.steps.size() == 2 && table.after["oak_planks"] == 2, "what is there is used before more is made");
+    check(!planCraft("dirt", 1, {{"oak_log", 5}}, recipes, true).ok(), "no recipe, no plan");
+}
+
 int main() {
     progressWatch();
     cooldown();
@@ -453,6 +496,7 @@ int main() {
     tickBudget();
     inventoryDiff();
     crafting();
+    craftPlan();
     pathfinderTests();
     pocketTests();
     if (gFailures == 0) std::printf("all tests passed\n");

@@ -50,8 +50,9 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop = true);
 std::unique_ptr<Job> makePlace(BlockPos pos);
 std::unique_ptr<Job> makeEat();
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
-// within reach: walks to one nearby, or places one from the hotbar.
-std::unique_ptr<Job> makeCraft(std::string item, int count);
+// within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the
+// recipe lacks is crafted from the inventory first (and a crafting table, when none is around).
+std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients = false);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

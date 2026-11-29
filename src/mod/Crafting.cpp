@@ -29,6 +29,7 @@
 #include "mc/world/level/block/actor/FurnaceBlockActor.h"
 
 #include <cmath>
+#include <map>
 #include <optional>
 #include <set>
 
@@ -250,15 +251,6 @@ private:
 
 // ---- Recipes ---------------------------------------------------------------------------------------
 
-struct CraftRecipe {
-    std::string              id;
-    std::string              result;
-    int                      resultAux{0};
-    int                      perCraft{1};
-    bool                     needsTable{false};
-    std::vector<Requirement> reqs;
-};
-
 std::vector<std::string> acceptedNames(RecipeIngredient const& ing) {
     std::vector<std::string> names;
     ing.forEachItemUntil([&](Item const& item, short) {
@@ -269,16 +261,15 @@ std::vector<std::string> acceptedNames(RecipeIngredient const& ing) {
     return names;
 }
 
-std::vector<CraftRecipe> recipesFor(std::string const& result) {
-    std::vector<CraftRecipe> out;
+std::vector<RecipeInfo> recipesFor(std::string const& result) {
+    std::vector<RecipeInfo> out;
     auto                     level = ll::service::getLevel();
     if (!level) return out;
     level->getRecipes().forEachRecipeFor(HashedString("crafting_table"), [&](Recipe const& r) {
         if (r.isMultiRecipe()) return;
         auto const& results = r.getResultItems();
         if (results.empty() || results[0].isNull() || results[0].getTypeName() != result) return;
-        CraftRecipe c;
-        c.id        = r.mRecipeId;
+        RecipeInfo c;
         c.result    = result;
         c.resultAux = results[0].getAuxValue();
         c.perCraft  = std::max<int>(1, results[0].mCount);
@@ -301,7 +292,7 @@ std::vector<CraftRecipe> recipesFor(std::string const& result) {
     return out;
 }
 
-std::string describeNeeds(CraftRecipe const& r) {
+std::string describeNeeds(RecipeInfo const& r) {
     std::string s;
     for (auto const& q : r.reqs) {
         if (!s.empty()) s += ", ";
@@ -323,9 +314,22 @@ std::string describeNeeds(CraftRecipe const& r) {
 
 // ---- Jobs --------------------------------------------------------------------------------------------
 
+// "3 iron_ingot, 1 oak_log"
+std::string listCounts(ItemCounts const& counts) {
+    std::string s;
+    for (auto const& [name, n] : counts) s += (s.empty() ? "" : ", ") + std::to_string(n) + " " + shortName(name);
+    return s;
+}
+
+// Crafts by a plan (core/Crafting.h): the item's own recipe, or with `ingredients` the crafts that
+// lead up to it as well (logs to planks to sticks, and a crafting table when one is needed and none
+// is around). Each step takes its ingredients from the inventory as the recipe says.
 class CraftJob final : public Job {
 public:
-    CraftJob(std::string item, int count) : mItem(fullName(std::move(item))), mCount(std::max(1, count)) {}
+    CraftJob(std::string item, int count, bool ingredients)
+    : mItem(fullName(std::move(item))),
+      mCount(std::max(1, count)),
+      mDeep(ingredients) {}
 
     std::string describe() const override { return fmt::format("craft {} {}", mCount, shortName(mItem)); }
 
@@ -336,43 +340,89 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (++mTicks > 20 * 60) return JobStep::fail("timed out");
-        auto recipes = recipesFor(mItem);
-        if (recipes.empty()) return JobStep::fail(fmt::format("no crafting recipe makes {}", shortName(mItem)));
-
-        auto                    inv = inventoryCounts(sp);
-        CraftRecipe const*      pick = nullptr;
-        std::optional<ItemCounts> take;
-        int                     crafts = 0;
-        for (auto const& r : recipes) {
-            int want = craftsFor(mCount, r.perCraft);
-            for (int n = want; n >= 1; --n) {
-                if (auto t = allocate(r.reqs, inv, n)) {
-                    pick   = &r;
-                    take   = std::move(t);
-                    crafts = n;
-                    break;
-                }
-            }
-            if (pick) break;
+        if (!mPlanned) {
+            if (auto failed = plan(sp)) return *failed;
+            mPlanned = true;
         }
-        if (!pick) return JobStep::fail(fmt::format("missing ingredients; {} needs {}", shortName(mItem), describeNeeds(recipes[0])));
-
-        if (pick->needsTable) {
+        if (mIdx >= mSteps.size()) return finish();
+        auto const& st = mSteps[mIdx];
+        if (st.recipe.needsTable) {
             auto r = mTable.step(sp);
             if (auto* s = std::get_if<JobStep>(&r)) return *s;
         }
+        auto take = allocate(st.recipe.reqs, inventoryCounts(sp), st.crafts);
+        if (!take) return JobStep::fail(fmt::format("the inventory changed while crafting: short for {}", shortName(st.recipe.result)));
         removeFromInventory(sp, *take);
-        giveToInventory(sp, pick->result, pick->resultAux, crafts * pick->perCraft);
+        giveToInventory(sp, st.recipe.result, st.recipe.resultAux, st.crafts * st.recipe.perCraft);
         sp.sendInventory(false);
-        int made = crafts * pick->perCraft;
-        return made >= mCount ? JobStep::done(fmt::format("crafted {}", made))
-                              : JobStep::done(fmt::format("crafted {} of {} (ran out of ingredients)", made, mCount));
+        mMade[st.recipe.result] += st.crafts * st.recipe.perCraft;
+        ++mIdx;
+        return JobStep::running(); // one craft a tick
     }
 
 private:
-    std::string   mItem;
-    int           mCount;
-    StationAccess mTable{{"minecraft:crafting_table"}, "minecraft:crafting_table"};
+    // Fills mSteps, or returns why nothing can be crafted.
+    std::optional<JobStep> plan(SimulatedPlayer& sp) {
+        // One pass over the game's recipes per item, however often the planner asks.
+        std::map<std::string, std::vector<RecipeInfo>> cache;
+        RecipeLookup lookup = [&cache](std::string const& item) {
+            auto it = cache.find(item);
+            if (it == cache.end()) it = cache.emplace(item, recipesFor(item)).first;
+            return it->second;
+        };
+        auto own = lookup(mItem);
+        if (own.empty()) return JobStep::fail(fmt::format("no crafting recipe makes {}", shortName(mItem)));
+
+        auto      inv = inventoryCounts(sp);
+        CraftPlan full = planCraft(mItem, mCount, inv, lookup, mDeep);
+        CraftPlan best = full;
+        // Short of ingredients for all of them: make as many as there is material for.
+        for (int n = mCount - 1; n >= 1 && !best.ok(); --n) best = planCraft(mItem, n, inv, lookup, mDeep);
+        if (!best.ok()) {
+            if (mDeep) return JobStep::fail(fmt::format("cannot make {}: short of {}", shortName(mItem), listCounts(full.missing)));
+            std::string hint;
+            if (auto deep = planCraft(mItem, mCount, inv, lookup, true); deep.ok()) hint = "; ingredients=true would craft them from the inventory first";
+            else if (!deep.missing.empty()) hint = "; even with ingredients=true it is short of " + listCounts(deep.missing);
+            return JobStep::fail(fmt::format("missing ingredients; {} needs {}{}", shortName(mItem), describeNeeds(own.front()), hint));
+        }
+        // A 3x3 recipe with no crafting table around: make one first, if the materials allow.
+        std::string const table = "minecraft:crafting_table";
+        if (mDeep && best.needsTable() && !inv.count(table) && !nearestBlock(sp, {table}, kStationSearch)) {
+            auto first = planCraft(table, 1, inv, lookup, true);
+            auto then  = first.ok() ? planCraft(mItem, mCount, first.after, lookup, true) : CraftPlan{};
+            for (int n = mCount - 1; n >= 1 && first.ok() && !then.ok(); --n) then = planCraft(mItem, n, first.after, lookup, true);
+            if (!first.ok() || !then.ok())
+                return JobStep::fail(fmt::format(
+                    "{} needs a crafting table, and there is too little to craft one as well (a table takes 4 planks)",
+                    shortName(mItem)
+                ));
+            mSteps = std::move(first.steps);
+            mSteps.insert(mSteps.end(), then.steps.begin(), then.steps.end());
+            return std::nullopt;
+        }
+        mSteps = std::move(best.steps);
+        return std::nullopt;
+    }
+
+    JobStep finish() {
+        int made = mMade[mItem];
+        std::string also;
+        for (auto const& [name, n] : mMade)
+            if (name != mItem) also += (also.empty() ? "" : ", ") + std::to_string(n) + " " + shortName(name);
+        std::string msg = made >= mCount ? fmt::format("crafted {}", made)
+                                         : fmt::format("crafted {} of {} (ran out of ingredients)", made, mCount);
+        if (!also.empty()) msg += "; made on the way: " + also;
+        return JobStep::done(msg).with("crafted", mItem).with("count", std::to_string(made));
+    }
+
+    std::string            mItem;
+    int                    mCount;
+    bool                   mDeep;
+    bool                   mPlanned{false};
+    std::vector<CraftStep> mSteps;
+    size_t                 mIdx{0};
+    ItemCounts             mMade;
+    StationAccess          mTable{{"minecraft:crafting_table"}, "minecraft:crafting_table"};
 };
 
 // Fuel value in items smelted per fuel item.
@@ -578,7 +628,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<Job> makeCraft(std::string item, int count) { return std::make_unique<CraftJob>(std::move(item), count); }
+std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients) {
+    return std::make_unique<CraftJob>(std::move(item), count, ingredients);
+}
 std::unique_ptr<Job> makeSmelt(std::string item, int count) { return std::make_unique<SmeltJob>(std::move(item), count); }
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos) {
     return std::make_unique<ChestJob>(put, std::move(item), count, pos);
