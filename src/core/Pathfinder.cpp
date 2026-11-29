@@ -171,8 +171,10 @@ void Search::expand(WorldView const& w, Pos p) {
         }
     }
 
-    // Pillar: jump and place a block where the feet were.
-    {
+    // Pillar: jump and place a block where the feet were. Not from a cell of water: a jump does not
+    // lift a body in water, and the block would go where the water is (seen: a bot floating in a
+    // shaft planned this every time, sank while it tried, and never got out).
+    if (w.cell(p).kind != CellKind::Water) {
         Step  s{p, p.up(), Move::Pillar, {}, p};
         float c = clear(p.up(2), s.breaks, false);
         if (c >= 0) relax(p, s, Costs::pillar + c, sc + 1);

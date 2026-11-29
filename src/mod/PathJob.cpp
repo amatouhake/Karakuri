@@ -211,6 +211,10 @@ private:
                 return JobStep::running();
             }
             mPhase = s.place ? Phase::Place : Phase::Move;
+            // The waits below (a pillar jump, a swim, a walk) count from here, not from the first
+            // swing: a climb out of water "timed out" after the two blocks before it had taken
+            // most of the time to break (seen), and the other waits are as short.
+            if (!s.breaks.empty()) mStepTicks = 1;
         }
 
         if (mPhase == Phase::Place) {

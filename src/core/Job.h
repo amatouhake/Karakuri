@@ -47,6 +47,10 @@ struct JobTraits {
     bool protective{false}; // takes the bot out of danger itself (dig in, shelter, sleep): a flee lets it run
     bool rawMotion{false};  // a debug probe that measures the body's own motion: no surfacing
     bool rawGaze{false};    // a debug probe that looks where it is told: no gaze guard
+    // Digs where its own search leads, also down into water (gather). Its head is not kept up while
+    // it works: afloat it went on digging under a flooded pit (seen: out through the bottom of the
+    // scenario's stone, 25 of 40 broken), so it sinks with its work and the surface reflex stops it.
+    bool digsOn{false};
 };
 
 // Declares a job stuck when the distance to its goal has not shrunk by `minGain` within `window`

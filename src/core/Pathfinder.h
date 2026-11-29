@@ -7,7 +7,8 @@
 //
 // A node is the block the bot's feet occupy. Moves are the four horizontal neighbors plus
 // straight up (pillar) and straight down (dig down), and swimming along a water surface (feet in
-// water, head in air). No diagonals and no diving.
+// water, head in air). No diagonals and no diving. From water the ways out are a bank or a wall to
+// climb onto: no pillar starts in a cell of water.
 
 #include <cstdint>
 #include <functional>
