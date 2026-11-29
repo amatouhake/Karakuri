@@ -6,6 +6,7 @@
 // Server thread only.
 
 #include "core/Events.h"
+#include "core/Observation.h"
 
 #include <nlohmann/json.hpp>
 
@@ -24,7 +25,7 @@ void close();
 nlohmann::json eventJson(Event const& e);
 
 // A bot's state at one moment: what the event log attaches to each line.
-nlohmann::json snapshot(SimulatedPlayer& sp);
+nlohmann::json snapshot(SimulatedPlayer& sp, Observation const& seen);
 
 // Writes `e` and, when given, the state it happened in.
 void write(Event const& e, nlohmann::json const* state = nullptr);

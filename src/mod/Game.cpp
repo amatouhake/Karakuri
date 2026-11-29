@@ -1,6 +1,7 @@
 #include "mod/Game.h"
 
 #include "core/Reflex.h"
+#include "mod/World.h"
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
@@ -79,78 +80,43 @@ Actor* nearestMonster(Player& p, float radius, bool creepers) {
     return best;
 }
 
-Actor* nearestThreat(Player& p, float melee, float ranged, int* count) {
-    static constexpr char const* kRanged[] = {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"};
-    auto   center = p.getPosition();
-    AABB   box{center - Vec3{ranged, ranged, ranged}, center + Vec3{ranged, ranged, ranged}};
-    Actor* best   = nullptr;
-    float  bestD2 = 1e30f;
-    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
-        auto type = a->getTypeName();
-        if (type == "minecraft:creeper") continue; // kept away from, never fought: see nearestCreeper
-        float d2    = a->getPosition().distanceToSqr(center);
-        float reach = melee;
-        for (auto const* r : kRanged)
-            if (type.find(r) != std::string::npos) reach = ranged;
-        if (d2 > reach * reach) continue;
-        if (count) ++*count;
-        if (d2 < bestD2) {
-            bestD2 = d2;
-            best   = a;
+Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
+    Observation o;
+    o.health         = (float)sp.getHealth();
+    o.hunger         = hunger(sp);
+    o.hasFood        = findFoodSlot(sp) >= 0;
+    o.armed          = hasWeapon(sp);
+    o.enclosed       = sp.isAlive() && enclosed(sp);
+    o.ticksSinceHurt = ticksSinceHurt;
+    auto eye = sp.getPosition(); // a player's position is its eyes
+    auto feet = sp.getFeetPos();
+    o.eyeX = eye.x, o.eyeY = eye.y, o.eyeZ = eye.z;
+    o.feetX = feet.x, o.feetY = feet.y, o.feetZ = feet.z;
+    o.onFire       = sp.isOnFire();
+    o.inWater      = sp.isInWater();
+    o.submerged    = sp.isImmersedInWater();
+    o.fallDistance = sp.getFallDistance();
+
+    Senses senses;
+    AABB   box{eye - Vec3{senses.deadly, senses.deadly, senses.deadly}, eye + Vec3{senses.deadly, senses.deadly, senses.deadly}};
+    for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || a == &sp || !a->isAlive() || !hostileTo(*a, sp)) continue;
+        SeenMonster m;
+        std::string const& type = a->getTypeName();
+        m.type = type.starts_with("minecraft:") ? type.substr(10) : type;
+        auto pos = a->getPosition(); // a monster's position is its feet
+        m.x = pos.x, m.y = pos.y, m.z = pos.z;
+        if (profileOf(m.type).explodes) {
+            m.fusing = a->getStatusFlag(ActorFlags::Ignited);
+            // The ray is only worth casting where the creeper reflex looks. Through blocks a creeper
+            // is no danger: none lit its fuse at a walled-in bot, and a bot sealed in a pocket
+            // underground ran out to a creeper on the surface 4 blocks above and died to zombies.
+            m.sees = pos.distanceTo(feet) <= senses.creeper && a->canSee(sp.getEyePos(), ShapeType::Collision);
         }
+        o.monsters.push_back(std::move(m));
     }
-    return best;
+    return o;
 }
-
-float monsterGap(Player& p) {
-    auto  c = p.getPosition();
-    AABB  box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
-    float best = 1e9f;
-    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
-        auto m = a->getPosition();
-        best   = std::min(best, std::hypot(c.x - m.x, c.z - m.z));
-    }
-    return best;
-}
-
-Actor* nearestDeadly(Player& p, float radius) {
-    auto   center = p.getPosition();
-    AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
-    Actor* best   = nullptr;
-    float  bestD2 = radius * radius;
-    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:enderman" || !hostileTo(*a, p)) continue;
-        float d2 = a->getPosition().distanceToSqr(center);
-        if (d2 <= bestD2) {
-            bestD2 = d2;
-            best   = a;
-        }
-    }
-    return best;
-}
-
-Actor* nearestCreeper(Player& p, float radius) {
-    auto   center = p.getFeetPos(); // a creeper's position is its feet; a player's is its eyes
-    AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
-    Actor* best   = nullptr;
-    float  bestD2 = radius * radius;
-    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:creeper") continue;
-        // Through blocks it is no danger: none lit its fuse at a walled-in bot, and a bot sealed in a
-        // pocket underground ran out to a creeper on the surface 4 blocks above and died to zombies.
-        if (!a->canSee(p.getEyePos(), ShapeType::Collision)) continue;
-        float d2 = a->getPosition().distanceToSqr(center);
-        if (d2 <= bestD2) {
-            bestD2 = d2;
-            best   = a;
-        }
-    }
-    return best;
-}
-
-bool creeperFusing(Actor const& creeper) { return creeper.getStatusFlag(ActorFlags::Ignited); }
 
 Pocket pocketOf(Player& p) {
     auto& region = p.getDimensionBlockSource();

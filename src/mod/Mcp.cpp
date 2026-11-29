@@ -141,7 +141,9 @@ json botStatus(std::string const& name) {
     out["on_ground"]     = sp->isOnGround();
     out["selected_slot"] = sp->getSelectedItemSlot();
     out["is_night"]      = BotManager::instance().isNight();
-    out["enclosed"]      = sp->isAlive() && enclosed(*sp); // walled or dug in: monsters cannot reach it
+    auto const& seen     = BotManager::instance().observation(*sp);
+    out["enclosed"]      = seen.enclosed; // walled or dug in: monsters cannot reach it
+    out["threats"]       = bodyState(seen).threats; // monsters close enough to hurt it, as the reflexes count them
     if (auto level = ll::service::getLevel()) out["time_of_day"] = level->getTime() % 24000;
     json inv             = json::array();
     auto& container      = sp->getInventory();

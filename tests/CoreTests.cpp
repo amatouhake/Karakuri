@@ -7,6 +7,7 @@
 #include "core/Gaze.h"
 #include "core/Inventory.h"
 #include "core/Job.h"
+#include "core/Observation.h"
 #include "core/Reflex.h"
 
 #include <cmath>
@@ -265,6 +266,58 @@ void reflexYield() {
     check(fleeYields(true, true, 1, 3), "once it has the body it keeps it: a half-dug hole is finished");
 }
 
+// The reflex input derived from one observation. These pin how the separate scans it replaced
+// behaved on the server, so the swap changes nothing.
+void observation() {
+    Observation o;
+    o.eyeY = 1.62f; // eyes above the feet at the origin
+    auto at = [](char const* type, float x, float y, float z) {
+        SeenMonster m;
+        m.type = type;
+        m.x = x, m.y = y, m.z = z;
+        return m;
+    };
+    o.monsters = {at("zombie", 5.5f, 0, 0)};
+    check(bodyState(o).threats == 1 && bodyState(o).threatNear, "a zombie within 6 blocks of the eyes is a threat");
+    o.monsters = {at("zombie", 7, 0, 0)};
+    check(bodyState(o).threats == 0 && !bodyState(o).threatNear, "a zombie 7 blocks off is not");
+    o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
+    check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
+    o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};
+    check(bodyState(o).keepsUp, "the nearest threat is a spider: it keeps up");
+    o.monsters = {at("zombie", 2, 0, 0), at("cave_spider", 3, 0, 0)};
+    check(!bodyState(o).keepsUp, "a spider behind a nearer zombie does not decide it");
+
+    auto creeper = at("creeper", 3, 0, 0);
+    o.monsters   = {creeper};
+    check(bodyState(o).threats == 0 && bodyState(o).creeper > 1e8f, "a creeper that does not see the bot is ignored, and never a threat to fight");
+    creeper.sees = true;
+    creeper.y    = -4; // in a cave below: measured from the feet in 3D
+    o.monsters   = {creeper};
+    check(std::abs(bodyState(o).creeper - 5) < 1e-3f, "a creeper is measured from the feet in 3D");
+    creeper.fusing = true;
+    o.monsters     = {creeper, at("creeper", 30, 0, 0)};
+    check(bodyState(o).creeperFusing, "the nearest creeper's fuse is reported");
+
+    o.monsters = {at("enderman", 50, 0, 0)};
+    check(bodyState(o).deadly && bodyState(o).threats == 0, "an angry enderman 50 blocks off is deadly but not in reach");
+    o.monsters = {at("enderman", 70, 0, 0)};
+    check(!bodyState(o).deadly, "past 64 blocks it is not");
+
+    o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
+    o.enclosed = true;
+    auto shut  = bodyState(o);
+    check(!shut.threatNear && shut.threats == 0 && !shut.deadly && shut.creeper > 1e8f, "closed in, nothing counts");
+
+    // The flee looks at everything within 16 sideways and 8 up or down, seen or not.
+    o.enclosed = false;
+    creeper    = at("creeper", 0, 0, 10);
+    o.monsters = {at("zombie", 3, 0, 4), creeper, at("zombie", 17, 0, 0), at("zombie", 0, 10, 0)};
+    auto v     = fleeView(o);
+    check(v.threats.size() == 2 && std::abs(v.nearest - 5) < 1e-3f, "the flee sees the two within its box, by horizontal distance");
+    check(v.threats[1].weight == 2 && std::abs(v.creeper - 10) < 1e-3f, "a creeper weighs double there, with no line of sight needed");
+}
+
 void reflexDeadly() {
     ReflexConfig cfg;
     cfg.fleeCalmTicks = 2;
@@ -347,6 +400,7 @@ int main() {
     reflexDeadly();
     reflexKeepsUp();
     reflexYield();
+    observation();
     reach();
     flee();
     gaze();

@@ -5,6 +5,7 @@
 
 #include "mc/server/SimulatedPlayer.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -59,17 +60,40 @@ json eventJson(Event const& e) {
     return j;
 }
 
-json snapshot(SimulatedPlayer& sp) {
+json snapshot(SimulatedPlayer& sp, Observation const& seen) {
     auto f = sp.getFeetPos();
+    auto b = bodyState(seen);
     json s{
         {"pos", {round1(f.x), round1(f.y), round1(f.z)}},
         {"hp", sp.getHealth()},
-        {"hunger", round1(hunger(sp))},
+        {"hunger", round1(seen.hunger)},
         {"alive", sp.isAlive()},
         {"on_ground", sp.isOnGround()},
-        {"in_water", sp.isInWater()},
-        {"enclosed", sp.isAlive() && enclosed(sp)},
+        {"in_water", seen.inWater},
+        {"enclosed", seen.enclosed},
+        {"armed", seen.armed},
+        {"threats", b.threats},
     };
+    if (seen.submerged) s["submerged"] = true;
+    if (seen.onFire) s["on_fire"] = true;
+    if (seen.fallDistance > 0.5f) s["fall"] = round1(seen.fallDistance);
+    if (b.creeper < 1e8f) s["creeper"] = round1(b.creeper);
+    if (b.deadly) s["deadly"] = true;
+    // The monsters within 24 blocks, nearest first (at most 8): what the bot was up against.
+    struct Near {
+        float              d;
+        SeenMonster const* m;
+    };
+    std::vector<Near> near;
+    for (auto const& m : seen.monsters) {
+        float d = std::sqrt((m.x - seen.feetX) * (m.x - seen.feetX) + (m.y - seen.feetY) * (m.y - seen.feetY) + (m.z - seen.feetZ) * (m.z - seen.feetZ));
+        if (d <= 24) near.push_back({d, &m});
+    }
+    std::sort(near.begin(), near.end(), [](Near const& l, Near const& r) { return l.d < r.d; });
+    if (near.size() > 8) near.resize(8);
+    json monsters = json::array();
+    for (auto const& n : near) monsters.push_back({{"type", n.m->type}, {"d", round1(n.d)}});
+    if (!monsters.empty()) s["monsters"] = monsters;
     json inv = json::object();
     for (auto const& [name, n] : inventoryCounts(sp)) inv[name] = n;
     s["inventory"] = inv;

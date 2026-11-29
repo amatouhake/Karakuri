@@ -2,6 +2,7 @@
 
 #include "core/Flee.h"
 #include "core/Reflex.h"
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -349,19 +350,10 @@ public:
             }
         }
 
-        auto                c = sp.getPosition();
-        AABB                box{c - Vec3{16, 8, 16}, c + Vec3{16, 8, 16}};
-        std::vector<Threat> threats;
-        float               nearest = 1e9f, creeper = 1e9f;
-        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
-            if (!a || !a->isAlive() || !hostileTo(*a, sp)) continue;
-            auto m        = a->getPosition();
-            bool isCreeper = a->getTypeName() == "minecraft:creeper";
-            float d       = std::hypot(c.x - m.x, c.z - m.z);
-            threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
-            nearest = std::min(nearest, d);
-            if (isCreeper) creeper = std::min(creeper, (float)m.distanceTo(sp.getFeetPos()));
-        }
+        auto        c       = sp.getPosition();
+        auto        view    = fleeView(BotManager::instance().observation(sp));
+        auto const& threats = view.threats;
+        float       nearest = view.nearest, creeper = view.creeper;
 
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.

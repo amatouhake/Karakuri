@@ -4,6 +4,7 @@
 // death and respawn. Server thread only.
 
 #include "core/Events.h"
+#include "core/Observation.h"
 #include "core/Reflex.h"
 #include "mod/Jobs.h"
 
@@ -44,6 +45,8 @@ struct Bot {
     bool                 respawnPointSet{false};
     int                  traceEvery{0}; // debug: log position every N ticks
     bool                 surfacing{false}; // swimming up because the head is under water
+    mutable Observation  seen;             // this tick's observation...
+    mutable int64_t      seenTick{-1};     // ...and the tick it was made in
 };
 
 class BotManager {
@@ -64,6 +67,8 @@ public:
     std::vector<std::string> names() const;
     std::string              setTrace(std::string const& name, int every);
     SimulatedPlayer*         player(std::string const& name);
+    // What the bot perceives this tick, made once per tick and shared by everything that asks.
+    Observation const&       observation(SimulatedPlayer& sp);
 
     void tick(Level& level);
     // `byEntity`: an attack (feeds the fight reflex); `cause`: a readable damage cause.
@@ -93,6 +98,7 @@ public:
 private:
     Bot*             find(std::string const& name);
     SimulatedPlayer* resolve(Bot const& bot) const;
+    Observation const& observe(Bot const& bot, SimulatedPlayer& sp) const;
     void             tickBot(Bot& bot, SimulatedPlayer& sp);
     void             avertEndermanGaze(Bot& bot, SimulatedPlayer& sp);
     void             finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& r, char const* kind);

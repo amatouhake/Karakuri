@@ -28,10 +28,7 @@ namespace karakuri {
 
 namespace {
 constexpr int   kRespawnDelay = 20;
-constexpr float kThreatRadius = 6.0f;  // melee monsters
-constexpr float kRangedRadius = 14.0f; // monsters that shoot
-constexpr float kCreeperRadius = 20.0f; // past where the creeper reflex lets go (16)
-constexpr float kDeadlyRadius  = 64.0f; // an angry enderman teleports back to its target: it lost the bot at 24 blocks and returned
+constexpr float kRangedRadius = 14.0f; // the fight reflex takes on monsters this far (those that shoot)
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
@@ -75,8 +72,22 @@ SimulatedPlayer* BotManager::resolve(Bot const& bot) const {
     return p && p->isSimulated() ? static_cast<SimulatedPlayer*>(p) : nullptr;
 }
 
+Observation const& BotManager::observe(Bot const& bot, SimulatedPlayer& sp) const {
+    if (bot.seenTick != mTick) {
+        bot.seen     = karakuri::observe(sp, (int)std::min<int64_t>(mTick - bot.lastHurtTick, 1 << 30));
+        bot.seenTick = mTick;
+    }
+    return bot.seen;
+}
+
+Observation const& BotManager::observation(SimulatedPlayer& sp) {
+    static Observation none;
+    auto*              bot = find(sp.getRealName());
+    return bot ? observe(*bot, sp) : none;
+}
+
 nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {
-    auto s      = decisions::snapshot(sp);
+    auto s      = decisions::snapshot(sp, observe(bot, sp));
     s["job"]    = bot.job ? nlohmann::json(bot.job->describe()) : nlohmann::json(nullptr);
     s["reflex"] = toString(bot.arbiter.current());
     return s;
@@ -200,8 +211,8 @@ std::string BotManager::assign(std::string const& name, std::unique_ptr<Job> job
     bot->yielded = bot->yielded && bot->job->traits().protective;
     // A reflex has the body: the job waits, unless it is the bot's own way out and there is room for it.
     if (bot->acting == Reflex::Flee && bot->job->traits().protective) {
-        auto* c = nearestCreeper(*sp, kCreeperRadius);
-        if (fleeYields(true, false, monsterGap(*sp), c ? c->getPosition().distanceTo(sp->getFeetPos()) : 1e9f)) {
+        auto const& seen = observe(*bot, *sp);
+        if (fleeYields(true, false, fleeView(seen).nearest, bodyState(seen).creeper)) {
             bot->yielded = true;
             releaseReflex(*bot, sp);
         }
@@ -471,8 +482,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         bot.respawnAt = -1;
         // The respawn point does not move (same rules: only a bed moves it), so it may be where the bot
         // just died: say what waits there.
-        int  near = 0;
-        nearestThreat(sp, kThreatRadius, kRangedRadius, &near);
+        int  near = bodyState(observe(bot, sp)).threats;
         auto msg  = near ? fmt::format("{}; {} monsters near", describe(sp), near) : describe(sp);
         logger().info("{} respawned: {}", bot.name, msg);
         emit(bot, "respawned", msg);
@@ -491,29 +501,13 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     // Reflexes may take the body from the job, which pauses and resumes afterwards. A flee leaves it
     // to a protective job (dig in, shelter, sleep) once there is room for that: see fleeYields.
     if (bot.reflexesEnabled) {
-        BodyState s;
-        s.health         = (float)sp.getHealth();
-        s.hunger         = hunger(sp);
-        s.hasFood        = findFoodSlot(sp) >= 0;
-        // A monster outside a closed shelter or hole cannot reach the bot: no reason to run or fight.
-        bool walledIn    = enclosed(sp);
-        int  threats     = 0;
-        auto* threat     = nearestThreat(sp, kThreatRadius, kRangedRadius, &threats);
-        s.threatNear     = threat != nullptr && !walledIn;
-        s.keepsUp = s.threatNear && (threat->getTypeName() == "minecraft:spider" || threat->getTypeName() == "minecraft:cave_spider");
-        s.threats        = walledIn ? 0 : threats;
-        s.deadly         = !walledIn && nearestDeadly(sp, kDeadlyRadius) != nullptr;
-        if (auto* c = walledIn ? nullptr : nearestCreeper(sp, kCreeperRadius)) {
-            s.creeper       = c->getPosition().distanceTo(sp.getFeetPos()); // 3D: one in a cave below still blasts
-            s.creeperFusing = creeperFusing(*c);
-        }
-        s.ticksSinceHurt = (int)std::min<int64_t>(mTick - bot.lastHurtTick, 1 << 30);
-        s.armed          = hasWeapon(sp);
+        auto const& seen = observe(bot, sp);
+        BodyState   s    = bodyState(seen);
 
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);
         bool   protective = bot.job && bot.job->traits().protective;
-        bot.yielded       = now == Reflex::Flee && fleeYields(protective, bot.yielded, monsterGap(sp), s.creeper);
+        bot.yielded       = now == Reflex::Flee && fleeYields(protective, bot.yielded, fleeView(seen).nearest, s.creeper);
         Reflex acting     = bot.yielded ? Reflex::None : now;
         if (acting != bot.acting) {
             releaseReflex(bot, &sp);
