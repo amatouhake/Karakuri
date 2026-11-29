@@ -12,6 +12,56 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: task A again, on the build whose gather stays where it started
+
+Build: `Karakuri.dll` SHA-256 `ce282106f7d161c7bf114d341649717a5e09f3eb6c596d0f79ff9101511aca25`
+(`main` at `48c9e0b`; the after build of the next section). One agent run with `tools/iron_run.py`,
+the prompt in `tools/iron_prompt.txt`, world reset, peaceful, daytime. Run to see what the new
+order of a `gather` does where the blocks are few: logs, then iron ore.
+
+`PASS: iron pickaxe after 6307 ticks (5.3 min of game time), deaths 0, spawns 1, jobs started 10 (0 failed)`
+
+The run before it (2026-11-29, the build before `gather` changed) passed in 3.0 min and 9 jobs. The
+jobs of the two, from the decision log:
+
+| What | The run before | This run |
+|---|---|---|
+| Logs | `gather 6 *_log`: `broke 6 of 6` in 67.5 s, the bot 57 blocks from where it started | `gather 8 *_log`: **`broke 1 of 8: no more *_log within 32 blocks of where it started`** in 24.3 s, the bot 31 blocks from its start; a `collect_items` for the log it left; then `gather 8 *_log` again (with radius 48, by the agent's report): `broke 8 of 8` in 64.5 s |
+| Stone | `gather 12 stone,cobblestone`: 32.6 s, at the height it started at, 9 blocks away | `gather 14 stone`: 78.3 s, five blocks under its start; `path placed 6 cobblestone` |
+| Iron ore | `gather 3 *iron_ore`: 21.6 s, from y 66 to y 56 | `gather 3 *iron_ore`: 71.0 s, from y 65 to y 53, other ore than the run before took |
+| The rest | `craft` 5, `smelt` 1 | `craft` 4, `smelt` 1 |
+
+**The first gather is a step back, and the change of `gather` made it.** The search used to be
+around the bot, so its radius moved with it: a bot that walked 30 blocks to a tree found the rest
+of the tree, and the next one. It is now around where the job started, so `radius` is a fence
+around that place. The nearest tree stands at the fence (the bot was 31 blocks from its start when
+it broke the one log inside), and the agent found two more logs two blocks from the bot. The
+message says what happened (`within 32 blocks of where it started`); the result is still one log
+of eight where the same call used to bring six.
+
+**Stone and ore took two to three times as long.** One run each, in different places, so what the
+new order costs there is not known from this: on the flat stone of `gather_stone` it is 24 to 29 s
+against 22, and the 130 stone of the fifth task C run took 2.3 s a block. The server log has 14
+replans in this run (`partial path done` 12, `did not land` 2).
+
+No job took the bot under water and no reflex fired; the only `hurt` event is the fall at the
+spawn. The agent counted about 20 tool calls.
+
+Feedback from the agent:
+
+| Feedback | Status |
+|---|---|
+| The first gather said `no more *_log within 32 blocks` with two logs two blocks from the bot | Open, and this change's doing: the radius is around where the job started now. See above |
+| That gather left its one log on the ground: `broke 1 of 8` with an empty inventory change | Open (seen in the fourth task C run too) |
+| Paths spent material the next recipe needed: 6 cobblestone placed while gathering stone, 2 more and 5 dirt on the walk back to the crafting table, 11 cobblestone left for a pickaxe and a furnace | Open: nothing holds blocks back for a recipe unless the agent sets `set_scaffold keep` beforehand |
+| `craft` and `smelt` leave their stations standing and do not say where; the next `craft` walked back to the table | Open (known) |
+| `made on the way: 12 acacia_planks` counts planks that were used up again | Open |
+
+What the block search costs was read once in this run: `find_blocks *_log: 31 found within 41 of 64
+(4.5 ms)`.
+
+Not seen: a second run on this build; the same task with the nearest tree well inside the radius.
+
 ## 2026-11-30: falling water and no block to close it off with
 
 Builds (`Karakuri.dll` SHA-256):
@@ -204,7 +254,9 @@ drowned.
 - The fight scenarios on this build. The change is inside `gather` and in the order `find_blocks`
   lists blocks as near in; no fight scenario runs either.
 - Real ground: dirt over the stone, caves under it, trees of different heights at different
-  distances, ore in veins. The floor it digs is no longer a shaft, but nothing looks at what is
+  distances, ore in veins. Task A was run on it afterwards (2026-11-30, at the top): the nearest
+  tree stood at the edge of the radius, which is now a fence around where the job started, and the
+  gather brought one log of eight. The floor it digs is no longer a shaft, but nothing looks at what is
   under it: the fall of the fourth task C run (11 points) is not addressed.
 - `gather_logs` ends `broke 7 of 8` now and then (once before, twice after) and one log short in
   the inventory a few times, on both builds: not looked into.
