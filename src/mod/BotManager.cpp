@@ -593,9 +593,11 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     // the bot sink, and 5 s later the surface reflex stopped the job (seen: nothing sent to a bot
     // floating in a shaft could finish). This comes before the job's own step, so a job that moves
     // the body this tick (PathJob swims toward its target with an upward component) still decides.
+    // Not for a job that digs on by itself (gather): that one is left to sink and to be stopped.
     bool probing = bot.job && bot.job->traits().rawMotion;
+    bool digging = bot.job && !bot.reflex && bot.job->traits().digsOn;
     bool eyesWet = eyesUnderWater(sp);
-    if (!probing && eyesWet) {
+    if (!probing && !digging && eyesWet) {
         sp.simulateWorldMove(Vec3{0, 1, 0}, 1.0f);
         bot.surfacing = true;
     } else if (bot.surfacing) {
