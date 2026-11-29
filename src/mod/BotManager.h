@@ -23,6 +23,7 @@
 #include <vector>
 
 class Level;
+class Player;
 class SimulatedPlayer;
 
 namespace karakuri {
@@ -87,6 +88,10 @@ public:
     // `byEntity`: an attack (feeds the fight reflex); `cause`: a readable damage cause.
     void onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& cause);
     void onDeath(SimulatedPlayer& sp);
+    // Something was said in chat, by a player or by a bot: a `chat` event every reader gets.
+    void onChat(Player& speaker, std::string const& message);
+    // Says `message` in chat as the bot.
+    std::string say(std::string const& name, std::string const& message);
 
     // Writes a `mark` line with every bot's state to the decision log: evaluation tools use marks
     // to delimit runs and trials and to read how a trial ended.
@@ -127,7 +132,7 @@ private:
     void             publishNames();
     using Facts = std::vector<std::pair<std::string, std::string>>;
     void emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId = 0, std::string state = {}, ItemChange change = {}, Facts facts = {});
-    void emitWorld(std::string kind, std::string detail);
+    void emitWorld(std::string kind, std::string detail, Facts facts = {});
     nlohmann::json stateJson(Bot const& bot, SimulatedPlayer& sp) const;
 
     std::map<std::string, Bot> mBots;
@@ -140,6 +145,7 @@ private:
     // (an explosion hurting everything around it), and a scan of ours would reuse that list: events
     // from there carry the tick's observation as it is.
     bool                       mInListener{false};
+    std::string                mSpeaking; // the bot whose say() is running, for onChat
     // About 20 microseconds a node: 1200 nodes keep planning under half a tick, whatever the number of bots.
     TickBudget                 mPlanBudget{1200, 800};
 };

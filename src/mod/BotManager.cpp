@@ -106,8 +106,8 @@ void BotManager::emit(Bot const& bot, std::string kind, std::string detail, uint
     }
 }
 
-void BotManager::emitWorld(std::string kind, std::string detail) {
-    Event e{0, mTick, "", std::move(kind), 0, "", std::move(detail), {}, {}};
+void BotManager::emitWorld(std::string kind, std::string detail, Facts facts) {
+    Event e{0, mTick, "", std::move(kind), 0, "", std::move(detail), {}, std::move(facts)};
     e.id = mEvents.push(e);
     decisions::write(e);
 }
@@ -369,6 +369,43 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
         logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
         emit(*bot, "hurt", fmt::format("hp {} ({})", sp.getHealth(), cause));
     }
+}
+
+void BotManager::onChat(Player& said, std::string const& message) {
+    // The chat event names the wrong speaker for a simulated player (seen: with two bots, what the
+    // second said arrived as the first's; they share one network identity). While a bot of ours is
+    // speaking, it is the speaker.
+    Player* who = &said;
+    if (!mSpeaking.empty())
+        if (auto* bot = find(mSpeaking))
+            if (auto* sp = resolve(*bot)) who = sp;
+    Player&     speaker = *who;
+    auto const& name    = speaker.getRealName();
+    auto        pos     = speaker.getFeetPos();
+    Facts       facts{
+        {"from", name},
+        {"message", message},
+        {"x", std::to_string((int)std::floor(pos.x))},
+        {"y", std::to_string((int)std::floor(pos.y))},
+        {"z", std::to_string((int)std::floor(pos.z))},
+    };
+    // A bot's own words come back as chat too: marked, so an agent does not answer itself.
+    if (find(name)) facts.emplace_back("bot", "true");
+    logger().info("chat <{}> {}", name, message);
+    emitWorld("chat", fmt::format("<{}> {}", name, message), std::move(facts));
+}
+
+std::string BotManager::say(std::string const& name, std::string const& message) {
+    auto* bot = find(name);
+    if (!bot) return fmt::format("no bot named {}", name);
+    auto* sp = resolve(*bot);
+    if (!sp) return fmt::format("{} is not in the world", name);
+    if (message.empty()) return "nothing to say";
+    if (message.size() > 256) return "a chat message is at most 256 characters";
+    mSpeaking = name; // the chat event fires inside this call
+    sp->simulateChat(message);
+    mSpeaking.clear();
+    return {};
 }
 
 void BotManager::onDeath(SimulatedPlayer& sp) {

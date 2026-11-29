@@ -623,7 +623,19 @@ public:
             return JobStep::fail(mPut ? (countIn(inv, mItem, inv.getContainerSize()) == 0 ? "nothing to put" : "the chest is full")
                                       : (countIn(*c, mItem, c->getContainerSize()) == 0 ? "the chest has none" : "the inventory is full"));
         }
-        return JobStep::done(fmt::format("{} {} at ({},{},{})", mPut ? "put" : "took", moved, mPos->x, mPos->y, mPos->z));
+        // What the chest holds now, read back from it: a delivery is judged by this, not by what
+        // the bot meant to move.
+        auto result = JobStep::done(fmt::format("{} {} at ({},{},{})", mPut ? "put" : "took", moved, mPos->x, mPos->y, mPos->z))
+                          .with("chest", fmt::format("{},{},{}", mPos->x, mPos->y, mPos->z))
+                          .with("moved", std::to_string(moved));
+        ItemCounts holds;
+        for (int i = 0; i < c->getContainerSize(); ++i) {
+            auto const& it = c->getItem(i);
+            if (!it.isNull() && (mItem.empty() || it.getTypeName() == mItem)) holds[it.getTypeName()] += it.mCount;
+        }
+        if (!mItem.empty() && !holds.count(mItem)) holds[mItem] = 0;
+        for (auto const& [name, n] : holds) result.facts.emplace_back("holds:" + name, std::to_string(n));
+        return result;
     }
 
 private:

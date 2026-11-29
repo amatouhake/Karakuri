@@ -408,7 +408,7 @@ std::vector<Tool> const& tools() {
          }},
         {"chest_put",
          "Put items from the inventory into a chest: the nearest one within 16 blocks, or the one at x,y,z. Omit item "
-         "for any item, omit count for all.",
+         "for any item, omit count for all. The result's data says which chest and what it holds now (holds:<item>).",
          obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"x", kInt}, {"y", kInt}, {"z", kInt},
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot"}),
@@ -467,6 +467,17 @@ std::vector<Tool> const& tools() {
                  return botStatus(str(a, "bot"));
              });
          }},
+        {"say",
+         "Say something in the game's chat as the bot (at most 256 characters). Players see it like any player's "
+         "message. What players and bots say arrives as chat events (wait_for_event).",
+         obj({{"bot", kBot}, {"message", {{"type", "string"}}}}, {"bot", "message"}),
+         [](json const& a) {
+             return onGame([=] {
+                 auto err = BotManager::instance().say(str(a, "bot"), str(a, "message"));
+                 need(err.empty(), err);
+                 return json{{"said", str(a, "message")}};
+             });
+         }},
         {"set_scaffold",
          "What a bot's paths may place from its hotbar to bridge and pillar. Every job that walks (goto, mine, gather, "
          "collect_items, craft and smelt on the way to a station) places blocks when the way needs it, cheapest first: "
@@ -506,7 +517,9 @@ std::vector<Tool> const& tools() {
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
          "job_started, job_queued, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
          "the result as fields), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
-         "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, and the world events dusk (about 75 s "
+         "reflex (none/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
+         "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
+         "and the world events dusk (about 75 s "
          "before night), night and day. "
          "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list. `missed` in the "
          "result counts events between `after` and the oldest one still kept, when the reader fell that far behind.",
@@ -575,7 +588,8 @@ json handle(json const& msg) {
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Paths place blocks from the hotbar when the way needs it (never planks unless set_scaffold "
              "allows; set_scaffold keep=N holds blocks back), and a job's result says what its paths placed. A job replaces the current one; with queue=true it runs after it instead, so a sequence "
-             "(mine, collect_items, craft) can be sent at once. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
+             "(mine, collect_items, craft) can be sent at once. Players talk to the bots in chat: their words arrive "
+             "as chat events with the speaker's position, and say answers them. Use bot_status, find_blocks, nearby_entities and get_block to look around. Coordinates "
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
              "(paused_by), and runs on when the reflex lets go; a flee that ended with the bot dug in stops the job "

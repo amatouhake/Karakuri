@@ -9,10 +9,12 @@
 
 #include "ll/api/event/EventBus.h"
 #include "ll/api/event/entity/ActorHurtEvent.h"
+#include "ll/api/event/player/PlayerChatEvent.h"
 #include "ll/api/event/player/PlayerDieEvent.h"
 #include "ll/api/event/world/ServerLevelTickEvent.h"
 #include "ll/api/mod/RegisterHelper.h"
 
+#include "mc/server/ServerPlayer.h"
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorDamageSource.h"
 #include "mc/world/level/Level.h"
@@ -66,6 +68,9 @@ bool Mod::enable() {
     }));
     gListeners.push_back(bus.emplaceListener<ll::event::PlayerDieEvent>([&bots](ll::event::PlayerDieEvent& ev) {
         if (ev.self().isSimulated()) bots.onDeath(static_cast<SimulatedPlayer&>(ev.self()));
+    }));
+    gListeners.push_back(bus.emplaceListener<ll::event::PlayerChatEvent>([&bots](ll::event::PlayerChatEvent& ev) {
+        bots.onChat(ev.self(), ev.message());
     }));
     auto config = mcp::loadConfig(getSelf().getConfigDir());
     if (config.decisionLog) decisions::open(getSelf().getDataDir());
