@@ -74,6 +74,7 @@ LeviLamina exposes BDS's `SimulatedPlayer` (derived from `ServerPlayer`).
   - Reach is not enforced for simulated players, so skills enforce it (8.1).
   - Some `simulate*` calls report success when nothing happened, so skills confirm results in the world.
   - `simulateNavigateToLocation` only walks, and finds no path to targets more than 16 blocks away (measured on flat ground). It does not dig, pillar up or bridge. Karakuri plans its own paths and moves with `simulateMoveToLocation` plus jumps.
+- Seen from a client (2026-11-29, [VALIDATION.md](VALIDATION.md)): a bot looks like a player (default skin, name tag, in the player list), its held item shows and follows `hold`, walking and mining animate, and it is visible again after dying. Placing a block shows no arm swing.
 - No systematic list of behavioral differences from real players (achievements and so on) has been found.
 
 **Existing implementation worth studying**: [CoralFans-Dev/CFSP](https://github.com/CoralFans-Dev/CFSP) (AGPL-3.0, supports 26.60.*, maintained)
@@ -288,7 +289,7 @@ Three reasons:
 - How an agent hands the mod a standing order ("dig in at dusk", "never leave the base") instead of reacting to events seconds late. The yield rule (5.5) and the scaffold policy (6) are two cases, each built by hand; the general form is the `Goal` contract of 5.5.
 - Whether the reflex thresholds should come from a table per monster (speed, damage, reach) instead of rules found one fight at a time; the scenarios can now tell whether a change helps.
 - API keys and cost if the mod calls an LLM itself.
-- Remaining behavioral differences from real players (achievements, statistics, the invisibility-after-death issue seen in CFSP).
+- Remaining behavioral differences from real players (achievements, statistics). The held-item display and the invisibility after death that CFSP deals with were not seen from a client; fighting, eating, sleeping and swimming have not been watched yet.
 - When Mojang removed symbols from BDS (no primary source found; does not affect the implementation).
 
 ## 10. References

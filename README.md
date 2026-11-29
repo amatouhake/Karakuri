@@ -58,7 +58,7 @@ The intended users are server operators and their players.
 
 ## Commands
 
-`/karakuri` (alias `/kr`), operator only. Bot names are registered for command completion (not yet checked in a client).
+`/karakuri` (alias `/kr`), operator only. Subcommands and bot names complete in the chat box.
 
 | Command | What it does |
 |---|---|

@@ -6,10 +6,35 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 ## Setup
 
 - LeviLamina 26.60.7 / BDS 1.26.60.6 / Windows 11, survival, normal difficulty.
-- No real client connected: everything was driven from the server console with
-  [`tools/bds_driver.py`](../tools/bds_driver.py).
+- Driven from the server console with [`tools/bds_driver.py`](../tools/bds_driver.py). No real
+  client was connected until the first look on 2026-11-29 (below); unless a section says so, nobody
+  watched.
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
+
+## 2026-11-29: first look from a client
+
+Build: `Karakuri.dll` SHA-256 `97683996e421b56bed96939432fc613f40b59952bf03ef54ee7e17305ec34eb4`. One
+player joined the test server with a Bedrock client on the same machine (the client's exact version
+was not recorded), peaceful, daytime. The bot was driven over MCP and from the console while the
+player watched and answered; the last row is the player's own command.
+
+| Check | Seen by the player |
+|---|---|
+| A bot spawned 3 blocks in front of the player | Visible as a player, default skin, its name over its head, and listed among the players |
+| Held item: a wooden sword given and selected, then `hold` to a slot with dirt | The sword in its hand, then the dirt |
+| `goto` 6 blocks | Walked naturally, facing the way it went |
+| `mine` on dirt and a grass block by hand | The arm swung, the block cracked, the head faced the block |
+| `place` dirt, twice | The blocks appeared; **the arm did not swing** |
+| Killed with `kill`, respawned a second later | Fell over and dropped its items; visible again at the respawn point. Given a sword and sent walking, it showed the sword and walked: not invisible after its first death |
+| `/kr ` and `/kr status ` typed in the chat box | The subcommands were offered, then the bot's name |
+| The player's own `/kr goto vex ~ ~ ~` from a few blocks away | The bot walked to the player (`goto (-56,69,19) done` in the log) |
+
+The held item shows without sending an equipment packet by hand, and the bot stays visible after
+dying: neither of the two problems CFSP works around or reports was seen here.
+
+Not looked at: fighting, eating, sleeping, swimming and digging in as they look from a client; a
+second player; the bot in the player's chat; anything at night.
 
 ## 2026-11-29: scenario runs, and what they changed
 
@@ -621,6 +646,7 @@ Builds:
 Also seen during development: chasing a mob, a bot walked into a hole and fell to 3 HP. The
 engine's navigation does not avoid drops, and there is no low-health reflex yet.
 
-**Not checked yet** (needs a real client): whether bots are visible and look right, whether the
-held item shows correctly after `hold`, whether a bot is invisible after its first death (an open
-CFSP issue), and whether bot names complete in the chat box.
+**Not checked on these builds** (needs a real client): whether bots are visible and look right,
+whether the held item shows correctly after `hold`, whether a bot is invisible after its first death
+(an open CFSP issue), and whether bot names complete in the chat box. All four were looked at on
+2026-11-29 ("first look from a client").
