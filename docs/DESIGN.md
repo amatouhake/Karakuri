@@ -1,7 +1,7 @@
 # Karakuri design notes (draft)
 
 - Started: 2026-11-27
-- Status: prototype. Steps 1 and 3 of the first prototype (7) are done and step 2 mostly: a bot manager, L1 skills (pathfinding, mining, building, crafting, smelting, chests, sleeping, shelter, digging in) and L0 reflexes (fight, flee, eat, creepers, crowds, endermen, spiders), driven by agents over MCP. Of the representative tasks (8.3), agents passed A once and B in 1 of 3 runs on the same build (night runs 11 to 13); C is not tried yet. What was seen on a server is in [VALIDATION.md](VALIDATION.md).
+- Status: prototype. Steps 1 and 3 of the first prototype (7) are done and step 2 mostly: a bot manager, L1 skills (pathfinding, mining, gathering, building, crafting with its ingredients, smelting, chests, sleeping, shelter, digging in) and reflexes (fight, flee, eat, creepers, crowds, endermen, spiders), driven by agents over MCP. Runs are recorded in a decision log, and fixed fight scenarios are counted from it with no agent involved (5.4). Of the representative tasks (8.3), agents passed A once and B in 1 of 3 runs (night runs 11 to 13); C is not tried yet. What was seen on a server is in [VALIDATION.md](VALIDATION.md).
 
 ## 1. In one sentence
 
@@ -96,6 +96,8 @@ Minecraft agents (Mindcraft, Voyager, Project Sid) and other fields (three-layer
 
 ### 5.2 Layers
 
+This table is the target. What is built of it follows below.
+
 | Layer | Rate | Implementation | Role |
 |---|---|---|---|
 | L0 reflex | Every tick (20 Hz) | Fixed code with priorities | Escape lava, fire, falls, suffocation, falling blocks, low HP. Can always override the layers above |
@@ -104,6 +106,14 @@ Minecraft agents (Mindcraft, Voyager, Project Sid) and other fields (three-layer
 | L3 planning | Per event, every few seconds | HTN / GOAP | Break goals (e.g. an iron pickaxe) into skill sequences, checked against preconditions and effects. Crafting dependencies are solved exactly |
 | L4 small model (optional) | About 1 Hz | 1–4B language model, structured output | Routine chat, mapping vague instructions to goals, choosing decomposition rules |
 | L5 LLM | Tens of seconds to minutes, per event | Large LLM | Talking with people, long-term goals, generating code for new skills and HTN rules, reflecting on failures |
+
+**Where the code stands**
+
+- **L0 (hazards)**: not built as a reflex. Lava, fire and long drops are avoided when a path is planned, and an idle bot keeps its head above water; nothing reacts to burning, drowning or falling once it happens. The observation records them (on fire, in water, submerged, fall distance) so the decision log shows them before a death, and a reflex is added when a scenario shows one.
+- **L1 (skills)**: jobs, each a hand-written state machine stepped once a tick (not a behavior tree). Jobs nest (`mine` walks with an inner `goto`, `gather` runs `mine` and `collect_items`), and an agent can queue them. A job says what it is through traits (`protective`, debug probes), not through its name.
+- **L2 (selection)**: the reflex arbiter (`core/Reflex.h`) is this layer in a first form: fixed rules with hysteresis that choose between flee, fight, eat and the job, every tick. It reads one observation per tick (`core/Observation.h`) through a table of what each monster is (shoots, explodes, keeps up, deadly). It holds L0's right to take the body from the job at any time, with two limits (5.5).
+- **L3 (planning)**: only the exact part exists: `planCraft` turns "make this item" into the crafts that lead to it and names the raw materials that are missing. Everything else an agent plans.
+- **L4, L5**: outside the mod. An agent (Claude Code) calls the skills over MCP.
 
 ### 5.3 "Small model" means two different things
 
@@ -120,9 +130,9 @@ We do not decide up front whether to include a general decision model (a single 
 
 Instead, three things are prepared from the start:
 
-1. **Decision logs**: record a state summary, which layer and decider made the decision, the chosen action, and the outcome (success or failure, damage, time taken). These logs are the material for distillation and learning.
-2. **Evaluation tasks**: tasks that can be scored automatically, such as "collect 16 logs", "survive the night" and "make an iron pickaxe". They measure whether replacing a rule with a model is worth it. A resettable world (e.g. copied from a template) makes every run start from the same conditions.
-3. **A common decider interface (later)**: each layer's decider takes "input = state summary, output = chosen action plus confidence", so a rule, a small model or an LLM can be plugged in. This is not abstracted until a second implementation appears in the same layer, to avoid premature abstraction.
+1. **Decision log**. Built: `mods/Karakuri/data/decisions.jsonl` gets one JSON line for every event (job started, queued, paused, resumed and finished with its result as data; reflex changes; hurt, died, respawned; dusk, night, day; marks), each with the bot's state then (position, health, hunger, closed in, armed, threats, the monsters within 24 blocks, hazards, inventory, job, reflex). It does not yet record which rule inside the arbiter fired, or decisions that changed nothing.
+2. **Evaluation tasks**. Built for survival: `tools/scenario.py` rebuilds floating grass arenas, puts a bot and monsters on them the same way every time (a spider, one or three zombies, a skeleton, a creeper, an angry enderman, an agent's `dig_in` under pressure), runs several at once and counts deaths, damage and closed-in bots from the decision log. No agent is involved, so a sweep costs twenty minutes and nothing else, and two builds can be compared; ten trials catch regressions, not small gains. `tools/night_run.py` scores an agent's night (task B) from the same log, and `tools/world_reset.py` puts the world back to a template first. Tasks A and C have no scorer yet.
+3. **A common decider interface (later)**: each layer's decider takes "input = state summary, output = chosen action plus confidence", so a rule, a small model or an LLM can be plugged in. The input exists (`Observation`, and `BodyState` derived from it); the interface is not abstracted until a second implementation appears in the same layer, to avoid premature abstraction.
 
 If learned models are added, start with narrow specialist models, not a general decision model. Order to try:
 
@@ -140,12 +150,16 @@ If learned models are added, start with narrow specialist models, not a general 
 **Passed up**
 
 - `Event{kind, severity, snapshot}`
-- Example kinds: `plan_failed`, `goal_done`, `threat`, `player_chat`, `stuck`, `damaged`, `health_low`, `death`, `inventory_changed`
-- The snapshot is a summarized state (position, HP, inventory changes, nearby mobs).
+- Planned kinds: `plan_failed`, `goal_done`, `threat`, `player_chat`, `stuck`, `damaged`, `health_low`, `death`, `inventory_changed`
+- Kinds today: `job_started`, `job_queued`, `job_paused`, `job_resumed`, `job_finished`, `reflex`, `hurt`, `died`, `respawned`, `spawned`, `removed`, `dusk`, `night`, `day`, `mark`. There is no severity.
+- The snapshot is a summarized state (position, HP, inventory changes, nearby mobs). The decision log carries it with every event; over MCP an event carries its text, its job result as data and the inventory change, and the agent asks `bot_status` for the rest.
 
 **Interrupt rules**
 
-1. L0 can interrupt at any time. Afterwards it either resumes the interrupted skill or reports failure upward.
+1. L0 can interrupt at any time. Afterwards it either resumes the interrupted skill or reports failure upward. Today the reflex arbiter has this right, with two limits:
+   - A flee leaves the body to a protective job (`dig_in`, `shelter`, `sleep`) once there is room to finish it (11 blocks to the nearest monster, 12 to a creeper), and that job then keeps it. A protective job that was already running when the flee starts is held back like any other until there is that room: finishing a dig-in with a zombie 6 blocks off got the bot killed in its hole every time. An agent that sent one has decided how the bot gets out of danger; before, the job waited unseen behind the flee.
+   - A reflex that is closing the bot in finishes that, even when the reason it started is gone.
+   - A job held back by a reflex says so: `job_paused` and `job_resumed` events, and `paused_by` in its status.
 2. L2 switching has hysteresis.
 3. LLM responses arrive asynchronously as plan updates. They are applied at a tick boundary, and only if they pass L2/L3 validation.
 4. While waiting for the LLM, the current goal continues.
@@ -184,11 +198,14 @@ If learned models are added, start with narrow specialist models, not a general 
 
 - Calls that touch the game are queued to the server thread and awaited on the HTTP thread; waiting (`wait_for_event`, `wait_seconds`) never blocks the game.
 - It listens on localhost only and rejects requests whose `Origin` is not local.
-- Tools mirror the commands (spawn, goto, mine, place, eat, attack, collect, stop, status) plus observation (`find_blocks`, `nearby_entities`, `get_block`). Low-level controls are added only when a need shows up.
+- Tools mirror the commands (spawn, goto, mine, gather, place, craft, eat, attack, collect, stop, status) plus observation (`find_blocks`, `nearby_entities`, `get_block`). Low-level controls are added only when a need shows up. Commands and tools are two hand-written lists over the same job factories: commands need typed parameters for completion, so they are not generated from one table.
+- A job replaces the current one; with `queue` it runs after it. A failed or stopped job cancels what is queued behind it, since those steps assumed it worked.
+- `craft` takes `ingredients`: the crafts leading up to the item are planned and run too (5.2, L3). It is opt-in because it spends items the agent may want to keep.
 - `find_blocks` takes a name, a comma list or a `*` pattern (`*_log`) and reaches 64 blocks sideways, 16 up and down. Perception follows the same-rules idea (8.1) loosely: within 16 blocks it sees through the ground (kept from the first version; mining needs it), farther out only blocks with a face open to the air, so a far tree or a cave wall counts but not an ore inside a hill. It scans square rings outward and stops once it has the `limit` nearest.
-- MCP is request/response, so events cannot be pushed to the agent. `wait_for_event` (long polling with a cursor) fills the gap, and job tools accept `wait_seconds` to return the result in one call.
+- MCP is request/response, so events cannot be pushed to the agent. `wait_for_event` (long polling with a cursor) fills the gap, and job tools accept `wait_seconds` to return the result in one call. The log keeps the last 2048 events; a reader that fell behind that is told how many it missed.
+- Cost with several bots: path planning shares 1200 nodes a tick between the bots that plan (about half a tick at worst; one bot alone gets 800), and every wait holds one HTTP thread (the server library grows its pool to 32 or more).
 
-**Script execution**: an agent calling one tool per action may be too slow. If using the MCP tools shows that it is, provide `run_script`, which runs a short script calling the skill API in one go. This needs an embedded language and a sandbox (Endbot used Luau). Decided 2026-11-28: wait until MCP use shows the need.
+**Script execution**: an agent calling one tool per action may be too slow. If using the MCP tools shows that it is, provide `run_script`, which runs a short script calling the skill API in one go. This needs an embedded language and a sandbox (Endbot used Luau). Not built: the night runs failed on survival, not on the number of calls. The cheaper steps came first: a job queue, `gather`, and `craft` with its ingredients. Task A took 68 jobs before them; how many it takes now has not been measured.
 
 ## 7. Scope of the first prototype
 
@@ -203,21 +220,18 @@ If learned models are added, start with narrow specialist models, not a general 
 
    These results decide how much of chapter 5 can be built.
 1. A base that creates and drives `SimulatedPlayer` on LeviLamina. **Done**: `BotManager` spawns and removes named bots, pins respawn points, respawns dead bots, and runs one per-tick driver (observe → L0 → job step). Game pointers are never kept across ticks.
-2. L0 reflexes and the basic L1 skills (move, mine, place, craft, eat, chest work).
-   - **Done**: jobs `goto` (engine navigation), `mine`, `place`, `eat`, `attack`, each cancellable and ending in `done` or a failure reason. Reflexes `fight` (when hurt with a monster near) and `eat` (when hungry) pause the job and resume it afterwards. Job bookkeeping and reflex arbitration are pure headers in `src/core` with unit tests.
-   - **Done**: a pathfinder (`src/core/Pathfinder.h`): resumable A* over a block-query interface with walk, step up, drop (up to 3), dig through, bridge, pillar and dig down; no digging next to liquids or under falling blocks; scaffold blocks come from the hotbar. `goto` uses it and executes one step at a time, confirming each step and replanning on mismatch; `mine` and `place` walk within reach first.
-   - **Done**: `craft` (the game's crafting recipes; a crafting table within reach for 3x3 recipes, found nearby or placed from the hotbar), `smelt` (a real furnace loaded with input and fuel from the inventory; the furnace does the smelting), `chest_put` / `chest_take` (a chest within reach) and `collect_items`. Items move directly; recipes, stations and reach are respected (8.1). `mine` picks the best hotbar tool.
-   - **Done**: a flee reflex above fight and eat (low health with a monster near: run, pillar up when cornered); fights switch to the best weapon; `mine` refuses blocks the hotbar cannot harvest; swimming along water surfaces (planner and executor) and surfacing an idle bot; `sleep` and `shelter`; night/day events.
-   - **Done**: `dig_in` (a 1x1 hole three deep, capped with the dug dirt) and an `enclosed` state: while walled or dug in, monsters do not count as threats, so the reflexes stand down. Flee picks among a ring of destinations with safe ground the one whose way and end keep farthest from every monster (creepers weigh double; pure, unit tested), sprints when hunger allows, and digs in once it has a gap (or when cornered) where that is quick; a job the flee paused is stopped, not resumed, when the flee ends in a hole. Monsters that shoot count as threats from 14 blocks, others from 6. Walks through straight runs without stopping at each block (a flat 30-block run now takes 7 s, a player's walking speed).
-   - **Done**: creepers are kept away from, not fought. One within 4 blocks (measured in 3D, so one below or above counts too), or one already fusing, starts the flee at any health, and the flee runs until it is 16 blocks off; it digs in only with a creeper at least 12 blocks away (one closed about 2.6 blocks a second and lit its fuse at 3, and a quick dig takes 3 s). A creeper is slower than a walking bot, but one that stopped being chased came back after a couple of seconds. Fight and `attack` never pick a creeper: with a wooden sword the creeper exploded mid-fight and killed the bot from full health. Only creepers that can see the bot count (`Actor::canSee` to its eyes): none lit its fuse at a walled-in bot, and in an agent run a creeper behind dirt pulled a bot out of a sealed pocket to its death.
-   - **Done**: outnumbered, the bot runs at any health instead of fighting: from 2 monsters near at once without a weapon, 3 with one (creepers aside), until fewer than that have been near for 5 s; the reflex event says why (`flee (3 monsters near)`). The respawn point stays where it is (same rules: only a bed moves it), so the `respawned` event says how many monsters wait there.
-   - **Done**: spiders keep up with a sprinting bot. Armed, the bot keeps fighting one at low health instead of fleeing (the flee at 8 HP turned a won fight into a death twice; standing, it won 4 of 4 from 12 HP with a wooden sword). Unarmed nothing tried worked: fleeing, fighting, digging in once caught and digging in early each lost some trials from 12 HP, so the server instructions tell agents to make a sword; an open shaft three deep keeps a spider off once dug.
-   - **Done**: endermen. Looking at an enderman's head angers it within 7 ticks, and an angry one hits for 7 once a second: an unarmed bot died 2 s after the first hit. Bots look wherever their skills point them, so after every tick a gaze guard turns the head to the ground on the far side when a calm enderman's head with a line of sight is within 25 degrees of the view (pure check in `core/Gaze.h`, unit tested; looking at the body from 10 blocks for 15 s did not anger one, looking at a point 1.5 blocks east of the head from 5.5 did). `simulateLookAt` does not turn the head at once: it leaves a look intent the player applies on its own tick, so the guard checks both the current view and the pending intent (`mLookAtIntent`). Checking only the view let a skill look at the head every other tick (98 of 300 ticks in a guarded stare, now 0), which likely explains one enderman found angry with the guard on. It runs with reflexes off too, and the debug `stare` probes bypass it. Calm endermen and zombie pigmen are not hostile: they are not counted as threats, not attacked by fight or `attack`, and `nearby_entities` reports them `hostile: false`. An angry enderman within 64 blocks starts the flee at any health (running cannot outpace one that teleports, but a capped hole held: angry ones at a dug-in bot teleported 20 to 30 blocks off, never hit it, and left the cap). `isAngry` alone counts, so one angry at another player also sends the bot running. `hurt` events name the attacker (`EntityAttack by enderman`).
-   - **Done**: a `dusk` world event about 75 s before night, so an agent can finish up and take cover. A hole or shelter with a monster in the bot's own column is not `enclosed`, and `dig_in` refuses with a monster within a block (it had capped a pit a zombie stood in). Night runs are set up and scored by `tools/night_run.py`: task B (8.3) passes with no death and 3 logs mined after the `day` event.
-   - **Next**: killing creepers (hit and back off; only an iron sword was seen to kill one before it blew), so that one that keeps coming back stops costing work time; diving, armor, ranged combat. `attack` keeps the engine's navigation: a chase never goes past 14 blocks, inside the engine's 16-block range.
+2. Reflexes and the basic L1 skills (move, mine, place, craft, eat, chest work). **Built**, except for the items under "Next"; the numbers behind each rule are in [VALIDATION.md](VALIDATION.md).
+   - **Jobs**: `goto`, `mine`, `gather`, `place`, `collect_items`, `craft`, `smelt`, `chest_put` / `chest_take`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`. Each is cancellable and ends in `done` or a failure reason, with its result as data. Items move directly; recipes, stations and reach are respected (8.1). `mine` picks the best hotbar tool and refuses blocks the hotbar cannot harvest.
+   - **Pathfinder** (`src/core/Pathfinder.h`): resumable A* over a block-query interface with walk, step up, drop (up to 3), dig through, bridge, pillar, dig down and swimming along a water surface; no digging next to liquids or under falling blocks; scaffold blocks come from the hotbar. `goto` executes one step at a time, confirming each step and replanning on mismatch, and walks through straight runs without stopping (a flat 30-block run takes 7 s, a player's walking speed). `attack` still chases with the engine's navigation, which never goes past 16 blocks.
+   - **Reflexes**: flee wins over fight, fight over eat; each has hysteresis. Fight starts when hurt with a monster near and uses the best weapon. Flee starts at low health with a monster near (8 HP armed, 14 unarmed), outnumbered at any health (2 monsters unarmed, 3 armed), from a creeper within 4 blocks or already fusing, and from an angry enderman within 64. Once fleeing, the bot keeps fleeing while any monster is within 16 blocks: ending it with pursuers still walking up left the bot standing until they caught it.
+   - **What each monster is** (`profileOf`): monsters that shoot count as threats from 14 blocks, others from 6. Creepers are kept away from and never fought (a wooden sword does not kill one before it blows); only one that sees the bot counts. Spiders keep up with a sprinting bot, so an armed bot keeps fighting one at low health instead of running; unarmed, nothing tried worked, and agents are told to make a sword. Calm endermen and zombie pigmen are not hostile; a gaze guard keeps the head off an enderman's (it checks the current view and the pending look intent). An angry one starts the flee at any health, which digs in where the bot stands (it cannot be outrun); by hand the bot mostly loses that race.
+   - **Fleeing**: among a ring of destinations with safe ground, the one whose way and end keep farthest from every monster (creepers weigh double); sprinting when hunger allows. It digs in once the nearest monster is far enough to finish (2.6 blocks for every second the dig takes, about 11 for dirt by hand; 12 from a creeper), or at once when cornered or chased by something it cannot outrun, and only where digging is quick. A dig-in that has started is finished. A job the flee paused is stopped, not resumed, when the flee ends in a hole.
+   - **Closed in** (`core/Pocket.h`): the open cells around the bot form a pocket of at most 48 cells with solid blocks on every side and no monster in it. While closed in, monsters do not count, so the reflexes stand down. It holds for the 1x1 hole of a dig-in, one widened from inside, and a shelter; a monster pressed against the outside of a wall does not count as inside.
+   - **Staying alive otherwise**: `sleep`, `shelter` (walls from scaffold blocks), `dig_in` (a 1x1 hole three deep, capped with the dug dirt; refuses with a monster next to the bot); an idle bot surfaces in water; the respawn point is pinned to solid ground and stays there (same rules: only a bed moves it), and the `respawned` event says how many monsters wait there. `dusk`, `night` and `day` events let an agent plan the night.
+   - **Next**: an angry enderman (7 of 20 lived), monsters that keep up with an unarmed bot (spiders, baby zombies), a bot caught in an open hole (it neither fights nor climbs out), killing creepers (hit and back off; only an iron sword was seen to kill one before it blew), a camped respawn point, diving, armor, ranged combat, and the L0 hazards (5.2).
 3. Expose this as MCP and use Claude Code itself as the first agent. No LLM inside the mod: the fastest way to see how practical it is. **Done** (see "External interface" in 6); `run_script` is postponed until MCP use shows the need.
    - This is a prototype exception: Claude Code (in the L5 role) calls L1 skills directly. The 5.5 rule "L5 does not drive L1 directly" applies once L3 exists.
-   - `run_script` and event waiting are built here too.
+   - Event waiting is built here too; `run_script` is not (6).
 4. Manual control through commands with completion. **Started**: `/karakuri` (`/kr`) has typed subcommands and bot-name completion; it grows with the skills.
 
 **Added afterwards**
@@ -270,6 +284,8 @@ Three reasons:
 ## 9. Open questions
 
 - Whether `run_script` is needed, and if so its embedded language and sandbox (Luau, JS, Lua, ...).
+- How an agent hands the mod a standing order ("dig in at dusk", "never leave the base") instead of reacting to events seconds late. The yield rule (5.5) covers one case; the general form is the `Goal` contract of 5.5.
+- Whether the reflex thresholds should come from a table per monster (speed, damage, reach) instead of rules found one fight at a time; the scenarios can now tell whether a change helps.
 - API keys and cost if the mod calls an LLM itself.
 - Remaining behavioral differences from real players (achievements, statistics, the invisibility-after-death issue seen in CFSP).
 - When Mojang removed symbols from BDS (no primary source found; does not affect the implementation).
