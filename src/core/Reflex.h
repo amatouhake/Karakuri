@@ -211,6 +211,29 @@ Sidestep clearOfLedges(float x, float z, SolidOver&& solidOver) {
     return s;
 }
 
+// A cell of the wall beside a bot that stands in falling water with no block to close it off with.
+struct WallCell {
+    int   level{0};      // 0: beside the feet, 1: beside the head
+    bool  drops{false};  // a solid block that leaves a block behind when broken with what the bot holds
+    bool  danger{false}; // lava or another hazard is behind it
+    float ticks{0};      // how long it takes to break
+};
+// Which of them to break for that block, as an index, or -1. Only one that drops something and has
+// no danger behind it. Beside the head before beside the feet: falling water does not spread into
+// a hole in the wall above the floor, so what falls out of it lies still within reach, while at
+// the floor the water runs into the hole and carries the drop along. Then the quickest to break.
+// The cells the block is placed against are a level higher (beside the cell over the head) and
+// are never among these.
+inline int wallCellToBreak(std::vector<WallCell> const& cells) {
+    int best = -1;
+    for (int i = 0; i < (int)cells.size(); ++i) {
+        auto const& c = cells[i];
+        if (!c.drops || c.danger) continue;
+        if (best < 0 || c.level > cells[best].level || (c.level == cells[best].level && c.ticks < cells[best].ticks)) best = i;
+    }
+    return best;
+}
+
 // Same-rules reach check (docs/DESIGN.md 8.1). The engine does not enforce reach for simulated
 // players (seen in spike 0: it broke and placed blocks 10 blocks away), so skills must.
 inline bool withinReach(float eyeX, float eyeY, float eyeZ, float tx, float ty, float tz, float reach) {

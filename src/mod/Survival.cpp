@@ -393,7 +393,9 @@ private:
 // player in still water (jumping bobs and sinks); it goes on with the eyes out, so the head stays
 // out while the reflex counts. In water that falls down a shaft nothing moves the bot (seen: 0.06
 // blocks a second whatever it does), so when it does not rise it closes the water off with a block
-// over its head instead, and the column under the block runs dry.
+// over its head instead, and the column under the block runs dry. With no block in the hotbar it
+// breaks one out of the wall beside it first (seen without that: drowned with a pickaxe in its
+// hand and stone all round).
 class SurfaceJob final : public Job {
 public:
     std::string describe() const override { return "surface"; }
@@ -401,6 +403,7 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         auto& region = sp.getDimensionBlockSource();
         auto  f      = sp.getFeetPos();
+        if (mDig) return dig(sp, region);
         if (!BotManager::instance().observation(sp).submerged || f.y > mBest + 0.25f) {
             mBest  = f.y;
             mStuck = 0;
@@ -430,6 +433,8 @@ public:
             if (mPlaced && isSolid(region, over)) { // the block is in: wait for the water under it to run off
                 if (!mSaid) logger().info("{} closed the water off over its head at ({},{},{})", sp.getRealName(), over.x, over.y, over.z);
                 mSaid = true;
+                if (mHeld >= 0) sp.setSelectedSlot(mHeld); // back to what the bot held
+                mHeld = -1;
                 return ++mDrain > 60 ? giveUp(sp, "closed the water off over its head, and is still under water") : JobStep::running();
             }
             if (side.any())
@@ -437,14 +442,110 @@ public:
             return giveUp(sp, fmt::format("not rising at y {:.1f}: {} is over the bot", f.y, blockName(region, over)));
         }
         int slot = scaffoldSlot(sp);
-        if (slot < 0) return giveUp(sp, fmt::format("not rising at y {:.1f}, and no block in the hotbar to close the water off with", f.y));
+        if (slot < 0) {
+            if (auto wall = wallBlock(sp, region, f)) {
+                mDig      = *wall;
+                mDigTicks = mDropTicks = 0;
+                if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+                logger().info(
+                    "{} has no block to close the water off with: breaks {} at ({},{},{}) for one", sp.getRealName(),
+                    blockName(region, *wall), wall->x, wall->y, wall->z
+                );
+                return JobStep::running();
+            }
+            return giveUp(sp, fmt::format(
+                "not rising at y {:.1f}, and no block in the hotbar to close the water off with{}", f.y,
+                mDug.empty() ? ", nor one in the wall that it can break for one" : ": what it broke out of the wall did not reach the hotbar"
+            ));
+        }
+        if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
         if (++mTries > 6 || !placeAgainstNeighbor(sp, over, slot))
             return giveUp(sp, fmt::format("not rising at y {:.1f}, and could not place a block over its head", f.y));
         mPlaced = true;
         return JobStep::running(); // checked on the next step
     }
 
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mDig) sp.simulateStopDestroyingBlock();
+        if (mHeld >= 0) sp.setSelectedSlot(mHeld); // back to what the bot held before it dug and placed
+        mHeld = -1;
+    }
+
 private:
+    // The wall cell to break for a block: beside the head or the feet, one that the tool at hand
+    // makes drop something, not one already tried.
+    std::optional<BlockPos> wallBlock(SimulatedPlayer& sp, BlockSource& region, Vec3 const& f) {
+        BlockWorld            w(region, sp);
+        BlockPos              feet{(int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)};
+        std::vector<WallCell> cells;
+        std::vector<BlockPos> at;
+        static constexpr int  dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int level = 0; level <= 1; ++level)
+            for (auto const& d : dirs) {
+                BlockPos c{feet.x + d[0], feet.y + level, feet.z + d[1]};
+                if (std::find(mDug.begin(), mDug.end(), c) != mDug.end()) continue;
+                auto cell = w.cell({c.x, c.y, c.z});
+                WallCell wc;
+                wc.level = level;
+                wc.ticks = cell.breakTicks;
+                wc.drops = cell.kind == path::CellKind::Solid && cell.breakTicks >= 0 && !cell.falls
+                        && harvestSlot(sp, region.getBlock(c)) >= 0 && !interactive(blockName(region, c));
+                // What is behind and around it, apart from the bot's own column.
+                for (auto const& o : {BlockPos{1, 0, 0}, BlockPos{-1, 0, 0}, BlockPos{0, 1, 0}, BlockPos{0, -1, 0}, BlockPos{0, 0, 1}, BlockPos{0, 0, -1}}) {
+                    BlockPos n{c.x + o.x, c.y + o.y, c.z + o.z};
+                    if (n.x == feet.x && n.z == feet.z) continue;
+                    if (w.cell({n.x, n.y, n.z}).kind == path::CellKind::Danger) wc.danger = true;
+                }
+                cells.push_back(wc);
+                at.push_back(c);
+            }
+        int i = wallCellToBreak(cells);
+        return i < 0 ? std::nullopt : std::optional<BlockPos>(at[i]);
+    }
+
+    // Breaks the chosen wall block and waits for what it drops. Not given up halfway: the job is
+    // made anew after a failure, and would start on the same block again.
+    JobStep dig(SimulatedPlayer& sp, BlockSource& region) {
+        auto const& b = region.getBlock(*mDig);
+        // Down to the floor while it digs: off the ground a block takes five times as long to
+        // break, and the try at swimming up has lifted the bot off it.
+        sp.simulateWorldMove(Vec3{0, -1, 0}, 1.0f);
+        if (b.isAir() || b.getMaterial().mLiquid) {
+            if (scaffoldSlot(sp) >= 0) {
+                logger().info(
+                    "{} has a block from the wall: {} ticks to break it (feet at y {:.1f}, on the ground: {}), {} more to pick it up",
+                    sp.getRealName(), mDigTicks, sp.getFeetPos().y, sp.isOnGround(), mDropTicks
+                );
+                mDug.push_back(*mDig);
+                mDig.reset();
+                mStuck = kStuckTicks; // straight on to placing it
+                return JobStep::running();
+            }
+            if (++mDropTicks > 40) {
+                logger().info("{} broke the wall at ({},{},{}), and nothing it dropped reached the hotbar", sp.getRealName(), mDig->x, mDig->y, mDig->z);
+                mDug.push_back(*mDig);
+                mDig.reset();
+                mStuck = kStuckTicks; // the next one, or give up
+            }
+            return JobStep::running();
+        }
+        if (++mDigTicks > 20 * 15) {
+            sp.simulateStopDestroyingBlock();
+            mDug.push_back(*mDig);
+            mDig.reset();
+            mStuck = kStuckTicks;
+            return JobStep::running();
+        }
+        if (!sp.isSimulatingDestroyingBlock()) {
+            int slot = harvestSlot(sp, b);
+            if (slot >= 0) sp.setSelectedSlot(slot);
+            sp.simulateLookAt(center(*mDig), sim::LookDuration::Instant);
+            sp.simulateDestroyBlock(*mDig, faceToward(*mDig, sp.getEyePos()));
+        }
+        return JobStep::running();
+    }
+
     JobStep giveUp(SimulatedPlayer& sp, std::string why) {
         sp.simulateStopMoving();
         return JobStep::fail(std::move(why));
@@ -453,6 +554,10 @@ private:
     static constexpr int kStuckTicks = 20; // in still water it gains a quarter block in 4 ticks
     static constexpr int kSideTicks  = 40; // the way to the middle of a cell is under half a block
 
+    std::optional<BlockPos> mDig;  // the wall block being broken for a block to place
+    std::vector<BlockPos>   mDug;  // wall blocks already broken or given up
+    int                     mDigTicks{0}, mDropTicks{0};
+    int                     mHeld{-1}; // the slot the bot held before it dug or placed
     float mBest{-1e9f};
     int   mStuck{0};
     int   mSideTicks{0};

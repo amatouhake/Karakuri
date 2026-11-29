@@ -367,6 +367,13 @@ void reflexSurface() {
     check(side.dx == 0 && side.dz < 0, "the corner again, deeper on x: z is the shorter way out");
     side = clearOfLedges(6.3f, 1.95f, corner);
     check(side.dx > 0 && side.dz == 0, "the corner, deeper on z: x is the shorter way out");
+    // No block to close falling water off with: one is broken out of the wall.
+    check(wallCellToBreak({}) == -1, "no wall cell: nothing to break");
+    check(wallCellToBreak({{0, true, false, 60}, {1, true, false, 60}}) == 1, "beside the head before beside the feet");
+    check(wallCellToBreak({{1, true, false, 80}, {1, true, false, 60}, {0, true, false, 10}}) == 1, "of two beside the head, the quicker");
+    check(wallCellToBreak({{1, false, false, 60}, {0, true, false, 60}}) == 1, "a cell that drops nothing is no use (stone by hand)");
+    check(wallCellToBreak({{1, true, true, 60}, {0, true, false, 60}}) == 1, "not a cell with lava behind it");
+    check(wallCellToBreak({{1, false, false, 60}, {0, true, true, 60}}) == -1, "none that will do");
     check(clearOfLedges(-40.8f, 36.5f, west).dx > 0.25f, "negative coordinates: 0.2 from the west edge of cell -41");
     check(!clearOfLedges(-40.2f, 36.5f, west).any(), "negative coordinates: near the east edge, the block is to the west");
 }
