@@ -442,6 +442,7 @@ public:
             }
             return JobStep::running();
         }
+        strike(sp);
         if (mWalk && (mDigging || mTicks < mReplanAt)) {
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
@@ -519,8 +520,29 @@ public:
     }
 
 private:
-    static constexpr int kQuickDig = 60; // ticks: dirt by hand, or stone with a pickaxe
+    // Hits a monster that has caught up, without stopping: a player running from a pack hits back at
+    // whatever is in reach. The knockback opens the gap the run needs, and what the bot hits stays
+    // hurt if it dies and comes back (seen: a bot that only ran, with a pack on it from the start,
+    // was hit every second until it died). Not while it digs in: that needs the hand on the ground.
+    void strike(SimulatedPlayer& sp) {
+        mStrike.tick();
+        if (mDigging || !mStrike.ready()) return;
+        auto* m = nearestMonster(sp, kStrikeReach, false);
+        if (!m) return;
+        sp.setSelectedSlot(bestWeaponSlot(sp));
+        sp.simulateLookAt(*m, sim::LookDuration::Instant);
+        if (sp.simulateAttack(m)) {
+            mStrike.trigger();
+            ++mStrikes;
+            if (mStrikes == 1 || mStrikes % 10 == 0) logger().info("{} hit back while fleeing ({} hits)", sp.getRealName(), mStrikes);
+        }
+    }
 
+    static constexpr int   kQuickDig   = 60;   // ticks: dirt by hand, or stone with a pickaxe
+    static constexpr float kStrikeReach = 3.0f; // a player's attack reach
+
+    Cooldown             mStrike{10};
+    int                  mStrikes{0};
     std::unique_ptr<Job> mWalk;
     int                  mReplanAt{0};
     int                  mFailures{0};
