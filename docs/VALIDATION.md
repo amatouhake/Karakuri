@@ -21,7 +21,9 @@ Builds (`Karakuri.dll` SHA-256):
 - On the way: `c0e6a677365e8ee2e262384b0ae24cc659c96771a05bdf1d2fc552c365566933` (`b4dc15d`, the
   planner change alone) and `6e356c126de06d4b2dcd26d41a0a6015a5cc1dc73e94d2d1717b30502cc4b6b4` (the
   same with a gather kept afloat, as a one-line trial).
-- After: `22b33bb49797e4dd847dd6f550879553a08a6bf0977572caa9e96bf9799e5b2e`, built from `e379d01`.
+- After: `22b33bb49797e4dd847dd6f550879553a08a6bf0977572caa9e96bf9799e5b2e`, built from `e379d01`
+  (the MCP server's instructions were reworded after it to say a working bot is kept afloat;
+  nothing else in the mod changed).
 
 **The scenario.** `gather_pond` in `tools/scenario.py`, from where the first gather of night run 17
 (next section) went: a column of four logs over the middle of a pond 11 wide and 5 deep, its top
