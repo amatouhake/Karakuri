@@ -12,6 +12,59 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: a camped respawn point, and hitting back while fleeing
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `ad00cd01bc7c4c304641a385acda4a52b05505bf55680599d355f65cf4db405e` (the working tree on
+  `main` at `f6607d1`, the scenario script aside) and `88aaafaf50eca637b81521ea675bed6a87bb0b08735478b8c90c667052b616c7`
+  (`main` at `f6607d1`, built again in a side checkout).
+- After: `60ce0beead6aac8b11dea14d99bb8761c4a007060138772c9463d383f209dc8b`, built from `13c2d7c`.
+
+**What night run 17 showed** (read from its decision log). At each of the three respawns that
+ended in death there were 5 to 7 monsters within 1 to 4 blocks (five zombies and two spiders),
+nearly all with the bot as their target; hits came every 0.5 to 1 s, and the bot was dead 5 to 10 s
+later, a few blocks from the respawn point and up a slope. The flee ran; nothing hit back.
+
+**The scenario.** `camped` in `tools/scenario.py`: five zombies and two spiders 2 to 3 blocks around
+a bot at full health with nothing in its hands, made to target it at once (`damage … entity_attack
+entity <bot>`; summoned without it, they took a second to pick a target and 10 of 10 bots got away,
+8 unhurt). It respawns in the same place, so a trial can hold several deaths; every scenario line
+now counts them all (`deaths in all`). 60 s. On flat ground it is milder than night run 17's slope.
+
+| Scenario | Before | After |
+|---|---|---|
+| `camped` | **26 of 30 alive, 6 deaths in all** (7 of 10 and 3 deaths on `ad00cd01…`; 19 of 20 and 3 deaths on `88aaafaf…`, the three in one trial, one after another), 7 unhurt of 30 | **30 of 30 alive, no death**, 17 unhurt (20 trials and 10 more) |
+| `zombie_cave`, 20 trials each | 19 of 20 alive, 12 unhurt (`88aaafaf…`) | 19 of 20 alive, 10 unhurt (in the ten-trial sweep: 10 alive, none unhurt) |
+
+The other fight scenarios on the after build, ten trials each, beside the last sweep (`607f77a7…`
+and `8ab71815…`, 2026-11-30, "out of a flooded shaft"):
+
+| Scenario | Last sweep | After |
+|---|---|---|
+| A spider, armed / unarmed | 10 / 10 alive | 10 / 10 alive (7 unhurt unarmed) |
+| A zombie / three zombies | 10 / 9 alive | 10 / **10 alive, 10 unhurt** |
+| A skeleton, a creeper | 10, 10 alive, unhurt | The same |
+| An angry enderman | 3 alive | 5 alive |
+| `dig_in`, a zombie 3 / 6 / 9 blocks off | 9 / 10 / 10 alive | 10 / 10 / 10 alive |
+
+No row lost a trial in who lived. The flee hit back 28 times in the first 20 `camped` trials and 47
+times in the sweep.
+
+**The change.** While it flees (and is not digging in), the bot swings at the nearest monster
+within 3 blocks whenever its attack is ready (every 10 ticks), with its best weapon, without
+stopping: `strike` in `FleeJob`, `mod/Jobs.cpp`. The knockback opens the gap the run needs, and the
+damage stays on the monster if the bot dies and comes back.
+
+**Not covered, and not seen**
+
+- Night run 17's case itself: a pack on a slope, the bot climbing. No night run on this build.
+- Sprint-jumping while fleeing, suggested with this, was not tried: `camped` no longer told a
+  difference to measure it by.
+- Whether the bot's head turned toward what it hits slows its run: by `zombie_cave` (12 against 10
+  unhurt of 20) not much, if at all; not read otherwise.
+- How much damage the packs took, and whether a bot that dies again and again wears them down.
+
 ## 2026-11-30: night run 18
 
 Build: `Karakuri.dll` SHA-256 `22b33bb49797e4dd847dd6f550879553a08a6bf0977572caa9e96bf9799e5b2e`
