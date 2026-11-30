@@ -12,6 +12,56 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: logs over a pond
+
+Builds (`Karakuri.dll` SHA-256):
+
+- Before: `d134250505a7ecee91e508d23dbe5637120c3ed332fe10ada00d3c71b1482346`, `main` at `af0dd4f`,
+  built again.
+- On the way: `c0e6a677365e8ee2e262384b0ae24cc659c96771a05bdf1d2fc552c365566933` (`b4dc15d`, the
+  planner change alone) and `6e356c126de06d4b2dcd26d41a0a6015a5cc1dc73e94d2d1717b30502cc4b6b4` (the
+  same with a gather kept afloat, as a one-line trial).
+- After: `22b33bb49797e4dd847dd6f550879553a08a6bf0977572caa9e96bf9799e5b2e`, built from `e379d01`.
+
+**The scenario.** `gather_pond` in `tools/scenario.py`, from where the first gather of night run 17
+(next section) went: a column of four logs over the middle of a pond 11 wide and 5 deep, its top
+level with the grass, the logs out of reach from the bank. `gather "*_log" 4`, 120 s, ten trials.
+
+| Scenario | Before | The planner change alone | After |
+|---|---|---|---|
+| `gather_pond` | **0 of 10**: `no path (20000 nodes searched …)` four times, the bot never left the bank | **0 of 10**: into the pond and across, then sunk under it while it broke the first log; `no path (1 nodes searched …)`, the surface reflex once each | **10 of 10 `done`, `broke 4 of 4`**, in 99.8 to 111.2 s; no reflex |
+| `drown_mining` | (10 of 10 alive; `gather` stopped by the surface reflex 6.2 to 6.7 s in) | not run | **10 of 10 alive, unhurt; the `gather` no longer stopped** in nine: still running after 90 s, the bot afloat at y 98.4 to 100.9 with 10 to 35 cobblestone. In one the reflex stopped it after 82 s |
+| `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare`, `drown_ledge` | (10 of 10 alive, unhurt) | not run | The same |
+| `shaft_goto`, `shaft_mine`, `swim_across` | (10 of 10 `done`) | `shaft_goto` and `swim_across` the same | The same |
+| `gather_stone`, `gather_logs`, `gather_edge` | (10 of 10 `done`) | not run | The same |
+
+**Two changes**, both needed:
+
+- **Into a pond** (`core/Pathfinder.cpp`, tested in `tests/PathfinderTests.cpp`). The planner
+  entered water by swimming at the feet's level or by falling into it. A pond's top is level with
+  the ground, a block under the feet: there was no move off the bank into it. It is a step down
+  into the water now.
+- **A gather kept afloat** like any other job (`mod/BotManager.cpp`; the `digsOn` trait is gone).
+  Left to sink, the bot went under while it broke the first log, and from there it had no path:
+  night run 17's first gather ended that way. A gather was left out on 2026-11-30 ("out of a
+  flooded shaft") because, kept afloat, it dug on under a flooded pit and out through the bottom of
+  the scenario's stone. With the blocks taken around where it started it did not: in
+  `drown_mining` the bots stayed at the water's top and worked around the rim.
+
+**What changed for an agent.** A `gather` that opens water under the bot is no longer stopped 6 s
+later with `stopped_by: surface`: the bot floats and goes on. In `drown_flowing` it is still
+stopped (falling water holds the bot, and the reflex closes it off).
+
+**Not covered, and not seen**
+
+- Why the pond takes so long: about 25 s a log, with 22 replans `partial path done` in the ten
+  trials of the trial build and searches that used all 20000 nodes. Not looked into.
+- `drown_mining` running on: 10 to 35 cobblestone in 90 s, against 40 asked for. Where the bot
+  was digging was not read.
+- A night run or a task run on this build.
+- The fight scenarios: the change keeps the head up for one more kind of job, and no fight
+  scenario runs a `gather` in water.
+
 ## 2026-11-30: night run 17, four deaths
 
 Build: `Karakuri.dll` SHA-256 `2a7d5056df5a049a8e37036f47f61bcad7a7675a5cd8e39ab051ecc360157fa1`
