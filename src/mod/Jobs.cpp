@@ -277,7 +277,6 @@ public:
     GatherJob(std::string pattern, int count, int radius) : mText(std::move(pattern)), mPattern(mText), mCount(std::max(1, count)), mRadius(radius) {}
 
     std::string describe() const override { return fmt::format("gather {} {}", mCount, mText); }
-    JobTraits   traits() const override { return {.digsOn = true}; }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);

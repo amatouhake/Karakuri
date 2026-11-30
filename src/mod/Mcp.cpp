@@ -611,10 +611,11 @@ json handle(json const& msg) {
              "are block coordinates; y is up. Bots fight back when hurt, flee at low health, keep away from creepers, avoid looking at endermen and eat when hungry on "
              "their own (reflexes). A reflex holds the current job back while it acts: the job then shows state paused "
              "(paused_by), and runs on when the reflex lets go; a flee that ended with the bot dug in stops the job "
-             "instead (send it again once it is safe). A bot whose head has been under water for 5 s gets to air on "
-             "its own and its job is stopped (mining down into water floods the pit: the job fails with stopped_by: "
-             "surface). It is left floating where it came up, or in the pit it closed off over its head: move it from "
-             "there yourself. Nights bring monsters: sleep in a bed, dig in or take "
+             "instead (send it again once it is safe). A bot keeps its head above still water while it works. One "
+             "whose head has been under water for 5 s all the same (falling water down a shaft holds it) gets to air on "
+             "its own and its job is stopped (the job fails with stopped_by: surface). It is left floating where it "
+             "came up, or in the pit it closed off over its head: move it from there yourself. Nights bring monsters: "
+             "sleep in a bed, dig in or take "
              "shelter; a flee lets those three run once the nearest monster is 11 blocks off. An unarmed bot "
              "loses to a spider (it keeps up with a running bot); with a wooden sword it wins."},
         });

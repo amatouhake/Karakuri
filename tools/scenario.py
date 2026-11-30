@@ -100,6 +100,11 @@ SCENARIOS = {
     "gather_edge":     dict(setup=["setblock {x+22} {y} {z+22} oak_log", "setblock {x+23} {y} {z+23} oak_log",
                                    "setblock {x+24} {y} {z+24} oak_log", "setblock {x+25} {y} {z+25} oak_log"],
                             monsters=[], seconds=60, after=[(0.0, 'kr gather {bot} "*_log" 4')], job=True),
+    # A tree over a pond, as the one the first gather of night run 17 went to: four logs in a column
+    # over the middle of a pond 11 wide and 5 deep, out of reach from the bank. The bot has to swim
+    # to them and break them from the water.
+    "gather_pond":     dict(setup=["fill {x+3} 96 {z-5} {x+13} 100 {z+5} water", "fill {x+8} {y} {z} {x+8} {y+3} {z} oak_log"],
+                            monsters=[], seconds=120, after=[(0.0, 'kr gather {bot} "*_log" 4')], water=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",

@@ -222,6 +222,21 @@ void swimAcross() {
     check(count(r.path, Move::Swim) == 3, "swim: three swim steps across the channel");
 }
 
+void stepIntoAPond() {
+    // A pond as the world makes them: its top level with the ground, so the feet stand a block over
+    // the water. Off the bank, across, and up the other bank, digging nothing and placing nothing.
+    MapWorld w({corridor("BBBBBBBBB"), corridor("###WWW###"), corridor("........."), corridor("........."), corridor(".........", '.')});
+    auto     r = run(w, {0, 2, 1}, {{8, 2, 1}}, {.allowDig = false});
+    check(r.state == SearchState::Found, "pond: found");
+    check(count(r.path, Move::Swim) == 2 && count(r.path, Move::Descend) == 1 && count(r.path, Move::Ascend) == 1,
+          "pond: off the bank into the water, two swim steps, up the other bank");
+    check(count(r.path, Move::Bridge) == 0 && breaks(r.path) == 0, "pond: nothing placed or dug");
+    // A log over the middle of it, out of reach from either bank: reached from the water.
+    MapWorld t({corridor("BBBBBBBBBBBBB"), corridor("###WWWWWWW###"), corridor("......#......"), corridor("......#......"), corridor("......#......", '.')});
+    auto     l = run(t, {0, 2, 1}, {{6, 3, 1}, 3.5f, true}, {.allowDig = false});
+    check(l.state == SearchState::Found && !l.path.empty() && l.path.back().to.y == 1, "pond: a log over the water is reached by swimming");
+}
+
 void dropIntoWater() {
     // A 7-block drop into water is fine; onto stone it would not be.
     MapWorld w({
@@ -304,5 +319,6 @@ void pathfinderTests() {
     unknownIsImpassable();
     swimAcross();
     dropIntoWater();
+    stepIntoAPond();
     outOfAFloodedShaft();
 }
