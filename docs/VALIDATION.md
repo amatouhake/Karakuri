@@ -12,6 +12,38 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: night run 19
+
+Build: `Karakuri.dll` SHA-256 `60ce0beead6aac8b11dea14d99bb8761c4a007060138772c9463d383f209dc8b`
+(the after build of the next section). One agent night run with `tools/night_run.py`, the prompt
+unchanged, world reset.
+
+`PASS: deaths 0, spawns 1, day seen, logs mined after day 4`
+
+| When | What |
+|---|---|
+| 2 s | `gather 5 *_log` |
+| 10 s | `flee (2 monsters near)`: two zombies were at the spawn before night; the gather waited behind it. One hit (hp 17); the flee hit back once (server log) |
+| 26 s | The flee dug the bot in at (19,65,6); the gather ended `stopped: the bot dug in while fleeing` with no log broken |
+| 41 to 587 s | Night, in that hole; no event |
+| 752 to 797 s | The morning gather: a zombie hit the bot as it came out; `fight` for 45 s, the gather waiting, then resumed |
+| 814 s | `flee (creeper 1 blocks away)` for 1.6 s, the gather waiting, then resumed |
+| 839 s | `broke 4 of 4`; then `craft wooden_sword` |
+
+Three `hurt` events (the fall at the spawn and two zombie hits). No death.
+
+This night went differently from 17 and 18: the bot never reached the trees before night, and the
+flee's own dig-in carried it through. It did not die, so the camped respawn point was not met; the
+flee hit back once. Night runs since 2026-11-30: 17 failed, 18 and 19 passed.
+
+Feedback from the agent, open unless said: monsters at the spawn before night left an unarmed bot
+nothing but fleeing; a bot the flee dug in, with nothing to work with, can only wait, and nothing
+says when it is safe to come out; zombies did not burn for 2.5 minutes after day and no tool tells
+the weather; the `day` event does not say what is still around; `nearby_entities` gave 1.4 blocks for
+a zombie 2.4 blocks off by the coordinates it printed (distances are measured from the eyes, not
+the feet: not checked further); `craft` with its ingredients spent half the logs on a table and
+planks.
+
 ## 2026-11-30: a camped respawn point, and hitting back while fleeing
 
 Builds (`Karakuri.dll` SHA-256):
