@@ -26,6 +26,13 @@ SCENARIOS = {
     "spider_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
     "zombie_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 3, 0)], seconds=45),
     "zombies3_unarmed": dict(setup=[], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4)], seconds=45),
+    # A respawn point camped as in night run 17: five zombies and two spiders 2 to 3 blocks around a
+    # bot at full health with nothing in its hands. It respawns in the same place, so a trial can
+    # hold several deaths; the line counts them all.
+    "camped":          dict(setup=[], monsters=[("zombie", 2, 0), ("zombie", -2, 1), ("zombie", 0, -2), ("zombie", 1, 2),
+                                                ("zombie", -1, -2), ("spider", 2, -2), ("spider", -2, 2)], seconds=60,
+                            # Already after the bot, as they were there: a summoned zombie takes about a second to pick a target.
+                            after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
@@ -255,7 +262,8 @@ try:
             batch += 1
         alive = [t for t in trials if t["deaths"] == 0]
         print(f"{name}: survived {len(alive)}/{len(trials)}, enclosed at the end {sum(t['enclosed'] for t in alive)}, "
-              f"unhurt {sum(t['hurts'] == 0 for t in trials)}, median end hp of survivors {median([t['hp'] for t in alive])}")
+              f"unhurt {sum(t['hurts'] == 0 for t in trials)}, median end hp of survivors {median([t['hp'] for t in alive])}, "
+              f"deaths in all {sum(t['deaths'] for t in trials)}")
         print("   " + " ".join(
             ("D" if t["deaths"] else "a") + str(t["hp"] if not t["deaths"] else "") + ("e" if t["enclosed"] else "")
             + (f"[dig {t['dig'][0]} {t['dig'][1]}s]" if t["dig"] else "") for t in trials))
