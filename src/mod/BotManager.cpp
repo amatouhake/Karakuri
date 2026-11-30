@@ -490,6 +490,12 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
         if (auto* sp = resolve(bot)) {
             change = diffCounts(bot.invAtJobStart, inventoryCounts(*sp));
             if (!change.empty()) reason += (reason.empty() ? "" : "; ") + std::string("inventory ") + formatChange(change);
+            // Where the job left the bot: agents asked for bot_status after every job that walked
+            // (a gather took one 43 blocks off without saying so).
+            if (sp->isAlive()) {
+                auto f = sp->getFeetPos();
+                facts.emplace_back("bot_at", fmt::format("{},{},{}", (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)));
+            }
         }
         bot.lastResult = fmt::format("{}: {}{}", what, toString(r.state), reason.empty() ? "" : " (" + reason + ")");
         emit(bot, "job_finished", reason.empty() ? what : what + ": " + reason, bot.jobId, toString(r.state), std::move(change), std::move(facts));
