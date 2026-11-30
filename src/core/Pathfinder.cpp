@@ -127,6 +127,11 @@ void Search::expand(WorldView const& w, Pos p) {
             relax(p, Step{p, n, Move::Swim, {}, std::nullopt}, Costs::swim, sc);
             continue;
         }
+        // Step off a bank into water whose top is level with the ground, as a pond's is: the feet
+        // land in the water. Without it no path went into a pond (seen: a gather for logs over one
+        // searched 20000 nodes and gave up).
+        if (canOccupy(w.cell(n)) && canOccupy(w.cell(n.up())) && floating(n.down()))
+            relax(p, Step{p, n.down(), Move::Descend, {}, std::nullopt}, Costs::walk + Costs::swim, sc);
 
         // Walk (breaking whatever is in the way), or bridge over a hole.
         {
