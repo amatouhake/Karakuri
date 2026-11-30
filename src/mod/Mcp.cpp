@@ -534,7 +534,8 @@ std::vector<Tool> const& tools() {
         {"wait_for_event",
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
          "job_started, job_queued, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
-         "the result as fields), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
+         "the result as fields; bot_at is where the job left the bot, table and furnace where craft and smelt found or "
+         "placed theirs, left_behind the drops a gather could not pick up), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "
