@@ -221,7 +221,7 @@ public:
         auto* item = nearestItem(sp);
         if (!item) {
             sp.simulateStopMoving();
-            return JobStep::done(fmt::format("{} item stacks left behind", mSkipped.size()));
+            return JobStep::done(fmt::format("{} item stacks left behind", mSkipped.size())).with("left_behind", std::to_string(mSkipped.size()));
         }
         ++mPicked;
         // Still there after walking up to it: standing next to an item does not always pick it up (one
@@ -295,12 +295,23 @@ public:
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            if (mCollecting) {
+                mCollecting = false;
+                // The block's own drops still lying under it: items there that were not there before
+                // it broke. (The collect's own count took in saplings and sticks around the bot, the
+                // same ones again after every block: "6 left" with all six logs picked up.)
+                for (auto const& id : itemsBelow(sp, mTarget))
+                    if (std::find(mBefore.begin(), mBefore.end(), id) == mBefore.end()
+                        && std::find(mUnpicked.begin(), mUnpicked.end(), id) == mUnpicked.end())
+                        mUnpicked.push_back(id);
+            }
             if (mMining) {
                 mMining = false;
                 if (r.state == JobState::Done) {
                     ++mBroken;
                     ++mByType[mBlock];
-                    mInner = makeCollect(6.0f); // the drop lands near the block
+                    mInner      = makeCollect(6.0f); // the drop lands near the block
+                    mCollecting = true;
                     return JobStep::running();
                 }
                 mSkip.push_back(mTarget);
@@ -324,6 +335,7 @@ public:
         }
         if (int i = nextToGather(from, bot, (float)mRadius); i >= 0) {
             mTarget = at[i];
+            mBefore = itemsBelow(sp, mTarget);
             mBlock  = blockName(sp.getDimensionBlockSource(), mTarget);
             mInner  = makeMine(mTarget);
             mMining = true;
@@ -342,7 +354,14 @@ private:
         if (mBroken == 0) return JobStep::fail(why.empty() ? "broke nothing" : why);
         auto msg = fmt::format("broke {} of {}", mBroken, mCount);
         if (!why.empty()) msg += ": " + why;
+        // Counted at the end: a drop one collect missed is often picked up by a later one.
+        if (auto level = ll::service::getLevel())
+            for (auto const& id : mUnpicked)
+                if (auto* a = level->fetchEntity(id, false); a && a->isAlive()) ++mLeft;
+        // Said, not left to the inventory change: "broke 8 of 8" with 7 logs gained read as a count gone wrong.
+        if (mLeft > 0) msg += fmt::format("; {} drop{} left on the ground (could not be picked up)", mLeft, mLeft == 1 ? "" : "s");
         auto r = JobStep::done(msg);
+        if (mLeft > 0) r.facts.emplace_back("left_behind", std::to_string(mLeft));
         for (auto const& [name, n] : mByType) r.facts.emplace_back("broke:" + name, std::to_string(n));
         return r;
     }
@@ -354,6 +373,20 @@ private:
     int                        mCount, mRadius;
     int                        mBroken{0}, mFailures{0};
     bool                       mMining{false};
+    bool                       mCollecting{false};
+    int                        mLeft{0};   // drops the collect after a block could not pick up
+    std::vector<ActorUniqueID> mBefore;    // items lying under the block before it broke
+    std::vector<ActorUniqueID> mUnpicked;  // drops still lying there after the collect that followed
+
+    // Items where a block's drops land: two blocks around it, and down to 8 blocks under it (a drop
+    // pops out with a little speed, and one from a high log falls the height of the tree).
+    static std::vector<ActorUniqueID> itemsBelow(SimulatedPlayer& sp, BlockPos const& b) {
+        AABB box{Vec3{b.x - 2.0f, b.y - 8.0f, b.z - 2.0f}, Vec3{b.x + 3.0f, b.y + 1.5f, b.z + 3.0f}};
+        std::vector<ActorUniqueID> out;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
+            if (a && a->getTypeName() == "minecraft:item") out.push_back(a->getOrCreateUniqueID());
+        return out;
+    }
     BlockPos                   mTarget{};
     std::string                mBlock, mLastFailure;
     std::map<std::string, int> mByType;
