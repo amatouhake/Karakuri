@@ -12,6 +12,36 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: night run 18
+
+Build: `Karakuri.dll` SHA-256 `22b33bb49797e4dd847dd6f550879553a08a6bf0977572caa9e96bf9799e5b2e`
+(the after build of the next section). One agent night run with `tools/night_run.py`, the prompt
+unchanged, world reset.
+
+`PASS: deaths 0, spawns 1, day seen, logs mined after day 4`
+
+| When | What |
+|---|---|
+| 4 to 67 s | `gather 4 *_log`: `broke 4 of 4` at the trees 43 blocks west of the spawn; night fell at 40 s, during it |
+| 70 s | `craft wooden_sword` (a crafting table placed on the way) |
+| 76 to 80 s | `dig_in`: `dug in at (-44,63,36)` |
+| 80 to 586 s | In the hole; no event until `day broke` |
+| 625 to 649 s | `gather 4 *_log`: `broke 4 of 4`; `craft wooden_pickaxe` |
+
+One `hurt` event, the fall at the spawn. No reflex fired.
+
+**This run did not try the pond.** Its first gather went to the trees in the west, as in runs 14
+and 15, not to the tree over the pond where night run 17's went; what decides between them was
+not read. So it is a night like 14 to 16, on this build, and says nothing about the change of the
+next section. Runs on this build and the one before: 17 failed (four deaths), 18 passed.
+
+Feedback from the agent, open unless said: the 51 s between `dusk` and night are not enough for
+four logs and a sword, and nothing says how long a job will take; a job's result does not say where
+the bot ended (the first gather took it 43 blocks off); `craft` does not say where it put the table;
+waiting out the night took about 11 calls of `wait_for_event` (45 s at most each) and nothing says
+how long until day; the morning gather placed the bot's only dirt; nothing summarizes the monsters
+near a dug-in bot at daybreak.
+
 ## 2026-11-30: logs over a pond
 
 Builds (`Karakuri.dll` SHA-256):
