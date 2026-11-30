@@ -12,6 +12,62 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-11-30: what a job result says (the bot's place, the stations, the drops left)
+
+Builds (`Karakuri.dll` SHA-256):
+
+- `800781f4abef4427851d03d55dc65046b57a6656bc84638c05cf2befacd46b47`: the first version of all
+  three, for one task A run.
+- `7511993d947a03c21cb0d9b219047cb127584d28cb2b0d180554a44e77c9adf7` and
+  `34f80900dba475083e3887d88542bee50807abfa197c93cca71ca557feb0a644`: two versions of the count of
+  drops left behind, not committed as built.
+- After: `0bb4ed3fa58729728374af331a59d463fdc58cff84d61607c78f17f62d3ed2df`, built from the working
+  tree that became `4601705` (the next commit only rewords a tool description).
+
+Asked for by the agents of nearly every run since 2026-11-29:
+
+- **`bot_at`**: every `job_finished` carries where the job left the bot, as `x,y,z`.
+- **`table`, `furnace`**: `craft` and `smelt` say which station they used or placed
+  (`placed the crafting_table at (-33,70,-39)`, `used the furnace at (-34,53,-65)`), with
+  `table_placed` / `furnace_placed` when they put it down.
+- **`left_behind`**: a `gather` says how many of its drops were left on the ground
+  (`1 drop left on the ground (could not be picked up)`).
+
+**Seen in the task A run** (on `800781f4…`; `PASS: iron pickaxe after 8591 ticks (7.2 min of game
+time), deaths 0, spawns 1, jobs started 21 (6 failed)`): `bot_at` in all 21 job results, each
+matching the bot's position in the decision log's snapshot; `table` in the three crafts that used
+a table, `table_placed` in the one that placed it; `furnace` in the smelt. `left_behind` was
+wrong there: `gather 6 *_log` said `6 drops left` and gained 7 logs. That version counted every
+item the collect after each block could not reach, saplings and sticks included, and the same
+ones again after every block.
+
+**The count of drops left behind**, compared trial by trial with the blocks broken and the items
+gained, in `gather_logs`, `gather_pond` and `gather_stone`:
+
+| Version | Wrong (said left, all gained) | Missed (gained fewer, none said) | Right when said |
+|---|---|---|---|
+| Items under the block after its collect, one block around (`7511993d…`, 40 trials) | 0 | 2 | 1 |
+| The same, two blocks around (`34f80900…`, 20 trials) | 2: a drop one collect missed was picked up by the next | 0 | 2 |
+| After: those, counted when the gather ends if they are still there (`0bb4ed3f…`, 46 trials and 20 more of `gather_logs`) | 0 | 2 (both in `gather_pond`) | 3 |
+
+So `left_behind` is a lower bound: what it names was left, and a drop that floated or rolled
+farther than two blocks from its block is not counted.
+
+**Seen besides**
+
+- `broke 7 of 8: no more *_log …` with 8 logs gained, in 5 of 20 `gather_logs` trials: a path broke
+  the eighth log on the way and the bot picked it up, and the gather does not count what its paths
+  break (open, as in the fifth task C run).
+- In one batch on the after build four of five `gather_logs` trials were still running at 75 s (collects
+  that searched 20000 nodes for drops on top of the trees); in 20 trials more on the same build all
+  20 were done. Not looked into.
+
+**Not changed, from the task A run's feedback**: `craft` and `smelt` could not place their station
+in tight places (on a stump: `no free spot to place a crafting_table`; in a cave tunnel: `nothing was
+placed (something may be in the way)`, twice, and `place` by hand the same beside the furnace), and
+the agent spent about 9 calls placing them by hand; a failed `craft` with its ingredients keeps the
+planks and sticks it made; a `gather` for ore beyond 16 blocks sees only ore that touches air.
+
 ## 2026-11-30: night run 19
 
 Build: `Karakuri.dll` SHA-256 `60ce0beead6aac8b11dea14d99bb8761c4a007060138772c9463d383f209dc8b`
