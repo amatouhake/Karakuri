@@ -217,7 +217,10 @@ public:
             if (r.state == JobState::Failed) return JobStep::fail(fmt::format("could not reach a {}: {}", shortName(mItem), r.reason));
         }
         auto pos = nearestBlock(sp, mBlocks, kStationSearch);
-        if (pos && withinReach(sp, center(*pos))) return *pos;
+        if (pos && withinReach(sp, center(*pos))) {
+            mUsed = *pos;
+            return *pos;
+        }
         if (pos) {
             if (mApproached++ > 2) return JobStep::fail(fmt::format("{} out of reach", shortName(mItem)));
             mInner = makeApproach(*pos, kReach - 1.0f);
@@ -242,7 +245,18 @@ public:
         if (mInner) mInner->pause(sp);
     }
 
+    // The station the job used, and whether it placed it: the result says so, or the next job walks
+    // back to a table the agent cannot find.
+    void report(JobStep& r, char const* key) const {
+        if (!mUsed) return;
+        auto at = fmt::format("{},{},{}", mUsed->x, mUsed->y, mUsed->z);
+        r.reason += fmt::format("; {} {} at ({})", mPlaced > 0 ? "placed the" : "used the", shortName(mItem), at);
+        r.facts.emplace_back(key, at);
+        if (mPlaced > 0) r.facts.emplace_back(std::string(key) + "_placed", "true");
+    }
+
 private:
+    std::optional<BlockPos> mUsed;
     std::set<std::string> mBlocks;
     std::string           mItem;
     std::unique_ptr<Job>  mInner;
@@ -421,7 +435,9 @@ private:
         std::string msg = made >= mCount ? fmt::format("crafted {}", made)
                                          : fmt::format("crafted {} of {} (ran out of ingredients)", made, mCount);
         if (!also.empty()) msg += "; made on the way: " + also;
-        return JobStep::done(msg).with("crafted", mItem).with("count", std::to_string(made));
+        auto r = JobStep::done(msg).with("crafted", mItem).with("count", std::to_string(made));
+        mTable.report(r, "table");
+        return r;
     }
 
     std::string            mItem;
@@ -566,9 +582,11 @@ private:
             // unless input and output are the same item (they never are for vanilla recipes).
             sp.sendInventory(false);
         }
-        if (taken == 0) return JobStep::fail(problem.empty() ? "nothing came out" : problem);
-        if (!problem.empty()) return JobStep::done(fmt::format("took {} ({})", taken, problem));
-        return JobStep::done(fmt::format("took {}", taken));
+        auto r = taken == 0         ? JobStep::fail(problem.empty() ? "nothing came out" : problem)
+               : !problem.empty() ? JobStep::done(fmt::format("took {} ({})", taken, problem))
+                                  : JobStep::done(fmt::format("took {}", taken));
+        mFurnace.report(r, "furnace");
+        return r;
     }
 
     std::string             mItem;
