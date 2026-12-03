@@ -208,6 +208,11 @@ SCENARIOS = {
     "farm_harvest":    dict(setup=["fill {x+2} 100 {z-1} {x+3} 100 {z+1} farmland",
                                    'fill {x+2} {y} {z-1} {x+2} {y} {z+1} wheat ["growth"=7]'],
                             monsters=[], seconds=60, after=[(0.0, "kr farm {bot} {x+2} 100 {z-1} {x+4} 100 {z+1}")], job=True),
+    # A shelter with somebody standing in one of its wall cells (seen from a client: the player stood
+    # beside the bot, and the job went on clicking at that cell until another job replaced it). The
+    # job is to end, saying which cell took no block.
+    "shelter_blocked": dict(setup=["give {bot} dirt 20", "kr spawn {bot}x {x+1}.5 {y} {z}.5"], monsters=[], seconds=40,
+                            after=[(3.0, "kr shelter {bot}")], job=True),
     # Helping a player (follow, give). The player is a second bot, {bot}x, 8 blocks off; the lines
     # say how far from it the bot was at the end.
     # Three of five loaves handed over: the detail says what left the bot and what the other got.

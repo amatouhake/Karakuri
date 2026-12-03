@@ -18,6 +18,8 @@
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/material/Material.h"
 
+#include <map>
+#include <tuple>
 #include <cmath>
 #include <optional>
 
@@ -182,18 +184,37 @@ public:
             {f.x + 1, f.y + 2, f.z}, // a corner block for the roof to attach to
             {f.x, f.y + 2, f.z},
         };
-        int open = 0;
+        int      open = 0, blocked = 0;
+        BlockPos where = f;
         for (auto const& c : cells) {
             auto k = classify(region.getBlock(c));
             if (k != path::CellKind::Air && k != path::CellKind::Passable) continue;
             ++open;
             int slot = scaffoldSlot(sp);
             if (slot < 0) return JobStep::fail(fmt::format("out of blocks with {} gaps left", open));
+            // A cell that stays open after six tries takes no block (seen: a player stood in it, and
+            // the job went on clicking for 79 s until another replaced it): the next gap.
+            int& tries = mTries[{c.x, c.y, c.z}];
+            if (tries >= 6) {
+                ++blocked;
+                where = c;
+                continue;
+            }
             // Place against any solid neighbor of the cell (not the bot's own cells).
-            if (placeAgainstNeighbor(sp, c, slot)) return JobStep::running(); // one block per step; checked on the next round
+            if (placeAgainstNeighbor(sp, c, slot)) {
+                ++tries;
+                return JobStep::running(); // one block per step; checked on the next round
+            }
             ++mUnsupported; // nothing to place against: try the next gap
         }
         mUnsupported = 0;
+        // Nothing was clicked this round, so nothing changes any more: the gaps left are the cells
+        // that take no block and the ones that had only those to be placed against.
+        if (blocked > 0)
+            return JobStep::fail(fmt::format(
+                "{} gap{} left open at ({},{},{}): no block could be placed at ({},{},{}) (is somebody standing there?)", open, open == 1 ? "" : "s",
+                f.x, f.y, f.z, where.x, where.y, where.z
+            ));
         // Done once closed, or once only unsupported gaps are left (reported, so the agent can fix
         // them). The bot simply stays inside afterwards.
         if (open == 0) return JobStep::done(fmt::format("sheltered at ({},{},{})", f.x, f.y, f.z));
@@ -205,6 +226,7 @@ public:
 private:
     BlockPos mFeet;
     int      mUnsupported{0};
+    std::map<std::tuple<int, int, int>, int> mTries; // clicks on a cell that is still open
 };
 
 // Solid on all four sides at feet and head height, open above: a shaft (dug earlier, or a hole
