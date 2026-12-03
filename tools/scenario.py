@@ -152,6 +152,12 @@ SCENARIOS = {
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # A station where there is no room for one: the bot in a hole one block wide, with three logs.
+    # The table has to go into a gap broken into the wall. Then the same in the hole of a dig-in.
+    "craft_in_hole":        dict(setup=["give {bot} oak_log 3", "fill {x} 99 {z} {x} 100 {z} air"],
+                                 monsters=[], seconds=60, after=[(2.0, "kr obtain {bot} wooden_pickaxe")], job=True),
+    "craft_dug_in":         dict(setup=["give {bot} oak_log 3"],
+                                 monsters=[], seconds=90, after=[(0.0, "kr digin {bot}"), (20.0, "kr obtain {bot} wooden_pickaxe")], job=True),
     # Farming. A field of three rows beside the bot: ripe wheat on farmland, bare farmland, and
     # grass (one with a tuft on it). A hoe and nine seeds: every cell is to end with wheat growing.
     "farm_field":      dict(setup=["give {bot} wooden_hoe", "give {bot} wheat_seeds 9",

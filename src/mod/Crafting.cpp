@@ -5,9 +5,11 @@
 #include "mod/Jobs.h"
 
 #include "core/Crafting.h"
+#include "core/Niche.h"
 #include "core/Obtain.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
+#include "mod/World.h"
 
 #include "ll/api/service/Bedrock.h"
 
@@ -201,7 +203,7 @@ public:
             mInner = makeApproach(*pos, kReach - 1.0f);
             return JobStep::running();
         }
-        if (mPlaced++ > 0) return JobStep::fail(fmt::format("placing a {} failed", shortName(mItem)));
+        if (mPlaced > 0) return JobStep::fail(fmt::format("placing a {} failed", shortName(mItem)));
         int slot = bringToHotbar(sp, mItem);
         if (slot < 0)
             return JobStep::fail(fmt::format(
@@ -210,7 +212,17 @@ public:
                 kStationSearch
             ));
         auto spot = spotNextTo(sp);
-        if (!spot) return JobStep::fail(fmt::format("no free spot to place a {}", shortName(mItem)));
+        if (!spot) {
+            // Closed in (the hole of a dig-in, a shaft): break a block of the wall for it, once.
+            auto       f = sp.getFeetPos();
+            BlockWorld world(sp.getDimensionBlockSource(), sp);
+            auto       niche = mDug ? std::nullopt : nicheBeside(world, {(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)});
+            if (!niche) return JobStep::fail(fmt::format("no free spot to place a {}", shortName(mItem)));
+            mDug   = true;
+            mInner = makeMine({niche->x, niche->y, niche->z}, false);
+            return JobStep::running();
+        }
+        ++mPlaced;
         sp.setSelectedSlot(slot);
         mInner = makePlace(*spot);
         return JobStep::running();
@@ -228,6 +240,10 @@ public:
         r.reason += fmt::format("; {} {} at ({})", mPlaced > 0 ? "placed the" : "used the", shortName(mItem), at);
         r.facts.emplace_back(key, at);
         if (mPlaced > 0) r.facts.emplace_back(std::string(key) + "_placed", "true");
+        if (mDug) {
+            r.reason += " in a gap it broke into the wall";
+            r.facts.emplace_back(std::string(key) + "_dug", "true");
+        }
     }
 
 private:
@@ -237,6 +253,7 @@ private:
     std::unique_ptr<Job>  mInner;
     int                   mApproached{0};
     int                   mPlaced{0};
+    bool                  mDug{false}; // broke a block beside the bot to make room for the station
 };
 
 // ---- Recipes ---------------------------------------------------------------------------------------

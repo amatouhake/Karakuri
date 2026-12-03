@@ -20,6 +20,7 @@ void areaTests();
 void farmTests();
 void obtainTests();
 void menuTests();
+void nicheTests();
 
 namespace {
 int gFailures = 0;
@@ -708,6 +709,7 @@ int main() {
     farmTests();
     obtainTests();
     menuTests();
+    nicheTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }
