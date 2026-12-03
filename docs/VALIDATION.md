@@ -12,6 +12,83 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: tasks A, C and B with an agent, on the builds with `obtain`
+
+Build: `Karakuri.dll` SHA-256 `81b9e270051694cdab53e1afa0dbc1520f5d2380f998ab8e8b9f1f6c34be8c62`
+(the commit "Wait twice as long after each stop before a job is taken up again"). One agent run
+each with `tools/iron_run.py` and `tools/chest_run.py`, the prompts unchanged, world reset before
+each, peaceful, daytime. The agent is a headless Claude Code with the karakuri tools only.
+
+| Task | Result (the script's line, from the decision log) | What the agent called |
+|---|---|---|
+| A, an iron pickaxe from nothing | `PASS: iron pickaxe after 4350 ticks (3.6 min of game time), deaths 0, spawns 1, jobs started 1 (0 failed)` | One `obtain iron_pickaxe`: 12 steps (logs, wooden pickaxe, stone, furnace, stone, stone pickaxe, stone, stone sword, iron ore, smelt 3, 4 more logs, iron pickaxe). About 11 tool calls; the earlier four runs took 9 or 10 jobs and 19 calls |
+| C, 128 cobblestone to the chest a player asks for in chat | `PASS: chest at 4,61,0 holds 128 of 128 cobblestone (8.1 min of game time after the request), deaths 0, spawns 1, jobs started 4 (1 failed), chat replies 2` | `obtain cobblestone 128` (**failed with 91** after 6.2 min), `obtain stone_pickaxe` (one craft), `obtain cobblestone 128` again (one gather of 40, 73 s), `chest_put`. About 22 tool calls |
+
+No reflex fired in either run and the bots stayed at 20 health.
+
+What failed in task C, from the server log: the obtain made a wooden pickaxe and dug until it wore
+out, three times over (`gather 128`, `craft 1 wooden_pickaxe`, `gather 86`, `gather 4 *_log`,
+`craft 1 wooden_pickaxe`, `gather 37`, `gather 37`), never a stone one with up to 91 cobblestone in
+hand; and the third wooden pickaxe went into the pack (slot 9), where the gather did not look:
+`minecraft:stone needs a better tool to drop anything; none in the hotbar`, twice, and the order
+ended. The agent got out of it by asking for a stone pickaxe itself.
+
+Feedback from the two agents:
+
+| Feedback | Status |
+|---|---|
+| `obtain` makes wooden pickaxes one after another with stone in hand | Fixed in the next build (below) |
+| A crafted pickaxe outside the hotbar is not used, and the failure says "none in the hotbar" | Fixed in the next build (below) |
+| No sign of progress while a long `obtain` runs: `wait_for_event` on `job_finished` is quiet for minutes | `bot_status` shows the step now (below). Still no event per step |
+| The first four logs were not enough: a second walk to a tree after the smelt | Open |
+| A sword is made on peaceful too | Open: the rule does not look at the difficulty |
+| The furnace stays under the ground (y 47) and the table at the surface; path blocks (8 dirt, 4 diorite; 28 dirt in task C) stay in the world | Open (known); the result says where they are |
+| The failure lists `gather 37` twice and does not say how much each step brought | Open |
+| No tool only reads what a chest holds | Open |
+
+**After those runs**, build `1d259b63476b13be53a4e6d2c06dec9fb6d5c257557a707862cd618af8ba9a4b`
+(the commits "Make a stone pickaxe when the stone for it is in hand", "Take a tool out of the pack
+when the hotbar has none for the block", "Show the step an obtain is at in bot_status"). The rule
+(`core/Obtain.h`): with three cobblestone in hand and no stone pickaxe, the pickaxe to make is a
+stone one when the bot has none, or when 32 blocks or more are still to dig. 5 trials each:
+
+| Case | `81b9e270…` | `1d259b63…` |
+|---|---|---|
+| `obtain_stone_tool`: 3 cobblestone in hand, no pickaxe, `obtain cobblestone 20` | 5 done, each with `craft 1 wooden_pickaxe` | 5 done: 4 with `craft 1 stone_pickaxe`, 1 with a wooden one (its path to the logs had placed one of the three cobblestone) |
+| `gather_pack_tool`: the hotbar full of dirt, a wooden pickaxe in the pack, `gather stone 3` | 0 done: `needs a better tool …; none in the hotbar` after 0.2 to 0.5 s | 5 done in 7.0 to 9.1 s |
+| `obtain_stone_pickaxe` | (5 done in 26 to 30 s, above) | 5 done in 25.8 to 29.8 s, 4 steps |
+| `obtain_iron_pickaxe` | (5 done in 107 to 125 s, 12 steps) | 5 done in 100.0 to 131.4 s, 11 to 13 steps |
+
+Over MCP on that build: `bot_status` during `obtain stone_pickaxe` read `"step": "1: gather 4 *_log"`
+2 s and 12 s in and `"3: gather 3 stone,cobblestone"` 22 s in; `set_resume` with `enabled` true and
+false changed `resume` in `bot_status` (the first call of that tool; with `on` for the argument it
+answers `enabled must be true or false`).
+
+**Task B on that build** (`1d259b63…`; `tools/night_run.py`, the prompt unchanged, world reset,
+normal difficulty, the bot spawned at dusk with nothing; night run 20):
+
+`PASS: deaths 0, spawns 1, day seen, logs mined after day 4`
+
+From the agent's report: 5 logs and a wooden sword before dark; night fell 40 s after the spawn,
+with a second gather running. A zombie hit the bot three times (20 to 11 health) and the fight
+reflex killed it; a creeper came within 4 blocks, the flee dug the bot in and stopped the gather.
+It sat the night out in the hole and came back to 16 health. After the day event the agent waited
+30 s and sent a gather for 4 logs; a zombie alive in the shade hit the bot on the way and set it on
+fire (16 to 12), the fight reflex killed it, and the gather finished. The agent used neither
+`obtain` nor `set_resume`.
+
+| Feedback (task B) | Status |
+|---|---|
+| Night fell 40 s after the spawn, and nothing says how long until night: the dusk event came before the bot existed | Open |
+| `nearby_entities` does not say whether a monster is burning, in the shade or in a cave below | Open |
+| A gather left 2 of its drops on the ground and only counted them | Open (known) |
+| `wait_for_event` ends at 45 s: about 10 calls for one night | Open (known) |
+| Nothing suggests getting food before night | Open |
+
+**Not seen**: 128 cobblestone in one `obtain` on the new build (the rule is tested as a function and
+in the 20-block case); a second run of any of the three tasks on these builds; an agent using
+`clear_area`, `fill_area`, `farm`, `follow`, `give` or `set_resume`.
+
 ## 2026-12-03: a stopped job taken up again by day
 
 Build: `Karakuri.dll` SHA-256 `87465964e9788f6639817177aa9f194067893da2aa17c1a427df9714f8e59ccd`
