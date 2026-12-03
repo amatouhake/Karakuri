@@ -54,7 +54,31 @@ job asked for the rest and went on.
 **Not seen**: `obtain` in the generated world (a tree, stone and ore that have to be found, at
 night, with monsters); an item whose way needs more than the table has (anything from a mob, a
 plant or a chest); a count above 1; a tool breaking or a death on the way; coal as fuel; an agent
-using the tool. On the arena every material is within 8 blocks.
+using the tool (the tool itself was called once: the next section). On the arena every material is within 8 blocks.
+
+## 2026-12-03: the older cases on the build with the new jobs
+
+Build: `Karakuri.dll` SHA-256 `7b590247ce5abbf9876055a3029ae59759cd3a788db3f5809cb98e92b5512105`
+(the commit "Add an obtain job that works toward an item from nothing"). The jobs of this day
+changed code the older ones share (`place` clicks again and can name its item, `smelt` adds fuel
+and gives input back, the hotbar helpers moved), so the 24 older cases were run again, 10 trials
+each, and compared with the last counts in the sections below.
+
+| Cases | Result | Before |
+|---|---|---|
+| `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `zombies3_unarmed`, `skeleton_unarmed`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 alive in each, no deaths | The same or better (`zombie_cave` 19 of 20, `dig_in` at 3 blocks 9 or 10 of 10) |
+| `camped` | 9 of 10 alive, 1 death | 26 of 30, 6 deaths |
+| `enderman_angry` | 4 of 10 alive | 7 of 20 |
+| `drown_mining`, `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare`, `drown_ledge` | 10 of 10 alive and unhurt in each | The same |
+| `shaft_goto`, `shaft_mine`, `swim_across`, `gather_stone`, `gather_logs`, `gather_edge`, `gather_pond` | 10 of 10 `done` in each (`gather_logs` 45 to 53 s with `broke 7 of 8` once; `gather_pond` 92 to 105 s, one drop left on the ground in two) | The same |
+
+Also on this build: `obtain_birch` (the iron pickaxe arena with birch logs for the tree), 5 of 5
+done in 116 to 123 s, 10 steps: nothing on the way asks for oak by name. And the two tools called
+once over MCP on a flat arena: `farm` over a field with three ripe wheat returned `done` with
+`harvested 3, tilled 0, planted 4` and `inventory_change {wheat: 3}`; `obtain stone_pickaxe`
+returned `done` after 4 steps with the same steps as the command, `done` after 0 steps when asked
+again, and `failed` with `no recipe makes minecraft:dragon_egg, and no block or furnace is known to
+give it` for something it cannot get.
 
 ## 2026-12-03: tending a field
 
