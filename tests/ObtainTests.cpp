@@ -32,6 +32,7 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
     if (item == mc("wooden_pickaxe")) return one(1, true, {{planks, 3}, {{mc("stick")}, 2}});
     if (item == mc("stone_pickaxe")) return one(1, true, {{stones, 3}, {{mc("stick")}, 2}});
     if (item == mc("furnace")) return one(1, true, {{stones, 8}});
+    if (item == mc("stone_sword")) return one(1, true, {{stones, 2}, {{mc("stick")}, 1}});
     if (item == mc("iron_pickaxe")) return one(1, true, {{{mc("iron_ingot")}, 3}, {{mc("stick")}, 2}});
     if (item == mc("iron_ingot")) return one(9, false, {{{mc("iron_block")}, 1}});
     if (item == mc("iron_block")) return one(1, true, {{{mc("iron_ingot")}, 9}});
@@ -171,6 +172,11 @@ void steps() {
     check(s3.kind == ObtainStep::Kind::Smelt && s3.item == mc("raw_iron") && s3.count == 3, "obtain: then the smelt");
     ore[mc("raw_iron")] = 1;
     auto s4 = nextToObtain(mc("iron_ingot"), 3, ore, recipes, {.furnace = true});
+    check(s4.kind != ObtainStep::Kind::Gather || s4.item != "iron_ore,deepslate_iron_ore", "obtain: no ore without a sword in hand");
+    check(s4.toward == mc("stone_sword") || s4.toward == mc("cobblestone") || s4.toward == mc("stick") || s4.toward.ends_with("_planks") || s4.toward.ends_with("_log") || s4.toward == mc("crafting_table"),
+          "obtain: the sword first");
+    ore[mc("wooden_sword")] = 1;
+    s4 = nextToObtain(mc("iron_ingot"), 3, ore, recipes, {.furnace = true});
     check(s4.kind == ObtainStep::Kind::Gather && s4.item == "iron_ore,deepslate_iron_ore" && s4.count == 2, "obtain: short of ore: the ore lacking");
     // An ingot is never planned out of a block of ingots.
     auto ingot = nextToObtain(mc("iron_ingot"), 1, {}, recipes);

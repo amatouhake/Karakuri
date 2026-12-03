@@ -69,6 +69,13 @@ inline int pickaxeTier(ItemCounts const& inv) {
     return best;
 }
 
+// Whether the inventory holds a sword.
+inline bool armed(ItemCounts const& inv) {
+    for (auto const& [name, n] : inv)
+        if (n > 0 && name.size() >= 6 && std::string_view(name).substr(name.size() - 6) == "_sword") return true;
+    return false;
+}
+
 // What burns in a furnace, and how many items one of it smelts (the game's burn times over 200).
 struct Fuel {
     std::string_view suffix; // matched at the end of the item's name
@@ -137,6 +144,9 @@ struct Obtainer {
         if (auto const* s = sourceOf(item)) {
             if (s->kind == Source::Kind::Gather) {
                 if (pickaxeTier(inv) < s->tier) return need(std::string(kPickaxes[s->tier - 1]), 1, depth + 1);
+                // Ore is under the ground, where it is dark by day too: not without a weapon (seen: a
+                // bot with the raw iron in its hands, killed by three zombies in the cave it came from).
+                if (s->tier >= 2 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
                 // Wood goes into nearly everything on the way (planks, sticks, a table, fuel): a
                 // walk to a tree for the one log the next craft lacks was made five times over.
                 if (s->from == "*_log") more = std::max(more, kLogBatch);
