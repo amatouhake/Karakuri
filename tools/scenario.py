@@ -253,7 +253,9 @@ def build_arena(k):
     g = ARENA_Y
     return [
         f"fill {x - UNDER_R} {UNDER_Y} {z - UNDER_R} {x + UNDER_R} {g - 6} {z + UNDER_R} air",
-        f"fill {x1} {g + 1} {z1} {x2} {g + 5} {z2} air",
+        # Up to the top of the tallest thing a case builds (a pillar of six logs): a log left at
+        # {g + 6} was gathered by the next case's bot (seen: "+1 birch_log" in gather_logs).
+        f"fill {x1} {g + 1} {z1} {x2} {g + 7} {z2} air",  # 65 x 65 x 7: a fill takes 32768 blocks at most
         f"fill {x1} {g - 5} {z1} {x2} {g - 1} {z2} dirt",
         f"fill {x1} {g} {z1} {x2} {g} {z2} grass_block",
     ]
