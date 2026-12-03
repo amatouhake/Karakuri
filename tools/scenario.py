@@ -141,6 +141,13 @@ SCENARIOS = {
     # from the edge toward them): its body is in the nearest ones, and it has to step back.
     "fill_beside":     dict(setup=["give {bot} cobblestone 12"], monsters=[], seconds=60,
                             after=[(0.0, "tp {bot} {x}.8 {y} {z}.5"), (1.5, "kr fill {bot} {x+1} {y} {z-1} {x+2} {y} {z+1} cobblestone")], job=True),
+    # An item from nothing (obtain). Everything it takes stands on the arena: two trunks of six
+    # logs, a block of stone and four iron ore, each within 8 blocks of the bot, which has nothing.
+    "obtain_stone_pickaxe": dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} stone_pickaxe")], job=True),
+    "obtain_iron_pickaxe":  dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
+                                        "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
+                                 monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
     # Farming. A field of three rows beside the bot: ripe wheat on farmland, bare farmland, and
     # grass (one with a tuft on it). A hoe and nine seeds: every cell is to end with wheat growing.
     "farm_field":      dict(setup=["give {bot} wooden_hoe", "give {bot} wheat_seeds 9",

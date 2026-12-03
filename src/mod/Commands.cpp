@@ -236,6 +236,11 @@ void registerCommands() {
             reply(out, bots.assign(p.bot, makeCraft(p.item, p.count.has_value() ? *p.count : 1)), "craft started");
         }
     );
+    cmd.overload<BotItem>().text("obtain").required("bot").required("item").optional("count").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
+            reply(out, bots.assign(p.bot, makeObtain(p.item, p.count.has_value() ? *p.count : 1)), "obtain started");
+        }
+    );
     cmd.overload<BotBlock>().text("gather").required("bot").required("block").optional("count").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, BotBlock const& p) {
             reply(out, bots.assign(p.bot, makeGather(p.block, p.count.has_value() ? *p.count : 1, 32)), "gather started");

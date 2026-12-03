@@ -492,6 +492,23 @@ std::vector<Tool> const& tools() {
                  return makeGather(str(a, "block"), count, std::clamp(optInt(a, "radius", 32), 1, 64));
              });
          }},
+        {"obtain",
+         "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
+         "stone_pickaxe, iron_pickaxe, furnace, torch, cobblestone, iron_ingot. It runs gather, "
+         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way "
+         "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
+         "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
+         "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
+         "(it goes on from the inventory). Done with the steps it ran (data: item, count, steps); failed, with the "
+         "same, when a step failed twice or nothing is known to give the item. Replaces the current job.",
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 int count = optInt(a, "count", 1);
+                 need(count >= 1 && count <= 256, "count is 1 to 256");
+                 return makeObtain(str(a, "item"), count);
+             });
+         }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "
@@ -685,7 +702,8 @@ json handle(json const& msg) {
             {"serverInfo", {{"name", "karakuri"}, {"version", "0.1.0"}}},
             {"instructions",
              "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, gather, place, craft, smelt, "
-             "chest_put, chest_take, collect_items, eat, attack) run "
+             "chest_put, chest_take, collect_items, eat, attack; obtain for an item with everything it takes; clear_area, "
+             "fill_area and farm over a box of blocks; follow and give for a player) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Paths place blocks from the hotbar when the way needs it (never planks unless set_scaffold "
              "allows; set_scaffold keep=N holds blocks back), and a job's result says what its paths placed. A job replaces the current one; with queue=true it runs after it instead, so a sequence "

@@ -1,0 +1,242 @@
+#pragma once
+
+// Getting an item from nothing (docs/DESIGN.md 5.2, L3): which one skill to run next toward
+// "have `count` of `item`". Pure: the mod supplies the recipes, and this file knows where raw
+// materials come from (which blocks, with which tool; which item out of a furnace).
+//
+// It is asked again after every skill with the inventory as it is then, so it holds no plan: a
+// gather that came back short, a tool that broke or a death on the way only change the answer.
+
+#include "core/Crafting.h"
+
+#include <algorithm>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace karakuri {
+
+// Where a raw material comes from.
+struct Source {
+    enum class Kind { Gather, Smelt };
+    Kind             kind;
+    std::string_view item;    // what it gives; with a leading *, every item whose name ends so
+    std::string_view from;    // Gather: a block pattern for find_blocks; Smelt: the item that goes in
+    int              tier{0}; // Gather: the pickaxe it takes (0 none, 1 wooden, 2 stone, 3 iron)
+};
+
+inline constexpr Source kSources[] = {
+    // Any log makes planks, and a craft plan asks for the first alternative of "any planks",
+    // whichever wood that is: a log of any name comes from any tree.
+    {Source::Kind::Gather, "*_log", "*_log", 0},
+    {Source::Kind::Gather, "minecraft:dirt", "dirt,grass_block", 0},
+    {Source::Kind::Gather, "minecraft:sand", "sand", 0},
+    {Source::Kind::Gather, "minecraft:gravel", "gravel", 0},
+    {Source::Kind::Gather, "minecraft:cobblestone", "stone,cobblestone", 1},
+    {Source::Kind::Gather, "minecraft:cobbled_deepslate", "deepslate,cobbled_deepslate", 1},
+    {Source::Kind::Gather, "minecraft:coal", "coal_ore,deepslate_coal_ore", 1},
+    {Source::Kind::Gather, "minecraft:raw_iron", "iron_ore,deepslate_iron_ore", 2},
+    {Source::Kind::Gather, "minecraft:raw_copper", "copper_ore,deepslate_copper_ore", 2},
+    {Source::Kind::Gather, "minecraft:lapis_lazuli", "lapis_ore,deepslate_lapis_ore", 2},
+    {Source::Kind::Gather, "minecraft:raw_gold", "gold_ore,deepslate_gold_ore", 3},
+    {Source::Kind::Gather, "minecraft:redstone", "redstone_ore,deepslate_redstone_ore,lit_redstone_ore,lit_deepslate_redstone_ore", 3},
+    {Source::Kind::Gather, "minecraft:diamond", "diamond_ore,deepslate_diamond_ore", 3},
+    {Source::Kind::Smelt, "minecraft:iron_ingot", "minecraft:raw_iron"},
+    {Source::Kind::Smelt, "minecraft:copper_ingot", "minecraft:raw_copper"},
+    {Source::Kind::Smelt, "minecraft:gold_ingot", "minecraft:raw_gold"},
+    {Source::Kind::Smelt, "minecraft:stone", "minecraft:cobblestone"},
+    {Source::Kind::Smelt, "minecraft:glass", "minecraft:sand"},
+    {Source::Kind::Smelt, "minecraft:charcoal", "minecraft:oak_log"},
+};
+
+inline Source const* sourceOf(std::string_view item) {
+    for (auto const& s : kSources) {
+        if (s.item == item) return &s;
+        if (s.item.front() == '*' && item.size() >= s.item.size() - 1 && item.substr(item.size() - (s.item.size() - 1)) == s.item.substr(1)) return &s;
+    }
+    return nullptr;
+}
+
+inline constexpr std::string_view kPickaxes[] = {
+    "minecraft:wooden_pickaxe", "minecraft:stone_pickaxe", "minecraft:iron_pickaxe", "minecraft:diamond_pickaxe", "minecraft:netherite_pickaxe",
+};
+// The best pickaxe in the inventory as a tier: 0 none, 1 wooden, 2 stone, 3 iron and better.
+inline int pickaxeTier(ItemCounts const& inv) {
+    int best = 0;
+    for (int i = 0; i < 5; ++i)
+        if (auto it = inv.find(std::string(kPickaxes[i])); it != inv.end() && it->second > 0) best = std::min(3, i + 1);
+    return best;
+}
+
+// What burns in a furnace, and how many items one of it smelts (the game's burn times over 200).
+struct Fuel {
+    std::string_view suffix; // matched at the end of the item's name
+    float            smelts;
+};
+inline constexpr Fuel kFuels[] = {
+    {":coal", 8}, {":charcoal", 8}, {"_log", 1.5f}, {"_planks", 1.5f}, {":stick", 0.5f},
+};
+inline float fuelIn(ItemCounts const& inv) {
+    float total = 0;
+    for (auto const& [name, n] : inv)
+        for (auto const& f : kFuels)
+            if (name.size() >= f.suffix.size() && std::string_view(name).substr(name.size() - f.suffix.size()) == f.suffix) {
+                total += f.smelts * (float)n;
+                break;
+            }
+    return total;
+}
+
+inline constexpr int kLogBatch = 4; // logs a gather for wood takes at least
+
+// What is around the bot that the inventory does not show.
+struct Nearby {
+    bool furnace{false}; // a furnace within the smelt job's search
+    bool table{false};   // a crafting table within the craft job's search
+};
+
+// The next skill toward the goal.
+struct ObtainStep {
+    enum class Kind {
+        Have,   // the inventory holds it: nothing to do
+        Craft,  // craft `count` of `item`, with its ingredients
+        Gather, // gather `count` blocks matching `item` (a pattern)
+        Smelt,  // smelt `count` of `item`
+        Stuck,  // no way known: `why`
+    };
+    Kind        kind{Kind::Stuck};
+    std::string item;
+    int         count{0};
+    std::string why;
+    std::string toward; // the item this step is for (the goal, or something on the way to it)
+};
+
+namespace detail {
+
+struct Obtainer {
+    ItemCounts const&   inv;
+    RecipeLookup const& recipes;
+    Nearby              nearby;
+
+    int have(std::string const& item) const {
+        auto it = inv.find(item);
+        return it == inv.end() ? 0 : it->second;
+    }
+
+    ObtainStep stuck(std::string const& item, std::string why) const { return {ObtainStep::Kind::Stuck, item, 0, std::move(why), item}; }
+
+    // The next step toward having `count` of `item` in all.
+    ObtainStep need(std::string const& item, int count, int depth) const {
+        if (have(item) >= count) return {ObtainStep::Kind::Have, item, count, {}, item};
+        if (depth > 8) return stuck(item, "the way to " + item + " goes in a circle");
+        int more = count - have(item);
+
+        // A raw material with a known source comes from there, also when a recipe makes it too
+        // (an ingot out of a block of ingots is no way to get the first one).
+        if (auto const* s = sourceOf(item)) {
+            if (s->kind == Source::Kind::Gather) {
+                if (pickaxeTier(inv) < s->tier) return need(std::string(kPickaxes[s->tier - 1]), 1, depth + 1);
+                // Wood goes into nearly everything on the way (planks, sticks, a table, fuel): a
+                // walk to a tree for the one log the next craft lacks was made five times over.
+                if (s->from == "*_log") more = std::max(more, kLogBatch);
+                return {ObtainStep::Kind::Gather, std::string(s->from), more, {}, item};
+            }
+            std::string input(s->from);
+            // Everything a smelt needs before it starts: the furnace, the fuel, then what goes in.
+            if (!nearby.furnace && have("minecraft:furnace") == 0) return need("minecraft:furnace", 1, depth + 1);
+            if (fuelIn(inv) < (float)more) {
+                // Wood burns and is everywhere; what is smelted is not counted as its own fuel.
+                int logs = have("minecraft:oak_log") + (int)(((float)more - fuelIn(inv)) / 1.5f) + 1;
+                if (input == "minecraft:oak_log") logs += more;
+                return need("minecraft:oak_log", logs, depth + 1);
+            }
+            if (have(input) < more) return need(input, more, depth + 1);
+            return {ObtainStep::Kind::Smelt, input, more, {}, item};
+        }
+
+        auto plan = planCraft(item, more, inv, recipes, true);
+        if (plan.ok()) {
+            // A 3x3 recipe and no crafting table around: the craft makes one first when there is
+            // material for both. When there is not, the table comes first, as its own goal.
+            std::string const table = "minecraft:crafting_table";
+            if (plan.needsTable() && !nearby.table && have(table) == 0 && item != table) {
+                auto first = planCraft(table, 1, inv, recipes, true);
+                if (!first.ok() || !planCraft(item, more, first.after, recipes, true).ok()) return need(table, 1, depth + 1);
+            }
+            return {ObtainStep::Kind::Craft, item, more, {}, item};
+        }
+        if (plan.steps.empty() && plan.missing.empty()) return stuck(item, "no recipe makes " + item + ", and no block or furnace is known to give it");
+        // Short of raw materials: get the first of them. `missing` counts what is lacking on top
+        // of the inventory.
+        for (auto const& [raw, n] : plan.missing) {
+            if (raw == item) continue;
+            auto step = need(raw, have(raw) + n, depth + 1);
+            if (step.kind != ObtainStep::Kind::Have) return step;
+        }
+        return stuck(item, "no recipe makes " + item + " from what can be gathered");
+    }
+};
+
+// Whether an item can be had from nothing: it has a source, or a recipe all of whose slots have an
+// alternative that can.
+struct Reach {
+    RecipeLookup const&         recipes;
+    std::map<std::string, bool> memo;
+    std::vector<std::string>    stack;
+
+    bool item(std::string const& name, int depth) {
+        if (sourceOf(name)) return true;
+        if (auto it = memo.find(name); it != memo.end()) return it->second;
+        if (depth > 6 || std::find(stack.begin(), stack.end(), name) != stack.end()) return false; // not remembered: true of this way only
+        stack.push_back(name);
+        bool ok = false;
+        for (auto const& r : recipes(name))
+            if (recipe(r, depth + 1)) {
+                ok = true;
+                break;
+            }
+        stack.pop_back();
+        if (stack.empty()) memo[name] = ok;
+        return ok;
+    }
+    bool recipe(RecipeInfo const& r, int depth) {
+        for (auto const& q : r.reqs) {
+            bool any = false;
+            for (auto const& a : q.accepts)
+                if (item(a, depth)) {
+                    any = true;
+                    break;
+                }
+            if (!any) return false;
+        }
+        return true;
+    }
+    // 0: has a source itself; 1: can be made; 2: neither.
+    int rank(std::string const& name) { return sourceOf(name) ? 0 : item(name, 0) ? 1 : 2; }
+};
+
+} // namespace detail
+
+// The next skill to run toward having `count` of `item`, from the inventory as it is.
+inline ObtainStep nextToObtain(std::string const& item, int count, ItemCounts const& inv, RecipeLookup const& recipes, Nearby nearby = {}) {
+    // The craft plan takes an item's first recipe and a slot's first alternative when it has
+    // nothing to go on, and names that as what is missing: sticks out of bamboo (seen: "no recipe
+    // makes bamboo" for a stone pickaxe), "any stone" as blackstone. So what leads back to
+    // something with a source comes first: of the recipes, and of each slot's alternatives (there,
+    // one that has a source itself before one that has to be made).
+    detail::Reach reach{recipes, {}, {}};
+    RecipeLookup  known = [&recipes, &reach](std::string const& name) {
+        auto list = recipes(name);
+        for (auto& r : list)
+            for (auto& q : r.reqs)
+                std::stable_sort(q.accepts.begin(), q.accepts.end(), [&](std::string const& a, std::string const& b) {
+                    return reach.rank(a) < reach.rank(b);
+                });
+        std::stable_partition(list.begin(), list.end(), [&](RecipeInfo const& r) { return reach.recipe(r, 0); });
+        return list;
+    };
+    return detail::Obtainer{inv, known, nearby}.need(item, count, 0);
+}
+
+} // namespace karakuri
