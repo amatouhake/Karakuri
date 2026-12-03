@@ -37,6 +37,8 @@ agents. This file is the working manual for coding agents.
   prompt in `tools/iron_prompt.txt`).
 - `tools/chest_run.py`: the same for task C (a stand-in player asks in chat
   for items in a chest, prompt in `tools/chest_prompt.txt`).
+- `tools/help_run.py`: the same for the helper jobs (a stand-in player asks for stone cleared, a pit
+  filled, a field tended, to be followed and handed bread; prompt in `tools/help_prompt.txt`).
 - `tools/bds_driver.py`: runs a test server and forwards console commands
   from a file.
 - Machine-specific paths: `AGENTS.local.md` if present (gitignored; never
