@@ -329,6 +329,10 @@ public:
                     // blocks, not now: a walk to every drop and a wait made a player watch the bot
                     // break a block, turn, wait, and break the next (1.6 s a block of dirt).
                     mPending.push_back({mTarget, mBefore});
+                    // Broken through what covers it (dirt through the grass over it): the drop lies
+                    // where no later block opens a way to it. Gone for now, the bot ends up in the
+                    // hole, and the blocks around it there drop at its feet.
+                    if (mSealed) mDigIn = true;
                 } else {
                     mSkip.push_back(mTarget);
                     mLastFailure = r.reason;
@@ -355,6 +359,8 @@ public:
         std::vector<BlockPos>    at;
         // Not a block that lets water into the dig (core/Niche.h, letsLiquidIn).
         BlockWorld world(sp.getDimensionBlockSource(), sp);
+        OpenCells  open(world, {(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)});
+        std::vector<char> sealed;
         int        wet = 0;
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
@@ -364,20 +370,23 @@ public:
             }
             from.push_back({h.pos.x - mStart->x, h.pos.y - mStart->y, h.pos.z - mStart->z});
             at.push_back(h.pos);
+            sealed.push_back(open.sealed({h.pos.x, h.pos.y, h.pos.z}));
             if (std::abs(h.pos.x - (int)std::floor(f.x)) <= 5 && std::abs(h.pos.y - (int)std::floor(f.y)) <= 6 && std::abs(h.pos.z - (int)std::floor(f.z)) <= 5)
                 mNear.emplace_back(h.pos, blockName(sp.getDimensionBlockSource(), h.pos));
         }
-        if (int i = nextToGather(from, bot, (float)mRadius); i >= 0) {
+        if (int i = nextToGather(from, bot, (float)mRadius, &sealed); i >= 0) {
             // Before the bot leaves the drops behind: the next block is a walk away, or the run is long.
             auto away = [&](BlockPos const& b) {
                 return std::max({std::abs(b.x - (int)std::floor(f.x)), std::abs(b.y - (int)std::floor(f.y)), std::abs(b.z - (int)std::floor(f.z))});
             };
-            if (!mPending.empty() && (mPending.size() >= kRun || away(at[i]) > kRunReach || away(mPending.front().pos) > kRunReach)) {
+            if (!mPending.empty() && (mDigIn || mPending.size() >= kRun || away(at[i]) > kRunReach || away(mPending.front().pos) > kRunReach)) {
+                mDigIn      = false;
                 mInner      = makeCollect(kRunCollect);
                 mCollecting = true;
                 return JobStep::running();
             }
             mTarget = at[i];
+            mSealed = sealed[i];
             mBefore = itemsBelow(sp, mTarget);
             mBlock  = blockName(sp.getDimensionBlockSource(), mTarget);
             mInner  = makeMine(mTarget);
@@ -473,6 +482,8 @@ private:
     std::vector<BlockPos>      mSkip;
     std::vector<Pending>       mPending;       // blocks broken whose drops have not been gone for yet
     bool                       mEnding{false}; // the last collect is running; `mEndWhy` is the job's reason
+    bool                       mSealed{false}; // the block being broken has no face open to the bot (core/Niche.h, OpenCells)
+    bool                       mDigIn{false};  // such a block was broken: its drop is gone for before the next block
     std::string                mEndWhy;
     std::vector<std::pair<BlockPos, std::string>> mNear; // blocks of the kind beside the bot when the last one was chosen
     std::unique_ptr<Job>       mInner;

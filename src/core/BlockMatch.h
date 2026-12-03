@@ -95,7 +95,15 @@ inline int gatherSearchRadius(int radius, BlockOffset const& bot) {
     float away = std::sqrt((float)(bot.x * bot.x + bot.y * bot.y + bot.z * bot.z));
     return std::min(kGatherRange, radius + (int)std::ceil(away));
 }
-inline int nextToGather(std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float radius = 1e30f, float shell = kGatherShell) {
+//
+// `sealed` marks candidates whose drop would lie where the bot cannot go without digging (core/Niche.h,
+// OpenCells): of a shell, those come last. Dirt under grass was broken through the grass, eight
+// blocks in 7 s, and every drop then took a block of grass dug to get at it (seen: 12 dirt in 21 s,
+// as long as with a walk to each).
+inline int nextToGather(
+    std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float radius = 1e30f, std::vector<char> const* sealed = nullptr,
+    float shell = kGatherShell
+) {
     auto  len     = [](BlockOffset const& o) { return std::sqrt((float)(o.x * o.x + o.y * o.y + o.z * o.z)); };
     auto  off     = [&](BlockOffset const& c) { return len({c.x - bot.x, c.y - bot.y, c.z - bot.z}); };
     float nearest = 1e30f;
@@ -104,14 +112,18 @@ inline int nextToGather(std::vector<BlockOffset> const& fromStart, BlockOffset c
         if (inReach(c)) nearest = std::min(nearest, len(c));
     int   best  = -1;
     float bestD = 1e30f;
+    bool  bestSealed = true;
     for (int i = 0; i < (int)fromStart.size(); ++i) {
         auto const& c = fromStart[i];
         if (len(c) > nearest + shell || !inReach(c)) continue;
         float d = off(c);
-        if (best < 0 || d < bestD - 1e-4f || (d < bestD + 1e-4f && listedBefore(c, fromStart[best]))) {
-            best  = i;
-            bestD = d;
-        }
+        bool  s = sealed && i < (int)sealed->size() && (*sealed)[i];
+        if (best >= 0 && s != bestSealed) {
+            if (s) continue;
+        } else if (best >= 0 && !(d < bestD - 1e-4f || (d < bestD + 1e-4f && listedBefore(c, fromStart[best])))) continue;
+        best       = i;
+        bestD      = d;
+        bestSealed = s;
     }
     return best;
 }

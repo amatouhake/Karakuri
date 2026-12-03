@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <vector>
 
 namespace karakuri {
 
@@ -88,5 +89,54 @@ inline bool letsLiquidIn(path::WorldView const& world, path::Pos p) {
     if (over != CellKind::Solid) return false;
     return wet({p.x + 1, p.y, p.z}) || wet({p.x - 1, p.y, p.z}) || wet({p.x, p.y, p.z + 1}) || wet({p.x, p.y, p.z - 1});
 }
+
+// The cells joined to the bot's own without a block between: air, plants and water, as far as
+// `reach` blocks from its feet. What a gather asks before it takes a block: a block none of whose
+// faces is on such a cell leaves its drop where the bot has to dig to get at it.
+class OpenCells {
+public:
+    OpenCells(path::WorldView const& world, path::Pos feet, int reach = 6) : mFeet(feet), mReach(reach), mOpen((size_t)side() * side() * side(), 0) {
+        using path::CellKind;
+        std::vector<path::Pos> todo{feet, feet.up()};
+        for (auto const& p : todo) mOpen[index(p)] = 1;
+        static constexpr path::Pos kFaces[] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        while (!todo.empty()) {
+            auto p = todo.back();
+            todo.pop_back();
+            for (auto const& d : kFaces) {
+                auto q = p + d;
+                if (!covers(q) || mOpen[index(q)]) continue;
+                auto k = world.cell(q).kind;
+                if (k != CellKind::Air && k != CellKind::Passable && k != CellKind::Water) continue;
+                mOpen[index(q)] = 1;
+                todo.push_back(q);
+            }
+        }
+    }
+
+    [[nodiscard]] bool covers(path::Pos p) const {
+        return std::abs(p.x - mFeet.x) <= mReach && std::abs(p.y - mFeet.y) <= mReach && std::abs(p.z - mFeet.z) <= mReach;
+    }
+    [[nodiscard]] bool open(path::Pos p) const { return covers(p) && mOpen[index(p)]; }
+    // Whether the block at `p` has no face on an open cell. False for a block at the edge of what
+    // was looked at or beyond it: nothing is known of it.
+    [[nodiscard]] bool sealed(path::Pos p) const {
+        static constexpr path::Pos kFaces[] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (auto const& d : kFaces) {
+            if (!covers(p + d)) return false;
+            if (mOpen[index(p + d)]) return false;
+        }
+        return true;
+    }
+
+private:
+    [[nodiscard]] int    side() const { return 2 * mReach + 1; }
+    [[nodiscard]] size_t index(path::Pos p) const {
+        return ((size_t)(p.x - mFeet.x + mReach) * side() + (size_t)(p.y - mFeet.y + mReach)) * side() + (size_t)(p.z - mFeet.z + mReach);
+    }
+    path::Pos         mFeet;
+    int               mReach;
+    std::vector<char> mOpen;
+};
 
 } // namespace karakuri

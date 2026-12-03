@@ -641,6 +641,14 @@ void blockOrder() {
     // A block far beyond the nearest is not taken while nearer ones are left, however near the bot is to it.
     std::vector<BlockOffset> two{{1, 0, 0}, {9, 0, 0}};
     check(nextToGather(two, {8, 0, 0}) == 0, "gather: the shell around the start comes before the bot's own distance");
+    // Dirt under grass: the block under the bot's feet has no open face, one two blocks off at the foot of a bank has. Of one shell the open one comes first, however near the other.
+    std::vector<BlockOffset> dirt{{0, -2, 0}, {2, -1, 0}};
+    std::vector<char>        shut{1, 0};
+    check(nextToGather(dirt, {0, 0, 0}) == 0 && nextToGather(dirt, {0, 0, 0}, 1e30f, &shut) == 1, "gather: a block whose drop the bot can get at before one that is closed in");
+    std::vector<char> all{1, 1}, far{0, 1};
+    check(nextToGather(dirt, {0, 0, 0}, 1e30f, &all) == 0, "gather: all closed in, the nearest as before");
+    check(nextToGather(two, {8, 0, 0}, 1e30f, &far) == 0 && nextToGather({{1, 0, 0}, {9, 0, 0}}, {8, 0, 0}, 1e30f, &shut) == 0,
+          "gather: the shell still comes first, closed in or not");
 }
 
 } // namespace

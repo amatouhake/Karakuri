@@ -113,4 +113,25 @@ void nicheTests() {
     log.set(b.down(), {CellKind::Water});
     log.set(b.up(), {CellKind::Solid, 30, false});
     check(!letsLiquidIn(log, b), "flood: water under it does not come up");
+
+    // What is open to the bot: grass over dirt, the bot on the grass at y 61.
+    Ground field;
+    for (int x = -8; x <= 8; ++x)
+        for (int z = -8; z <= 8; ++z)
+            for (int y = 61; y <= 70; ++y) field.set({x, y, z}, {CellKind::Air});
+    Pos       on{0, 61, 0};
+    OpenCells sky(field, on);
+    check(sky.open({3, 62, -2}) && !sky.open({0, 60, 0}), "open: the air over the ground, not the ground");
+    check(!sky.sealed({1, 60, 0}), "open: the grass has a face on the air");
+    check(sky.sealed({0, 59, 0}) && sky.sealed({2, 59, 1}), "open: the dirt under the grass has none");
+    check(!sky.sealed({0, 53, 0}) && !sky.sealed({20, 59, 0}), "open: nothing is said of a block beyond what was looked at");
+    // The block under the grass broken through it: a pocket the bot is not joined to.
+    field.set({0, 59, 0}, {CellKind::Air});
+    check(OpenCells(field, on).sealed({1, 59, 0}), "open: a pocket under the grass opens nothing");
+    // The bot down in it: the dirt around its feet and under them is open to it, the next ring is not.
+    field.set({0, 60, 0}, {CellKind::Air});
+    OpenCells pit(field, {0, 59, 0});
+    check(!pit.sealed({1, 59, 0}) && !pit.sealed({0, 58, 0}) && pit.sealed({2, 59, 0}), "open: in the pit, the blocks around the feet");
+    field.set({1, 59, 0}, {CellKind::Water});
+    check(!OpenCells(field, {0, 59, 0}).sealed({2, 59, 0}), "open: water joins cells as air does");
 }
