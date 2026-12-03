@@ -158,6 +158,14 @@ SCENARIOS = {
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # Stone in hand and no pickaxe: the one to make is a stone one, not a wooden one that wears out
+    # after 59 blocks (seen in an agent run: three wooden ones toward 128 cobblestone).
+    "obtain_stone_tool":    dict(setup=["give {bot} cobblestone 3", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} cobblestone 20")], job=True),
+    # The pickaxe in the pack and the hotbar full of dirt: the gather is to take it in hand.
+    "gather_pack_tool":     dict(setup=[*[f"replaceitem entity {{bot}} slot.hotbar {i} dirt 64" for i in range(9)],
+                                        "replaceitem entity {bot} slot.inventory 0 wooden_pickaxe", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[], seconds=60, after=[(0.0, "kr gather {bot} stone 3")], job=True),
     # The standing order `resume`: a skeleton sends a hurt bot into a hole and stops its obtain; the
     # day comes 20 s in, and 30 s after that the bot is to take the obtain up again and finish it.
     "resume_obtain":        dict(setup=["damage {bot} 8", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
