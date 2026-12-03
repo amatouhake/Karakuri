@@ -21,7 +21,7 @@ each, peaceful, daytime. The agent is a headless Claude Code with the karakuri t
 
 | Task | Result (the script's line, from the decision log) | What the agent called |
 |---|---|---|
-| A, an iron pickaxe from nothing | `PASS: iron pickaxe after 4350 ticks (3.6 min of game time), deaths 0, spawns 1, jobs started 1 (0 failed)` | One `obtain iron_pickaxe`: 12 steps (logs, wooden pickaxe, stone, furnace, stone, stone pickaxe, stone, stone sword, iron ore, smelt 3, 4 more logs, iron pickaxe). About 11 tool calls; the earlier four runs took 9 or 10 jobs and 19 calls |
+| A, an iron pickaxe from nothing | `PASS: iron pickaxe after 4350 ticks (3.6 min of game time), deaths 0, spawns 1, jobs started 1 (0 failed)` | One `obtain iron_pickaxe`: 12 steps (logs, wooden pickaxe, stone, furnace, stone, stone pickaxe, stone, stone sword, iron ore, smelt 3, 4 more logs, iron pickaxe). About 11 tool calls; the three runs before took 9 or 10 jobs each, and the fourth 19 calls |
 | C, 128 cobblestone to the chest a player asks for in chat | `PASS: chest at 4,61,0 holds 128 of 128 cobblestone (8.1 min of game time after the request), deaths 0, spawns 1, jobs started 4 (1 failed), chat replies 2` | `obtain cobblestone 128` (**failed with 91** after 6.2 min), `obtain stone_pickaxe` (one craft), `obtain cobblestone 128` again (one gather of 40, 73 s), `chest_put`. About 22 tool calls |
 
 No reflex fired in either run and the bots stayed at 20 health.
@@ -85,8 +85,34 @@ fire (16 to 12), the fight reflex killed it, and the gather finished. The agent 
 | `wait_for_event` ends at 45 s: about 10 calls for one night | Open (known) |
 | Nothing suggests getting food before night | Open |
 
-**Not seen**: 128 cobblestone in one `obtain` on the new build (the rule is tested as a function and
-in the 20-block case); a second run of any of the three tasks on these builds; an agent using
+**The order that failed, on that build**, with no agent: the world reset, peaceful, daytime, a bot
+with nothing at the spawn, `obtain cobblestone 128`. `gather 4 *_log`, `craft 1 wooden_pickaxe`,
+`gather 128 stone,cobblestone` (2.4 min, until the pickaxe wore out), then `craft 1 stone_pickaxe`
+and `gather 89`: the rule did what it is for. 1.9 min into that gather the bot was under water at
+(36,56,25), under the ground: the surface reflex stopped the job, and `not rising at y 56.2:
+minecraft:dirt is over the bot`, every 2 s for 34 s, until **the bot drowned** with the stone
+pickaxe in its hand. So the 128 were not reached in this trial either, for another reason: a
+gather that digs into water under the ground, and a reflex that has no answer to a block over the
+bot's own column (both in the list of DESIGN.md 7 since the task C runs; this is the first death
+from the second).
+
+**A block over the bot's own column**, after that death: build
+`fa340504d20b65f8f3f2f2f571a47aa346e96c826973aad778e1df9d228dd179` (the commit "Break the block
+over a bot's head when it is under water with no way up"). Where the surface reflex said `… is
+over the bot` and gave up, it now breaks that block, standing on the floor when there is one, and
+goes on up (eight blocks at most on one way up). 5 trials each:
+
+| Case | `1d259b63…` | `fa340504…` |
+|---|---|---|
+| `drown_roofed`: a flooded room in stone, two high, two blocks of dirt over the bot and air above them | **0 of 5 alive** (drowned) | 5 of 5 alive and unhurt. In the lane read: the reflex 5 s in, `is under minecraft:dirt … breaks it to get up` 1 s later, `broke the block over its head in 79 ticks`, the reflex over 1 s after that with 126 of 300 air left |
+| `drown_mining`, `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare`, `drown_ledge` | (10 of 10 alive and unhurt in each, the section of the older cases below) | 5 of 5 alive and unhurt in each |
+| `shaft_goto`, `shaft_mine`, `swim_across` | (10 of 10 `done`) | 5 of 5 `done` |
+| `gather_pond` | (10 of 10 `done` in 92 to 105 s of the 120; 101.5 to 109.5 s since the pillar change) | 3 of 5 `done`, 2 still running at 120 s; no reflex fired in it, so this change was not on its way. The case has had 10 s to spare since the pillar change |
+
+**Not seen**: the generated world's flooded cave again (the room of the scenario has one block of
+dirt to break and air over it; what was over the dirt at y 58 is not known); stone overhead with no
+pickaxe (by hand it takes longer than the air lasts); 128 cobblestone in one `obtain`; a second run
+of any of the three tasks on these builds; an agent using
 `clear_area`, `fill_area`, `farm`, `follow`, `give` or `set_resume`.
 
 ## 2026-12-03: a stopped job taken up again by day
@@ -119,11 +145,19 @@ After that trial two more changes, and the trial again:
   waited outside by day was not looked up.
 - So the wait doubles after every stop now (30 s, then 1, 2, 4 and 8 min) and the order holds for
   five times (the commit "Wait twice as long after each stop before a job is taken up again",
-  `81b9e270051694cdab53e1afa0dbc1520f5d2380f998ab8e8b9f1f6c34be8c62`). Not run on the server yet
-  beyond the unit test.
+  `81b9e270051694cdab53e1afa0dbc1520f5d2380f998ab8e8b9f1f6c34be8c62`).
+- The trial once more, on `1d259b63476b13be53a4e6d2c06dec9fb6d5c257557a707862cd618af8ba9a4b` (that
+  build with the stone pickaxe and pack tool changes of the section above), the world reset, night
+  from the start, `resume on`: a flee 25 s in, `dug in` at (-35,61,48) 40 s in, the job stopped
+  with `it is taken up again by day (resume is on)`. The night sat out, 7.9 min. 30 s after `day
+  broke`: `takes obtain 1 iron_pickaxe up again (1 of 5)`, and 2 min 55 s later `done: has 1
+  iron_pickaxe after 13 steps`, the stone sword among them. **PASS: the pickaxe after a night, no
+  death, 20 health at the end**; the only damage in the run was a point from the fall at the spawn.
+  No monster came near it after daybreak, so the longer waits and the sword were not put to use.
 
-**Not seen**: a trial that ends with the pickaxe after a night; a bot with a sword in a cave; the
-longer waits; the order giving up after five; the order from MCP (the tool was not called); a second bot.
+**Not seen**: a second trial that ends so (one of the three with the order did, and the two before it were on other
+builds); a bot with a sword in a cave with monsters; the longer waits; the order giving up after
+five; a second bot. `set_resume` was called over MCP once (the section above).
 
 **Open**: what killed it is the cave, not the night. Nothing looks into the dark a gather digs
 its way to, the bot goes down unarmed, and a flee under the ground has no room (11 points of
