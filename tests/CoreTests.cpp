@@ -16,6 +16,7 @@
 
 void pathfinderTests();
 void pocketTests();
+void areaTests();
 
 namespace {
 int gFailures = 0;
@@ -700,6 +701,7 @@ int main() {
     craftPlan();
     pathfinderTests();
     pocketTests();
+    areaTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }
