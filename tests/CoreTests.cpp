@@ -678,6 +678,10 @@ void craftPlan() {
     check(!iron.ok() && iron.missing.size() == 1 && iron.missing["iron_ingot"] == 3, "ingots are not made from blocks made of ingots: 3 ingots are missing");
     auto none = planCraft("wooden_pickaxe", 1, {}, recipes, true);
     check(!none.ok() && none.missing.size() == 1 && none.missing["oak_log"] == 2, "from nothing, the raw material is what is missing");
+    check(none.either.count("oak_log") && none.either["oak_log"].empty(), "and it is said to stand for one of several (any planks)");
+    check(shallow.either["oak_planks"].size() == 1 && shallow.either["oak_planks"][0] == "birch_planks" && !shallow.either.count("stick"),
+          "what else a slot takes is listed with what is missing");
+    check(iron.either.empty(), "nothing else does for an ingot");
     auto block = planCraft("iron_ingot", 9, {{"iron_block", 1}}, recipes, true);
     check(block.ok() && block.steps.size() == 1 && block.after["iron_ingot"] == 9, "an ingot from a block the bot has is fine");
 

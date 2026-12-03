@@ -216,6 +216,9 @@ SCENARIOS = {
     # job is to end, saying which cell took no block.
     "shelter_blocked": dict(setup=["give {bot} dirt 20", "kr spawn {bot}x {x+1}.5 {y} {z}.5"], monsters=[], seconds=40,
                             after=[(3.0, "kr shelter {bot}")], job=True),
+    # What a craft says it is short of, from an empty inventory (seen from a client: "short of 2
+    # bamboo, 1 charcoal" for a torch): the detail is to name what can be gathered.
+    "craft_torch":     dict(setup=[], monsters=[], seconds=10, after=[(1.0, "kr craft {bot} torch")], job=True),
     # Helping a player (follow, give). The player is a second bot, {bot}x, 8 blocks off; the lines
     # say how far from it the bot was at the end.
     # Three of five loaves handed over: the detail says what left the bot and what the other got.

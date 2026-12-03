@@ -224,6 +224,30 @@ void played() {
     check(end.kind == ObtainStep::Kind::Have, "obtain played: gathers a block short each time still get there");
 
     // Something made from a smelted thing and a crafted thing.
+    // What a craft says it is short of, from nothing: coal and a log, not charcoal and bamboo,
+    // whichever way round the game lists them, as one recipe or as two.
+    for (int shape = 0; shape < 2; ++shape) {
+        RecipeLookup game = [shape](std::string const& item) -> std::vector<RecipeInfo> {
+            if (item == mc("torch")) {
+                if (shape == 0) return {{item, 0, 4, false, {{{mc("charcoal"), mc("coal")}, 1}, {{mc("stick")}, 1}}}};
+                return {{item, 0, 4, false, {{{mc("charcoal")}, 1}, {{mc("stick")}, 1}}}, {item, 0, 4, false, {{{mc("coal")}, 1}, {{mc("stick")}, 1}}}};
+            }
+            return recipesOf(item);
+        };
+        auto plain = planCraft(mc("torch"), 1, {}, game, true);
+        check(plain.missing.count(mc("bamboo")) && plain.missing.count(mc("charcoal")), "craft: in the game's order a torch is short of bamboo and charcoal");
+        auto plan = planCraft(mc("torch"), 1, {}, sourcedFirst(game), true);
+        std::string log;
+        for (auto const& [name, n] : plan.missing)
+            if (name.ends_with("_log") && n == 1) log = name;
+        check(!plan.ok() && plan.missing.size() == 2 && plan.missing[mc("coal")] == 1 && !log.empty(),
+              shape == 0 ? "craft: sourced first, a torch is short of coal and a log (one recipe)" : "craft: sourced first, a torch is short of coal and a log (two recipes)");
+        check(plan.either.count(log) && plan.either[log].empty(), "craft: the log stands for any");
+        if (shape == 0) check(plan.either[mc("coal")] == std::vector<std::string>{mc("charcoal")}, "craft: charcoal does as well as coal");
+        auto lit = planCraft(mc("torch"), 4, {{mc("charcoal"), 1}, {mc("birch_log"), 1}}, sourcedFirst(game), true);
+        check(lit.ok() && lit.after[mc("torch")] == 4, "craft: with charcoal and a birch log it is made of those");
+    }
+
     World torch;
     end = torch.play(mc("torch"), 8);
     check(end.kind == ObtainStep::Kind::Have && torch.inv[mc("torch")] >= 8, "obtain played: torches (coal and sticks)");

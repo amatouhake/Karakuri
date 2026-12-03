@@ -316,9 +316,21 @@ std::string describeNeeds(RecipeInfo const& r) {
 // ---- Jobs --------------------------------------------------------------------------------------------
 
 // "3 iron_ingot, 1 oak_log"
-std::string listCounts(ItemCounts const& counts) {
+// What a plan is short of, with what else would do: "1 coal (or charcoal), 1 oak_log (or another kind)".
+std::string listMissing(CraftPlan const& plan) {
     std::string s;
-    for (auto const& [name, n] : counts) s += (s.empty() ? "" : ", ") + std::to_string(n) + " " + shortName(name);
+    for (auto const& [name, n] : plan.missing) {
+        s += (s.empty() ? "" : ", ") + std::to_string(n) + " " + shortName(name);
+        auto it = plan.either.find(name);
+        if (it == plan.either.end()) continue;
+        if (it->second.empty() || it->second.size() > 3) {
+            s += " (or another kind)";
+            continue;
+        }
+        std::string others;
+        for (auto const& o : it->second) others += (others.empty() ? "" : ", ") + shortName(o);
+        s += " (or " + others + ")";
+    }
     return s;
 }
 
@@ -366,11 +378,13 @@ private:
     std::optional<JobStep> plan(SimulatedPlayer& sp) {
         // One pass over the game's recipes per item, however often the planner asks.
         std::map<std::string, std::vector<RecipeInfo>> cache;
-        RecipeLookup lookup = [&cache](std::string const& item) {
+        // What can be gathered first (core/Obtain.h, sourcedFirst): in the game's order a torch from
+        // nothing was "short of 2 bamboo, 1 charcoal".
+        RecipeLookup lookup = sourcedFirst([&cache](std::string const& item) {
             auto it = cache.find(item);
             if (it == cache.end()) it = cache.emplace(item, recipesFor(item)).first;
             return it->second;
-        };
+        });
         auto own = lookup(mItem);
         if (own.empty()) return JobStep::fail(fmt::format("no crafting recipe makes {}", shortName(mItem)));
 
@@ -388,10 +402,10 @@ private:
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()
         );
         if (!best.ok()) {
-            if (mDeep) return JobStep::fail(fmt::format("cannot make {}: short of {}", shortName(mItem), listCounts(full.missing)));
+            if (mDeep) return JobStep::fail(fmt::format("cannot make {}: short of {}", shortName(mItem), listMissing(full)));
             std::string hint;
             if (auto deep = planCraft(mItem, mCount, inv, lookup, true); deep.ok()) hint = "; ingredients=true would craft them from the inventory first";
-            else if (!deep.missing.empty()) hint = "; even with ingredients=true it is short of " + listCounts(deep.missing);
+            else if (!deep.missing.empty()) hint = "; even with ingredients=true it is short of " + listMissing(deep);
             return JobStep::fail(fmt::format("missing ingredients; {} needs {}{}", shortName(mItem), describeNeeds(own.front()), hint));
         }
         // A 3x3 recipe with no crafting table around: make one first, if the materials allow.

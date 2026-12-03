@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -229,30 +230,61 @@ struct Reach {
         }
         return true;
     }
-    // 0: has a source itself; 1: can be made; 2: neither.
-    int rank(std::string const& name) { return sourceOf(name) ? 0 : item(name, 0) ? 1 : 2; }
+    // 0: gathered as it is; 1: out of a furnace; 2: can be made; 3: none of these.
+    int rank(std::string const& name) {
+        if (auto const* s = sourceOf(name)) return s->kind == Source::Kind::Gather ? 0 : 1;
+        return item(name, 0) ? 2 : 3;
+    }
+    // How far a recipe is from what can be gathered: each slot's best alternative, added up.
+    int rank(RecipeInfo const& r) {
+        int sum = 0;
+        for (auto const& q : r.reqs) {
+            int best = 3;
+            for (auto const& a : q.accepts) best = std::min(best, rank(a));
+            sum += best;
+        }
+        return sum;
+    }
 };
 
 } // namespace detail
 
-// The next skill to run toward having `count` of `item`, from the inventory as it is.
-inline ObtainStep nextToObtain(std::string const& item, int count, ItemCounts const& inv, RecipeLookup const& recipes, Nearby nearby = {}) {
-    // The craft plan takes an item's first recipe and a slot's first alternative when it has
-    // nothing to go on, and names that as what is missing: sticks out of bamboo (seen: "no recipe
-    // makes bamboo" for a stone pickaxe), "any stone" as blackstone. So what leads back to
-    // something with a source comes first: of the recipes, and of each slot's alternatives (there,
-    // one that has a source itself before one that has to be made).
-    detail::Reach reach{recipes, {}, {}};
-    RecipeLookup  known = [&recipes, &reach](std::string const& name) {
-        auto list = recipes(name);
+// The recipes with what leads back to something with a source first. The craft plan takes an
+// item's first recipe and a slot's first alternative when it has nothing to go on, and names that
+// as what is missing: sticks out of bamboo (seen: "no recipe makes bamboo" for a stone pickaxe, and
+// "short of 2 bamboo, 1 charcoal" for a torch), "any stone" as blackstone. So of the recipes those
+// that can be had from nothing come first, the nearer to what is gathered before the farther; and
+// of each slot's alternatives one that is gathered, then one out of a furnace, then one to be made.
+inline RecipeLookup sourcedFirst(RecipeLookup recipes) {
+    struct State {
+        RecipeLookup  recipes;
+        detail::Reach reach;
+        explicit State(RecipeLookup r) : recipes(std::move(r)), reach{recipes, {}, {}} {}
+    };
+    auto st = std::make_shared<State>(std::move(recipes));
+    return [st](std::string const& name) {
+        auto& reach = st->reach;
+        auto  list  = st->recipes(name);
         for (auto& r : list)
             for (auto& q : r.reqs)
                 std::stable_sort(q.accepts.begin(), q.accepts.end(), [&](std::string const& a, std::string const& b) {
                     return reach.rank(a) < reach.rank(b);
                 });
-        std::stable_partition(list.begin(), list.end(), [&](RecipeInfo const& r) { return reach.recipe(r, 0); });
+        std::vector<std::pair<int, RecipeInfo>> ranked;
+        for (auto& r : list) {
+            int k = reach.recipe(r, 0) ? reach.rank(r) : 1000;
+            ranked.emplace_back(k, std::move(r));
+        }
+        std::stable_sort(ranked.begin(), ranked.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+        list.clear();
+        for (auto& [k, r] : ranked) list.push_back(std::move(r));
         return list;
     };
+}
+
+// The next skill to run toward having `count` of `item`, from the inventory as it is.
+inline ObtainStep nextToObtain(std::string const& item, int count, ItemCounts const& inv, RecipeLookup const& recipes, Nearby nearby = {}) {
+    auto known = sourcedFirst(recipes);
     return detail::Obtainer{inv, known, nearby}.need(item, count, 0);
 }
 
