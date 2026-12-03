@@ -64,4 +64,11 @@ std::string describe(SimulatedPlayer& sp);
 std::string inventorySummary(Player const& p);
 ItemCounts  inventoryCounts(Player const& p);
 
+// The hotbar slot holding the item `name` (minecraft:dirt), or -1.
+int hotbarSlotOf(Player const& p, std::string const& name);
+// Whether the inventory (hotbar or not) holds the item.
+bool hasItem(Player const& p, std::string const& name);
+// Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
+int bringToHotbar(Player& p, std::string const& name);
+
 } // namespace karakuri

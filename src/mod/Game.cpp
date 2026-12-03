@@ -243,4 +243,37 @@ std::string describe(SimulatedPlayer& sp) {
     );
 }
 
+int hotbarSlotOf(Player const& p, std::string const& name) {
+    auto& inv = p.getInventory();
+    for (int i = 0; i < 9; ++i)
+        if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) return i;
+    return -1;
+}
+
+bool hasItem(Player const& p, std::string const& name) {
+    auto& inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); ++i)
+        if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) return true;
+    return false;
+}
+
+// Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory
+// (a crafted furnace often lands there when the hotbar is full).
+int bringToHotbar(Player& p, std::string const& name) {
+    if (int s = hotbarSlotOf(p, name); s >= 0) return s;
+    auto& inv  = p.getInventory();
+    int   from = -1;
+    for (int i = 9; i < inv.getContainerSize(); ++i)
+        if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) from = i;
+    if (from < 0) return -1;
+    int to = p.getSelectedItemSlot();
+    for (int i = 0; i < 9; ++i)
+        if (inv.getItem(i).isNull()) to = i; // prefer an empty hotbar slot
+    ItemStack a = inv.getItem(from), b = inv.getItem(to);
+    inv.setItem(to, a);
+    inv.setItem(from, b);
+    p.sendInventory(false);
+    return to;
+}
+
 } // namespace karakuri

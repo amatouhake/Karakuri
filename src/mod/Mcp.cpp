@@ -1,5 +1,6 @@
 #include "mod/Mcp.h"
 
+#include "core/Area.h"
 #include "core/BlockMatch.h"
 
 #include "mod/BotManager.h"
@@ -98,6 +99,15 @@ int integer(json const& a, char const* key) {
 int optInt(json const& a, char const* key, int def) { return a.contains(key) && a[key].is_number() ? (int)a[key].get<double>() : def; }
 
 BlockPos blockArg(json const& a) { return {integer(a, "x"), integer(a, "y"), integer(a, "z")}; }
+// Corner `n` (1 or 2) of a box given as x1 y1 z1 x2 y2 z2.
+BlockPos cornerArg(json const& a, int n) {
+    auto k = std::to_string(n);
+    return {integer(a, ("x" + k).c_str()), integer(a, ("y" + k).c_str()), integer(a, ("z" + k).c_str())};
+}
+Box boxArg(json const& a) {
+    auto p = cornerArg(a, 1), q = cornerArg(a, 2);
+    return boxBetween({p.x, p.y, p.z}, {q.x, q.y, q.z});
+}
 
 SimulatedPlayer& bot(std::string const& name) {
     auto* sp = BotManager::instance().player(name);
@@ -355,6 +365,38 @@ std::vector<Tool> const& tools() {
          "neighbor. Replaces the current job.",
          obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePlace(blockArg(a)); }); }},
+        {"clear_area",
+         "Break every block in the box between (x1,y1,z1) and (x2,y2,z2), corners in any order, at most 4096 cells "
+         "(16 x 16 x 16): a pit, a cut into a slope, the ground for a floor. Top layer first, with the best tool in "
+         "the hotbar; stone goes by hand too (slowly, and it drops nothing). The drops are picked up at the end. "
+         "Water, lava and bedrock stay. Done when nothing it can break is left (data: cleared, broke:<block> counts, "
+         "left = cells that are not air); failed, with the same data, when blocks are still there. Replaces the "
+         "current job.",
+         obj({{"bot", kBot}, {"x1", kInt}, {"y1", kInt}, {"z1", kInt}, {"x2", kInt}, {"y2", kInt}, {"z2", kInt},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "x1", "y1", "z1", "x2", "y2", "z2"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 need(boxArg(a).volume() <= kAreaCells, "the box is more than 4096 cells; send it in parts");
+                 return makeClearArea(cornerArg(a, 1), cornerArg(a, 2));
+             });
+         }},
+        {"fill_area",
+         "Fill the empty cells of the box between (x1,y1,z1) and (x2,y2,z2) with `block` (dirt, cobblestone, "
+         "oak_planks) from the inventory, one block a cell: a hole, a floor, a wall, a platform. Bottom layer first, "
+         "each layer from its far side back toward where the bot stood. Plants in the way are broken; cells that hold "
+         "something already are left alone, and so is water. Count the cells first: it stops when the blocks run out. "
+         "Done when no cell is empty (data: filled, left = empty cells, water); failed, with the same data, when some "
+         "are. At most 4096 cells. Replaces the current job.",
+         obj({{"bot", kBot}, {"x1", kInt}, {"y1", kInt}, {"z1", kInt}, {"x2", kInt}, {"y2", kInt}, {"z2", kInt},
+              {"block", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "x1", "y1", "z1", "x2", "y2", "z2", "block"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 need(boxArg(a).volume() <= kAreaCells, "the box is more than 4096 cells; send it in parts");
+                 return makeFillArea(cornerArg(a, 1), cornerArg(a, 2), str(a, "block"));
+             });
+         }},
         {"hold", "Select hotbar slot 0-8.", obj({{"bot", kBot}, {"slot", kInt}}, {"bot", "slot"}), [](json const& a) {
              return onGame([=] {
                  auto err = BotManager::instance().hold(str(a, "bot"), integer(a, "slot"));

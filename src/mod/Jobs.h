@@ -49,7 +49,15 @@ std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaf
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach);
 // Breaks `pos`. With `needDrop`, refuses blocks the hotbar cannot harvest (they would drop nothing).
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop = true);
-std::unique_ptr<Job> makePlace(BlockPos pos);
+// Places the held block at `pos`; with `item` (a full name, minecraft:dirt), that item from the
+// inventory instead.
+std::unique_ptr<Job> makePlace(BlockPos pos, std::string item = {});
+// Breaks every block in the box between two corners (at most kAreaCells cells), from the top
+// down, and picks up the drops. Water, lava and what cannot be broken stay.
+std::unique_ptr<Job> makeClearArea(BlockPos a, BlockPos b);
+// Fills the empty cells of the box between two corners with the block item `item` from the
+// inventory, from the bottom up. Plants in the way are broken; water is left.
+std::unique_ptr<Job> makeFillArea(BlockPos a, BlockPos b, std::string item);
 std::unique_ptr<Job> makeEat();
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
 // within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the

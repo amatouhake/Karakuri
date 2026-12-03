@@ -117,6 +117,26 @@ SCENARIOS = {
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
                                    "fill {x-2} 96 {z-2} {x+2} 99 {z+2} dirt", "fill {x-2} 100 {z-2} {x+2} 100 {z+2} grass_block"],
                             monsters=[], seconds=40, after=[(0.0, "kr goto {bot} {x+14} {y} {z}")], water=True),
+    # Terraforming (clear, fill): the line's job detail says what the box held when the job ended,
+    # read from the world. A pit 4 x 4 and two deep dug into the arena beside the bot, by hand.
+    "clear_pit":       dict(setup=[], monsters=[], seconds=120,
+                            after=[(0.0, "kr clear {bot} {x+2} 99 {z-2} {x+5} 100 {z+1}")], job=True),
+    # A block of stone 3 x 3 x 3 standing on the grass, with a pickaxe: the top comes off first.
+    "clear_block":     dict(setup=["give {bot} stone_pickaxe", "fill {x+3} {y} {z-1} {x+5} {y+2} {z+1} stone"], monsters=[], seconds=120,
+                            after=[(0.0, "kr clear {bot} {x+3} {y} {z-1} {x+5} {y+2} {z+1}")], job=True),
+    # The same pit, already there, filled with dirt the bot holds (32 cells, 40 blocks).
+    "fill_pit":        dict(setup=["give {bot} dirt 40", "fill {x+2} 99 {z-2} {x+5} 100 {z+1} air"], monsters=[], seconds=120,
+                            after=[(0.0, "kr fill {bot} {x+2} 99 {z-2} {x+5} 100 {z+1} dirt")], job=True),
+    # The bot in the pit it is to fill: it must not build itself in.
+    "fill_pit_inside": dict(setup=["give {bot} dirt 40", "fill {x-2} 99 {z-2} {x+1} 100 {z+1} air"], monsters=[], seconds=120,
+                            after=[(2.0, "kr fill {bot} {x-2} 99 {z-2} {x+1} 100 {z+1} dirt")], job=True),
+    # A wall on the grass, five wide and three high, of cobblestone.
+    "fill_wall":       dict(setup=["give {bot} cobblestone 20"], monsters=[], seconds=90,
+                            after=[(0.0, "kr fill {bot} {x+3} {y} {z-2} {x+3} {y+2} {z+2} cobblestone")], job=True),
+    # A floor over a gap: a trench three wide and five long, four deep, to be covered at ground
+    # level only (one layer, nothing under it: each block hangs on the one before).
+    "fill_floor":      dict(setup=["give {bot} cobblestone 20", "fill {x+3} 97 {z-2} {x+5} 100 {z+2} air"], monsters=[], seconds=90,
+                            after=[(0.0, "kr fill {bot} {x+3} 100 {z-2} {x+5} 100 {z+2} cobblestone")], job=True),
 }
 UNDER_Y, UNDER_R = 78, 5
 

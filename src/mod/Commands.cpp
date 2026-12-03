@@ -72,6 +72,17 @@ struct BotText {
     SoftEnum<BotName> bot;
     CommandRawText    message;
 };
+struct BotBox {
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat from;
+    CommandPositionFloat to;
+};
+struct BotBoxBlock {
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat from;
+    CommandPositionFloat to;
+    std::string          block;
+};
 struct BotScaffold {
     SoftEnum<BotName> bot;
     int               keep;
@@ -158,6 +169,18 @@ void registerCommands() {
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
             reply(out, bots.assign(p.bot, makePlace(pos)), "place started");
+        }
+    );
+    cmd.overload<BotBox>().text("clear").required("bot").required("from").required("to").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBox const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeClearArea(a, b)), "clear started");
+        }
+    );
+    cmd.overload<BotBoxBlock>().text("fill").required("bot").required("from").required("to").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxBlock const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeFillArea(a, b, p.block)), "fill started");
         }
     );
     cmd.overload<BotSlot>().text("hold").required("bot").required("slot").execute(

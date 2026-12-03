@@ -103,7 +103,7 @@ private:
 
 class PlaceJob final : public Job {
 public:
-    explicit PlaceJob(BlockPos pos) : mPos(pos) {}
+    PlaceJob(BlockPos pos, std::string item) : mPos(pos), mItem(std::move(item)) {}
 
     std::string describe() const override { return fmt::format("place ({},{},{})", mPos.x, mPos.y, mPos.z); }
 
@@ -112,9 +112,15 @@ public:
         if (mClicked) {
             // The engine reports success even when nothing was placed, so check the world.
             if (!isAir(region, mPos)) return JobStep::done(fmt::format("placed {}", blockName(region, mPos)));
-            return JobStep::fail("nothing was placed (something may be in the way)");
+            // A click right after another one places nothing (seen: of blocks placed tick after tick,
+            // the third and those after it; item use has a cooldown of 10 ticks). Click again for a second.
+            if (++mClicks > 20) return JobStep::fail("nothing was placed (something may be in the way)");
+            mClicked = false;
         }
-        if (sp.getSelectedItem().isNull()) return JobStep::fail("nothing in hand");
+        // With an item named, that one is placed, whatever the walk here left in the hand (a path
+        // selects tools and scaffold blocks).
+        if (mItem.empty() ? sp.getSelectedItem().isNull() : !hasItem(sp, mItem))
+            return JobStep::fail(mItem.empty() ? "nothing in hand" : fmt::format("no {} in the inventory", mItem));
         if (!isAir(region, mPos)) return JobStep::fail(fmt::format("occupied by {}", blockName(region, mPos)));
         if (auto r = approach(sp, mApproach, mPos); r) return *r;
         {
@@ -142,6 +148,11 @@ public:
             BlockPos n{mPos.x + s.off.x, mPos.y + s.off.y, mPos.z + s.off.z};
             if (!isSolid(region, n)) continue;
             Vec3 hit{0.5f - s.off.x * 0.5f, 0.5f - s.off.y * 0.5f, 0.5f - s.off.z * 0.5f};
+            if (!mItem.empty()) {
+                int slot = bringToHotbar(sp, mItem);
+                if (slot < 0) return JobStep::fail(fmt::format("no {} in the inventory", mItem));
+                sp.setSelectedSlot(slot);
+            }
             sp.simulateLookAt(center(mPos), sim::LookDuration::Instant);
             sp.simulateUseItemInSlotOnBlock(sp.getSelectedItemSlot(), n, s.face, hit);
             mClicked = true; // survives pause(): a reflex between click and check must not hide the result
@@ -157,7 +168,9 @@ public:
 
 private:
     BlockPos             mPos;
+    std::string          mItem; // full name of the item to place; empty: whatever is in the hand
     bool                 mClicked{false};
+    int                  mClicks{0};
     std::unique_ptr<Job> mApproach;
 };
 
@@ -586,7 +599,7 @@ private:
 } // namespace
 
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
-std::unique_ptr<Job> makePlace(BlockPos pos) { return std::make_unique<PlaceJob>(pos); }
+std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius) {
