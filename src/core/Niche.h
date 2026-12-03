@@ -73,4 +73,20 @@ inline std::optional<path::Pos> nicheBeside(path::WorldView const& world, path::
     return best;
 }
 
+// Whether breaking this block lets water (or lava) into the dig: liquid beside or over it, under
+// cover (something solid or liquid over the block). A bot gathering stone under the ground broke
+// into water twice at the same spot and drowned once; on open ground (sand on a beach) the water
+// only runs over the surface, and that is left alone.
+inline bool letsLiquidIn(path::WorldView const& world, path::Pos p) {
+    using path::CellKind;
+    auto wet = [&](path::Pos q) {
+        auto k = world.cell(q).kind;
+        return k == CellKind::Water || k == CellKind::Danger;
+    };
+    auto over = world.cell(p.up()).kind;
+    if (wet(p.up())) return true;
+    if (over != CellKind::Solid) return false;
+    return wet({p.x + 1, p.y, p.z}) || wet({p.x - 1, p.y, p.z}) || wet({p.x, p.y, p.z + 1}) || wet({p.x, p.y, p.z - 1});
+}
+
 } // namespace karakuri

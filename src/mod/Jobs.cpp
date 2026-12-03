@@ -1,6 +1,7 @@
 #include "mod/Jobs.h"
 
 #include "core/Flee.h"
+#include "core/Niche.h"
 #include "core/Reflex.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
@@ -347,8 +348,15 @@ public:
         auto        hits = findBlocksAround(sp, *mStart, mPattern, gatherSearchRadius(mRadius, bot), 96 + (int)mSkip.size());
         std::vector<BlockOffset> from;
         std::vector<BlockPos>    at;
+        // Not a block that lets water into the dig (core/Niche.h, letsLiquidIn).
+        BlockWorld world(sp.getDimensionBlockSource(), sp);
+        int        wet = 0;
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
+            if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z})) {
+                ++wet;
+                continue;
+            }
             from.push_back({h.pos.x - mStart->x, h.pos.y - mStart->y, h.pos.z - mStart->z});
             at.push_back(h.pos);
         }
@@ -360,6 +368,8 @@ public:
             mMining = true;
             return JobStep::running();
         }
+        if (wet > 0 && mSkip.empty())
+            return finish(sp, fmt::format("no more {} within {} blocks that can be broken without letting water in ({} left beside water under the ground)", mText, mRadius, wet));
         // In reach: within the radius of the bot or of the start, and no farther than the range from the start.
         return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot or of where it started (it goes {} from there at most)", mText, mRadius, kGatherRange)
                                     : fmt::format("no more {} it can break within {} blocks of the bot or of where it started ({})", mText, mRadius, mLastFailure));

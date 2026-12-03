@@ -98,4 +98,19 @@ void nicheTests() {
         for (int z = -3; z <= 3; ++z)
             if (x || z) grass.set({x, 60, z}, {CellKind::Passable});
     check(!spotBeside(grass, 0.5f, 60, 0.5f), "spot: not where a plant stands");
+
+    // Breaking into water: beside or over the block, under cover.
+    Ground rock;
+    Pos    b{5, 50, 5};
+    check(!letsLiquidIn(rock, b), "flood: stone all round");
+    rock.set({6, 50, 5}, {CellKind::Water});
+    check(letsLiquidIn(rock, b), "flood: water beside it under the ground");
+    rock.set(b.up(), {CellKind::Air});
+    check(!letsLiquidIn(rock, b), "flood: water beside it on open ground is left alone");
+    rock.set(b.up(), {CellKind::Water});
+    check(letsLiquidIn(rock, b), "flood: water over it");
+    Ground log;
+    log.set(b.down(), {CellKind::Water});
+    log.set(b.up(), {CellKind::Solid, 30, false});
+    check(!letsLiquidIn(log, b), "flood: water under it does not come up");
 }
