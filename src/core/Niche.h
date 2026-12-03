@@ -6,9 +6,39 @@
 
 #include "core/Pathfinder.h"
 
+#include <algorithm>
+#include <cmath>
 #include <optional>
 
 namespace karakuri {
+
+// Whether a body 0.6 wide and 1.8 high with its feet at (x, y, z) reaches into a cell. A little is
+// added to the width: a block is not placed into a cell the body touches.
+inline bool bodyReachesInto(float x, float y, float z, path::Pos c) {
+    constexpr float half = 0.35f;
+    return (float)c.x + 1 > x - half && (float)c.x < x + half && (float)c.z + 1 > z - half && (float)c.z < z + half
+        && (float)c.y + 1 > y && (float)c.y < y + 1.8f;
+}
+
+// A free cell beside the bot for a station: air over something that can be stood on (leaves and
+// slabs too: a bot up a tree it has just cut has nothing else), not a cell its body reaches into
+// (seen: "nothing was placed" for a furnace, the bot 0.3 off the middle of its cell in a tunnel),
+// and no farther than two blocks. The bot's own level first, then one down, then one up.
+inline std::optional<path::Pos> spotBeside(path::WorldView const& world, float x, float y, float z) {
+    using path::CellKind;
+    path::Pos feet{(int)std::floor(x), (int)std::floor(y + 0.5f), (int)std::floor(z)};
+    for (int dy : {0, -1, 1})
+        for (int r = 1; r <= 2; ++r)
+            for (int dx = -r; dx <= r; ++dx)
+                for (int dz = -r; dz <= r; ++dz) {
+                    if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
+                    path::Pos q{feet.x + dx, feet.y + dy, feet.z + dz};
+                    if (world.cell(q).kind != CellKind::Air || bodyReachesInto(x, y, z, q)) continue;
+                    auto under = world.cell(q.down()).kind;
+                    if (under == CellKind::Solid || under == CellKind::Partial) return q;
+                }
+    return std::nullopt;
+}
 
 inline constexpr float kNicheTicks = 100; // the longest break a niche is worth (5 s)
 

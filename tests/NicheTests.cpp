@@ -2,6 +2,8 @@
 
 #include "core/Niche.h"
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <tuple>
 
@@ -63,4 +65,37 @@ void nicheTests() {
     check(!nicheBeside(one, feet), "niche: not beside a cell that is not loaded");
     one.set({1, 60, 1}, {CellKind::Air});
     check(nicheBeside(one, feet) == Pos{1, 60, 0}, "niche: air behind the block is fine");
+
+    // A free cell for a station. Flat ground: stone under y 60, air from there up.
+    Ground flat;
+    flat.rest = {CellKind::Air};
+    for (int x = -3; x <= 3; ++x)
+        for (int z = -3; z <= 3; ++z) flat.set({x, 59, z}, {CellKind::Solid, 15, false});
+    auto s = spotBeside(flat, 0.5f, 60, 0.5f);
+    check(s && s->y == 60 && std::max(std::abs(s->x), std::abs(s->z)) == 1, "spot: a cell beside the bot on its level");
+    // Off the middle, the body is in the next cell too: not that one.
+    auto off = spotBeside(flat, 0.2f, 60, 0.5f);
+    check(off && !bodyReachesInto(0.2f, 60, 0.5f, *off) && !(*off == Pos{-1, 60, 0}), "spot: not a cell the body reaches into");
+    check(bodyReachesInto(0.2f, 60, 0.5f, {-1, 60, 0}) && bodyReachesInto(0.2f, 60, 0.5f, {-1, 61, 0}) && !bodyReachesInto(0.2f, 60, 0.5f, {-1, 62, 0})
+              && !bodyReachesInto(0.5f, 60, 0.5f, {-1, 60, 0}),
+          "spot: the body is 0.6 wide and 1.8 high");
+    // Up a tree: the bot on a leaf, air around and under the cells beside it, leaves a level up.
+    Ground tree;
+    tree.rest = {CellKind::Air};
+    tree.set({0, 59, 0}, {CellKind::Partial, 4, false});
+    tree.set({1, 60, 0}, {CellKind::Partial, 4, false});
+    check(spotBeside(tree, 0.5f, 60, 0.5f) == Pos{1, 61, 0}, "spot: on the leaves beside the bot, a level up");
+    // A step down beside the bot.
+    Ground step;
+    step.rest = {CellKind::Air};
+    step.set({0, 59, 0}, {CellKind::Solid, 15, false});
+    step.set({2, 58, 0}, {CellKind::Solid, 15, false});
+    check(spotBeside(step, 0.5f, 60, 0.5f) == Pos{2, 59, 0}, "spot: a level down when the bot's own has none");
+    // The hole of a dig-in has none: that is what the niche is for.
+    check(!spotBeside(hole, 0.5f, 60, 0.5f), "spot: none in a hole one block wide");
+    Ground grass = flat;
+    for (int x = -3; x <= 3; ++x)
+        for (int z = -3; z <= 3; ++z)
+            if (x || z) grass.set({x, 60, z}, {CellKind::Passable});
+    check(!spotBeside(grass, 0.5f, 60, 0.5f), "spot: not where a plant stands");
 }

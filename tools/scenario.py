@@ -161,6 +161,15 @@ SCENARIOS = {
                                  monsters=[], seconds=60, after=[(2.0, "kr obtain {bot} wooden_pickaxe")], job=True),
     "craft_dug_in":         dict(setup=["give {bot} oak_log 3"],
                                  monsters=[], seconds=90, after=[(0.0, "kr digin {bot}"), (20.0, "kr obtain {bot} wooden_pickaxe")], job=True),
+    # A station beside a bot that stands off the middle of its cell in a corridor one block wide:
+    # the cell its shoulder is in is no place for the furnace (seen: "nothing was placed").
+    "smelt_offcentre":      dict(setup=["give {bot} furnace", "give {bot} raw_iron", "give {bot} oak_planks 2",
+                                        "fill {x-1} {y} {z-1} {x+1} {y+1} {z+1} stone", "fill {x-1} {y} {z} {x+1} {y+1} {z} air"],
+                                 monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.2 {y} {z}.5"), (1.5, "kr smelt {bot} raw_iron")], job=True),
+    # And up a tree: the bot on a leaf with air beside it and leaves a level up, as after a gather.
+    "craft_in_tree":        dict(setup=["give {bot} oak_log 3", 'setblock {x} 103 {z} oak_leaves ["persistent_bit"=true]',
+                                        'setblock {x+1} 104 {z} oak_leaves ["persistent_bit"=true]'],
+                                 monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.5 104 {z}.5"), (1.5, "kr obtain {bot} wooden_pickaxe")], job=True),
     # A pillar from off the middle of a cell, with a block over the next column at the height the
     # jump reaches: the bot's shoulder is under it (seen in a tunnel: "pillar jump did not rise").
     "pillar_offcentre":     dict(setup=["give {bot} cobblestone 8", "setblock {x+1} 103 {z} stone", "setblock {x+1} 104 {z} stone"],

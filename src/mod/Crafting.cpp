@@ -164,19 +164,13 @@ std::optional<BlockPos> nearestBlock(Player& p, std::set<std::string> const& nam
     return best;
 }
 
-// A free spot next to the bot to put a station on: air with solid ground, not where the bot stands.
+// A free spot next to the bot to put a station on (core/Niche.h says which).
 std::optional<BlockPos> spotNextTo(Player& p) {
-    auto&    region = p.getDimensionBlockSource();
-    auto     f      = p.getFeetPos();
-    BlockPos feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)};
-    for (int r = 1; r <= 2; ++r)
-        for (int dx = -r; dx <= r; ++dx)
-            for (int dz = -r; dz <= r; ++dz) {
-                if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
-                BlockPos q{feet.x + dx, feet.y, feet.z + dz};
-                if (isAir(region, q) && isSolid(region, {q.x, q.y - 1, q.z}) && withinReach(p, center(q))) return q;
-            }
-    return std::nullopt;
+    auto       f = p.getFeetPos();
+    BlockWorld world(p.getDimensionBlockSource(), p);
+    auto       q = spotBeside(world, f.x, f.y, f.z);
+    if (!q || !withinReach(p, center(BlockPos{q->x, q->y, q->z}))) return std::nullopt;
+    return BlockPos{q->x, q->y, q->z};
 }
 
 // Gets the bot within reach of a station block: finds one nearby, walks to it, or places one from
