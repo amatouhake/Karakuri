@@ -419,6 +419,24 @@ std::vector<Tool> const& tools() {
          [](json const& a) {
              return startJob(a, [](json const& a) { return makeGive(str(a, "player"), str(a, "item"), optInt(a, "count", 0)); });
          }},
+        {"farm",
+         "Tend a field: every dirt, grass or farmland block in the box between (x1,y1,z1) and (x2,y2,z2) (give the "
+         "ground's level; the crops stand one above). Ripe wheat, carrots, potatoes and beetroot are harvested, the "
+         "drops picked up and the cell planted again; bare farmland is planted; dirt and grass are tilled with a hoe "
+         "from the inventory and planted, as far as there are seeds (`seed`: wheat_seeds, carrot, potato or "
+         "beetroot_seeds; omit for whatever the bot has). Crops still growing are left: call it again later (wheat "
+         "takes a few minutes to tens of minutes). Farmland wants water within 4 blocks, or it dries and turns back. "
+         "Done with what the field holds now (data: harvested, tilled, planted, growing, ripe, bare); failed when a "
+         "cell it tried did not work. At most 4096 cells. Replaces the current job.",
+         obj({{"bot", kBot}, {"x1", kInt}, {"y1", kInt}, {"z1", kInt}, {"x2", kInt}, {"y2", kInt}, {"z2", kInt},
+              {"seed", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "x1", "y1", "z1", "x2", "y2", "z2"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 need(boxArg(a).volume() <= kAreaCells, "the box is more than 4096 cells; send it in parts");
+                 return makeFarm(cornerArg(a, 1), cornerArg(a, 2), a.value("seed", ""));
+             });
+         }},
         {"hold", "Select hotbar slot 0-8.", obj({{"bot", kBot}, {"slot", kInt}}, {"bot", "slot"}), [](json const& a) {
              return onGame([=] {
                  auto err = BotManager::instance().hold(str(a, "bot"), integer(a, "slot"));

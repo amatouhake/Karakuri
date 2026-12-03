@@ -72,6 +72,10 @@ std::unique_ptr<Job> makeSmelt(std::string item, int count);
 // Moves items between the inventory and a chest (the nearest one, or the one at `pos`).
 // An empty `item` means any item; count <= 0 means all.
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos);
+// Tends the field in the box between two corners: takes ripe crops and plants them again, plants
+// bare farmland, and opens dirt and grass with a hoe when there is a seed to go in. `seed` is the
+// item to plant (minecraft:wheat_seeds); empty: whatever seed the inventory has.
+std::unique_ptr<Job> makeFarm(BlockPos a, BlockPos b, std::string seed = {});
 // Stays within `distance` blocks of the player (or bot) called `player`, walking after them, until
 // the job is stopped or replaced.
 std::unique_ptr<Job> makeFollow(std::string player, float distance = 3.0f);

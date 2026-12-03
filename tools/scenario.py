@@ -141,6 +141,18 @@ SCENARIOS = {
     # from the edge toward them): its body is in the nearest ones, and it has to step back.
     "fill_beside":     dict(setup=["give {bot} cobblestone 12"], monsters=[], seconds=60,
                             after=[(0.0, "tp {bot} {x}.8 {y} {z}.5"), (1.5, "kr fill {bot} {x+1} {y} {z-1} {x+2} {y} {z+1} cobblestone")], job=True),
+    # Farming. A field of three rows beside the bot: ripe wheat on farmland, bare farmland, and
+    # grass (one with a tuft on it). A hoe and nine seeds: every cell is to end with wheat growing.
+    "farm_field":      dict(setup=["give {bot} wooden_hoe", "give {bot} wheat_seeds 9",
+                                   "fill {x+2} 100 {z-1} {x+3} 100 {z+1} farmland",
+                                   'fill {x+2} {y} {z-1} {x+2} {y} {z+1} wheat ["growth"=7]',
+                                   "setblock {x+4} {y} {z} short_grass"],
+                            monsters=[], seconds=60, after=[(0.0, "kr farm {bot} {x+2} 100 {z-1} {x+4} 100 {z+1}")], job=True),
+    # The same field and no hoe and no seeds but what the harvest gives: the ripe row is taken and
+    # planted again, and the rest as far as the seeds go.
+    "farm_harvest":    dict(setup=["fill {x+2} 100 {z-1} {x+3} 100 {z+1} farmland",
+                                   'fill {x+2} {y} {z-1} {x+2} {y} {z+1} wheat ["growth"=7]'],
+                            monsters=[], seconds=60, after=[(0.0, "kr farm {bot} {x+2} 100 {z-1} {x+4} 100 {z+1}")], job=True),
     # Helping a player (follow, give). The player is a second bot, {bot}x, 8 blocks off; the lines
     # say how far from it the bot was at the end.
     # Three of five loaves handed over: the detail says what left the bot and what the other got.

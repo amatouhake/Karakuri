@@ -93,6 +93,12 @@ struct BotBoxBlock {
     CommandPositionFloat to;
     std::string          block;
 };
+struct BotBoxSeed {
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat from;
+    CommandPositionFloat to;
+    std::string          seed;
+};
 struct BotScaffold {
     SoftEnum<BotName> bot;
     int               keep;
@@ -201,6 +207,18 @@ void registerCommands() {
     cmd.overload<BotGive>().text("give").required("bot").required("player").required("item").optional("count").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, BotGive const& p) {
             reply(out, bots.assign(p.bot, makeGive(p.player, p.item, p.count.has_value() ? *p.count : 0)), "give started");
+        }
+    );
+    cmd.overload<BotBox>().text("farm").required("bot").required("from").required("to").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBox const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeFarm(a, b)), "farm started");
+        }
+    );
+    cmd.overload<BotBoxSeed>().text("farm").required("bot").required("from").required("to").required("seed").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxSeed const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeFarm(a, b, p.seed)), "farm started");
         }
     );
     cmd.overload<BotSlot>().text("hold").required("bot").required("slot").execute(
