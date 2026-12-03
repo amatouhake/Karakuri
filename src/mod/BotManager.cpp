@@ -766,7 +766,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             return; // the job stays paused until the reflex lets go
         }
 
-        if (bot.held && !bot.job && resumeNow(mNight, mTick - bot.heldAt, mTick - mDayAt)) {
+        if (bot.held && !bot.job && resumeNow(mNight, mTick - bot.heldAt, mTick - mDayAt, bot.heldTries)) {
             logger().info("{} takes {} up again ({} of {})", bot.name, bot.held->describe(), bot.heldTries, kResumeTries);
             startJob(bot, sp, std::move(bot.held), mNextJobId++);
         }

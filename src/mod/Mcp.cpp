@@ -563,8 +563,8 @@ std::vector<Tool> const& tools() {
          }},
         {"set_resume",
          "A standing order for one bot: when a flee ends with the bot dug in, the job it stopped is normally left to "
-         "you to send again. With resume on the bot takes it up again itself, 30 s after daybreak (or 30 s after the "
-         "stop, by day), at most three times for one order; the stopped job's result then has data resumes: true, "
+         "you to send again. With resume on the bot takes it up again itself, 30 s after daybreak (by day 30 s after the "
+         "stop, then 1, 2, 4 and 8 min), at most five times for one order; the stopped job's result then has data resumes: true, "
          "bot_status shows it as waiting_for_day, and a new job_started event follows. Only jobs that can start over "
          "from what the bot holds are taken up again: obtain. Any new job or stop cancels the wait. Off by default.",
          obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
