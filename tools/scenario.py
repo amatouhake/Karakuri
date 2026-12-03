@@ -148,6 +148,10 @@ SCENARIOS = {
     "obtain_iron_pickaxe":  dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # The same with birch for the tree: nothing on the way may ask for oak by name.
+    "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
+                                        "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
+                                 monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
     # Farming. A field of three rows beside the bot: ripe wheat on farmland, bare farmland, and
     # grass (one with a tuft on it). A hoe and nine seeds: every cell is to end with wheat growing.
     "farm_field":      dict(setup=["give {bot} wooden_hoe", "give {bot} wheat_seeds 9",
