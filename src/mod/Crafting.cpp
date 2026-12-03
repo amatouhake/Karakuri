@@ -682,6 +682,7 @@ public:
 
     std::string describe() const override { return fmt::format("obtain {} {}", mCount, shortName(mItem)); }
     std::unique_ptr<Job> again() const override { return std::make_unique<ObtainJob>(mItem, mCount); }
+    std::string          doing() const override { return mInner ? fmt::format("{}: {}", mSteps.size(), mLast) : std::string(); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);

@@ -128,6 +128,7 @@ json botStatus(std::string const& name) {
     json job = nullptr;
     if (!i->job.empty()) {
         job = json{{"id", i->jobId}, {"description", i->job}};
+        if (!i->jobStep.empty()) job["step"] = i->jobStep; // of a job made of several skills
         if (!i->pausedBy.empty()) job["paused_by"] = i->pausedBy; // waiting behind that reflex
     }
     json queue = json::array();
@@ -346,7 +347,7 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"bot_status",
-         "A bot's position, health, hunger (0-20), current job, last job result, reflex state and inventory; in_water, and "
+         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state and inventory; in_water, and "
          "air_seconds while its air is not full (drowning starts at 0).",
          obj({{"bot", kBot}}, {"bot"}),
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},

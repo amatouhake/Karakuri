@@ -31,6 +31,9 @@ public:
     // (it reads what is left to do from the world or the inventory); null for the others.
     [[nodiscard]] virtual std::unique_ptr<Job> again() const { return nullptr; }
 
+    // What a job made of several skills is at now ("3: gather 8 stone,cobblestone"); empty for the others.
+    [[nodiscard]] virtual std::string doing() const { return {}; }
+
     // Advances the job by one tick.
     virtual JobStep step(SimulatedPlayer& sp) = 0;
 

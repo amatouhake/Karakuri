@@ -133,6 +133,7 @@ std::optional<BotManager::Info> BotManager::info(std::string const& name) {
     i.name            = bot->name;
     i.player          = resolve(*bot);
     i.job             = bot->job ? bot->job->describe() : "";
+    i.jobStep         = bot->job ? bot->job->doing() : "";
     i.jobId           = bot->job ? bot->jobId : 0;
     i.reflex          = toString(bot->arbiter.current());
     i.pausedBy        = bot->job && bot->heldBy != Reflex::None ? toString(bot->heldBy) : "";

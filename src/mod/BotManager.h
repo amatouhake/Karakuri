@@ -112,6 +112,7 @@ public:
         std::string      name;
         SimulatedPlayer* player{nullptr};
         std::string      job;
+        std::string      jobStep; // Job::doing()
         uint64_t         jobId{0};
         std::string      reflex;
         std::string      pausedBy; // the reflex the job is waiting behind, or empty
