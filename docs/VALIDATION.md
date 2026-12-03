@@ -12,6 +12,28 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: the menu, follow and give with a real player
+
+Build: `Karakuri.dll` SHA-256 `b7e45ecf8d10411120cd46d83dd58046b2c7b0416a9647a4ba3e6a1b9174ea83`.
+One player joined the test server with a Bedrock client on the same machine (the client's exact
+version was not recorded), peaceful, daytime, the generated world. A bot (`vex`) with 8 bread
+stood at the spawn. The player drove it from `/kr menu` only and reported what they saw; the times
+are from the server log.
+
+| Check | Seen by the player | In the server log |
+|---|---|---|
+| `/kr menu` | The form opened: the list of bots, then `vex` and its buttons, which did what they say | |
+| "Come to me" | (among the buttons that worked) | `goto (-62,69,22)` started 22 s after the player joined, `done: 0 replans` 26.6 s later: the player had walked about 65 blocks from the spawn |
+| "Follow me", the player walking around | The bot came along | `follow <player>` started; it ran 35 s, until the give replaced it |
+| "Give me an item…", bread, 3 | Three loaves reached the player | `give 3 bread to <player> done: dropped 3 bread in front of <player>; <player> picked up 3`, 2.4 s |
+
+The first time these jobs ran beside a real player, and the first time the forms were opened.
+
+**Not seen**: the other buttons one by one ("Stop", "Get an item…", "Gather blocks…", "Craft…",
+"Eat", "Sleep", "Take shelter": the player reported the buttons as working without listing each);
+a name or a count typed wrong into a form; how close the bot stays in a follow, measured; a second
+player; a client on another machine.
+
 ## 2026-12-03: a gather that keeps out of water under the ground, and what it counts
 
 Builds: `8478ff6789ad56826512174ab72ca9a2101d56e8b59d5d082c474dbecace2ee7` (the commit "Keep a
