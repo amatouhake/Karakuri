@@ -404,6 +404,7 @@ public:
         auto& region = sp.getDimensionBlockSource();
         auto  f      = sp.getFeetPos();
         if (mDig || mSettling) return dig(sp, region);
+        if (mUp) return breakUp(sp, region);
         if (!BotManager::instance().observation(sp).submerged || f.y > mBest + 0.25f) {
             mBest  = f.y;
             mStuck = 0;
@@ -439,6 +440,17 @@ public:
             }
             if (side.any())
                 return giveUp(sp, fmt::format("not rising at y {:.1f}: its head is under a block over the next column, and it did not get clear of it", f.y));
+            // Something solid over its own column (seen: drowned under dirt, two blocks of water
+            // around it under the ground, the reflex saying so for 34 s): through it, as a player
+            // would go, and on up from there.
+            if (isSolid(region, over) && mUpCount < kUpMax && BlockWorld(region, sp).cell({over.x, over.y, over.z}).breakTicks >= 0) {
+                mUp      = over;
+                mUpTicks = 0;
+                ++mUpCount;
+                if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+                logger().info("{} is under {} at ({},{},{}) with no air: breaks it to get up", sp.getRealName(), blockName(region, over), over.x, over.y, over.z);
+                return JobStep::running();
+            }
             return giveUp(sp, fmt::format("not rising at y {:.1f}: {} is over the bot", f.y, blockName(region, over)));
         }
         int slot = scaffoldSlot(sp);
@@ -462,7 +474,7 @@ public:
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
-        if (mDig) sp.simulateStopDestroyingBlock();
+        if (mDig || mUp) sp.simulateStopDestroyingBlock();
         if (mHeld >= 0) sp.setSelectedSlot(mHeld); // back to what the bot held before it dug and placed
         mHeld = -1;
     }
@@ -581,14 +593,45 @@ private:
         return JobStep::running();
     }
 
+    // Breaks the block over the bot's head, standing on the floor when there is one right under it
+    // (off the ground a block takes five times as long), and goes on rising when it is gone.
+    JobStep breakUp(SimulatedPlayer& sp, BlockSource& region) {
+        auto f = sp.getFeetPos();
+        bool floor = isSolid(region, BlockPos{(int)std::floor(f.x), (int)std::floor(f.y - 0.6f), (int)std::floor(f.z)});
+        sp.simulateWorldMove(Vec3{0, floor ? -1.0f : 1.0f, 0}, 1.0f);
+        auto const& b = region.getBlock(*mUp);
+        if (b.isAir() || b.getMaterial().mLiquid) {
+            logger().info("{} broke the block over its head in {} ticks", sp.getRealName(), mUpTicks);
+            mUp.reset();
+            mStuck = 0;
+            mBest  = f.y;
+            if (mHeld >= 0) sp.setSelectedSlot(mHeld);
+            mHeld = -1;
+            return JobStep::running();
+        }
+        if (!withinReach(sp, center(*mUp)) || ++mUpTicks > 20 * 25) {
+            sp.simulateStopDestroyingBlock();
+            return giveUp(sp, fmt::format("not rising at y {:.1f}: could not break {} over the bot", f.y, blockName(region, *mUp)));
+        }
+        if (!sp.isSimulatingDestroyingBlock()) {
+            sp.setSelectedSlot(bestToolSlot(sp, b));
+            sp.simulateLookAt(center(*mUp), sim::LookDuration::Instant);
+            sp.simulateDestroyBlock(*mUp, faceToward(*mUp, sp.getEyePos()));
+        }
+        return JobStep::running();
+    }
+
     JobStep giveUp(SimulatedPlayer& sp, std::string why) {
         sp.simulateStopMoving();
         return JobStep::fail(std::move(why));
     }
 
     static constexpr int kStuckTicks = 20; // in still water it gains a quarter block in 4 ticks
+    static constexpr int kUpMax      = 8;  // blocks over its head it breaks on one way up
     static constexpr int kSideTicks  = 40; // the way to the middle of a cell is under half a block
 
+    std::optional<BlockPos> mUp;   // the block over its head being broken to get up
+    int                     mUpTicks{0}, mUpCount{0};
     std::optional<BlockPos> mDig;  // the wall block being broken for a block to place
     std::vector<BlockPos>   mDug;  // wall blocks already broken or given up
     int                     mDigTicks{0}, mDropTicks{0};

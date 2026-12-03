@@ -85,6 +85,12 @@ SCENARIOS = {
     "drown_ledge":     dict(setup=["fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x-1} 96 {z} {x} 98 {z} water",
                                    "fill {x} 99 {z} {x} 100 {z} air"],
                             monsters=[], seconds=60, after=[(2.0, "tp {bot} {x}.2 96 {z}.5")], water=True),
+    # Under water with a block over its own column (the death of an obtain for 128 cobblestone: dirt
+    # over the bot under the ground, "not rising" for 34 s). A flooded room in stone two high, three
+    # by three, two blocks of dirt over it and open air above those; the bot is put in its middle.
+    "drown_roofed":    dict(setup=["fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x-1} 96 {z-1} {x+1} 97 {z+1} water",
+                                   "fill {x} 98 {z} {x} 99 {z} dirt", "setblock {x} 100 {z} air"],
+                            monsters=[], seconds=60, after=[(2.0, "tp {bot} {x}.5 96 {z}.5")], water=True),
     # Where the third task C run lost five minutes: a bot floating in the shaft it dug, the walls
     # five blocks higher than the water. A 1x1 shaft in stone with water three deep at its bottom;
     # the bot drops in, floats, and is sent to a place on the grass. It has a pickaxe and blocks to
