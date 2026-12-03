@@ -681,6 +681,7 @@ public:
     ObtainJob(std::string item, int count) : mItem(fullName(std::move(item))), mCount(std::max(1, count)) {}
 
     std::string describe() const override { return fmt::format("obtain {} {}", mCount, shortName(mItem)); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<ObtainJob>(mItem, mCount); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);

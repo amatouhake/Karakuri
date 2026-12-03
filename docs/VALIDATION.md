@@ -12,6 +12,29 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: a stopped job taken up again by day
+
+Build: `Karakuri.dll` SHA-256 `87465964e9788f6639817177aa9f194067893da2aa17c1a427df9714f8e59ccd`
+(the commit "Add a standing order that takes a job a flee stopped up again by day").
+
+A standing order for one bot, off by default: `/kr resume <bot> on|off`, MCP `set_resume`. When a
+flee ends with the bot dug in and stops its job, a job that can start over from what the bot holds
+(`obtain`, the only one so far) is kept and started again 30 s after daybreak, or 30 s after the
+stop by day, three times at most for one order (`core/Job.h`, `resumeNow`). The stopped job's
+result says so (`resumes: true`), and `bot_status` shows the wait.
+
+| What | Result |
+|---|---|
+| `resume_obtain`, 5 trials: a hurt bot at night with a skeleton 7 blocks off, `resume on`, `obtain stone_pickaxe`, the day set 20 s in | 5 done in 80 to 89 s. In the lane read: `dug in` 3 s in, `stopped: … it is taken up again by day (resume is on)`, `day broke`, 30 s later `takes obtain 1 stone_pickaxe up again (1 of 3)`, done 30 s after that |
+| The generated world, normal difficulty, night from the start (13000), `resume on`, `obtain iron_pickaxe`; one trial | The bot fled a creeper 44 s in and `dug in` at 75 s; it sat out the night, 7.5 min. 30 s after daybreak it took the job up again: the table in a gap, stone, a furnace, a stone pickaxe, then a creeper by day and `dug in` again; 30 s later the second time: 3 raw iron out of a cave at y 48, and as the smelt began three zombies there: eight hits in 12 s and **the bot died, the raw iron in its hands. FAIL** (`deaths 1`) |
+
+**Not seen**: a trial that ends with the pickaxe after a night; the third time and the order
+giving up; the order from MCP (the tool was not called); a second bot.
+
+**Open**: what killed it is the cave, not the night. Nothing looks into the dark a gather digs
+its way to, the bot goes down unarmed, and a flee under the ground has no room (11 points of
+health in a fall in the fourth task C run, the same place in the list of DESIGN.md 7).
+
 ## 2026-12-03: an iron pickaxe in the generated world, without an agent
 
 Task A's world and scoring ([`tools/iron_run.py`](../tools/iron_run.py) with `--setup-only` and

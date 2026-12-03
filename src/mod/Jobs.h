@@ -27,6 +27,9 @@ public:
     // In the middle of something that must not be dropped (a reflex closing the bot in): it keeps
     // the body until it ends, even when the reason it started is gone.
     [[nodiscard]] virtual bool        committed() const { return false; }
+    // The same order as a new job, for one that can be given again from wherever it was stopped
+    // (it reads what is left to do from the world or the inventory); null for the others.
+    [[nodiscard]] virtual std::unique_ptr<Job> again() const { return nullptr; }
 
     // Advances the job by one tick.
     virtual JobStep step(SimulatedPlayer& sp) = 0;

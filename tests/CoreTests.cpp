@@ -38,6 +38,9 @@ namespace {
 using namespace karakuri;
 
 void progressWatch() {
+    check(!resumeNow(true, 5000, 5000), "resume: not at night");
+    check(!resumeNow(false, 5000, kResumeWait - 1) && !resumeNow(false, kResumeWait - 1, 5000), "resume: not before what burns has burnt, nor at once after the stop");
+    check(resumeNow(false, kResumeWait, kResumeWait), "resume: by day, half a minute after both");
     ProgressWatch w(3, 0.5);
     w.reset(10);
     check(!w.update(9), "progress resets the window");

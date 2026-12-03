@@ -158,6 +158,11 @@ SCENARIOS = {
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # The standing order `resume`: a skeleton sends a hurt bot into a hole and stops its obtain; the
+    # day comes 20 s in, and 30 s after that the bot is to take the obtain up again and finish it.
+    "resume_obtain":        dict(setup=["damage {bot} 8", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[("skeleton", 0, 7)], seconds=150,
+                                 after=[(0.0, "kr resume {bot} on"), (0.2, "kr obtain {bot} stone_pickaxe"), (20.0, "time set 0")], job=True),
     # A station where there is no room for one: the bot in a hole one block wide, with three logs.
     # The table has to go into a gap broken into the wall. Then the same in the hole of a dig-in.
     "craft_in_hole":        dict(setup=["give {bot} oak_log 3", "fill {x} 99 {z} {x} 100 {z} air"],

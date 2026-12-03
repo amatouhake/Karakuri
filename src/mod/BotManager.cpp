@@ -139,6 +139,8 @@ std::optional<BotManager::Info> BotManager::info(std::string const& name) {
     for (auto const& [id, job] : bot->queue) i.queue.emplace_back(id, job->describe());
     i.scaffold = bot->scaffold;
     i.reflexesEnabled = bot->reflexesEnabled;
+    i.resume          = bot->resume;
+    if (bot->held) i.held = bot->held->describe();
     i.lastResult      = bot->lastResult;
     return i;
 }
@@ -203,6 +205,9 @@ std::string BotManager::assign(std::string const& name, std::unique_ptr<Job> job
     if (!sp->isAlive()) return fmt::format("{} is dead and respawns in a moment; try again after the respawned event", name);
     uint64_t id = mNextJobId++;
     if (jobId) *jobId = id;
+    // A new order replaces the one waiting for the day.
+    bot->held.reset();
+    bot->heldTries = 0;
     if (queued && bot->job) {
         logger().info("{} job {} queued", name, job->describe());
         emit(*bot, "job_queued", job->describe(), id);
@@ -262,6 +267,8 @@ std::string BotManager::stop(std::string const& name) {
         emit(*bot, "job_finished", bot->job->describe() + ": " + why, bot->jobId, "cancelled", std::move(change), std::move(facts));
     }
     dropQueue(*bot, "stopped");
+    bot->held.reset();
+    bot->heldTries = 0;
     bot->job.reset();
     bot->reflex.reset();
     bot->arbiter.reset();
@@ -328,6 +335,17 @@ SimulatedPlayer* BotManager::player(std::string const& name) {
     return bot ? resolve(*bot) : nullptr;
 }
 
+std::string BotManager::setResume(std::string const& name, bool on) {
+    auto* bot = find(name);
+    if (!bot) return fmt::format("no bot named {}", name);
+    bot->resume = on;
+    if (!on) {
+        bot->held.reset();
+        bot->heldTries = 0;
+    }
+    return {};
+}
+
 std::string BotManager::setReflexes(std::string const& name, bool on) {
     auto* bot = find(name);
     if (!bot) return fmt::format("no bot named {}", name);
@@ -349,7 +367,7 @@ std::string BotManager::status(std::string const& name) {
         "{}: {} | job={} reflex={} reflexes={} | last: {}{}",
         name,
         sp ? describe(*sp) : std::string("not in world"),
-        bot->job ? bot->job->describe() : "-",
+        bot->job ? bot->job->describe() : bot->held ? "(by day: " + bot->held->describe() + ")" : "-",
         toString(bot->arbiter.current()),
         bot->reflexesEnabled ? "on" : "off",
         bot->lastResult,
@@ -523,6 +541,7 @@ void BotManager::tick(Level& level) {
         bool night = isNightTime(time);
         if (night != mNight) {
             mNight = night;
+            if (!night) mDayAt = mTick;
             logger().info("world: {}", night ? "night fell" : "day broke");
             emitWorld(night ? "night" : "day", night ? "night fell" : "day broke");
         }
@@ -677,7 +696,19 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 // The flee ended in a hole: resuming the job would walk the bot back out to whatever
                 // chased it in. The agent decides when it is safe.
                 bot.job->cancel(sp);
-                finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
+                // With the standing order the mod sends it again itself, by day.
+                auto again = bot.resume && bot.heldTries < kResumeTries ? bot.job->again() : nullptr;
+                if (again) {
+                    finishJob(
+                        bot, bot.job,
+                        JobStep::fail("stopped: the bot dug in while fleeing; it is taken up again by day (resume is on)").with("resumes", "true"), "job"
+                    );
+                    bot.held   = std::move(again);
+                    bot.heldAt = mTick;
+                    ++bot.heldTries;
+                } else {
+                    finishJob(bot, bot.job, JobStep::fail("stopped: the bot dug in while fleeing; send it again when it is safe"), "job");
+                }
             }
         }
         if (now != before) {
@@ -735,6 +766,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             return; // the job stays paused until the reflex lets go
         }
 
+        if (bot.held && !bot.job && resumeNow(mNight, mTick - bot.heldAt, mTick - mDayAt)) {
+            logger().info("{} takes {} up again ({} of {})", bot.name, bot.held->describe(), bot.heldTries, kResumeTries);
+            startJob(bot, sp, std::move(bot.held), mNextJobId++);
+        }
         if (bot.job) {
             auto r = bot.job->step(sp);
             if (r.finished()) {

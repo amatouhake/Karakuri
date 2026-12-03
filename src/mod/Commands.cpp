@@ -176,6 +176,12 @@ void registerCommands() {
             reply(out, bots.setReflexes(p.bot, on), fmt::format("reflexes {} for {}", on ? "on" : "off", p.bot));
         }
     );
+    cmd.overload<BotToggle>().text("resume").required("bot").required("state").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotToggle const& p) {
+            bool on = p.state == Toggle::on;
+            reply(out, bots.setResume(p.bot, on), fmt::format("{} {} a job a flee stopped up again by day", std::string(p.bot), on ? "takes" : "does not take"));
+        }
+    );
     cmd.overload<BotAt>().text("goto").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));

@@ -44,6 +44,10 @@ struct Bot {
     Reflex               heldBy{Reflex::None}; // the reflex `job` is waiting behind, as last reported
     bool                 yielded{false};       // the flee has left the body to a protective job
     bool                 reflexesEnabled{true};
+    bool                 resume{false};        // standing order: take a job the flee stopped up again by day
+    std::unique_ptr<Job> held;                 // that job, as a new one, waiting for the day
+    int64_t              heldAt{0};
+    int                  heldTries{0};         // times this order was taken up again
     std::string          lastResult{"-"};
     int64_t              lastHurtTick{-100000};
     int64_t              lastHurtEventTick{-100000};
@@ -73,6 +77,7 @@ public:
     std::string status(std::string const& name);
     std::string hold(std::string const& name, int slot);
     std::string setReflexes(std::string const& name, bool on);
+    std::string setResume(std::string const& name, bool on);
     // What the bot's paths may place (core/Scaffold.h). Unset arguments keep their value.
     std::string    setScaffold(std::string const& name, std::optional<int> keep, std::optional<bool> planks);
     ScaffoldPolicy scaffoldPolicy(SimulatedPlayer& sp);
@@ -113,6 +118,8 @@ public:
         std::vector<std::pair<uint64_t, std::string>> queue; // jobs waiting behind it
         ScaffoldPolicy   scaffold;
         bool             reflexesEnabled{true};
+        bool             resume{false};
+        std::string      held; // the job waiting for the day, or empty
         std::string      lastResult;
     };
     std::optional<Info> info(std::string const& name);
@@ -139,6 +146,7 @@ private:
     int64_t                    mTick{0};
     uint64_t                   mNextJobId{1};
     bool                       mNight{false};
+    int64_t                    mDayAt{-100000}; // the tick the day broke
     bool                       mDusk{false};
     EventLog                   mEvents;
     // Set while a damage or death listener runs. The game may be walking its own entity list then
