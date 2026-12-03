@@ -73,7 +73,13 @@ public:
             // Same rules as players: a block that needs a proper tool drops nothing without one,
             // so refuse instead of breaking it for nothing.
             int slot = mNeedDrop ? harvestSlot(sp, region.getBlock(mPos)) : bestToolSlot(sp, region.getBlock(mPos));
-            if (slot < 0) return JobStep::fail(fmt::format("{} needs a better tool to drop anything; none in the hotbar", mBlock));
+            // The tool may be in the pack: a crafted pickaxe lands there when the hotbar is full
+            // (seen: a wooden pickaxe in slot 9 and "none in the hotbar").
+            if (slot < 0) {
+                if (auto packed = packedHarvestTool(sp, region.getBlock(mPos)); !packed.empty() && bringToHotbar(sp, packed) >= 0)
+                    slot = harvestSlot(sp, region.getBlock(mPos));
+            }
+            if (slot < 0) return JobStep::fail(fmt::format("{} needs a better tool to drop anything; the bot has none", mBlock));
             sp.setSelectedSlot(slot);
             sp.simulateLookAt(center(mPos), sim::LookDuration::Instant);
             if (!sp.simulateDestroyBlock(mPos, faceToward(mPos, sp.getEyePos())))
