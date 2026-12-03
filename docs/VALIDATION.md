@@ -28,11 +28,37 @@ are from the server log.
 | "Give me an item…", bread, 3 | Three loaves reached the player | `give 3 bread to <player> done: dropped 3 bread in front of <player>; <player> picked up 3`, 2.4 s |
 
 The first time these jobs ran beside a real player, and the first time the forms were opened.
+Then the other buttons, one by one:
 
-**Not seen**: the other buttons one by one ("Stop", "Get an item…", "Gather blocks…", "Craft…",
-"Eat", "Sleep", "Take shelter": the player reported the buttons as working without listing each);
-a name or a count typed wrong into a form; how close the bot stays in a follow, measured; a second
-player; a client on another machine.
+| Button | Seen by the player | In the server log |
+|---|---|---|
+| "Stop", during a follow | The follow ended, `vex: stopped` in chat | |
+| "Get an item…" and "Gather blocks…", dirt | The dirt was gathered, but slowly to watch: a block broken, the bot turning to face ahead again, a wait, the next block | `obtain 13 dirt` done in 25 s, `gather 12 dirt` in 17 s: 1.4 to 1.9 s a block, where breaking dirt by hand takes 0.75 s. After every block the gather walks to its drop and waits half a second |
+| "Craft…", torch | `vex: crafting 1 torch` in chat and nothing made; the chat did not say why | `craft 1 torch failed: cannot make torch: short of 2 bamboo, 1 charcoal`, at once |
+| "Eat" | It ate | `eat done: hunger 20` |
+| "Sleep" | `vex: going to sleep`, then the bot only faced ahead; the chat did not say why | `sleep failed: beds only work at night` |
+| "Take shelter" | It walled itself in and left one side open, and stopped there | `shelter started`, and no end for 79 s, until the sleep replaced it. The job clicked at a cell that took no block for as long as it ran |
+
+What that led to, on `9ed22e8e5d27b708b1ee154acb085beb42ec3d48f561ecfa53e151420005494a` (the
+commits "Tell the player in chat how a job from the menu ended" and "End a shelter that cannot
+close a cell, naming the cell"):
+
+- A job started from the menu tells the player how it ends (`vex: failed craft 1 torch: cannot
+  make torch: …`, `vex: done …`); a job that was stopped or replaced says nothing more. **Not seen
+  from a client yet.**
+- A shelter gives a cell six clicks and then ends, naming it. `shelter_blocked` (a second bot
+  standing in the cell east of the bot, 20 dirt, `shelter`), 5 trials each: on `b7e45ecf…` 5 still
+  running at 40 s; on `9ed22e8e…` 5 `failed` after 5.0 to 5.5 s with `4 gaps left open at …: no
+  block could be placed at (1001,101,1000) (is somebody standing there?)`. With nobody in the
+  way, one run on that build: `shelter done: sheltered at (1000,101,1000)`.
+
+**Open**: the gather's walk to every drop (it could leave the drops for the end of a run of
+blocks; not changed here); `craft` names bamboo and charcoal for a torch where sticks from planks
+and coal would do (`obtain` picks the alternative that can be had, `craft` takes the first); the
+shelter does not build around a cell somebody stands in.
+
+**Not seen**: a name or a count typed wrong into a form; how close the bot stays in a follow,
+measured; a second player; a client on another machine.
 
 ## 2026-12-03: a gather that keeps out of water under the ground, and what it counts
 
