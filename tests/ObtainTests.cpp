@@ -157,6 +157,20 @@ void steps() {
     auto mine = nextToObtain(mc("cobblestone"), 3, {{mc("wooden_pickaxe"), 1}, {mc("cobblestone"), 1}}, recipes);
     check(mine.kind == ObtainStep::Kind::Gather && mine.item == "stone,cobblestone" && mine.count == 2, "obtain: with one, the stone still lacking");
 
+    // A wooden pickaxe lasts 59 blocks: with stone in hand, the stone one before a long dig, and
+    // instead of another wooden one when the last wore out.
+    ItemCounts dig{{mc("cobblestone"), 59}, {mc("oak_planks"), 4}, {mc("stick"), 2}};
+    auto       worn = nextToObtain(mc("cobblestone"), 128, dig, recipes, {.table = true});
+    check(worn.kind == ObtainStep::Kind::Craft && worn.item == mc("stone_pickaxe"), "obtain: the pickaxe wore out with stone in hand: a stone one");
+    dig[mc("wooden_pickaxe")] = 1;
+    auto far = nextToObtain(mc("cobblestone"), 128, dig, recipes, {.table = true});
+    check(far.kind == ObtainStep::Kind::Craft && far.item == mc("stone_pickaxe"), "obtain: a long dig ahead: the stone pickaxe first");
+    auto few = nextToObtain(mc("cobblestone"), 64, dig, recipes, {.table = true});
+    check(few.kind == ObtainStep::Kind::Gather && few.count == 5, "obtain: a few more blocks: with the wooden one");
+    dig[mc("stone_pickaxe")] = 1;
+    auto on = nextToObtain(mc("cobblestone"), 128, dig, recipes, {.table = true});
+    check(on.kind == ObtainStep::Kind::Gather && on.count == 69, "obtain: with the stone pickaxe, the dig");
+
     // "Any stone" names blackstone first; the plan asks for the one with a source.
     auto furnace = nextToObtain(mc("furnace"), 1, {{mc("wooden_pickaxe"), 1}}, recipes, {.table = true});
     check(furnace.kind == ObtainStep::Kind::Gather && furnace.item == "stone,cobblestone" && furnace.count == 8, "obtain: a furnace is 8 cobblestone, not blackstone");

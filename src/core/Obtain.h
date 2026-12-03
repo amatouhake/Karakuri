@@ -96,6 +96,8 @@ inline float fuelIn(ItemCounts const& inv) {
 }
 
 inline constexpr int kLogBatch = 4; // logs a gather for wood takes at least
+// Blocks from which a dig is not started with a wooden pickaxe when a stone one can be made.
+inline constexpr int kWoodenDig = 32;
 
 // What is around the bot that the inventory does not show.
 struct Nearby {
@@ -143,6 +145,11 @@ struct Obtainer {
         // (an ingot out of a block of ingots is no way to get the first one).
         if (auto const* s = sourceOf(item)) {
             if (s->kind == Source::Kind::Gather) {
+                // With stone for it in hand the pickaxe to make is a stone one: when there is none, and
+                // before a long dig with a wooden one, which lasts 59 blocks (seen: three wooden
+                // pickaxes worn out toward 128 cobblestone, 91 of it in hand, and the order failed).
+                if (s->tier >= 1 && pickaxeTier(inv) < 2 && have("minecraft:cobblestone") >= 3 && (pickaxeTier(inv) == 0 || more >= kWoodenDig))
+                    return need("minecraft:stone_pickaxe", 1, depth + 1);
                 if (pickaxeTier(inv) < s->tier) return need(std::string(kPickaxes[s->tier - 1]), 1, depth + 1);
                 // Ore is under the ground, where it is dark by day too: not without a weapon (seen: a
                 // bot with the raw iron in its hands, killed by three zombies in the cave it came from).
