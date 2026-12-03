@@ -316,7 +316,7 @@ std::string describeNeeds(RecipeInfo const& r) {
 // ---- Jobs --------------------------------------------------------------------------------------------
 
 // "3 iron_ingot, 1 oak_log"
-// What a plan is short of, with what else would do: "1 coal (or charcoal), 1 oak_log (or another kind)".
+// What a plan is short of, with what else would do: "1 coal (or charcoal), 1 oak_log (one way of several)".
 std::string listMissing(CraftPlan const& plan) {
     std::string s;
     for (auto const& [name, n] : plan.missing) {
@@ -324,7 +324,7 @@ std::string listMissing(CraftPlan const& plan) {
         auto it = plan.either.find(name);
         if (it == plan.either.end()) continue;
         if (it->second.empty() || it->second.size() > 3) {
-            s += " (or another kind)";
+            s += " (one way of several)";
             continue;
         }
         std::string others;
