@@ -139,4 +139,52 @@ private:
     std::vector<char> mOpen;
 };
 
+// ---- Where a shelter goes (docs/DESIGN.md 5.2, L1) ------------------------------------------------
+//
+// The cells a shelter closes around a bot with its feet in `f`, in an order where each one has
+// something to be placed against: the four sides at the feet and at the head, a corner block for
+// the roof to attach to, the roof.
+inline std::vector<path::Pos> shelterCells(path::Pos f) {
+    return {
+        {f.x + 1, f.y, f.z},     {f.x - 1, f.y, f.z},     {f.x, f.y, f.z + 1},     {f.x, f.y, f.z - 1},
+        {f.x + 1, f.y + 1, f.z}, {f.x - 1, f.y + 1, f.z}, {f.x, f.y + 1, f.z + 1}, {f.x, f.y + 1, f.z - 1},
+        {f.x + 1, f.y + 2, f.z}, {f.x, f.y + 2, f.z},
+    };
+}
+
+// The cell to build a shelter in: the nearest to `feet` (its own first), on its level or one off it and
+// within `reach` blocks, where the bot can stand and where nobody else is in its cells or in the
+// ones to close. `taken` says whether a mob or a player other than the bot reaches into a cell: no
+// block is placed there (seen: a player a block beside the bot, the shelter left open on that
+// side). A shelter never takes the other's cell in: the other may be a zombie.
+template <class Taken>
+inline std::optional<path::Pos> shelterSpot(path::WorldView const& world, path::Pos feet, Taken const& taken, int reach = 3) {
+    using path::CellKind;
+    auto roomy = [&](path::Pos p) {
+        auto k = world.cell(p).kind;
+        return k == CellKind::Air || k == CellKind::Passable;
+    };
+    auto fits = [&](path::Pos c) {
+        auto under = world.cell(c.down()).kind;
+        if (!roomy(c) || !roomy(c.up()) || (under != CellKind::Solid && under != CellKind::Partial)) return false;
+        if (!(c == feet) && (taken(c) || taken(c.up()))) return false;
+        for (auto const& w : shelterCells(c))
+            if (taken(w)) return false;
+        return true;
+    };
+    std::optional<path::Pos> best;
+    int                      bestD = 0;
+    for (int dy : {0, -1, 1})
+        for (int dx = -reach; dx <= reach; ++dx)
+            for (int dz = -reach; dz <= reach; ++dz) {
+                int d = dx * dx + dz * dz + 4 * dy * dy;
+                if (best && d >= bestD) continue;
+                path::Pos c{feet.x + dx, feet.y + dy, feet.z + dz};
+                if (!fits(c)) continue;
+                best  = c;
+                bestD = d;
+            }
+    return best;
+}
+
 } // namespace karakuri

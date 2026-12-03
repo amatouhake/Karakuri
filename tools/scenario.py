@@ -214,6 +214,7 @@ SCENARIOS = {
     # A shelter with somebody standing in one of its wall cells (seen from a client: the player stood
     # beside the bot, and the job went on clicking at that cell until another job replaced it). The
     # job is to end, saying which cell took no block.
+    "shelter_alone":   dict(setup=["give {bot} dirt 20"], monsters=[], seconds=30, after=[(3.0, "kr shelter {bot}")], job=True),
     "shelter_blocked": dict(setup=["give {bot} dirt 20", "kr spawn {bot}x {x+1}.5 {y} {z}.5"], monsters=[], seconds=40,
                             after=[(3.0, "kr shelter {bot}")], job=True),
     # What a craft says it is short of, from an empty inventory (seen from a client: "short of 2

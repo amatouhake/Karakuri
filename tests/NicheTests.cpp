@@ -134,4 +134,29 @@ void nicheTests() {
     check(!pit.sealed({1, 59, 0}) && !pit.sealed({0, 58, 0}) && pit.sealed({2, 59, 0}), "open: in the pit, the blocks around the feet");
     field.set({1, 59, 0}, {CellKind::Water});
     check(!OpenCells(field, {0, 59, 0}).sealed({2, 59, 0}), "open: water joins cells as air does");
+
+    // Where a shelter goes: where the bot stands, unless somebody is in a cell it has to close.
+    Ground lawn;
+    for (int x = -8; x <= 8; ++x)
+        for (int z = -8; z <= 8; ++z)
+            for (int y = 61; y <= 66; ++y) lawn.set({x, y, z}, {CellKind::Air});
+    auto nobody = [](Pos) { return false; };
+    check(shelterSpot(lawn, on, nobody) == on, "shelter: where the bot stands");
+    Pos  other{1, 61, 0};
+    auto beside = [&](Pos p) { return p == other || p == other.up(); };
+    auto spot   = shelterSpot(lawn, on, beside);
+    check(spot && !(*spot == on), "shelter: not with somebody in a cell of the wall");
+    bool clear = spot.has_value();
+    if (spot) {
+        for (auto const& w : shelterCells(*spot)) clear = clear && !beside(w);
+        clear = clear && !beside(*spot) && !beside(spot->up());
+    }
+    check(clear && spot && std::abs(spot->x) + std::abs(spot->z) <= 2 && spot->y == 61, "shelter: the nearest cell whose walls are free, the other left outside");
+    auto crowd = [](Pos) { return true; };
+    check(!shelterSpot(lawn, on, crowd), "shelter: nowhere in a crowd");
+    lawn.set({0, 60, 1}, {CellKind::Air});
+    auto west = [&](Pos p) { return p.x == 1 && p.y <= 62; };
+    auto away = shelterSpot(lawn, on, west);
+    check(away && away->x <= -1 + 0 && lawn.cell(away->down()).kind == CellKind::Solid, "shelter: on solid ground, away from the row they stand in");
+    check(shelterCells(on).size() == 10 && shelterCells(on).back() == Pos{0, 63, 0}, "shelter: ten cells, the roof last");
 }

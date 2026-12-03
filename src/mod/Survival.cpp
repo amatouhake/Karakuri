@@ -8,9 +8,12 @@
 #include "mod/Mod.h"
 #include "mod/World.h"
 
+#include "core/Niche.h"
+
 #include "ll/api/service/Bedrock.h"
 
 #include "mc/server/SimulatedPlayer.h"
+#include "mc/world/actor/ActorCategory.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/item/ItemStack.h"
@@ -22,6 +25,7 @@
 #include <tuple>
 #include <cmath>
 #include <optional>
+#include <set>
 
 namespace karakuri {
 
@@ -156,16 +160,53 @@ bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     return false;
 }
 
+// Whether a mob or a player other than the bot reaches into the cell: no block is placed there.
+// The players are asked for as well: a bot a block beside this one was not found among the
+// entities of the box.
+bool somebodyIn(SimulatedPlayer& sp, path::Pos c) {
+    AABB box{Vec3{c.x - 1.0f, c.y - 2.0f, c.z - 1.0f}, Vec3{c.x + 2.0f, c.y + 2.0f, c.z + 2.0f}};
+    for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || a == &sp || !a->isAlive()) continue;
+        if (!a->isPlayer() && !a->hasCategory(ActorCategory::Mob)) continue;
+        auto f = a->getFeetPos();
+        if (bodyReachesInto(f.x, f.y, f.z, c)) return true;
+    }
+    bool found = false;
+    if (auto level = ll::service::getLevel())
+        level->forEachPlayer([&](Player& p) {
+            if (&p == &sp || !p.isAlive() || p.getDimensionId() != sp.getDimensionId()) return true;
+            auto f = p.getFeetPos();
+            if (bodyReachesInto(f.x, f.y, f.z, c)) found = true;
+            return !found;
+        });
+    return found;
+}
+
 class ShelterJob final : public Job {
 public:
     std::string describe() const override { return "shelter"; }
     JobTraits   traits() const override { return {.protective = true}; }
 
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mMove) mMove->pause(sp);
+    }
+
     JobStep step(SimulatedPlayer& sp) override {
         auto& region = sp.getDimensionBlockSource();
+        if (mMove) {
+            if (!mMove->step(sp).finished()) return JobStep::running();
+            mMove.reset(); // wherever that ended: the cell the bot is in now is looked at again
+            mStarted = false;
+            mTicks   = 0;
+            return JobStep::running();
+        }
         if (!mStarted) {
             if (!sp.isOnGround()) return JobStep::running();
             mFeet = feetBlock(sp);
+            // Not where somebody stands in a cell of the wall (seen from a client: the player a
+            // block beside the bot, and the shelter left open on that side): a cell beside it.
+            if (moveAway(sp)) return JobStep::running();
             // Stand in the middle of the cell first: a bot overlapping a wall cell blocks placing there.
             sp.simulateMoveToLocation(Vec3{mFeet.x + 0.5f, (float)mFeet.y, mFeet.z + 0.5f}, 1.0f, false);
             mStarted = true;
@@ -178,16 +219,11 @@ public:
         if (++mTicks % 5 != 0) return JobStep::running();
         // Cells to close, in an order where each one has something to be placed against.
         BlockPos const f = mFeet;
-        BlockPos const cells[] = {
-            {f.x + 1, f.y, f.z}, {f.x - 1, f.y, f.z}, {f.x, f.y, f.z + 1}, {f.x, f.y, f.z - 1},
-            {f.x + 1, f.y + 1, f.z}, {f.x - 1, f.y + 1, f.z}, {f.x, f.y + 1, f.z + 1}, {f.x, f.y + 1, f.z - 1},
-            {f.x + 1, f.y + 2, f.z}, // a corner block for the roof to attach to
-            {f.x, f.y + 2, f.z},
-        };
         int      open = 0, blocked = 0;
         BlockPos where = f;
-        for (auto const& c : cells) {
-            auto k = classify(region.getBlock(c));
+        for (auto const& cell : shelterCells({f.x, f.y, f.z})) {
+            BlockPos c{cell.x, cell.y, cell.z};
+            auto     k = classify(region.getBlock(c));
             if (k != path::CellKind::Air && k != path::CellKind::Passable) continue;
             ++open;
             int slot = scaffoldSlot(sp);
@@ -198,6 +234,7 @@ public:
             if (tries >= 6) {
                 ++blocked;
                 where = c;
+                mNoGo.insert({c.x, c.y, c.z});
                 continue;
             }
             // Place against any solid neighbor of the cell (not the bot's own cells).
@@ -209,24 +246,53 @@ public:
         }
         mUnsupported = 0;
         // Nothing was clicked this round, so nothing changes any more: the gaps left are the cells
-        // that take no block and the ones that had only those to be placed against.
-        if (blocked > 0)
+        // that take no block and the ones that had only those to be placed against. Somebody
+        // stepped in after the start: once more somewhere else, then that is said.
+        if (blocked > 0) {
+            if (moveAway(sp)) return JobStep::running();
             return JobStep::fail(fmt::format(
                 "{} gap{} left open at ({},{},{}): no block could be placed at ({},{},{}) (is somebody standing there?)", open, open == 1 ? "" : "s",
                 f.x, f.y, f.z, where.x, where.y, where.z
             ));
+        }
         // Done once closed, or once only unsupported gaps are left (reported, so the agent can fix
         // them). The bot simply stays inside afterwards.
-        if (open == 0) return JobStep::done(fmt::format("sheltered at ({},{},{})", f.x, f.y, f.z));
+        if (open == 0)
+            return JobStep::done(fmt::format("sheltered at ({},{},{}){}", f.x, f.y, f.z, mMoves > 0 ? ", out of the way of somebody who stood beside it" : ""))
+                .with("moves", std::to_string(mMoves));
         if (mTicks > 20 * 15)
             return JobStep::fail(fmt::format("{} gaps had nothing to place against at ({},{},{})", open, f.x, f.y, f.z));
         return JobStep::running();
     }
 
 private:
+    static constexpr int kMoves = 2; // how often the shelter is begun again somewhere else
+
+    // Starts a walk to the nearest cell whose walls nobody stands in (core/Niche.h, shelterSpot),
+    // when that is not the one the bot is in. False when there is none, or it has moved enough.
+    bool moveAway(SimulatedPlayer& sp) {
+        if (mMoves >= kMoves) return false;
+        BlockWorld world(sp.getDimensionBlockSource(), sp);
+        auto       taken = [&](path::Pos c) { return mNoGo.count({c.x, c.y, c.z}) > 0 || somebodyIn(sp, c); };
+        path::Pos  feet{mFeet.x, mFeet.y, mFeet.z};
+        // Only for a wall cell that takes no block: not for the ground the bot happens to stand on.
+        bool       inTheWay = false;
+        for (auto const& w : shelterCells(feet)) inTheWay = inTheWay || taken(w);
+        if (!inTheWay) return false;
+        auto       spot = shelterSpot(world, feet, taken);
+        if (!spot || *spot == feet) return false;
+        ++mMoves;
+        mTries.clear();
+        mMove = makePathGoto(BlockPos{spot->x, spot->y, spot->z}, 0.0f);
+        return true;
+    }
+
     BlockPos mFeet;
     int      mUnsupported{0};
+    int      mMoves{0};
+    std::unique_ptr<Job>                     mMove;  // the walk to another cell
     std::map<std::tuple<int, int, int>, int> mTries; // clicks on a cell that is still open
+    std::set<std::tuple<int, int, int>>      mNoGo;  // cells that took no block
 };
 
 // Solid on all four sides at feet and head height, open above: a shaft (dug earlier, or a hole
