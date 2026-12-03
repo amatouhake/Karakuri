@@ -12,6 +12,44 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: an agent with clear, fill, farm, follow and give
+
+Build: `Karakuri.dll` SHA-256 `fa340504d20b65f8f3f2f2f571a47aa346e96c826973aad778e1df9d228dd179`.
+One agent run with [`tools/help_run.py`](../tools/help_run.py) (new; prompt in
+`tools/help_prompt.txt`), peaceful, daytime. The script builds a flat pad over the spawn area with
+a block of stone on it, a pit in it and grass for a field beside a block of water, and puts a
+stand-in player (a second bot, ann) on it. When the agent's bot is in the world it is given a
+wooden pickaxe, a hoe, 9 seeds, 8 dirt and 4 bread, and ann asks in chat, one message each: clear
+the stone, fill the pit, tend the field, follow her and hand her 2 bread when she says she has
+stopped. She walks 15 blocks and back when the follow starts. The prompt does not say what she asks.
+
+`PASS: clear yes, fill yes, farm yes, follow yes, give yes, deaths 0, spawns 1, jobs started 5 (0 failed)`
+
+From the decision log and the agent's report: `clear_area` broke 8 stone, `left 0`; `fill_area`
+placed 4 dirt, `left 0`; `farm` tilled 9, planted 9, `growing 9`, `bare 0`; `follow` ran 32 s and
+was replaced by the `give`, which reported 2 bread gone and 2 received by ann. About 22 tool
+calls. The first use of these five tools by an agent.
+
+| Feedback | Status |
+|---|---|
+| `follow` says nothing about how it goes: no distance in `bot_status`, no event when the bot falls behind | Open. The script does not measure the distance either: "follow yes" is the job having started |
+| `wait_for_event` without a bot filter returns the other bot's `job_finished` too, and chat matches any filter | Open |
+| `after: 0` on the first wait may return events from before the spawn | Open |
+| The scaffold policy counts the dirt given for the pit as placeable: on rough ground a `goto` could spend it | Open (`set_scaffold keep` is the way to hold it back) |
+
+**Also on this build**, with no agent:
+
+- `obtain cobblestone 128` from nothing at the spawn, a third time (world reset; the same place,
+  so the same water): `craft 1 wooden_pickaxe`, `gather 128`, `craft 1 stone_pickaxe`, `gather 89`,
+  and 2.2 min into that gather the surface reflex stopped the job under water at the same spot.
+  This time `closed the water off over its head at (37,56,24)` 1 s later and the reflex was over
+  in 2 s: **alive at 20 health, the order stopped** (`the job took it under, so it is not
+  resumed`). The 128 in one order have still not been seen; the order was not given again.
+- `gather_pond`, 10 trials: 10 alive and unhurt, **8 `done` in 91.5 to 102.5 s, 2 still running at
+  120 s** (10 of 10 on `7b590247…`). Not looked into.
+
+**Not seen**: these jobs beside a real player; a second run; `follow` measured.
+
 ## 2026-12-03: tasks A, C and B with an agent, on the builds with `obtain`
 
 Build: `Karakuri.dll` SHA-256 `81b9e270051694cdab53e1afa0dbc1520f5d2380f998ab8e8b9f1f6c34be8c62`
