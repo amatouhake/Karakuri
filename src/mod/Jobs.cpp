@@ -339,6 +339,14 @@ public:
                 if (++mFailures >= 4) return finish(sp, "gave up after 4 blocks it could not break: " + mLastFailure);
             }
         }
+        // A block of the kind that was beside the bot and is gone was broken by a path on the way to
+        // another (seen: "broke 7 of 8" and "no more" with eight logs in the pack): it counts.
+        for (auto const& [pos, name] : mNear)
+            if (pos != mTarget && blockName(sp.getDimensionBlockSource(), pos) != name) {
+                ++mBroken;
+                ++mByType[name];
+            }
+        mNear.clear();
         if (mBroken >= mCount) return finish(sp, "");
         // The order is around the start; the radius is around the bot, which may have walked to a
         // tree at its edge. Enough of the nearest to hold a whole shell of them (in stone a shell
@@ -359,6 +367,8 @@ public:
             }
             from.push_back({h.pos.x - mStart->x, h.pos.y - mStart->y, h.pos.z - mStart->z});
             at.push_back(h.pos);
+            if (std::abs(h.pos.x - (int)std::floor(f.x)) <= 5 && std::abs(h.pos.y - (int)std::floor(f.y)) <= 6 && std::abs(h.pos.z - (int)std::floor(f.z)) <= 5)
+                mNear.emplace_back(h.pos, blockName(sp.getDimensionBlockSource(), h.pos));
         }
         if (int i = nextToGather(from, bot, (float)mRadius); i >= 0) {
             mTarget = at[i];
@@ -420,6 +430,7 @@ private:
     std::string                mBlock, mLastFailure;
     std::map<std::string, int> mByType;
     std::vector<BlockPos>      mSkip;
+    std::vector<std::pair<BlockPos, std::string>> mNear; // blocks of the kind beside the bot when the last one was chosen
     std::unique_ptr<Job>       mInner;
 };
 
