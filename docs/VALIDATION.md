@@ -12,6 +12,44 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: a gather that keeps out of water under the ground, and what it counts
+
+Builds: `8478ff6789ad56826512174ab72ca9a2101d56e8b59d5d082c474dbecace2ee7` (the commit "Keep a
+gather from breaking into water under the ground") and
+`b7e45ecf8d10411120cd46d83dd58046b2c7b0416a9647a4ba3e6a1b9174ea83` (with "Count the blocks a
+gather's own path broke" on top).
+
+A `gather` no longer takes a block that has water or lava over it, or beside it with something
+solid over the block (`core/Niche.h`, `letsLiquidIn`); when only such blocks are left it ends
+saying so. On open ground (sand on a beach) water beside a block is left alone.
+
+| What | Before (`fa340504…`, the section below) | `8478ff67…` |
+|---|---|---|
+| `obtain cobblestone 128` from nothing at the spawn, the world reset, peaceful, by day; one trial | The job stopped under water at (37,56,24), twice; the bot drowned the first time | **`done: has 140 cobblestone after 5 steps`** (`gather 4 *_log; craft 1 wooden_pickaxe; gather 128 stone,cobblestone; craft 1 stone_pickaxe; gather 96 stone,cobblestone`), 6.8 min, no reflex, 20 health, the bot at (33,54,16) |
+| `drown_mining`, 5 trials (40 stone around a column of water, 90 s) | 5 alive, the gather still running at the end | 5 alive and unhurt; 3 `done` with `broke 40 of 40` in 83 to 85 s, 2 still running |
+| `drown_flowing`, `_noblock`, `_bare`, 5 trials each | 5 alive and unhurt, enclosed, the gather stopped by the reflex | The same: the water of these cases falls on the bot's own column as the case starts |
+| `gather_stone`, `gather_edge`, 5 trials each | 10 of 10 `done` | 5 of 5 `done` (25 to 28 s; 30 to 31 s) |
+
+`gather_pond` with the case's time raised from 120 s to 180 s: 10 of 10 `done` in 98.0 to 105.8 s
+(and 5 of 5 in 92 to 105 s under the old limit on the same build). The two lanes "still running at
+120 s" of the section below were slow, not stuck: in the lane read, the time goes into breaking
+logs from the water and into searches that end `no path` (1.3 to 1.6 s each).
+
+**The count.** `gather_logs` on `8478ff67…`: 3 of 5 ended `broke 7 of 8: no more *_log …` with
+`inventory +8 oak_log`: the path to the top of a trunk broke a log on its way (`1 blocks to
+break`), and only blocks the job mined itself were counted. A block of the kind that was beside
+the bot when the last one was chosen and is gone now counts too. On `b7e45ecf…`, 10 trials each:
+
+| Case | Result |
+|---|---|
+| `gather_logs` | 10 `done` in 39.6 to 45.5 s: 9 `broke 8 of 8`, **1 still `broke 7 of 8`** (not looked into) |
+| `gather_edge` | 10 `done`, `broke 4 of 4`, 29.4 to 31.4 s |
+| `gather_stone` | 10 `done`, `broke 16 of 16`, 22.6 to 28.6 s |
+| `obtain_iron_pickaxe` | 10 `done` in 121 to 142 s, 12 to 14 steps |
+
+**Not seen**: a second place in the generated world; lava; a gather that ends because only blocks
+beside water are left; task C by an agent on these builds.
+
 ## 2026-12-03: an agent with clear, fill, farm, follow and give
 
 Build: `Karakuri.dll` SHA-256 `fa340504d20b65f8f3f2f2f571a47aa346e96c826973aad778e1df9d228dd179`.
