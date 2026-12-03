@@ -74,10 +74,57 @@ close a cell, naming the cell"):
   drops left on the ground` (3 in one) in 5 of 5: the walk to the drops under one trunk took the
   bot out of range of the other's. The radius of a run's collect is 10.
 
-**Open**: dirt from the ground the bot stands on takes as long as before (the drops have to be
-walked to, into the holes); `craft` names bamboo and charcoal for a torch where sticks from planks
-and coal would do (`obtain` picks the alternative that can be had, `craft` takes the first); the
-shelter does not build around a cell somebody stands in.
+- The three points that were left open, on `06153de66d2c2aec4b1e7b8453275a42a48ccaab2f2c7ecb35c9153b4418401d`
+  (the commits "Take the blocks whose drops a gather can get at first" and "Name what can be
+  gathered when a craft is short") and on `3e5b39aca0b0f36af2cadeae57055cc81035369e3a9d4513fca6f841c852238f`
+  ("Build a shelter beside a cell somebody stands in"; the gather and the plan are the same in
+  both). Nobody watched: the counts are from scenarios, 5 trials each unless said.
+
+  - **Dirt.** On `12af020f…` every `gather_dirt` broke `dirt` only, through the grass over it, and
+    ended with 16 to 18 dirt for 12 asked: each drop lay in a cell closed in under the grass, and
+    the way to it was a block of grass dug. A gather now takes a block with a face open to where
+    the bot is before one without (within a shell, as before), and goes for the drop of one it
+    broke through its cover at once; that puts the bot in the hole, where the blocks around it
+    drop at its feet.
+
+    | Case | `12af020f…` | `06153de6…` |
+    |---|---|---|
+    | `gather_dirt` (12 dirt by hand) | 20.2 to 23.1 s, 16 to 18 dirt | **14.2 to 16.2 s**, 13 or 14 dirt (breaking 12 by hand is 9 s); on `3e5b39ac…` 14.3 to 16.1 s |
+    | `gather_stone` | 13.7 to 15.6 s | 13.7 to 16.1 s |
+    | `gather_logs` | 29.9 to 31.8 s, `+8 oak_log` in five | 29.9 to 31.5 s, `+8 oak_log` in five |
+    | `gather_edge` | 28.9 to 30.1 s | 28.5 to 30.3 s |
+    | `gather_pond` | 5 done in 96.6 to 103.8 s, a drop left in two | 5 done in 92.8 to 104.2 s, a drop left in three |
+    | `drown_mining` (90 s) | 3 of 5 done in 72.5 to 83.3 s | 6 of 15 done in 77.2 to 87.8 s, 8 still running, 1 stopped by the surface reflex after 85 s; 15 alive and unhurt. The case ends around its time limit, and these counts do not tell the two builds apart |
+    | `obtain_iron_pickaxe` | 5 done in 104.2 to 116.2 s | 5 done in 107.8 to 121.2 s, 11 to 13 steps |
+    | `obtain_stone_pickaxe` | 5 done in 22.6 to 26.6 s | 5 done in 21.8 to 23.1 s |
+    | `obtain_stone_tool`, `gather_pack_tool` | (not run on that build) | 5 done in 40.2 to 47.8 s, 4 or 5 steps; 5 done in 6.3 to 7.0 s |
+
+  - **Torch.** `craft` plans with the recipes in the order `obtain` uses: what leads back to
+    something that can be gathered first, and of a slot's alternatives one that is gathered before
+    one out of a furnace. What is missing is listed with what else would do. `craft_torch` (new
+    case: `kr craft <bot> torch`, nothing in the inventory), 5 of 5: `missing ingredients; torch
+    needs 1 coal (or similar), 1 stick; even with ingredients=true it is short of 1 acacia_log (one
+    way of several), 1 coal (or charcoal)` (on `3e5b39ac…`; `06153de6…` said `(or another kind)`,
+    which is not true of every material named that way). The menu's craft runs with ingredients
+    on and ends `cannot make torch: short of …` with the same list; that line was not read. The
+    plan takes about twice as long as it did (`craft plan for 1 stone_pickaxe: 3 steps`, 9.6 to
+    12.5 ms; 5.3 to 6.1 ms for a wooden pickaxe from logs before), a quarter of a tick.
+  - **Shelter.** Before the first block the job looks for a mob or a player in the cells it has to
+    close, and builds in the nearest cell where there is none; if a cell takes no block later, it
+    moves once more, then ends naming the cell as before. `shelter_blocked` (a second bot in the
+    cell east of the bot) on `3e5b39ac…`, 5 of 5: `shelter done: sheltered at (999,101,1000), out
+    of the way of somebody who stood beside it` after 5.9 to 6.3 s, one step west (`plan found: 1
+    steps` 0.1 s after the start), the bot closed in, the other 1.9 blocks from it and outside. On
+    `9ed22e8e…` it was 5 `failed` with four gaps left. `shelter_alone` (new case, nobody beside
+    it), 5 of 5: `sheltered at (1000,101,1000)` after 5.5 to 5.8 s, 10 dirt, where it stood.
+    On `06153de6…` the other bot was not found at the start (it was looked for among the entities
+    of a box, which did not hold it; players are now asked for as well): the job closed what it
+    could for 5 s, then moved, and ended closed in on the diagonal after 10.3 to 10.6 s.
+
+**Open**: the three fixes were not looked at from a client (how the dirt gather looks now, the
+torch line in chat, a shelter with a real player beside the bot: the one beside it here was a
+bot); a shelter with a monster in a wall cell was not run; a missing log is named as one kind
+(`acacia_log (one way of several)`).
 
 **Not seen**: a name or a count typed wrong into a form; how close the bot stays in a follow,
 measured; a second player; a client on another machine.
