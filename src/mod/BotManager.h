@@ -104,6 +104,8 @@ public:
 
     [[nodiscard]] int64_t now() const { return mTick; }
     EventLog&             events() { return mEvents; }
+    // Has the player told in chat how this job ends (the menu: a form says nothing after it closes).
+    void                  tellWhenDone(uint64_t jobId, std::string player) { mTell[jobId] = std::move(player); }
     // Pathfinder nodes a planning job may expand this tick (shared by all bots).
     int planNodes(int want) { return mPlanBudget.take(mTick, want); }
     [[nodiscard]] bool    isNight() const { return mNight; }
@@ -150,6 +152,7 @@ private:
     int64_t                    mDayAt{-100000}; // the tick the day broke
     bool                       mDusk{false};
     EventLog                   mEvents;
+    std::map<uint64_t, std::string> mTell; // job id -> the player who asked for it from the menu
     // Set while a damage or death listener runs. The game may be walking its own entity list then
     // (an explosion hurting everything around it), and a scan of ours would reuse that list: events
     // from there carry the tick's observation as it is.

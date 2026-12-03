@@ -31,10 +31,12 @@ using ll::form::SimpleForm;
 
 void botMenu(Player& player, std::string const& bot);
 
-// Starts a job and tells the player how that went; the job's own result goes to `/kr status` and
-// the bot's line in the menu.
+// Starts a job and tells the player that it started; how it ends follows in chat when it does
+// (BotManager::tellWhenDone).
 void start(Player& player, std::string const& bot, std::unique_ptr<Job> job, std::string const& what) {
-    auto err = BotManager::instance().assign(bot, std::move(job));
+    uint64_t id  = 0;
+    auto     err = BotManager::instance().assign(bot, std::move(job), &id);
+    if (err.empty() && id != 0) BotManager::instance().tellWhenDone(id, player.getRealName());
     player.sendMessage(err.empty() ? fmt::format("{}: {}", bot, what) : fmt::format("{}: {}", bot, err));
 }
 

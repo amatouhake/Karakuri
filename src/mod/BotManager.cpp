@@ -98,6 +98,15 @@ nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const 
 void BotManager::emit(Bot const& bot, std::string kind, std::string detail, uint64_t jobId, std::string state, ItemChange change, Facts facts) {
     Event e{0, mTick, bot.name, std::move(kind), jobId, std::move(state), std::move(detail), std::move(change), std::move(facts)};
     e.id = mEvents.push(e);
+    if (e.kind == "job_finished") {
+        if (auto it = mTell.find(e.jobId); it != mTell.end()) {
+            // A job another one replaced, or a stop, was the player's own doing: nothing to add.
+            auto level = ll::service::getLevel();
+            if (auto* p = level && e.state != "cancelled" ? level->getPlayer(it->second) : nullptr)
+                p->sendMessage(fmt::format("{}: {} {}", bot.name, e.state, e.detail));
+            mTell.erase(it);
+        }
+    }
     // A removed bot is still in the level for a moment, but its state is no longer worth recording.
     auto* sp = e.kind == "removed" ? nullptr : resolve(bot);
     if (sp) {
