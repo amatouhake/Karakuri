@@ -109,6 +109,9 @@ SCENARIOS = {
     # that: the height the bot ends at is the measure.
     "gather_stone":    dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone"],
                             monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 16")], job=True),
+    # Dirt by hand from the ground the bot stands on, as a player asked for from the menu: how long
+    # twelve blocks take (breaking one takes 0.75 s).
+    "gather_dirt":     dict(setup=[], monsters=[], seconds=60, after=[(0.0, "kr gather {bot} dirt 12")], job=True),
     # Blocks in two places as far from the start, as the logs of two trees are: the order must not
     # send the bot back and forth between them. Two columns of four logs, four blocks east and west.
     "gather_logs":     dict(setup=["fill {x+4} {y} {z} {x+4} {y+3} {z} oak_log", "fill {x-4} {y} {z} {x-4} {y+3} {z} oak_log"],

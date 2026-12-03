@@ -288,7 +288,7 @@ private:
 };
 
 // find_blocks, mine and collect_items in a loop: what an agent otherwise spends three calls per
-// block on. The blocks are taken in shells around where the job started, and within a shell the
+// block on (the drops are picked up once for a run of blocks). The blocks are taken in shells around where the job started, and within a shell the
 // nearest to the bot (core/BlockMatch.h, nextToGather): the block under a bot's feet is always its
 // nearest, so a search that followed the bot dug a shaft (seen: 16 stone, 15 blocks down; 130 stone
 // asked for at the surface, the bot at y 1).
@@ -317,26 +317,23 @@ public:
             mInner.reset();
             if (mCollecting) {
                 mCollecting = false;
-                // The block's own drops still lying under it: items there that were not there before
-                // it broke. (The collect's own count took in saplings and sticks around the bot, the
-                // same ones again after every block: "6 left" with all six logs picked up.)
-                for (auto const& id : itemsBelow(sp, mTarget))
-                    if (std::find(mBefore.begin(), mBefore.end(), id) == mBefore.end()
-                        && std::find(mUnpicked.begin(), mUnpicked.end(), id) == mUnpicked.end())
-                        mUnpicked.push_back(id);
+                notePending(sp);
+                if (mEnding) return finish(sp, mEndWhy);
             }
             if (mMining) {
                 mMining = false;
                 if (r.state == JobState::Done) {
                     ++mBroken;
                     ++mByType[mBlock];
-                    mInner      = makeCollect(6.0f); // the drop lands near the block
-                    mCollecting = true;
-                    return JobStep::running();
+                    // The drop lands near the block and is picked up with the others of this run of
+                    // blocks, not now: a walk to every drop and a wait made a player watch the bot
+                    // break a block, turn, wait, and break the next (1.6 s a block of dirt).
+                    mPending.push_back({mTarget, mBefore});
+                } else {
+                    mSkip.push_back(mTarget);
+                    mLastFailure = r.reason;
+                    if (++mFailures >= 4) return finish(sp, "gave up after 4 blocks it could not break: " + mLastFailure);
                 }
-                mSkip.push_back(mTarget);
-                mLastFailure = r.reason;
-                if (++mFailures >= 4) return finish(sp, "gave up after 4 blocks it could not break: " + mLastFailure);
             }
         }
         // A block of the kind that was beside the bot and is gone was broken by a path on the way to
@@ -347,7 +344,7 @@ public:
                 ++mByType[name];
             }
         mNear.clear();
-        if (mBroken >= mCount) return finish(sp, "");
+        if (mBroken >= mCount) return end(sp, "");
         // The order is around the start; the radius is around the bot, which may have walked to a
         // tree at its edge. Enough of the nearest to hold a whole shell of them (in stone a shell
         // is that many blocks).
@@ -371,6 +368,15 @@ public:
                 mNear.emplace_back(h.pos, blockName(sp.getDimensionBlockSource(), h.pos));
         }
         if (int i = nextToGather(from, bot, (float)mRadius); i >= 0) {
+            // Before the bot leaves the drops behind: the next block is a walk away, or the run is long.
+            auto away = [&](BlockPos const& b) {
+                return std::max({std::abs(b.x - (int)std::floor(f.x)), std::abs(b.y - (int)std::floor(f.y)), std::abs(b.z - (int)std::floor(f.z))});
+            };
+            if (!mPending.empty() && (mPending.size() >= kRun || away(at[i]) > kRunReach || away(mPending.front().pos) > kRunReach)) {
+                mInner      = makeCollect(kRunCollect);
+                mCollecting = true;
+                return JobStep::running();
+            }
             mTarget = at[i];
             mBefore = itemsBelow(sp, mTarget);
             mBlock  = blockName(sp.getDimensionBlockSource(), mTarget);
@@ -379,14 +385,49 @@ public:
             return JobStep::running();
         }
         if (wet > 0 && mSkip.empty())
-            return finish(sp, fmt::format("no more {} within {} blocks that can be broken without letting water in ({} left beside water under the ground)", mText, mRadius, wet));
+            return end(sp, fmt::format("no more {} within {} blocks that can be broken without letting water in ({} left beside water under the ground)", mText, mRadius, wet));
         // In reach: within the radius of the bot or of the start, and no farther than the range from the start.
-        return finish(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot or of where it started (it goes {} from there at most)", mText, mRadius, kGatherRange)
+        return end(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot or of where it started (it goes {} from there at most)", mText, mRadius, kGatherRange)
                                     : fmt::format("no more {} it can break within {} blocks of the bot or of where it started ({})", mText, mRadius, mLastFailure));
     }
 
 private:
+    static constexpr size_t kRun      = 8; // blocks broken before their drops are picked up
+    static constexpr int    kRunReach = 4; // as long as the next block and the first drop are this near
+    // How far around the bot the drops of a run are gone for: the run reaches kRunReach to either
+    // side, and the walk to the drops on one side takes the bot that far from the other (seen with 6:
+    // two trunks four blocks east and west, and two or three logs left under the second).
+    static constexpr float kRunCollect = 6.0f + kRunReach;
+
+    struct Pending {
+        BlockPos                   pos;
+        std::vector<ActorUniqueID> before; // the items under the block before it broke
+    };
+
+    // A block's own drops still lying under it: items there that were not there before it broke.
+    // (A collect's own count took in saplings and sticks around the bot, the same ones again after
+    // every block: "6 left" with all six logs picked up.)
+    void notePending(SimulatedPlayer& sp) {
+        for (auto const& p : mPending)
+            for (auto const& id : itemsBelow(sp, p.pos))
+                if (std::find(p.before.begin(), p.before.end(), id) == p.before.end()
+                    && std::find(mUnpicked.begin(), mUnpicked.end(), id) == mUnpicked.end())
+                    mUnpicked.push_back(id);
+        mPending.clear();
+    }
+
+    // The end of the job when it has all it can get: the drops of the last run first.
+    JobStep end(SimulatedPlayer& sp, std::string why) {
+        if (mPending.empty() || mEnding) return finish(sp, std::move(why));
+        mEnding     = true;
+        mEndWhy     = std::move(why);
+        mInner      = makeCollect(kRunCollect);
+        mCollecting = true;
+        return JobStep::running();
+    }
+
     JobStep finish(SimulatedPlayer& sp, std::string why) {
+        notePending(sp); // a job cut short: what lies there is counted as it is
         // Back to what the bot held: mining switches to tools, and two agents found their bot
         // holding an empty slot after a gather with the sword they had selected put away.
         if (mHeld >= 0) sp.setSelectedSlot(mHeld);
@@ -430,6 +471,9 @@ private:
     std::string                mBlock, mLastFailure;
     std::map<std::string, int> mByType;
     std::vector<BlockPos>      mSkip;
+    std::vector<Pending>       mPending;       // blocks broken whose drops have not been gone for yet
+    bool                       mEnding{false}; // the last collect is running; `mEndWhy` is the job's reason
+    std::string                mEndWhy;
     std::vector<std::pair<BlockPos, std::string>> mNear; // blocks of the kind beside the bot when the last one was chosen
     std::unique_ptr<Job>       mInner;
 };
