@@ -137,6 +137,10 @@ SCENARIOS = {
     # level only (one layer, nothing under it: each block hangs on the one before).
     "fill_floor":      dict(setup=["give {bot} cobblestone 20", "fill {x+3} 97 {z-2} {x+5} 100 {z+2} air"], monsters=[], seconds=90,
                             after=[(0.0, "kr fill {bot} {x+3} 100 {z-2} {x+5} 100 {z+2} cobblestone")], job=True),
+    # Cells on the bot's own level right beside it, the bot off the middle of its cell (put 0.3
+    # from the edge toward them): its body is in the nearest ones, and it has to step back.
+    "fill_beside":     dict(setup=["give {bot} cobblestone 12"], monsters=[], seconds=60,
+                            after=[(0.0, "tp {bot} {x}.8 {y} {z}.5"), (1.5, "kr fill {bot} {x+1} {y} {z-1} {x+2} {y} {z+1} cobblestone")], job=True),
     # Helping a player (follow, give). The player is a second bot, {bot}x, 8 blocks off; the lines
     # say how far from it the bot was at the end.
     # Three of five loaves handed over: the detail says what left the bot and what the other got.

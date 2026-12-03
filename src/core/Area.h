@@ -78,8 +78,22 @@ struct FillChoice {
     int      index{-1};
 };
 
+// The cells a bot's body is in: the columns it reaches into (a body is 0.6 wide, so off the middle
+// of its cell it is in two columns, or four) at the height of its feet and of its head. Nothing
+// can be placed in those (seen: the cell beside a bot standing 0.3 from its edge stayed empty).
+struct BotBody {
+    int x1{0}, x2{0}, z1{0}, z2{0}; // columns, inclusive
+    int y{0};                       // the cell of its feet
+
+    BotBody() = default;
+    BotBody(BlockOffset const& feet) : x1(feet.x), x2(feet.x), z1(feet.z), z2(feet.z), y(feet.y) {}
+    BotBody(int x1, int x2, int z1, int z2, int y) : x1(x1), x2(x2), z1(z1), z2(z2), y(y) {}
+
+    [[nodiscard]] bool holds(BlockOffset const& c) const { return c.x >= x1 && c.x <= x2 && c.z >= z1 && c.z <= z2 && (c.y == y || c.y == y + 1); }
+};
+
 // Which cell of a box to fill next. `anchor` is where the bot stood when the job started and
-// `feet` the cell its feet are in now (its head is in the one above).
+// `bot` the cells its body is in now.
 //
 // The lowest layer that has a cell left comes first. In it the cell farthest from the anchor: the
 // work comes back toward where the bot started and ends there, not around the bot's feet. The
@@ -87,9 +101,9 @@ struct FillChoice {
 // is the one it came from. Cells the bot is in are passed over until they are all the layer has
 // left; a layer that has only cells with nothing to place against lets the next one up go first
 // (a box in the air, built from the side that touches something).
-inline FillChoice nextToFill(std::vector<FillCell> const& cells, BlockOffset const& anchor, BlockOffset const& feet) {
+inline FillChoice nextToFill(std::vector<FillCell> const& cells, BlockOffset const& anchor, BotBody const& bot) {
     if (cells.empty()) return {FillPick::Done, -1};
-    auto inBot = [&](BlockOffset const& c) { return c.x == feet.x && c.z == feet.z && (c.y == feet.y || c.y == feet.y + 1); };
+    auto inBot = [&](BlockOffset const& c) { return bot.holds(c); };
     std::vector<int> layers;
     for (auto const& c : cells) layers.push_back(c.at.y);
     std::sort(layers.begin(), layers.end());

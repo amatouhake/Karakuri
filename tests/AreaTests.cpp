@@ -49,7 +49,7 @@ void clearing() {
 }
 
 void filling() {
-    check(nextToFill({}, {0, 0, 0}, {0, 0, 0}).what == FillPick::Done, "fill: nothing left");
+    check(nextToFill({}, {0, 0, 0}, BlockOffset{0, 0, 0}).what == FillPick::Done, "fill: nothing left");
 
     // A pit 3x3, one deep, the bot beside it at the pit's level (0 is the pit's layer; the bot
     // stands at y 1 on the rim).
@@ -62,7 +62,7 @@ void filling() {
 
     // Two layers: the lower one is finished before the upper one starts.
     std::vector<FillCell> two{{{0, 1, 0}, true}, {{5, 0, 5}, true}, {{0, 0, 0}, true}};
-    auto                  low = nextToFill(two, {0, 0, -1}, {0, 2, -1});
+    auto                  low = nextToFill(two, {0, 0, -1}, BlockOffset{0, 2, -1});
     check(low.what == FillPick::Place && two[low.index].at.y == 0 && two[low.index].at.x == 5, "fill: the lowest layer first, its far end first");
 
     // The bot stands in the pit: its own cell is passed over while the layer has others.
@@ -71,10 +71,16 @@ void filling() {
     check(skip.what == FillPick::Place && !(pit[skip.index].at.x == 1 && pit[skip.index].at.z == 1), "fill: not the cell the bot is in");
     std::vector<FillCell> last{{{1, 0, 1}, true}, {{0, 1, 0}, true}};
     check(nextToFill(last, in, in).what == FillPick::MoveOff, "fill: the bot's cell is all the layer has left: it steps out first");
-    check(nextToFill(last, in, {0, 1, 2}).what == FillPick::Place, "fill: and its old cell is filled once it has");
+    check(nextToFill(last, in, BlockOffset{0, 1, 2}).what == FillPick::Place, "fill: and its old cell is filled once it has");
     // Its head counts too.
     std::vector<FillCell> head{{{1, 1, 1}, true}};
     check(nextToFill(head, in, in).what == FillPick::MoveOff, "fill: the cell its head is in counts as its own");
+
+    // A bot off the middle of its cell is in the next column too.
+    std::vector<FillCell> beside{{{2, 0, 1}, true}};
+    check(nextToFill(beside, in, in).what == FillPick::Place, "fill: the cell beside a bot in the middle of its own");
+    check(nextToFill(beside, in, BotBody{1, 2, 1, 1, 0}).what == FillPick::MoveOff, "fill: not beside one that reaches into it");
+    check(nextToFill(beside, in, BotBody{1, 2, 1, 1, 1}).what == FillPick::Place, "fill: a bot standing a block higher is not in it");
 
     // Nothing to place against.
     std::vector<FillCell> air{{{0, 5, 0}, false}, {{1, 5, 0}, false}};

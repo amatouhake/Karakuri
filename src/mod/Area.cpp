@@ -184,7 +184,7 @@ public:
         }
         auto scan = look(sp);
         if (mLimit == 0) mLimit = 20 * (120 + 8 * (int)scan.cells.size());
-        auto pick = nextToFill(scan.cells, mAnchor, feetOf(sp));
+        auto pick = nextToFill(scan.cells, mAnchor, bodyOf(sp));
         // Cells given up on get another turn once the rest is done: the bot has moved since, and
         // most of them failed because it was in the way (seen: the last cell of a pit, beside the
         // bot that had just stepped out of it, 5 times of 5).
@@ -251,8 +251,16 @@ private:
         return s;
     }
 
-    // A place to stand within a few blocks, in another column than the bot's: the nearest, a step
-    // up before a step down (the layer just filled is the floor beside a bot in the last hole).
+    // The columns the body reaches into (0.3 to each side, and a little for a body still moving).
+    static BotBody bodyOf(SimulatedPlayer& sp) {
+        auto  f = sp.getFeetPos();
+        float r = 0.35f;
+        return {(int)std::floor(f.x - r), (int)std::floor(f.x + r), (int)std::floor(f.z - r), (int)std::floor(f.z + r), (int)std::floor(f.y + 0.5f)};
+    }
+
+    // A place to stand within a few blocks, away from the bot's own columns: the nearest, on its
+    // own level before a step up (the layer just filled is the floor beside a bot in the last
+    // hole) or down.
     std::optional<BlockOffset> standNearby(SimulatedPlayer& sp) const {
         BlockWorld w(sp.getDimensionBlockSource(), sp);
         auto       feet = feetOf(sp);
@@ -262,7 +270,7 @@ private:
         };
         // Two columns away at least: a body is 0.6 wide, and from the middle of the next column's
         // edge it reaches into the cell it has just left, where nothing can then be placed.
-        static constexpr int rise[] = {1, 0, -1, 2, -2};
+        static constexpr int rise[] = {0, 1, -1, 2, -2};
         for (int r = 2; r <= 5; ++r)
             for (int dy : rise)
                 for (int dx = -r; dx <= r; ++dx)
