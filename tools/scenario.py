@@ -158,6 +158,10 @@ SCENARIOS = {
                                  monsters=[], seconds=60, after=[(2.0, "kr obtain {bot} wooden_pickaxe")], job=True),
     "craft_dug_in":         dict(setup=["give {bot} oak_log 3"],
                                  monsters=[], seconds=90, after=[(0.0, "kr digin {bot}"), (20.0, "kr obtain {bot} wooden_pickaxe")], job=True),
+    # A pillar from off the middle of a cell, with a block over the next column at the height the
+    # jump reaches: the bot's shoulder is under it (seen in a tunnel: "pillar jump did not rise").
+    "pillar_offcentre":     dict(setup=["give {bot} cobblestone 8", "setblock {x+1} 103 {z} stone", "setblock {x+1} 104 {z} stone"],
+                                 monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.78 101 {z}.5"), (1.5, "kr goto {bot} {x} 104 {z}")], job=True),
     # Farming. A field of three rows beside the bot: ripe wheat on farmland, bare farmland, and
     # grass (one with a tuft on it). A hoe and nine seeds: every cell is to end with wheat growing.
     "farm_field":      dict(setup=["give {bot} wooden_hoe", "give {bot} wheat_seeds 9",
