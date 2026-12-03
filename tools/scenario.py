@@ -137,6 +137,16 @@ SCENARIOS = {
     # level only (one layer, nothing under it: each block hangs on the one before).
     "fill_floor":      dict(setup=["give {bot} cobblestone 20", "fill {x+3} 97 {z-2} {x+5} 100 {z+2} air"], monsters=[], seconds=90,
                             after=[(0.0, "kr fill {bot} {x+3} 100 {z-2} {x+5} 100 {z+2} cobblestone")], job=True),
+    # Helping a player (follow, give). The player is a second bot, {bot}x, 8 blocks off; the lines
+    # say how far from it the bot was at the end.
+    # Three of five loaves handed over: the detail says what left the bot and what the other got.
+    "give_bread":      dict(setup=["give {bot} bread 5", "kr spawn {bot}x {x+8}.5 {y} {z}.5"], monsters=[], seconds=30,
+                            after=[(3.0, "kr give {bot} {bot}x bread 3")], job=True),
+    # The other walks 25 blocks away around a corner, then back past the bot: the follower is to be
+    # within its distance (3) at the end, the job still running.
+    "follow_walk":     dict(setup=["kr spawn {bot}x {x+8}.5 {y} {z}.5"], monsters=[], seconds=50,
+                            after=[(3.0, "kr follow {bot} {bot}x"), (5.0, "kr goto {bot}x {x+20} {y} {z+15}"),
+                                   (25.0, "kr goto {bot}x {x-12} {y} {z-10}")], job=True),
 }
 UNDER_Y, UNDER_R = 78, 5
 
@@ -201,7 +211,7 @@ def build_arena(k):
 
 def run_batch(name, sc, batch, lanes):
     bots = [f"s{k}" for k in range(lanes)]
-    send(*[f"kr remove {b}" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
+    send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
     for k in range(lanes):
         send(*build_arena(k), wait=0.3)
     send("time set 18000", "weather clear", wait=0.5)
@@ -250,8 +260,13 @@ def run_batch(name, sc, batch, lanes):
             wet=bool(snap.get("in_water")),
             air=snap.get("air", 300),  # ticks of air left of 300 (builds before the surface reflex do not log it)
             y=(snap.get("pos") or [None, None, None])[1],
+            # How far the bot is from its partner ({bot}x), in cases that have one.
+            partner=dist(snap.get("pos"), last.get("bots", {}).get(b + "x", {}).get("pos")),
         ))
     return out
+
+def dist(a, b):
+    return None if not a or not b else round(sum((p - q) ** 2 for p, q in zip(a, b)) ** 0.5, 1)
 
 def median(v):
     v = sorted(v)
@@ -298,9 +313,11 @@ try:
                   + f", in water at the end {sum(t['wet'] for t in alive)}"
                   + (f", least air at the end {min(t['air'] for t in alive)} of 300" if alive else ""))
             for t in trials:
-                print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} job "
+                print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} "
+                      + (f"partner at {t['partner']} " if t["partner"] is not None else "") + "job "
                       + (f"{t['job'][0]} after {t['job'][1]} s: {t['job'][2][:90]}" if t["job"] else "still running"))
         sys.stdout.flush()
 finally:
-    send(*[f"kr remove s{k}" for k in range(args.lanes)], "kill @e[family=monster]", wait=0.5)
+    send(*[f"kr remove s{k}" for k in range(args.lanes)], *[f"kr remove s{k}x" for k in range(args.lanes)],
+         "kill @e[family=monster]", wait=0.5)
     send(*[f"tickingarea remove kr_lane{k}" for k in range(args.lanes)])

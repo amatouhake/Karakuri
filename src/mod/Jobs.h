@@ -72,6 +72,12 @@ std::unique_ptr<Job> makeSmelt(std::string item, int count);
 // Moves items between the inventory and a chest (the nearest one, or the one at `pos`).
 // An empty `item` means any item; count <= 0 means all.
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos);
+// Stays within `distance` blocks of the player (or bot) called `player`, walking after them, until
+// the job is stopped or replaced.
+std::unique_ptr<Job> makeFollow(std::string player, float distance = 3.0f);
+// Walks up to the player and drops `count` of `item` in front of them (count <= 0: all of it). The
+// result says what left the inventory and what the player picked up.
+std::unique_ptr<Job> makeGive(std::string player, std::string item, int count);
 // Runs from nearby monsters (L0 flee reflex): heads for the way out that keeps farthest from all
 // of them, and digs in (or pillars up) when it gets a moment or is cornered. Holds still once
 // enclosed.

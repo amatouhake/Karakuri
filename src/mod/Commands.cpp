@@ -72,6 +72,16 @@ struct BotText {
     SoftEnum<BotName> bot;
     CommandRawText    message;
 };
+struct BotPlayer {
+    SoftEnum<BotName> bot;
+    std::string       player;
+};
+struct BotGive {
+    SoftEnum<BotName> bot;
+    std::string       player;
+    std::string       item;
+    Optional<int>     count;
+};
 struct BotBox {
     SoftEnum<BotName>    bot;
     CommandPositionFloat from;
@@ -181,6 +191,16 @@ void registerCommands() {
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxBlock const& p, Command const& c) {
             auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
             reply(out, bots.assign(p.bot, makeFillArea(a, b, p.block)), "fill started");
+        }
+    );
+    cmd.overload<BotPlayer>().text("follow").required("bot").required("player").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotPlayer const& p) {
+            reply(out, bots.assign(p.bot, makeFollow(p.player)), "follow started");
+        }
+    );
+    cmd.overload<BotGive>().text("give").required("bot").required("player").required("item").optional("count").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotGive const& p) {
+            reply(out, bots.assign(p.bot, makeGive(p.player, p.item, p.count.has_value() ? *p.count : 0)), "give started");
         }
     );
     cmd.overload<BotSlot>().text("hold").required("bot").required("slot").execute(

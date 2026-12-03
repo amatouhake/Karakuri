@@ -397,6 +397,28 @@ std::vector<Tool> const& tools() {
                  return makeFillArea(cornerArg(a, 1), cornerArg(a, 2), str(a, "block"));
              });
          }},
+        {"follow",
+         "Stay near a player (or another bot), by name as chat events give it: the bot walks after them, digging and "
+         "bridging like goto, and keeps within `distance` blocks (default 3, 2 to 16). Runs until stopped or replaced "
+         "by another job, so do not wait for it to finish; it fails when the player is gone for 15 s or cannot be "
+         "reached. Reflexes still interrupt it.",
+         obj({{"bot", kBot}, {"player", {{"type", "string"}}}, {"distance", kInt}, {"queue", kQueue}}, {"bot", "player"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 return makeFollow(str(a, "player"), (float)std::clamp(optInt(a, "distance", 3), 2, 16));
+             });
+         }},
+        {"give",
+         "Hand items to a player (or another bot): walk up to them and drop `count` of `item` at their feet (omit "
+         "count for all of it). The result's data says what left the inventory (gave) and what the player picked up "
+         "within 3 s (received); a player with a full inventory leaves it on the ground. Fails when the bot has "
+         "fewer than `count`. Replaces the current job.",
+         obj({{"bot", kBot}, {"player", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "player", "item"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) { return makeGive(str(a, "player"), str(a, "item"), optInt(a, "count", 0)); });
+         }},
         {"hold", "Select hotbar slot 0-8.", obj({{"bot", kBot}, {"slot", kInt}}, {"bot", "slot"}), [](json const& a) {
              return onGame([=] {
                  auto err = BotManager::instance().hold(str(a, "bot"), integer(a, "slot"));
