@@ -698,6 +698,9 @@ public:
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            // Where the stations are is the caller's to know too: the next craft looks for them.
+            for (auto const& [key, value] : r.facts)
+                if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
             if (r.state == JobState::Failed) {
                 // The same step failing twice running will fail a third time: say what it was.
                 if (mLast == mFailed) return finish(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
@@ -754,10 +757,14 @@ private:
             msg += " (" + list + ")";
         }
         if (!why.empty()) msg += ": " + why;
+        for (char const* key : {"table", "furnace"})
+            if (auto it = mStations.find(key); it != mStations.end())
+                msg += fmt::format("; {} at ({}){}", key, it->second, mStations.count(std::string(key) + "_dug") ? ", in a gap it broke into the wall" : "");
         auto r = have >= mCount ? JobStep::done(msg) : JobStep::fail(msg);
         r.facts.emplace_back("item", mItem);
         r.facts.emplace_back("count", std::to_string(have));
         r.facts.emplace_back("steps", std::to_string(mSteps.size()));
+        for (auto const& [key, value] : mStations) r.facts.emplace_back(key, value);
         return r;
     }
 
@@ -768,6 +775,7 @@ private:
     std::string                                    mFailed; // the last step, when it failed
     std::string                                    mWhy;
     std::map<std::string, std::vector<RecipeInfo>> mRecipes;
+    std::map<std::string, std::string>             mStations; // the table and furnace facts of the steps
     std::unique_ptr<Job>                           mInner;
 };
 
