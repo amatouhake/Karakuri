@@ -12,6 +12,142 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: getting an item from nothing
+
+Builds (`Karakuri.dll` SHA-256):
+
+- `4261d02468a0f764616fa81f9b856bdcbbbc6362264792e3f9d2ddc3bacb20b7`: the first `obtain`.
+- `370d969032586040a61f338ea42aac4f36a67359bf185658f65c662f051ab254`: recipes and alternatives that lead
+  back to something with a known source come first.
+- `0fbef38485808c1cbea782c577a0e2b29c3c3789b5a8bf0370ed5eb1798fc371` (built from the working tree
+  that became the commit "Add an obtain job that works toward an item from nothing", before the
+  text the MCP server describes its tools with was extended): a smelt adds another kind of fuel
+  when the fire goes out with input left, and gives unsmelted input back.
+
+New job, a command and an MCP tool: `obtain <item> [count]`. After every skill it asks
+`core/Obtain.h` for the next one from the inventory as it is then (craft, gather, smelt), and runs
+it; it holds no plan. It fails when the same step fails twice, or after 60 steps.
+
+**Scenarios** (an empty inventory on a floating arena with a pillar of 12 oak logs, 45 stone and,
+for the iron case, 4 iron ore; nothing else):
+
+| Case | `4261d024` (5) | `370d9690` (5) | `0fbef384` (10) |
+|---|---|---|---|
+| `obtain_stone_pickaxe` | 0 done: `no recipe makes minecraft:bamboo`, 0 steps | 5 done in 26 to 32 s, 4 steps | 10 done in 26 to 35 s, 4 steps: `gather 4 *_log; craft 1 wooden_pickaxe; gather 3 stone,cobblestone; craft 1 stone_pickaxe` |
+| `obtain_iron_pickaxe` | not run | 0 done: failed after 11 steps | 10 done in 114 to 132 s, 10 or 11 steps: `gather 4 *_log; craft 1 wooden_pickaxe; gather 8 stone,cobblestone; craft 1 furnace; gather 2 stone,cobblestone; craft 1 stone_pickaxe; gather 3 iron_ore,deepslate_iron_ore; smelt 3 raw_iron; gather 4 *_log; craft 1 iron_pickaxe` |
+
+No bot was hurt in any trial.
+
+**What the failures were**:
+
+- The craft plan takes an item's first recipe and a slot's first alternative when the inventory
+  gives it nothing to go on, and the server's first recipe for sticks is from bamboo. `obtain` now
+  sorts recipes and alternatives so that what leads to a known source comes first.
+- The smelt put one log in as fuel (the furnace takes one kind at a time, and the rest of the wood
+  was planks and sticks by then), made 1 ingot and ended with 2 raw iron left in the furnace; the
+  next gather found no ore left on the arena. The smelt now adds what else burns when the fire is
+  out, and takes back what it could not smelt.
+
+**Seen besides**: a gather for stone that came back one or two short (11 steps instead of 10); the
+job asked for the rest and went on.
+
+**Not seen**: `obtain` in the generated world (a tree, stone and ore that have to be found, at
+night, with monsters); an item whose way needs more than the table has (anything from a mob, a
+plant or a chest); a count above 1; a tool breaking or a death on the way; coal as fuel; an agent
+using the tool. On the arena every material is within 8 blocks.
+
+## 2026-12-03: tending a field
+
+Build: `Karakuri.dll` SHA-256 `4261d02468a0f764616fa81f9b856bdcbbbc6362264792e3f9d2ddc3bacb20b7`,
+built from the working tree that became the commit "Add a farm job that harvests, replants and
+tills a field" with the first version of `obtain` (below) in it as well.
+
+New job, a command and an MCP tool: `farm`, over the dirt, grass and farmland of a box. Ripe crops
+are broken, their drops picked up and the cell planted again; bare farmland is planted; dirt and
+grass are tilled with a hoe and planted, as far as there are seeds. What a cell needs is
+`core/Farm.h`. The hoe and the seeds are used on the block's top with
+`simulateUseItemInSlotOnBlock`, and the job waits for the world to show farmland, or the crop.
+
+**Scenarios** (5 trials each; a field 3 x 3 beside the bot: a row of ripe wheat on farmland, a row
+of bare farmland, a row of grass with a tuft of short grass on one block):
+
+| Case | Result |
+|---|---|
+| `farm_field`: a wooden hoe and 9 seeds | 5 done in 11 to 14 s: `harvested 3, tilled 3, planted 9; the field has 9 growing`, the inventory +3 wheat and 3 to 5 seeds fewer (the harvest gave 4 to 6 back). One trial said `tilled 4` |
+| `farm_harvest`: nothing in the inventory | 5 done in 6 to 9 s: `harvested 3, tilled 0, planted 4` or `5` (the seeds the harvest gave), and the rest named: `1` or `2 farmland bare, 3` or `4 dirt or grass not tilled (nothing left to plant)` |
+
+So a hoe tills and a seed plants through the same call that places a block, and both showed in the
+world within the two seconds the job clicks for.
+
+**Seen besides**: `tilled 4` on a field with three blocks to till, and `4 dirt or grass not tilled`
+in one `farm_harvest` trial where there were three: a block of farmland had turned back to dirt
+during the job. Not looked into (a bot that jumps or drops onto farmland tramples it, as a player
+does).
+
+**Not seen**: a crop growing ripe on its own and a second visit to the field; farmland with and
+without water over more than a minute; carrots, potatoes and beetroot (the table has them, only
+wheat was run); a field of more than 9 blocks; an agent using the tool.
+
+## 2026-12-03: clearing and filling a box, following a player, handing over items
+
+Builds (`Karakuri.dll` SHA-256):
+
+- `e7cf1d0ad80afa34d195a1f487c1789b2f17cd54e61308405115ec31d9da5a38`: the first `clear` and `fill`.
+- `529bf4041a42d8f17c2a26e6160a7399dbf118dcc42d6252b4cc86fd3d041da8`: `place` clicks again when a
+  click placed nothing, `clear` looks at the box again after collecting; `follow` and `give` added.
+- `5a2df00d2aba785aed4c7e0e4612b0a64ee2cbcca8767b0e386b2a48f75ef74b`: a `fill` gives the cells it
+  gave up on another turn, and sends the bot two columns off when it stands in the cells left.
+- After: `0ed9fe5eea7f955086657e2ca483b526920c011bcb036c61b34720bb18588169` (built from the working
+  tree that became the commit "Keep a fill from placing into cells the bot's body reaches into"):
+  the cells a body reaches into count as the bot's own.
+
+New jobs, each a command and an MCP tool: `clear` / `clear_area` (break every block of a box, top
+layer first), `fill` / `fill_area` (fill its empty cells with a block from the inventory, bottom
+layer first), `follow` (stay near a player) and `give` (drop items in front of a player). The
+order of the cells is `core/Area.h`.
+
+**Scenarios** (`tools/scenario.py`, no agent, no monsters; jobs sent from the console). The job's
+result is read from the world when it ends (`left` counts the cells still not air, or still empty).
+
+| Case | `e7cf1d0a…` (5 trials) | `529bf404…` (5) | `5a2df00d…` (5) | After, `0ed9fe5e…` (10) |
+|---|---|---|---|---|
+| `clear_pit`: a pit 4 x 4 x 2 dug into grass by hand | 3 done, 2 failed with 1 block left (`path placed 1 dirt`) | 5 done | | 10 done, 34 to 43 s; in 5 a path placed 1 or 2 dirt that the job then broke too (`cleared 33`, `34`) |
+| `clear_block`: 27 stone on the grass, a stone pickaxe | 5 done, 26 to 29 s | | | 10 done, 23 to 30 s |
+| `fill_pit`: the same pit filled with 32 dirt | 0: placed 2, then `nothing was placed` six times | 0: placed 31 of 32 | 5 done, 19 s | 10 done, 18 s |
+| `fill_pit_inside`: the bot standing in the pit | 0: placed 2 | 0: placed 31 of 32 | 5 done, 18 s | 10 done, 17 s |
+| `fill_wall`: 5 x 3 of cobblestone on the grass | 0: placed 2 | 5 done, 7 s | | 10 done, 7 s |
+| `fill_floor`: 3 x 5 over a trench four deep | 0: placed 2 | 5 done, 7 s | | 10 done, 7 s |
+| `fill_beside`: 2 x 3 on the bot's level, the bot 0.2 from the cells' edge | | | | 10 done, 3 s |
+| `give_bread`: 3 of 5 loaves to a second bot 8 blocks off | | 5 done: `dropped 3 … picked up 3` | | 10 done, 4 s |
+| `follow_walk`: the other bot walks 25 blocks off and back past | | 5 within 2.8 blocks at the end, job running | | 10 within 2.8 |
+
+What the failures were:
+
+- **Two blocks, then nothing** (`e7cf1d0a…`): of blocks placed tick after tick only the first two
+  appeared; the click reports success either way. `place` now clicks again for up to a second.
+  A filled pit takes about 0.55 s a block.
+- **A block of the bot's own in a cleared pit**: the walk to the drops bridged with a dirt block.
+  `clear` looks at the box again after collecting and breaks what is there.
+- **The last cell of a pit** (`529bf404…`, 10 of 10): the cell the bot had just stepped out of,
+  onto the column next to it, stayed empty. The same with a box on the bot's own level right
+  beside it, over MCP on `5a2df00d…` (`placed 5 … 1 cell still empty: nothing was placed`). Where
+  the body was at that moment was not logged; a body is 0.6 wide, and both ended once `fill` took
+  the columns it reaches into as the bot's own and stepped two columns away from them
+  (`fill_beside` puts the bot 0.2 from the cells' edge for this).
+
+**Checked from the console** on `5a2df00d…`, after `fill_pit_inside`: `fill … stone replace air`
+over the pit's box changed 0 blocks, `fill … stone replace dirt` 32.
+
+**Over MCP** (JSON-RPC by hand, `5a2df00d…`): `clear_area` (6 grass blocks, `cleared: 6, left: 0`),
+`fill_area` (6 cobblestone; a box of 17 cubed refused with `the box is more than 4096 cells`),
+`give` (`gave: 2, received: 2, to: m2`; `no player named nobody in the world`; `only 2 bread in the
+inventory` for 9) and `follow` (running; 2.8 blocks from the other bot after it had walked 11).
+
+**Not seen**: any of these with a real player (the player was a second bot each time) or driven by
+an agent; a reflex taking the body in the middle of one; a box in or beside water (`fill` leaves
+cells of water as they are and says how many); a box larger than 32 cells; `follow` over anything
+but flat grass.
+
 ## 2026-11-30: what a job result says (the bot's place, the stations, the drops left)
 
 Builds (`Karakuri.dll` SHA-256):
