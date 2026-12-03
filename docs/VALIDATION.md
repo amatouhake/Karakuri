@@ -31,6 +31,11 @@ Builds (`Karakuri.dll` SHA-256):
   its cell before a pillar jump.
 - `50c2eb7687294302e9dda601c20655852b37c439d477797960a2506718d399af` (the commit "Leave monsters
   that shoot out of the room a flee waits for to dig in").
+- `9f0dc440b627ee239b28ea3729afd85d06e4bc0737d2668a5d0ac87943abf543` (the commit "Pick a station's
+  spot clear of the bot's body, and on leaves too"): where a station goes is `spotBeside` in
+  `core/Niche.h`.
+- `9195da0e1064a68c974b634e80a03d3501288e3dec08eac53943cfe41d44900c`: that tree with the one line of
+  the flee change taken out again, for the counts before it.
 
 | Build | World | What happened |
 |---|---|---|
@@ -38,7 +43,9 @@ Builds (`Karakuri.dll` SHA-256):
 | `399c4b01` | Normal, night from the start | 48 s in, a flee from a skeleton and a zombie: 56 s of running, seven hits, health 20 to 1, then `dug in`; the `obtain` ended `stopped: the bot dug in while fleeing; send it again when it is safe`. Sent again after `time set 500`: `failed` in 0.4 s, `craft 1 wooden_pickaxe failed twice: no free spot to place a crafting_table` (the bot in its hole) |
 | `58ad3425` | The same | A flee from a creeper and a skeleton, `dug in` at health 18, the `obtain` stopped. Sent again at once, in the hole, at night: the table went into a gap (`table at (-45,66,0), in a gap it broke into the wall`), then stone, a furnace and a stone pickaxe from under the ground, and `gather 3 iron_ore` `failed twice`: `pillar jump did not rise` at every replan, the bot 0.2 off the middle of its cell in a tunnel with dirt over the next column |
 | `21f012cf` | The same | A spider killed with the fists (15 hits, health 20 to 16), 2.5 min of work, then a flee from three monsters: five arrows in 30 s of running and **the bot died** |
-| `50c2eb76` | The same | Two arrows, the flee at health 12, `dug in` 4.6 s later at health 9. Sent again after `time set 500`: 34 s of gathering, then a witch: `dug in` 6 s into the flee, poisoned down to health 1. Sent again a minute later: the table in a gap, 4 s of digging for stone, the witch still there, `dug in` again. **Alive at health 1 and hunger 16 with no food, no pickaxe: FAIL** (never obtained; no death) |
+| `50c2eb76` | Peaceful, day, three bots at once from (135,63,-5), (-154,64,-114) and (5,64,166) | **None of the three.** One after 42 s: `craft 1 wooden_pickaxe failed twice: no free spot to place a crafting_table`, the bot on a leaf of the tree it had cut, with air beside it and leaves a level up. Two after 9 steps, the raw iron in hand, 1.4 and 2.5 min in: `smelt 3 raw_iron failed twice: could not reach a furnace: nothing was placed (something may be in the way)`, each bot in its tunnel 0.3 off the middle of its cell |
+| `9f0dc440` | The same three places | **All three: the iron pickaxe after 2.0, 4.0 and 4.0 min**, 9 or 10 steps, no death; tables and furnaces where the bots stood (`furnace at (139,47,-17)`, 16 blocks under the ground) |
+| `50c2eb76` | Normal, night from the start | Two arrows, the flee at health 12, `dug in` 4.6 s later at health 9. Sent again after `time set 500`: 34 s of gathering, then a witch: `dug in` 6 s into the flee, poisoned down to health 1. Sent again a minute later: the table in a gap, 4 s of digging for stone, the witch still there, `dug in` again. **Alive at health 1 and hunger 16 with no food, no pickaxe: FAIL** (never obtained; no death) |
 
 **Scenarios for what was changed** (5 trials each unless said):
 
@@ -47,21 +54,41 @@ Builds (`Karakuri.dll` SHA-256):
 | `craft_in_hole`: three logs, the bot in a hole one block wide, `obtain wooden_pickaxe` | not run (the failure above is the same case) | 5 done in 1.4 to 1.6 s (`b9f304e7`, and again on `21f012cf`) |
 | `craft_dug_in`: the same after `digin` | not run | 5 done (`b9f304e7`, `21f012cf`) |
 | `pillar_offcentre`: a `goto` three blocks straight up from 0.28 off the middle of the cell, stone over the next column | 0 done: `no progress after 3 replans (3.0 blocks left)` (`58ad3425`) | 5 done in 4.5 to 4.8 s, `0 replans` (`21f012cf`) |
-| `pack_unarmed`: a skeleton 9 blocks off and two zombies 8 and 9 off, 10 trials | 10 alive, 4 unhurt, health at the end 12, 15 and 18 in three (`21f012cf`) | 10 alive, 8 unhurt, health 18 once (`50c2eb76`) |
+| `pack_unarmed`: a skeleton 9 blocks off and two zombies 8 and 9 off, 20 trials | 20 alive, 10 unhurt, health at the end 4, 11, 12, 15, 18, 19 in six (`21f012cf` and `9195da0e`, 10 each) | 20 alive, 14 unhurt, health at the end 13 and 18 in two (`50c2eb76`, twice 10) |
+| `skeleton_close`: a skeleton 5 blocks from a bot at 12 health, so that the hole is dug under fire, 10 trials | 10 alive, 6 unhurt, 4 hit once or twice while they ran (`9195da0e`) | 10 alive, 10 unhurt (`50c2eb76`) |
+| `smelt_offcentre`: a furnace to place from 0.3 off the middle of a cell in a corridor one block wide | 0 done: `nothing was placed (something may be in the way)` (`50c2eb76`) | 5 done in 10.5 s (`9f0dc440`) |
+| `craft_in_tree`: three logs, the bot on a leaf with leaves a level up beside it | 0 done: `no free spot to place a crafting_table` (`50c2eb76`) | 5 done in 0.5 s (`9f0dc440`) |
 | `skeleton_unarmed`, `zombies3_unarmed`, 10 trials | 10 alive in each, 10 and 9 unhurt (`7b590247`) | The same (`50c2eb76`) |
 
 After the pillar change (`21f012cf`, 5 trials each): `shaft_goto`, `shaft_mine`, `swim_across`,
 `gather_stone`, `gather_logs`, `gather_edge`, `clear_pit`, `fill_pit`, `fill_floor`,
-`obtain_iron_pickaxe` 5 done in each, at the times of the section below; `gather_pond` 4 done in
-101 to 105 s and one still running at 120 s (10 of 10 done in 92 to 105 s before); the `drown_*`
-cases 5 alive and unhurt in each; `zombie_cave` and `digin_zombie_3` 5 alive in each.
+`obtain_iron_pickaxe` 5 done in each, at the times of the section below; the `drown_*` cases 5
+alive and unhurt in each; `zombie_cave` and `digin_zombie_3` 5 alive in each. `gather_pond` is
+slower: 4 done in 101 to 105 s and one still running at its 120 s, then 10 of 10 done in 101.5 to
+109.5 s on `50c2eb76`, against 92 to 105 s before. The pillars out of the pond now wait for the
+bot to reach the middle of its cell.
 
-**What this says**: by day and with nothing hostile the chain needs no agent. At night `obtain`
-does not finish: every flee that ends in a hole stops it, which is the rule (the agent is told to
-send it again), and nothing sends it again. With the changes above the bot lived through three of
-the four night trials.
+`craft_in_hole` and `craft_dug_in` again on `9f0dc440`: 5 done in each.
 
-**Not seen, or open**: a witch (it does not burn by day and its poison reaches a fleeing bot; the
+A fault in the tool, found on the way: a lane was cleared up to five blocks over the grass and
+the obtain cases build a pillar of six logs, so a log stayed and the next case's bot gathered it
+(`+1 birch_log` in three `gather_logs` trials of the section below). The lane is cleared seven
+high now. For one run (`9f0dc440`, the first of two) it was eight high, more than a `fill` takes,
+so nothing was cleared: that run's `craft_in_hole`, `craft_dug_in` and `obtain_iron_pickaxe` found
+the stations of the cases before them (7 steps in 68 to 74 s) and are not counted here.
+
+**What this says**: by day and with nothing hostile the chain reached the pickaxe from four
+places on land within 170 blocks of the spawn, one trial each, after the first try from three of
+them had failed on where a station goes. That is four places in one world, each with trees, stone
+and iron ore within the gather's 48 blocks. At night `obtain` did not finish in any of four
+trials: every flee that ends in a hole stops it, which is the rule (the agent is told to send it
+again), and nothing sends it again. The bot died in one of the four; each was one trial on a
+different build, so they do not measure the changes. The scenarios above do.
+
+**Not seen, or open**: a place with no tree, stone or ore within 48 blocks (the job fails there:
+nothing explores; three bots moved into chunks that were not loaded yet failed at once with `no
+more *_log within 48 blocks`, which was the setup's fault and says nothing about the sea they were
+over); a witch (it does not burn by day and its poison reaches a fleeing bot; the
 bot can neither fight it nor wait it out without food); `obtain` or any job taken up again by the
 mod itself when the danger is over; a night trial that ends with the pickaxe; more than one trial a
 row; the niche where the wall is something a player built (the rule only keeps away from liquids,
