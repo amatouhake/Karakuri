@@ -466,6 +466,10 @@ void observation() {
     check(v.pursuer > 1e8f, "none of them is coming: nothing races a dig-in");
     o.monsters[1].sees = true;
     check(std::abs(fleeView(o).pursuer - 10) < 1e-3f, "the room for a dig-in is measured to the one that is");
+    auto archer = at("skeleton", 4, 0, 0);
+    archer.sees = true;
+    o.monsters.push_back(archer);
+    check(std::abs(fleeView(o).pursuer - 10) < 1e-3f && std::abs(fleeView(o).nearest - 4) < 1e-3f, "one that shoots is no race: it need not arrive");
 }
 
 void reflexPursued() {

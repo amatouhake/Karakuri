@@ -34,6 +34,9 @@ SCENARIOS = {
                             # Already after the bot, as they were there: a summoned zombie takes about a second to pick a target.
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
+    # A night's pack as an obtain met it in the generated world: one that shoots and two that walk
+    # up, the bot unarmed and at full health. The flee ran for room to dig until the arrows killed it.
+    "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
                             after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
