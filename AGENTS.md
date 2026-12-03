@@ -20,7 +20,7 @@ agents. This file is the working manual for coding agents.
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`
   (L1 skills, path execution), `Crafting` (craft, smelt, chests, obtain), `Area` (clear and fill a
   box), `Farm` (tend a field), `Social` (follow, give), `Survival` (sleep, shelter, dig in), `World` (block classification for the
-  pathfinder, block search), `Commands`, `Debug` (`/kr debug` probes), `Mcp`
+  pathfinder, block search), `Commands`, `Menu` (`/kr menu`, the forms), `Debug` (`/kr debug` probes), `Mcp`
   (the MCP server and its tools), `DecisionLog` (the JSONL log evaluation
   reads), `Game` (helpers, and `observe`, which fills the observation).
 - `src/core/Events.h`: the thread-safe event log that `wait_for_event` reads.

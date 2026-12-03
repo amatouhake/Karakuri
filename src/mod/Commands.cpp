@@ -17,6 +17,7 @@
 #include "mc/server/commands/CommandPositionFloat.h"
 #include "mc/server/commands/CommandRawText.h"
 #include "mc/world/actor/Actor.h"
+#include "mc/world/actor/player/Player.h"
 
 #include <cmath>
 
@@ -152,6 +153,12 @@ void registerCommands() {
         std::string all;
         for (auto const& n : names) all += (all.empty() ? "" : ", ") + n;
         out.success(fmt::format("{} bot(s): {}", names.size(), all));
+    });
+    cmd.overload().text("menu").execute([](CommandOrigin const& origin, CommandOutput& out) {
+        auto* e = origin.getEntity();
+        if (!e || !e->isPlayer() || static_cast<Player*>(e)->isSimulated()) return out.error("the menu is a form: run it as a player");
+        openMenu(*static_cast<Player*>(e));
+        out.success("menu opened");
     });
     cmd.overload<OneBot>().text("status").required("bot").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {

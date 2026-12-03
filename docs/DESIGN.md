@@ -236,7 +236,7 @@ If learned models are added, start with narrow specialist models, not a general 
 3. Expose this as MCP and use Claude Code itself as the first agent. No LLM inside the mod: the fastest way to see how practical it is. **Done** (see "External interface" in 6); `run_script` is postponed until MCP use shows the need.
    - This is a prototype exception: Claude Code (in the L5 role) calls L1 skills directly. The 5.5 rule "L5 does not drive L1 directly" applies once L3 exists.
    - Event waiting is built here too; `run_script` is not (6).
-4. Manual control through commands with completion. **Started**: `/karakuri` (`/kr`) has typed subcommands and bot-name completion; it grows with the skills.
+4. Manual control through commands with completion, and forms. **Built; the forms not seen from a client**: `/karakuri` (`/kr`) has a typed subcommand for every job, with bot-name completion. `/kr menu` sends the player a form with the bots, then one with what the chosen bot can be told without coordinates (come to me, follow me, stop, give me an item it carries, get an item, gather blocks, craft, eat, sleep, take shelter); the jobs that need a name ask for it and a count in a second form. Server-side forms stay this small (see the client mod under "Added afterwards").
 
 **Added afterwards**
 

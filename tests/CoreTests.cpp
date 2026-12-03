@@ -19,6 +19,7 @@ void pocketTests();
 void areaTests();
 void farmTests();
 void obtainTests();
+void menuTests();
 
 namespace {
 int gFailures = 0;
@@ -706,6 +707,7 @@ int main() {
     areaTests();
     farmTests();
     obtainTests();
+    menuTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }
