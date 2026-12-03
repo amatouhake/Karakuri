@@ -44,16 +44,38 @@ commits "Tell the player in chat how a job from the menu ended" and "End a shelt
 close a cell, naming the cell"):
 
 - A job started from the menu tells the player how it ends (`vex: failed craft 1 torch: cannot
-  make torch: …`, `vex: done …`); a job that was stopped or replaced says nothing more. **Not seen
-  from a client yet.**
+  make torch: …`, `vex: done …`); a job that was stopped or replaced says nothing more. Seen by
+  the player on that build, in white in the chat: `vex: done goto (-64,70,22): 0 replans` after
+  "Come to me", `vex: failed craft 1 torch: cannot make torch: short of 2 bamboo, 1 charcoal`
+  after "Craft…", `vex: failed sleep: beds only work at night` after "Sleep" by day.
 - A shelter gives a cell six clicks and then ends, naming it. `shelter_blocked` (a second bot
   standing in the cell east of the bot, 20 dirt, `shelter`), 5 trials each: on `b7e45ecf…` 5 still
   running at 40 s; on `9ed22e8e…` 5 `failed` after 5.0 to 5.5 s with `4 gaps left open at …: no
   block could be placed at (1001,101,1000) (is somebody standing there?)`. With nobody in the
   way, one run on that build: `shelter done: sheltered at (1000,101,1000)`.
 
-**Open**: the gather's walk to every drop (it could leave the drops for the end of a run of
-blocks; not changed here); `craft` names bamboo and charcoal for a torch where sticks from planks
+- The gather's walk to every drop, on `12af020f931d816114e81acf218ede5ae6f1573ecd5ee3218683d0dde030bfe1`
+  (the commit "Pick a gather's drops up once for a run of blocks"): the drops are gone for after
+  eight blocks, before the next block is more than four blocks from the bot, and at the end.
+  5 trials each, against the counts on `9ed22e8e…` (dirt) and `b7e45ecf…` (the others, 10 trials):
+
+  | Case | Before | `12af020f…` |
+  |---|---|---|
+  | `gather_stone` (16 stone, a stone pickaxe) | 22.6 to 28.6 s | 13.7 to 15.6 s |
+  | `gather_logs` (two trunks of four, four blocks east and west) | 39.6 to 45.5 s | 29.9 to 31.8 s, `broke 8 of 8`, `+8 oak_log` in all five |
+  | `gather_edge` (a trunk 20 blocks off) | 29.4 to 31.4 s | 28.9 to 30.1 s |
+  | `gather_dirt` (12 dirt by hand, new case) | 19.6 to 21.9 s | **20.2 to 23.1 s: no faster.** The first eight blocks go in 7 s from where the bot stands, with no turn or wait between them; then the drops lie in the holes, and the walks to them dig (`2 blocks to break`, 16 to 18 dirt in the pack for 12 asked) |
+  | `drown_mining` (40 stone, 90 s) | 3 of 5 done in 83 to 85 s | 3 of 5 done in 72.5 to 83.3 s |
+  | `gather_pond` (180 s) | 10 done in 98.0 to 105.8 s | 5 done in 96.6 to 103.8 s, a drop left in two |
+  | `obtain_iron_pickaxe` | 10 done in 121 to 142 s | 5 done in 104.2 to 116.2 s, 12 or 13 steps |
+  | `obtain_stone_pickaxe` | 5 done in 25.8 to 29.8 s | 5 done in 22.6 to 26.6 s |
+
+  On the way: with the collect's radius left at 6 blocks, `gather_logs` ended `broke 8 of 8; 2
+  drops left on the ground` (3 in one) in 5 of 5: the walk to the drops under one trunk took the
+  bot out of range of the other's. The radius of a run's collect is 10.
+
+**Open**: dirt from the ground the bot stands on takes as long as before (the drops have to be
+walked to, into the holes); `craft` names bamboo and charcoal for a torch where sticks from planks
 and coal would do (`obtain` picks the alternative that can be had, `craft` takes the first); the
 shelter does not build around a cell somebody stands in.
 
