@@ -389,6 +389,7 @@ public:
                     // blocks, not now: a walk to every drop and a wait made a player watch the bot
                     // break a block, turn, wait, and break the next (1.6 s a block of dirt).
                     mPending.push_back({mTarget, mBefore});
+                    if (mBrokenAt.size() < 256) mBrokenAt.push_back(mTarget);
                     // Broken through what covers it (dirt through the grass over it): the drop lies
                     // where no later block opens a way to it. Gone for now, the bot ends up in the
                     // hole, and the blocks around it there drop at its feet.
@@ -505,11 +506,13 @@ private:
         if (mEnding) return finish(sp, std::move(why));
         mEnding = true;
         mEndWhy = std::move(why);
-        if (mPending.empty()) {
+        if (mPending.empty() && mUnpicked.empty()) {
             if (extend(sp)) return JobStep::running();
             return leave(sp);
         }
-        mInner      = makeCollect(kRunCollect, {}, pendingAt());
+        // Around every block of the job, not the last run's only: a drop an earlier collect did
+        // not get is gone for once more (seen: one of 12 dirt left lying in one gather of five).
+        mInner      = makeCollect(kRunCollect, {}, mBrokenAt);
         mCollecting = true;
         return JobStep::running();
     }
@@ -602,6 +605,7 @@ private:
     std::map<std::string, int> mByType;
     std::vector<BlockPos>      mSkip;
     std::vector<Pending>       mPending;       // blocks broken whose drops have not been gone for yet
+    std::vector<BlockPos>      mBrokenAt;      // every block broken: where the last collect looks
     bool                       mEnding{false}; // the last collect is running; `mEndWhy` is the job's reason
     bool                       mLeaving{false}; // the walk back to the starting height is running
     bool                       mSealed{false}; // the block being broken has no face open to the bot (core/Niche.h, OpenCells)
