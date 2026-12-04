@@ -12,6 +12,46 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-04: what a job costs and where it leaves the bot (the numbers before a plan)
+
+A player who watched `gather` and `obtain` from a client said each job ends but is not done the
+way a player would do it (the entry below). DESIGN.md 5.2 now says what is missing (a plan for the
+set of blocks; amounts added up across an `obtain`). Before any of that is built, the cost is
+counted: a job that broke or placed a block reports `blocks_broken`, `path_broke`, `level` and
+`way_out` (DESIGN.md 5.4), and `tools/scenario.py` prints them. Nothing a bot does was changed.
+
+Build `3de6fd95b4956d01a9a8c133a86296687e0dcaaeed1091feb1a5d8a31ea80015`, 5 trials each, no
+deaths. "Level" is the bot's height at the end against the start; "walk back" is whether it can
+get to the starting height on foot with nothing broken or placed.
+
+| case | time | blocks broken (by its paths) | placed | level | walk back |
+|---|---|---|---|---|---|
+| `gather_dirt` (12 dirt by hand) | 14.3 to 17.1 s | 13 to 14 (2 to 3) | 0 | -3 | none 5 |
+| `gather_stone` (16 stone under the bot) | 13.7 to 14.2 s | 16 (0) | 0 to 1 | -2 | none 4, unsettled 1 |
+| `gather_cave` (new: 24 stone, a room six high under a roof of three) | done 3 (21.9, 26.9, 84.1 s), running 2 at 90 s | 24 to 30 (0 to 6) | 0 to 11 | -2, -9, -9 | walk 1, none 2 |
+| `gather_logs` (two trunks of four) | 28.4 to 32.0 s | 8 (0) | 0 | 0 | walk 5 |
+| `gather_tall` (new: a trunk of seven with a branch of three, 10 logs) | 48.2 to 59.8 s | 11 (1) | 8 to 14 dirt | 0 | walk 5 |
+| `obtain_stone_pickaxe` | 22.1 to 25.4 s | 7 (0) | 0 | 0 | walk 5 |
+| `obtain_iron_pickaxe` | 106.0 to 142.5 s | 24 to 27 (1 to 4) | 0 to 3 | 0 to 2 | walk 5 |
+
+- **Dirt and stone from the ground**: the bot ends two or three blocks down in what it dug, and
+  cannot walk out, every time. (The one `unsettled` is a bot that was not standing when the job
+  ended.)
+- **A cave under the stone**: four of five bots ended in the room, at its floor (y 92) or on the
+  way down (y 94, still at work after 90 s); one of them was hurt once, one gave up at 22 of 24
+  (`gave up after 4 blocks it could not break: moved out of reach`) with 11 cobblestone placed.
+  One took its 24 from the roof and ended two down with a way back.
+- **A tall tree**: 8 to 14 blocks placed for ten logs. A pillar beside the trunk to the height
+  of the branch would be four.
+- **`obtain iron_pickaxe`**: 14 steps in four trials and 16 in one, six to eight of them
+  gathers: logs, 8 stone, then two to four more gathers of 1 to 3 stone each (furnace, sword,
+  pickaxe), ore, logs again. A stone pickaxe takes one gather of each.
+
+**Open**: all of it; these are the numbers a plan for the set of blocks and an `obtain` that adds
+its amounts up are to be compared with. Not counted: how far the bot walks, and the time spent
+walking against the time spent breaking. The cases are arenas: `obtain` in the generated world
+was watched from a client only (the entry below).
+
 ## 2026-12-03: the menu, follow and give with a real player
 
 Build: `Karakuri.dll` SHA-256 `b7e45ecf8d10411120cd46d83dd58046b2c7b0416a9647a4ba3e6a1b9174ea83`.
