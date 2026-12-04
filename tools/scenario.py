@@ -117,7 +117,7 @@ SCENARIOS = {
                             monsters=[], seconds=150, after=[(0.0, "kr gather {bot} stone 24")], job=True),
     # Stone where it is in the generated world: under two blocks of dirt and the grass (seen from a
     # client: dug straight down to it). How the bot gets down to it and where that leaves it.
-    "gather_deep":     dict(setup=["give {bot} stone_pickaxe", "fill {x-6} 90 {z-6} {x+6} 97 {z+6} stone"],
+    "gather_deep":     dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 90 {z-5} {x+5} 97 {z+5} stone"],
                             monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 16")], job=True),
     # Dirt by hand from the ground the bot stands on, as a player asked for from the menu: how long
     # twelve blocks take (breaking one takes 0.75 s).
@@ -254,7 +254,7 @@ SCENARIOS = {
                             after=[(3.0, "kr follow {bot} {bot}x"), (5.0, "kr goto {bot}x {x+20} {y} {z+15}"),
                                    (25.0, "kr goto {bot}x {x-12} {y} {z-10}")], job=True),
 }
-UNDER_Y, UNDER_R = 78, 5
+UNDER_Y, UNDER_R = 78, 6  # as wide as the widest thing a case puts under the grass, and one more
 
 ap = argparse.ArgumentParser()
 ap.add_argument("workdir")
