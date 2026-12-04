@@ -9,6 +9,7 @@
 #include "mod/Mod.h"
 #include "mod/World.h"
 
+#include "mc/world/item/ItemStack.h"
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/block/Block.h"
@@ -156,7 +157,7 @@ private:
         return JobStep::running();
     }
 
-    JobStep replan(SimulatedPlayer& sp, Pos feet, char const* why) {
+    JobStep replan(SimulatedPlayer& sp, Pos feet, std::string const& why) {
         ++mReplans;
         logger().info("{} replan #{} at ({},{},{}): {}", sp.getRealName(), mReplans, feet.x, feet.y, feet.z, why);
         sp.simulateStopMoving();
@@ -194,6 +195,13 @@ private:
                 auto kind = classify(region.getBlock(bp));
                 if (kind == path::CellKind::Air || kind == path::CellKind::Passable) {
                     if (mBreaking) BotManager::instance().noteBroke(sp, true); // this path's own swing
+                    // A block that took long: said with what it was and what was in hand.
+                    if (mBreakTicks > 60)
+                        logger().info(
+                            "{} took {} ticks to break {} at ({},{},{}) with {} in hand ({} starts)",
+                            sp.getRealName(), mBreakTicks, mBreakName, b.x, b.y, b.z, sp.getSelectedItem().getTypeName(), mBreakStarts
+                        );
+                    mBreakStarts = 0;
                     ++mBreakIdx;
                     mBreaking   = false;
                     mBreakTicks = 0;
@@ -206,7 +214,9 @@ private:
                     sp.simulateLookAt(center(b), sim::LookDuration::Instant);
                     if (!sp.simulateDestroyBlock(bp, faceToward(bp, sp.getEyePos())))
                         return replan(sp, feet, "engine refused to break");
-                    mBreaking = true;
+                    mBreaking  = true;
+                    mBreakName = blockName(region, bp);
+                    ++mBreakStarts;
                 } else if (!sp.isSimulatingDestroyingBlock()) {
                     mBreaking = false; // interrupted: start again next tick
                 }
@@ -312,7 +322,18 @@ private:
                 mBlocked = 0;
             }
         }
-        if (mStepTicks > 80) return replan(sp, feet, "step timed out");
+        if (mStepTicks > 80) {
+            // With where it stuck: a climb out of a dig timed out at the same cells run after run.
+            auto at = sp.getPosition();
+            return replan(
+                sp,
+                feet,
+                fmt::format(
+                    "step timed out ({} to ({},{},{}), at {:.2f} {:.2f} {:.2f}, {})",
+                    path::toString(s.move), s.to.x, s.to.y, s.to.z, at.x, at.y, at.z, sp.isOnGround() ? "on the ground" : "in the air"
+                )
+            );
+        }
         return JobStep::running();
     }
 
@@ -344,6 +365,8 @@ private:
 
     path::Goal                  mGoal;
     std::string                 mLabel;
+    std::string                 mBreakName;      // the block being broken, for the log
+    int                         mBreakStarts{0}; // swings started at it
     std::optional<path::Search> mSearch;
     std::vector<path::Step>     mSteps;
     size_t                      mIdx{0};
