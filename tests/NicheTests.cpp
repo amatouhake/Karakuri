@@ -158,5 +158,13 @@ void nicheTests() {
     auto west = [&](Pos p) { return p.x == 1 && p.y <= 62; };
     auto away = shelterSpot(lawn, on, west);
     check(away && away->x <= -1 + 0 && lawn.cell(away->down()).kind == CellKind::Solid, "shelter: on solid ground, away from the row they stand in");
-    check(shelterCells(on).size() == 10 && shelterCells(on).back() == Pos{0, 63, 0}, "shelter: ten cells, the roof last");
+    check(shelterCells(on).size() == 14 && shelterCells(on).back() == Pos{0, 63, 0}, "shelter: fourteen cells, the roof last");
+    // The ground under a wall comes before the wall: at a ledge it is the only thing the wall can
+    // be placed against, and it has the block the bot stands on beside it.
+    bool footing = true;
+    for (int i = 0; i < 4; ++i) {
+        auto c  = shelterCells(on)[i];
+        footing = footing && c.y == on.y - 1 && std::abs(c.x - on.x) + std::abs(c.z - on.z) == 1 && shelterCells(on)[i + 4] == c.up();
+    }
+    check(footing, "shelter: the ground under each wall first");
 }

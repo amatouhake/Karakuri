@@ -142,10 +142,13 @@ private:
 // ---- Where a shelter goes (docs/DESIGN.md 5.2, L1) ------------------------------------------------
 //
 // The cells a shelter closes around a bot with its feet in `f`, in an order where each one has
-// something to be placed against: the four sides at the feet and at the head, a corner block for
-// the roof to attach to, the roof.
+// something to be placed against: the ground under the four sides (open at a ledge, where the wall
+// had nothing under or beside it and that side stayed open; the block the bot stands on is beside
+// it), the four sides at the feet and at the head, a corner block for the roof to attach to, the
+// roof.
 inline std::vector<path::Pos> shelterCells(path::Pos f) {
     return {
+        {f.x + 1, f.y - 1, f.z}, {f.x - 1, f.y - 1, f.z}, {f.x, f.y - 1, f.z + 1}, {f.x, f.y - 1, f.z - 1},
         {f.x + 1, f.y, f.z},     {f.x - 1, f.y, f.z},     {f.x, f.y, f.z + 1},     {f.x, f.y, f.z - 1},
         {f.x + 1, f.y + 1, f.z}, {f.x - 1, f.y + 1, f.z}, {f.x, f.y + 1, f.z + 1}, {f.x, f.y + 1, f.z - 1},
         {f.x + 1, f.y + 2, f.z}, {f.x, f.y + 2, f.z},

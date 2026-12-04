@@ -120,11 +120,24 @@ close a cell, naming the cell"):
     On `06153de6…` the other bot was not found at the start (it was looked for among the entities
     of a box, which did not hold it; players are now asked for as well): the job closed what it
     could for 5 s, then moved, and ended closed in on the diagonal after 10.3 to 10.6 s.
+  - **Shelter at a ledge.** From a client on `3e5b39ac…`: "Take shelter" with the bot at the edge
+    of a step (the ground a block lower on its east side) put up three sides and left the east
+    one and the roof open; after 15 s `shelter failed: 4 gaps had nothing to place against at
+    (-43,69,3); inventory -6 dirt`. The wall cell there had air under it and the bot's own cell
+    beside it. The job now closes the ground under the four sides first (it has the block the
+    bot stands on beside it). On `146d31b988029fc6cfd69c563692ae148c03df6094818639a7e4893c7b6de9f1`,
+    `shelter_ledge` (new case: the ground a block lower along the east side), 5 of 5:
+    `sheltered at (1000,101,1000); inventory -11 dirt` after 6.0 to 6.3 s, the bot closed in.
+    `shelter_alone` 5 of 5 after 5.5 to 5.8 s with 10 dirt and `shelter_blocked` 5 of 5 after 5.9
+    to 6.4 s, as before. The case was not run on the build before. At the ledge itself, from the
+    console, with the three sides of the failed try still standing: `sheltered at (-43,69,3);
+    inventory -5 dirt`, the bot closed in.
 
-**Open**: the three fixes were not looked at from a client (how the dirt gather looks now, the
+**Open**: the fixes were not looked at from a client (how the dirt gather looks now, the
 torch line in chat, a shelter with a real player beside the bot: the one beside it here was a
-bot); a shelter with a monster in a wall cell was not run; a missing log is named as one kind
-(`acacia_log (one way of several)`).
+bot; the shelter at the ledge); a shelter with a monster in a wall cell was not
+run, nor one over a drop deeper than a block or with the bot standing on a slab; a missing log is
+named as one kind (`acacia_log (one way of several)`).
 
 **Not seen**: a name or a count typed wrong into a form; how close the bot stays in a follow,
 measured; a second player; a client on another machine.
