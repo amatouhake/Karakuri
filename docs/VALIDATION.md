@@ -81,18 +81,29 @@ What the sweep had shown and the ten trials did not: a `drown_flowing` trial of 
 broken, `drown_flowing_bare` done 3 against 4, a `resume_obtain` trial hurt three times (end
 health 5; what hurt it was not read), `spider_unarmed` unhurt in 3 against 5. Times, ends and
 drops are alike on the two builds. One thing leans: over the four water cases the bot ended in
-water, its way back unsettled, in 22 of 38 trials on the new build against 15 of 38 (the stone
-there is a mass, where the pick is as it was; the walk to the middle after a dig down is the
-change that could move where a bot ends, and whether it does was not settled). The rest of the
+water in 22 of 40 trials on the new build against 16 of 40, its way back unsettled in 22 of 38
+against 15 of 38. It is most likely the spread of the trials: the stone there is a mass, where
+the pick is as it was, and the largest gap is in `drown_mining` (7 against 4), where no path
+broke a block in any of the ten trials on the new build, so no path dug down and the walk to the
+middle never ran. The rest of the
 sweep, before and after: `obtain_iron_pickaxe` 89.5 to 96.2 s and 92.3 to 99.0 s; `camped` 4 and
 5 of 5; `enderman_angry` 1 of 5 on both; `clear_pit` way back none 5, and none 4, walk 1.
 
 **Open**:
 
-- The eight logs still take about 40 s. In the run that was read (42 s): one log from each of two
-  trees, a collect toward a drop that ended `no path` after two searches of 20000 nodes (2 to
-  3 s), then five logs from a third tree at 3 s each by hand. Places to stand are not planned for
-  a whole tree, and a drop that cannot be reached is still gone for.
+- The eight logs take 39 to 47 s on `686129f7…` (39 to 46 s before): the new pick applies to
+  logs and did not change the step. In the run that was read (136 s; 41 s for the logs) the bot
+  took one log at each of two trees and five at a third, 17 steps of walk away, those five in
+  16 s, which is what a log takes by hand (61 ticks, logged once). The first two trees are what
+  earlier runs left in the template: a single log at y 74 over six cells of air, no trunk under
+  it (probed in the reset world at -41 74 -4 and -45 74 -4). So about 24 s of the step is eight
+  logs by hand, and the rest is the walk between trees already cut down; what a whole tree costs
+  was not measured, and places to stand are still not planned for one. In another run a collect
+  went for a drop it had no path to (two searches of 20000 nodes, 2 to 3 s).
+- Of a run's 136 s, 30 s is the furnace (three items) and about 24 s the logs by hand, both the
+  game's own times.
+- The lean in the water cases above (ended in water 22 of 40 against 16 of 40) was not run
+  further.
 - What the search charges for a break while the bot holds something that is not a tool (about 37
   ticks against 11 with the pickaxe) was not looked into; a path still breaks by hand when the
   tool is in the pack.
