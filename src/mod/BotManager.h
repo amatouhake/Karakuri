@@ -37,6 +37,9 @@ struct Bot {
     std::deque<std::pair<uint64_t, std::unique_ptr<Job>>> queue;
     ItemCounts           invAtJobStart; // to report what the job picked up or used
     ItemCounts           placed;        // blocks the job's paths placed as scaffold, by name
+    int                  broke{0};      // blocks the job broke, its paths' included
+    int                  pathBroke{0};  // of those, the ones a path broke to get somewhere
+    int                  levelAtJobStart{0}; // the height of the bot's feet when the job started
     ScaffoldPolicy       scaffold;      // what paths may place: the agent's standing order
     std::unique_ptr<Job> reflex; // a reflex that has taken the body from `job`
     ReflexArbiter        arbiter;
@@ -83,6 +86,8 @@ public:
     ScaffoldPolicy scaffoldPolicy(SimulatedPlayer& sp);
     // A path placed a block for the bot's job: reported with the job's result.
     void           notePlaced(SimulatedPlayer& sp, std::string const& block);
+    // The bot broke a block for its job, on the way somewhere (`path`) or as the work itself.
+    void           noteBroke(SimulatedPlayer& sp, bool path);
     std::vector<std::string> names() const;
     std::string              setTrace(std::string const& name, int every);
     SimulatedPlayer*         player(std::string const& name);

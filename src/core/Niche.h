@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <unordered_set>
 #include <vector>
 
 namespace karakuri {
@@ -188,6 +189,55 @@ inline std::optional<path::Pos> shelterSpot(path::WorldView const& world, path::
                 bestD = d;
             }
     return best;
+}
+
+// ---- Where a job leaves the bot (docs/DESIGN.md 5.2, L1) -------------------------------------------
+//
+// Whether the bot can get from `feet` to ground at the height `level` on foot: walking, a step up
+// of one block, a drop of at most `maxFall`, with nothing broken, placed or swum. What a job that
+// dug or climbed is measured by (seen from a client: a gather that ended two blocks down in the
+// pit it had dug, another at the bottom of a shaft). Looked at as far as `reach` blocks sideways
+// and `maxCells` cells; beyond that nothing is said.
+enum class WayOut { Walk, None, Unsettled };
+
+inline char const* toString(WayOut w) { return w == WayOut::Walk ? "walk" : w == WayOut::None ? "none" : "unsettled"; }
+
+inline WayOut wayOut(path::WorldView const& world, path::Pos feet, int level, int reach = 24, int maxCells = 6000, int maxFall = 3) {
+    auto room  = [&](path::Pos p) { return path::canOccupy(world.cell(p)) && path::canOccupy(world.cell(p.up())); };
+    auto stand = [&](path::Pos p) { return room(p) && path::canStandOn(world.cell(p.down())); };
+    if (!stand(feet)) return WayOut::Unsettled; // in the air, in water: not something to walk from
+    std::unordered_set<path::Pos, path::PosHash> seen{feet};
+    std::vector<path::Pos>                       todo{feet};
+    bool                   cut = false;
+    auto                   visit = [&](path::Pos q) {
+        if (seen.count(q)) return;
+        if (std::abs(q.x - feet.x) > reach || std::abs(q.z - feet.z) > reach || (int)seen.size() >= maxCells) {
+            cut = true;
+            return;
+        }
+        seen.insert(q);
+        todo.push_back(q);
+    };
+    static constexpr path::Pos kSides[] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    while (!todo.empty()) {
+        auto p = todo.back();
+        todo.pop_back();
+        if (p.y == level) return WayOut::Walk;
+        for (auto const& d : kSides) {
+            auto q = p + d;
+            if (stand(q)) visit(q);
+            else if (room(q)) { // a drop: the column under it is free down to a floor
+                for (int k = 1; k <= maxFall; ++k) {
+                    if (!path::canOccupy(world.cell(q.down(k)))) break;
+                    if (path::canStandOn(world.cell(q.down(k + 1)))) {
+                        visit(q.down(k));
+                        break;
+                    }
+                }
+            } else if (stand(q.up()) && path::canOccupy(world.cell(p.up(2)))) visit(q.up()); // a step up, the head clear
+        }
+    }
+    return cut ? WayOut::Unsettled : WayOut::None;
 }
 
 } // namespace karakuri

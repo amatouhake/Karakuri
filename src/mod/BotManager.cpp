@@ -1,6 +1,7 @@
 #include "mod/BotManager.h"
 
 #include "core/Gaze.h"
+#include "core/Niche.h"
 #include "mod/DecisionLog.h"
 #include "mod/Game.h"
 #include "mod/World.h"
@@ -238,6 +239,8 @@ void BotManager::startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> jo
     bot.jobId         = id;
     bot.invAtJobStart = inventoryCounts(sp);
     bot.placed.clear();
+    bot.broke = bot.pathBroke = 0;
+    bot.levelAtJobStart       = (int)std::floor(sp.getFeetPos().y + 0.1f);
     logger().info("{} job {} started", bot.name, job->describe());
     emit(bot, "job_started", job->describe(), bot.jobId);
     bot.job     = std::move(job);
@@ -307,6 +310,13 @@ void BotManager::notePlaced(SimulatedPlayer& sp, std::string const& block) {
     auto* bot = find(sp.getRealName());
     // A reflex's own paths (a flee pillaring up) are not the job's doing.
     if (bot && bot->job && bot->acting == Reflex::None) ++bot->placed[block];
+}
+
+void BotManager::noteBroke(SimulatedPlayer& sp, bool path) {
+    auto* bot = find(sp.getRealName());
+    if (!bot || !bot->job || bot->acting != Reflex::None) return;
+    ++bot->broke;
+    if (path) ++bot->pathBroke;
 }
 
 // "path placed 3 cobblestone, 3 oak_planks", and the same as data: what the job's inventory change
@@ -523,6 +533,16 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
             if (sp->isAlive()) {
                 auto f = sp->getFeetPos();
                 facts.emplace_back("bot_at", fmt::format("{},{},{}", (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)));
+                // What the work cost and where it left the bot (docs/DESIGN.md 5.4, evaluation): the
+                // blocks broken, and whether the bot can walk back to the height it started at.
+                if (bot.broke > 0 || !bot.placed.empty()) {
+                    facts.emplace_back("blocks_broken", std::to_string(bot.broke));
+                    facts.emplace_back("path_broke", std::to_string(bot.pathBroke));
+                    BlockWorld world(sp->getDimensionBlockSource(), *sp);
+                    path::Pos  feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+                    facts.emplace_back("level", std::to_string(feet.y - bot.levelAtJobStart));
+                    facts.emplace_back("way_out", toString(wayOut(world, feet, bot.levelAtJobStart)));
+                }
             }
         }
         bot.lastResult = fmt::format("{}: {}{}", what, toString(r.state), reason.empty() ? "" : " (" + reason + ")");

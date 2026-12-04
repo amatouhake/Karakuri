@@ -192,6 +192,7 @@ private:
                 auto bp   = toBlock(b);
                 auto kind = classify(region.getBlock(bp));
                 if (kind == path::CellKind::Air || kind == path::CellKind::Passable) {
+                    if (mBreaking) BotManager::instance().noteBroke(sp, true); // this path's own swing
                     ++mBreakIdx;
                     mBreaking   = false;
                     mBreakTicks = 0;

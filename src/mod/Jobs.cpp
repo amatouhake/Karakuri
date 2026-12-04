@@ -87,7 +87,10 @@ public:
                 return JobStep::fail("engine refused to start breaking");
             mStarted = true;
         }
-        if (blockName(region, mPos) != mBlock) return JobStep::done(fmt::format("broke {}", mBlock)).with("broke", mBlock);
+        if (blockName(region, mPos) != mBlock) {
+            BotManager::instance().noteBroke(sp, false);
+            return JobStep::done(fmt::format("broke {}", mBlock)).with("broke", mBlock);
+        }
         if (!withinReach(sp, center(mPos))) {
             sp.simulateStopDestroyingBlock();
             return JobStep::fail("moved out of reach");

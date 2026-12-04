@@ -158,6 +158,28 @@ void nicheTests() {
     auto west = [&](Pos p) { return p.x == 1 && p.y <= 62; };
     auto away = shelterSpot(lawn, on, west);
     check(away && away->x <= -1 + 0 && lawn.cell(away->down()).kind == CellKind::Solid, "shelter: on solid ground, away from the row they stand in");
+    // Where a job leaves the bot: on the lawn it walks; two down in a pit it does not; a stair of one
+    // block lets it out; on a pillar three high it drops, on one five high it does not.
+    Ground yard;
+    for (int x = -30; x <= 30; ++x)
+        for (int z = -30; z <= 30; ++z)
+            for (int y = 61; y <= 70; ++y) yard.set({x, y, z}, {CellKind::Air});
+    check(wayOut(yard, on, 61) == WayOut::Walk, "way out: on the ground it started on");
+    yard.set({0, 60, 0}, {CellKind::Air});
+    yard.set({0, 59, 0}, {CellKind::Air});
+    check(wayOut(yard, {0, 59, 0}, 61) == WayOut::None, "way out: none from a pit two deep");
+    yard.set({1, 60, 0}, {CellKind::Air});
+    check(wayOut(yard, {0, 59, 0}, 61) == WayOut::Walk, "way out: up a step cut into the side");
+    yard.set({0, 59, 0}, {CellKind::Solid, 15, false});
+    yard.set({0, 60, 0}, {CellKind::Solid, 15, false});
+    yard.set({1, 60, 0}, {CellKind::Solid, 15, false});
+    for (int y = 61; y <= 63; ++y) yard.set({5, y, 5}, {CellKind::Solid, 15, false});
+    check(wayOut(yard, {5, 64, 5}, 61) == WayOut::Walk, "way out: down from a pillar three high");
+    yard.set({5, 64, 5}, {CellKind::Solid, 15, false});
+    yard.set({5, 65, 5}, {CellKind::Solid, 15, false});
+    check(wayOut(yard, {5, 66, 5}, 61) == WayOut::None, "way out: not down from one five high");
+    check(wayOut(yard, {0, 61, 0}, 40) == WayOut::Unsettled, "way out: a level that is not within what was looked at is not called none");
+    check(wayOut(yard, {0, 63, 0}, 61) == WayOut::Unsettled, "way out: nothing said of a bot in the air");
     check(shelterCells(on).size() == 14 && shelterCells(on).back() == Pos{0, 63, 0}, "shelter: fourteen cells, the roof last");
     // The ground under a wall comes before the wall: at a ledge it is the only thing the wall can
     // be placed against, and it has the block the bot stands on beside it.
