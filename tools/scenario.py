@@ -407,7 +407,7 @@ def work_of(e):
         return None
     return dict(broke=int(d["blocks_broken"]), path=int(d["path_broke"]),
                 placed=sum(int(v) for k, v in d.items() if k.startswith("placed:")),
-                level=int(d["level"]), out=d["way_out"])
+                level=int(d["level"]), out=d["way_out"], walked=int(d.get("walked", 0)))
 
 def span(v):
     return "-" if not v else str(min(v)) if min(v) == max(v) else f"{min(v)} to {max(v)}"
@@ -465,7 +465,8 @@ try:
                 for x in w:
                     outs[x["out"]] = outs.get(x["out"], 0) + 1
                 print(f"   work in {len(w)} trials: broke {span([x['broke'] for x in w])} blocks ({span([x['path'] for x in w])} by its paths), "
-                      f"placed {span([x['placed'] for x in w])}, ended {span([x['level'] for x in w])} blocks from the height it started at, "
+                      f"placed {span([x['placed'] for x in w])}, walked {span([x['walked'] for x in w])} blocks, "
+                      f"ended {span([x['level'] for x in w])} blocks from the height it started at, "
                       "way back to that height on foot: " + ", ".join(f"{k} {v}" for k, v in sorted(outs.items())))
             for t in trials:
                 print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} "
