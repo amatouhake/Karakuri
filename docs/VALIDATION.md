@@ -77,19 +77,18 @@ What was changed, in the order it was built:
 
 **Open**:
 
-- One run in the generated world per build, one place, peaceful, by day. It still breaks 21 blocks
-  on its walks and placed 6 dirt, all in one walk to the last block of ore (`pillar 6`), and it
-  ends four blocks under where it started (with a way back). Nobody has watched this build from
-  a client.
+- The generated world was run at one place, peaceful, by day: once on each earlier build, three
+  times on the last. The blocks its walks break (17 to 23) are the way down to the ore and to
+  the drops there, and the blocks placed are the way back out (read from the plans of the run on
+  `9c5253ed…`: `pillar 6` out of the first ore's hole toward the next). Its time is not shorter
+  than before. Nobody has watched these builds from a client.
 - A drop was left on the ground in two trials of the last sweep (one of the five of `gather_dirt`,
   one of `gather_stray`: `1 drop left on the ground`), which the sweeps before a gather went for
   its own drops only did not show in those cases. A drop one collect missed was outside every
   later one; the last collect now looks around every block the job broke (the entry's last
   paragraph).
-- A plain `gather` holds nothing back: `gather_deep` still pillars out on one cobblestone in every
-  trial (15 or 16 of 16 in hand). Only `obtain` knows what the blocks are for.
-- The first choice of an `obtain` takes 24 to 42 ms on the server thread (the recipes are ranked
-  once a job); the ones after it were under the 10 ms at which it is logged.
+- The first `obtain` of a server's run takes about 30 ms of a tick to rank the recipes (on the
+  builds before the last, every obtain did: 24 to 42 ms).
 - The walk out at the end of an `obtain` was seen in `obtain_furnace_pit` only, one block of
   pillar. On a furnace it stood on, a bot could not pillar at all (`placing failed`: the click
   opens the furnace); the case was changed to put the furnace in the wall.
@@ -105,6 +104,33 @@ drop left, 12 cobblestone in 14 and 11 in one (1 placed), walk back 15, nothing 
 sapling, which was in the inventory at the end of two trials (where it lay then was not looked
 at). 5 trials each: `obtain_deep` 2 steps in all five, walk 5; `obtain_furnace_pit` level -1,
 walk 5. The table above was not run again on this build.
+
+**The last build**, `ce2edaa6936d1b11a95994231832594410aa303729eb1f1a6ffbd8f842f31a8b`, adds two
+of the open points below: a plain `gather` holds back from its paths what its blocks give, and
+the recipes are ranked once for the server's run. Every case above was run again on it, 5 trials
+each, no deaths, nobody hurt, every job done, walk back 5 of 5 where the bot does not end in
+water:
+
+| case | on `ce2edaa6…` |
+|---|---|
+| `gather_dirt` | 12.9 to 17.3 s, 12 dirt in hand in all five |
+| `gather_stone` | 13.0 to 16.2 s, 16 cobblestone in all five |
+| `gather_cave` | 21.4 to 24.4 s, 24 of 24 |
+| `gather_deep` | 20.8 to 25.1 s, 3 dirt placed and no cobblestone, 16 or 17 cobblestone in hand (before: 15 or 16, one pillared with) |
+| `gather_logs` / `gather_tall` / `gather_edge` | 29.9 to 32.1 s / 40.7 to 44.5 s, nothing placed / 28.4 to 29.8 s |
+| `gather_pack_tool` / `gather_stray` | 6.3 to 6.6 s / 10.2 to 18.1 s, nothing placed |
+| `obtain_stone_pickaxe` / `obtain_stone_tool` | 21.7 to 25.7 s / 35.1 to 41.9 s |
+| `obtain_iron_pickaxe` / `obtain_far_table` | 93.9 to 101.2 s / 93.3 to 99.4 s, 9 steps in all ten |
+| `obtain_deep` / `obtain_furnace_pit` | 20.0 to 20.9 s, 2 steps / 14.1 to 14.3 s, level -1 |
+| `drown_mining` / `gather_pond` | 43.0 to 51.6 s, 40 of 40 (way back unsettled 2, walk 3) / 92.8 to 103.4 s, one drop left in one trial |
+
+`choosing the next step took` was logged once in the server's run (31 ms, the first obtain), not
+once a job. The generated world on this build, three runs, each after a reset to the template:
+9 steps in all three; 149, 164 and 164 s; 40, 47 and 45 blocks broken (17, 23 and 21 by paths);
+3, 9 and 9 blocks placed (dirt, and 2 granite in one), no cobblestone; ended 1, 2 and 2 blocks
+over where it started; walk back in all three. Against the one run before any of this (12 steps,
+156 s) the steps and the cobblestone are fewer and the time is not: the dig to the ore and the
+30 s of the smelt are most of it.
 
 ## 2026-12-04: what a job costs and where it leaves the bot (the numbers before a plan)
 
