@@ -95,8 +95,8 @@ What was changed, in the order it was built:
 - Places to stand are still not planned for a whole tree or seam, a drop on leaves still costs a
   climb, and walking is not counted.
 
-**The build after the sweep**, `81ccf77f5a4da770bfc947b7fba0369de9f63c973a8bc20b44d8ca46dae4db11`,
-is the one left installed: the last collect of a gather looks around every block the job broke,
+**The build after the sweep**, `81ccf77f5a4da770bfc947b7fba0369de9f63c973a8bc20b44d8ca46dae4db11`:
+the last collect of a gather looks around every block the job broke,
 `bot_status` counts what a job holds back, and the tool text of `obtain` says what it does at its
 end. On it, 15 trials each: `gather_dirt` 12.8 to 19.0 s, no drop left, 12 dirt in hand in 14
 trials and 10 in one (2 placed on the walk out), walk back 15; `gather_stray` 10.2 to 22.0 s, no
