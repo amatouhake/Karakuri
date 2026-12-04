@@ -12,6 +12,93 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-05: which of a few blocks a gather takes, and the fall after a dig down
+
+What the ore step of the generated world's run was read for after the entry below, and what was
+changed. Nobody watched from a client: everything here is from the server log and the decision
+log.
+
+Before: `2ed2e91c19adcbe0b0b7f330d4581129ada2e7e305983657eeef75b17168889a` (the build of the entry
+below). After: `686129f7d4388d9b6ce1ccfa3e8a4f968c8a7550c2bcafe97b2578df4c3fa57e`.
+
+**The same job as below** (the world reset to its template before each run, one bot at -40.5 69
+6.5 with nothing, peaceful, by day, `obtain iron_pickaxe`):
+
+| build | runs | time | median | the three ore | `did not land` | `step timed out` |
+|---|---|---|---|---|---|---|
+| `2ed2e91c…` | 15 | 156, 142, 142, 124, 126; 154, 143, 145, 142, 132; 142, 141, 142, 151, 144 s | 142 s | 18 to 49 s, median 33 | in 8 runs | none |
+| `686129f7…` | 10 | 139, 133, 136, 141, 130; 140, 130, 144, 134, 136 s | 136 s | 21 to 34 s, median 28.5 | none | none |
+
+The first five on `2ed2e91c…` are the runs of the entry below; its second five were taken in turn
+with `05fdf64b…`, the first five on `686129f7…` on their own, and the last five of each in turn
+with each other (142, 141, 142, 151, 144 s against 140, 130, 144, 134, 136 s). The ranges overlap
+(124 to 156 s, 130 to 144 s): the median is 6 s lower, the two shortest runs are on the earlier
+build, and what is gone is the long ore step (44, 45 and 49 s there, 34 s at most here).
+
+- **Two seams, and the third block from the other one.** Around the place the ore is dug there
+  are two seams of three, about 14 blocks apart. The slow ore steps took two blocks of one seam
+  and then tunnelled to the other for the third: the pick was the nearest block of the nearest
+  shell around the start, one at a time, with nothing looked at past it. Where the blocks in
+  reach are few (48 or fewer) the pick is now the block that begins the shortest walk through as
+  many as the job still wants. All three ore came from one seam in the five runs on `686129f7…`.
+- **Two builds on the way were worse, and why.** `05fdf64b…` (the walk alone, the old
+  preferences kept): 164, 149, 149, 169, 149 s. A block whose drop is closed in, or that leaves
+  no way back up, was passed over for any other block however far, and in solid stone that is
+  most of a seam, so the pick went to the far seam first. `d5bfefcc…` (such a block passed over
+  only for one within three blocks more of walk, where it leaves no way back): 150, 142, 156,
+  147, 150 s; the closed-in preference still sent it far. On `686129f7…` both are passed over
+  only within those three blocks.
+- **`did not land`** (a wait of 2 s) came after a dig down that left the bot on the edge of the
+  hole, its body resting on the block beside it. After a dig down the bot now walks to the
+  middle of the new cell. Logged in 8 of the 15 runs on `2ed2e91c…` (in 7 of the first ten, in 1
+  of the last five) and in none of the 15 on `d5bfefcc…` (5) and `686129f7…` (10).
+
+**A case for it**, `gather_seams` (stone, a seam of three ore six blocks to one side, a seam of
+two a little nearer on the other, `gather iron_ore 3`; five trials each):
+
+| build | time | broken (by paths) | placed | walked |
+|---|---|---|---|---|
+| `2ed2e91c…` | 41.9 to 44.9 s | 31 or 32 (28 or 29) | 8 | 51 to 54 |
+| `686129f7…` | 20.9, 31.2, 21.6, 21.7, 21.2 s | 12 to 17 (9 to 14) | 8 to 12 | 32 to 39 |
+
+The trial of 31.2 s placed 12 blocks where the others placed 8; what it did was not read.
+
+**All 63 cases, five trials each** (62 on `2ed2e91c…`, which has no `gather_seams`; that case
+was run on it apart): alike, with the differences below. Where a case that digs or gathers
+differed, it was run ten times on each build.
+
+| case, ten trials | `2ed2e91c…` | `686129f7…` |
+|---|---|---|
+| `drown_flowing` | done 10, 43.5 to 55.1 s (median 51.0), drops left in 1, in water at the end 4, unsettled 4, walk 6 | done 10, 44.5 to 61.4 s (50.7), drops left in 1, in water 5, unsettled 5, walk 5 |
+| `drown_flowing_bare` | done 7, failed 1, running 2; 45.8 to 54.4 s (51.0); in water 4, unsettled 3, walk 5 | done 7, failed 1, running 2; 48.5 to 58.9 s (54.0); in water 4, unsettled 4, walk 4 |
+| `drown_mining` | done 10, 41.0 to 58.0 s (50.8), drops left in 1, in water 4, unsettled 4, walk 6 | done 10, 42.4 to 53.0 s (49.4), in water 7, unsettled 7, walk 3 |
+| `drown_flowing_noblock` | done 10, 45.5 to 59.2 s (49.7), in water 4, unsettled 4, walk 6 | done 10, 45.5 to 55.1 s (52.0), drops left in 1, in water 6, unsettled 6, walk 4 |
+| `resume_obtain` | done 10, 76.8 to 78.9 s, unhurt 10 | done 10, 76.5 to 78.5 s, unhurt 10 |
+| `clear_pit` | done 10, 33.6 to 39.0 s, way back: none 8, walk 2 | done 10, 32.9 to 40.3 s, none 9, walk 1 |
+| `spider_unarmed` | survived 10, unhurt 7 | survived 10, unhurt 10 |
+
+What the sweep had shown and the ten trials did not: a `drown_flowing` trial of 72.3 s with 43
+broken, `drown_flowing_bare` done 3 against 4, a `resume_obtain` trial hurt three times (end
+health 5; what hurt it was not read), `spider_unarmed` unhurt in 3 against 5. Times, ends and
+drops are alike on the two builds. One thing leans: over the four water cases the bot ended in
+water, its way back unsettled, in 22 of 38 trials on the new build against 15 of 38 (the stone
+there is a mass, where the pick is as it was; the walk to the middle after a dig down is the
+change that could move where a bot ends, and whether it does was not settled). The rest of the
+sweep, before and after: `obtain_iron_pickaxe` 89.5 to 96.2 s and 92.3 to 99.0 s; `camped` 4 and
+5 of 5; `enderman_angry` 1 of 5 on both; `clear_pit` way back none 5, and none 4, walk 1.
+
+**Open**:
+
+- The eight logs still take about 40 s. In the run that was read (42 s): one log from each of two
+  trees, a collect toward a drop that ended `no path` after two searches of 20000 nodes (2 to
+  3 s), then five logs from a third tree at 3 s each by hand. Places to stand are not planned for
+  a whole tree, and a drop that cannot be reached is still gone for.
+- What the search charges for a break while the bot holds something that is not a tool (about 37
+  ticks against 11 with the pickaxe) was not looked into; a path still breaks by hand when the
+  tool is in the pack.
+- The generated world was run at one place, peaceful, by day. Nobody has watched these builds
+  from a client.
+
 ## 2026-12-04: the tool a path breaks with, a climb that ends at its height, a plan cut at its own breaks
 
 What the generated world's run was read for after the entry below, and what was changed. Nobody
