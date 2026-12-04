@@ -12,6 +12,66 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-05: five logs for an iron pickaxe, not eight
+
+Nobody watched from a client: everything here is from the server log and the decision log.
+
+Before: `686129f7d4388d9b6ce1ccfa3e8a4f968c8a7550c2bcafe97b2578df4c3fa57e` (the build of the entry
+below). After: `f18530e053a9a4f7851b072011ffe289e538a28f716eff09c125e8584653b32f`.
+
+An `obtain iron_pickaxe` from nothing began with `gather 8 *_log`. The crafts on the way take
+three logs (a table, three pickaxes and a sword: 11 planks) and the furnace two for three items.
+The eight came from the look ahead: each gather it added up was at least the four logs a walk to
+a tree takes, twice, and the logs for the fire were counted one too many when they divide evenly.
+The look ahead now adds up what each step lacks; the first gather still takes four at least.
+
+**The same job as below, the two builds in turn** (the world reset to its template before each
+run, one bot at -40.5 69 6.5 with nothing, peaceful, by day; five runs each):
+
+| build | time | median | first gather | the logs | gathers | steps |
+|---|---|---|---|---|---|---|
+| `686129f7…` | 134, 136, 132, 131, 138 s | 134 s | 8 logs | 40, 39, 45, 40, 42 s | 3 | 9 |
+| `f18530e0…` | 119, 128, 116, 127, 116 s | 119 s | 5 logs | 30, 33, 30, 32, 30 s | 3 | 9 |
+
+The ranges do not overlap. No run on the new build went back for wood (three gathers in all
+five: logs, stone, ore; which of the wood the furnace burned was not read). Against the build
+two entries down (`2ed2e91c…`, median 142 s over 15 runs, taken at other times) the median is
+23 s lower.
+
+The trees at that place were cut by earlier runs (entry below). At a whole tree four blocks from
+the bot (the first gather of `obtain_iron_pickaxe`, five trials): eight logs in 28.0 to 29.1 s on
+`686129f7…`, five logs in 16.9 to 19.6 s on `f18530e0…`. Five logs by hand are about 15 s.
+
+**The obtain cases, five trials each**:
+
+| case | `686129f7…` | `f18530e0…` |
+|---|---|---|
+| `obtain_iron_pickaxe` | done 5, 92.3 to 99.0 s, 24 to 27 broken | done 5, 80.1 to 88.5 s, 21 to 23 broken |
+| `obtain_birch` | done 5, 90.3 to 94.2 s | done 5, 81.8 to 90.5 s |
+| `obtain_far_table` | done 5, 91.2 to 105.3 s | done 5, 84.7 to 88.5 s |
+| `obtain_stone_pickaxe` | done 5, 21.8 to 26.4 s | done 5, 21.1 to 24.5 s |
+| `obtain_stone_tool` | done 5, 36.8 to 41.4 s | done 5, 35.5 to 39.9 s |
+| `obtain_deep` | done 5, 19.6 to 20.1 s | done 5, 19.7 to 21.0 s |
+| `obtain_furnace_pit` | done 5 | done 5, 14.8 to 15.1 s |
+| `resume_obtain` | done 5, 75.6 to 76.7 s | done 4, 76.8 to 78.7 s; failed 1 |
+
+`resume_obtain` was run ten more times on `f18530e0…`: done 9, failed 1. In both failed trials
+the job was stopped by a flee that dug in, taken up again by day as the case means it to be, and
+stopped the same way a second time, the bot hurt three times (the trial ended with the job taken
+up once more; why the skeleton was still there by day was not read). On `686129f7…` and
+`2ed2e91c…` it was done in all 25 trials run. The case asks for a stone pickaxe, whose first
+gather is four logs on both builds (`gather 4 *_log` in every trial), so the change is not in
+what it ran; 2 of 15 against 0 of 25 is not explained. The three other cases that run an
+`obtain` (`craft_in_hole`, `craft_dug_in`, `craft_in_tree`) were done in 5 of 5 on both builds.
+The other 52 cases were not run on this build: the change is in `core/Obtain.h` only.
+
+**Open**:
+
+- The fire could be two planks, not two logs (a plank burns as long as a log): four logs in
+  all. A smelt is planned on logs because planks and sticks left over were once burned out from
+  under the last craft.
+- The rest as in the entry below. Nobody has watched this build from a client.
+
 ## 2026-12-05: which of a few blocks a gather takes, and the fall after a dig down
 
 What the ore step of the generated world's run was read for after the entry below, and what was
