@@ -298,7 +298,10 @@ private:
 // asked for at the surface, the bot at y 1).
 class GatherJob final : public Job {
 public:
-    GatherJob(std::string pattern, int count, int radius) : mText(std::move(pattern)), mPattern(blocksFor(mText)), mCount(std::max(1, count)), mRadius(radius) {}
+    GatherJob(std::string pattern, int count, int radius, std::string item = {})
+    : mText(std::move(pattern)), mPattern(blocksFor(mText)), mCount(std::max(1, count)), mRadius(radius), mItem(std::move(item)) {
+        mNeed = mCount;
+    }
 
     // The blocks to look for. One plain name that is an item with blocks known to give it stands
     // for those blocks: dirt is in the grass too, cobblestone comes out of stone (seen: 12 dirt
@@ -319,7 +322,10 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (mPattern.empty()) return JobStep::fail("block is empty");
-        if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+        if (mHeld < 0) {
+            mHeld  = sp.getSelectedItemSlot();
+            mHave0 = holding(sp);
+        }
         if (!mStart) {
             auto f = sp.getFeetPos();
             mStart = BlockPos{(int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)};
@@ -333,7 +339,13 @@ public:
             if (mCollecting) {
                 mCollecting = false;
                 notePending(sp);
-                if (mEnding) return leave(sp);
+                if (mEnding) {
+                    // Gathered for an item, and the inventory is short of it (a drop left lying, a
+                    // block of it placed by a path on the way: 13 stone asked for a furnace, a
+                    // pickaxe and a sword, 2 of it pillared with, and a second dig for those 2): a
+                    // few more blocks, here and now.
+                    if (!extend(sp)) return leave(sp);
+                }
             }
             if (mMining) {
                 mMining = false;
@@ -363,7 +375,7 @@ public:
                 ++mByType[name];
             }
         mNear.clear();
-        if (mBroken >= mCount) return end(sp, "");
+        if (mBroken >= mNeed) return end(sp, "");
         // The order is around the start; the radius is around the bot, which may have walked to a
         // tree at its edge. Enough of the nearest to hold a whole shell of them (in stone a shell
         // is that many blocks).
@@ -430,6 +442,7 @@ public:
     }
 
 private:
+    static constexpr int    kExtra    = 8; // blocks broken beyond the count for an item the inventory is short of
     static constexpr size_t kRun      = 8; // blocks broken before their drops are picked up
     static constexpr int    kRunReach = 4; // as long as the next block and the first drop are this near
     // How far around the bot the drops of a run are gone for: the run reaches kRunReach to either
@@ -459,10 +472,23 @@ private:
         if (mEnding) return finish(sp, std::move(why));
         mEnding = true;
         mEndWhy = std::move(why);
-        if (mPending.empty()) return leave(sp);
+        if (mPending.empty()) {
+            if (extend(sp)) return JobStep::running();
+            return leave(sp);
+        }
         mInner      = makeCollect(kRunCollect);
         mCollecting = true;
         return JobStep::running();
+    }
+
+    // Whether the job goes on for the item's sake: it ended on its count, and the inventory gained
+    // less of the item than that.
+    bool extend(SimulatedPlayer& sp) {
+        int shortBy = mItem.empty() ? 0 : mCount - (holding(sp) - mHave0);
+        if (!mEndWhy.empty() || shortBy <= 0 || mNeed + shortBy > mCount + kExtra) return false;
+        mNeed  += shortBy;
+        mEnding = false;
+        return true;
     }
 
     // The last thing a gather does: back to the height it started at, when the bot cannot walk
@@ -503,7 +529,20 @@ private:
     std::string                mText;
     BlockPattern               mPattern;
     int                        mCount, mRadius;
+    std::string                mItem;        // the item the blocks are for, when the caller named one
+    int                        mNeed{0};     // blocks to break: `mCount`, and more when the item is short
+    int                        mHave0{0};    // how many of the item the bot held at the start
     int                        mBroken{0}, mFailures{0};
+
+    // How many of the item the inventory holds; a log of any wood for a log.
+    int holding(SimulatedPlayer& sp) const {
+        if (mItem.empty()) return 0;
+        bool anyLog = mItem.ends_with("_log");
+        int  n      = 0;
+        for (auto const& [name, count] : inventoryCounts(sp))
+            if (name == mItem || (anyLog && name.ends_with("_log"))) n += count;
+        return n;
+    }
     bool                       mMining{false};
     bool                       mCollecting{false};
     int                        mLeft{0};   // drops the collect after a block could not pick up
@@ -728,8 +767,8 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_un
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }
-std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius) {
-    return std::make_unique<GatherJob>(std::move(pattern), count, radius);
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item) {
+    return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item));
 }
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {

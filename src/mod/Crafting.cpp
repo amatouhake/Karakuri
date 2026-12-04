@@ -720,15 +720,21 @@ public:
                 mFailed.clear();
             }
         }
-        RecipeLookup lookup = [this](std::string const& item) {
-            auto it = mRecipes.find(item);
-            if (it == mRecipes.end()) it = mRecipes.emplace(item, recipesFor(item)).first;
-            return it->second;
-        };
+        if (!mKnown)
+            mKnown = sourcedFirst([this](std::string const& item) {
+                auto it = mRecipes.find(item);
+                if (it == mRecipes.end()) it = mRecipes.emplace(item, recipesFor(item)).first;
+                return it->second;
+            });
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
-        auto next    = nextToObtain(mItem, mCount, inventoryCounts(sp), lookup, near);
+        auto t0      = std::chrono::steady_clock::now();
+        auto next    = nextToObtainKnown(mItem, mCount, inventoryCounts(sp), mKnown, near);
+        // Looks ahead through every step to the goal when the next one is a gather: on the server
+        // thread, so said when it is more than a fifth of a tick.
+        if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
+            logger().warn("{} obtain {}: choosing the next step took {:.1f} ms", sp.getRealName(), shortName(mItem), ms);
         switch (next.kind) {
         case ObtainStep::Kind::Have:
             return finish(sp, "");
@@ -740,7 +746,7 @@ public:
             break;
         case ObtainStep::Kind::Gather:
             mLast  = fmt::format("gather {} {}", next.count, next.item);
-            mInner = makeGather(next.item, next.count, 48);
+            mInner = makeGather(next.item, next.count, 48, next.toward);
             break;
         case ObtainStep::Kind::Smelt:
             mLast  = fmt::format("smelt {} {}", next.count, shortName(next.item));
@@ -785,6 +791,7 @@ private:
     std::string                                    mFailed; // the last step, when it failed
     std::string                                    mWhy;
     std::map<std::string, std::vector<RecipeInfo>> mRecipes;
+    RecipeLookup                                   mKnown;  // the recipes, what has a source first (core/Obtain.h)
     std::map<std::string, std::string>             mStations; // the table and furnace facts of the steps
     std::unique_ptr<Job>                           mInner;
 };

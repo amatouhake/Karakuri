@@ -217,6 +217,30 @@ void played() {
     check((int)iron.log.size() <= 20, "obtain played: in 20 steps at most");
     check(iron.inv[mc("stone_pickaxe")] == 1 && iron.inv[mc("wooden_pickaxe")] == 1, "obtain played: by way of a wooden and a stone pickaxe");
 
+    // One dig for all the stone on the way (a furnace, a stone pickaxe, a sword), one walk to the
+    // trees for all the wood, one for the ore.
+    int stoneDigs = 0, firstStone = 0;
+    for (auto const& l : iron.log)
+        if (l.rfind("gather stone,cobblestone", 0) == 0) {
+            if (stoneDigs++ == 0) firstStone = std::stoi(l.substr(l.rfind('x') + 1));
+        }
+    check(stoneDigs == 1 && firstStone == 13, "obtain played: the stone for furnace, pickaxe and sword in one dig of 13");
+    check(iron.gathers == 3, "obtain played: three gathers for an iron pickaxe (wood, stone, ore)");
+    check((int)iron.log.size() == 9, "obtain played: nine steps in all");
+    check(iron.log.front() == "gather *_log x8", "obtain played: the wood for the furnace's fire taken with the first logs");
+    check(stockFuel({{mc("oak_planks"), 8}, {mc("stick"), 8}}) == 0 && stockFuel({{mc("oak_log"), 2}, {mc("coal"), 1}}) == 11.0f,
+          "obtain: planks and sticks are not what a smelt is planned on");
+    // Adding up never asks for less than the step itself, and with a wooden pickaxe never adds
+    // beyond what it is good for before a stone one is due.
+    RecipeLookup lookup = recipesOf;
+    auto         long1  = nextToObtain(mc("cobblestone"), 128, {{mc("wooden_pickaxe"), 1}}, lookup, {.table = true});
+    check(long1.kind == ObtainStep::Kind::Gather && long1.count == 128, "obtain: a dig asked for as it is stays as it is");
+    auto begun = nextToObtain(mc("iron_pickaxe"), 1, {{mc("wooden_pickaxe"), 1}, {mc("oak_log"), 4}}, lookup, {.table = true});
+    check(begun.kind == ObtainStep::Kind::Gather && begun.item == "stone,cobblestone" && begun.count == 13 && begun.count < kWoodenDig,
+          "obtain: toward an iron pickaxe with a wooden one in hand, the 13 stone at once");
+    auto part = nextToObtain(mc("iron_pickaxe"), 1, {{mc("wooden_pickaxe"), 1}, {mc("oak_log"), 4}, {mc("cobblestone"), 13}}, lookup, {.table = true});
+    check(part.kind == ObtainStep::Kind::Craft, "obtain: with that stone in hand, a craft and no more digging");
+
     // Gathers that come back short only cost more steps.
     World shorted;
     shorted.shortGather = true;
