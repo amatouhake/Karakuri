@@ -72,6 +72,8 @@ struct Goal {
     Pos   target;
     float range{0};          // done when the distance from the feet (or eyes) to `target` <= range
     bool  fromEyes{false};   // measure from eye height (for "within reach of a block")
+    int   minY{-100000};     // and the feet no lower than this (for "back up to a height": a range of 1
+                             // around a cell also holds the cell under it)
 };
 
 struct Options {
@@ -144,7 +146,7 @@ private:
 
 // Distance used by the goal test (from the feet cell, or from eye height when `fromEyes`).
 float distanceToGoal(Pos p, Goal const& g);
-inline bool goalReached(Pos p, Goal const& g) { return distanceToGoal(p, g) <= g.range + 1e-3f; }
+inline bool goalReached(Pos p, Goal const& g) { return p.y >= g.minY && distanceToGoal(p, g) <= g.range + 1e-3f; }
 
 // Cell predicates, shared with the executor.
 bool canOccupy(Cell const& c);  // feet or head may be here

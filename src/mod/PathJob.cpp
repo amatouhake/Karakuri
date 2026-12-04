@@ -401,6 +401,13 @@ std::unique_ptr<Job> makePathGoto(BlockPos target, float range, bool anyScaffold
     );
 }
 
+std::unique_ptr<Job> makePathClimb(BlockPos target, float range) {
+    return std::make_unique<PathGotoJob>(
+        path::Goal{{target.x, target.y, target.z}, range, false, target.y},
+        fmt::format("climb to ({},{},{})", target.x, target.y, target.z)
+    );
+}
+
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach) {
     return std::make_unique<PathGotoJob>(
         path::Goal{{block.x, block.y, block.z}, reach, true},

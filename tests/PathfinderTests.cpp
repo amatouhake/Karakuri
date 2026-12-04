@@ -151,6 +151,15 @@ void pillarUp() {
     check(without.state != SearchState::Found, "pillar: not enough blocks");
 }
 
+// A range of 1 around a cell holds the cell under it: a climb back to a height must not end there.
+void climbToHeight() {
+    MapWorld w({corridor("BBBBB"), corridor("....."), corridor("....."), corridor("....."), corridor("....."), corridor(".....", '.')});
+    auto     loose = run(w, {2, 1, 1}, {{2, 3, 1}, 1.0f}, {.scaffoldBlocks = 5});
+    check(loose.state == SearchState::Found && loose.path.back().to.y == 2, "climb: a range of one stops a block short");
+    auto held = run(w, {2, 1, 1}, {{2, 3, 1}, 1.5f, false, 3}, {.scaffoldBlocks = 5});
+    check(held.state == SearchState::Found && held.path.back().to.y == 3, "climb: the lowest height is kept");
+}
+
 void bridgeGap() {
     MapWorld w({
         corridor("BBBBBBBBBB"), // y0 deep floor (far below)
@@ -310,6 +319,7 @@ void pathfinderTests() {
     digThroughWall();
     bedrockWall();
     pillarUp();
+    climbToHeight();
     bridgeGap();
     lavaDetour();
     noDigNextToLava();

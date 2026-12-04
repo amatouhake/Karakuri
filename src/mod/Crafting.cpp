@@ -792,7 +792,7 @@ private:
         mLeaving = true;
         mEndWhy  = std::move(why);
         mLast    = "climb out";
-        mInner   = makePathGoto(BlockPos{feet.x, *mLevel, feet.z}, 1.0f);
+        mInner   = makePathClimb(BlockPos{feet.x, *mLevel, feet.z}, 1.5f);
         return JobStep::running();
     }
 
