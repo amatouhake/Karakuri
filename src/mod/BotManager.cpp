@@ -23,6 +23,7 @@
 #include "mc/world/level/Level.h"
 #include "mc/world/level/dimension/Dimension.h"
 
+#include <chrono>
 #include <cmath>
 
 namespace karakuri {
@@ -540,8 +541,19 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
                     facts.emplace_back("path_broke", std::to_string(bot.pathBroke));
                     BlockWorld world(sp->getDimensionBlockSource(), *sp);
                     path::Pos  feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+                    // The cell that holds the bot up: a body at the edge of its cell stands on the
+                    // next one (seen: x 1800.8 over a dug cell, and nothing said of the way out).
+                    for (float dx : {0.0f, 0.3f, -0.3f})
+                        for (float dz : {0.0f, 0.3f, -0.3f}) {
+                            path::Pos c{(int)std::floor(f.x + dx), feet.y, (int)std::floor(f.z + dz)};
+                            if (!path::canStandOn(world.cell(feet.down())) && path::canStandOn(world.cell(c.down()))) feet = c;
+                        }
+                    auto t0 = std::chrono::steady_clock::now();
                     facts.emplace_back("level", std::to_string(feet.y - bot.levelAtJobStart));
                     facts.emplace_back("way_out", toString(wayOut(world, feet, bot.levelAtJobStart)));
+                    // On the server thread, once a job: said when it is more than a fifth of a tick.
+                    if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
+                        logger().warn("{}: looking for the way out took {:.1f} ms", bot.name, ms);
                 }
             }
         }

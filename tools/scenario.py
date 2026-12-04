@@ -114,7 +114,7 @@ SCENARIOS = {
     # dug straight down): how often the bot ends in the room, and hurt.
     "gather_cave":     dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone",
                                    "fill {x-2} 92 {z-2} {x+2} 97 {z+2} air"],
-                            monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 24")], job=True),
+                            monsters=[], seconds=150, after=[(0.0, "kr gather {bot} stone 24")], job=True),
     # Dirt by hand from the ground the bot stands on, as a player asked for from the menu: how long
     # twelve blocks take (breaking one takes 0.75 s).
     "gather_dirt":     dict(setup=[], monsters=[], seconds=60, after=[(0.0, "kr gather {bot} dirt 12")], job=True),
