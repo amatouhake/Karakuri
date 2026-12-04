@@ -121,10 +121,11 @@ private:
             breaks += (int)s.breaks.size();
         }
         logger().info(
-            "{} plan {}: {} steps (walk {}, ascend {}, descend {}, bridge {}, pillar {}, dig-down {}, swim {}; {} "
+            "{} plan {} for {}: {} steps (walk {}, ascend {}, descend {}, bridge {}, pillar {}, dig-down {}, swim {}; {} "
             "blocks to break), {} nodes, {:.1f} ms over the ticks",
             sp.getRealName(),
             toString(st),
+            mLabel,
             mSteps.size(),
             moves[0],
             moves[1],
