@@ -219,7 +219,7 @@ private:
 
 class CollectJob final : public Job {
 public:
-    explicit CollectJob(float radius) : mRadius(radius) {}
+    explicit CollectJob(float radius, std::string leaveOn = {}) : mRadius(radius), mLeaveOn(leaveOn) {}
 
     std::string describe() const override { return fmt::format("collect items within {:.0f}", mRadius); }
 
@@ -258,12 +258,22 @@ public:
             mSkipped.push_back(id);
             return JobStep::running();
         }
-        auto f = item->getPosition();
-        mWalk  = makePathGoto(BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)}, mTries == 0 ? 1.0f : 0.0f);
+        mWalk = makePathGoto(restCell(sp, *item), mTries == 0 ? 1.0f : 0.0f);
         return JobStep::running();
     }
 
 private:
+    // The cell an item lies in, or the one it is falling to: a drop is gone for the moment its block
+    // breaks, and one still in the air was walked to where it was then (seen: a pillar of five to a
+    // log's drop two blocks over a branch, which it came to rest on).
+    static BlockPos restCell(SimulatedPlayer& sp, Actor const& item) {
+        auto     f = item.getPosition();
+        BlockPos c{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+        auto&    region = sp.getDimensionBlockSource();
+        for (int i = 0; i < 16 && isAir(region, {c.x, c.y - 1, c.z}); ++i) --c.y;
+        return c;
+    }
+
     Actor* nearestItem(SimulatedPlayer& sp) {
         auto  c = sp.getPosition();
         AABB  box{c - Vec3{mRadius, mRadius, mRadius}, c + Vec3{mRadius, mRadius, mRadius}};
@@ -273,6 +283,12 @@ private:
             if (!a || a->getTypeName() != "minecraft:item") continue;
             auto id = a->getOrCreateUniqueID();
             if (std::find(mSkipped.begin(), mSkipped.end(), id) != mSkipped.end()) continue;
+            if (!mLeaveOn.empty()) {
+                auto rest = restCell(sp, *a);
+                if (rest.y >= (int)std::floor(sp.getFeetPos().y + 0.5f) + 2
+                    && mLeaveOn.matches(blockName(sp.getDimensionBlockSource(), {rest.x, rest.y - 1, rest.z})))
+                    continue;
+            }
             float d = a->getPosition().distanceTo(c);
             if (d <= bestD) {
                 bestD = d;
@@ -283,6 +299,11 @@ private:
     }
 
     float                      mRadius;
+    // Items lying on one of these blocks over the bot's head are left where they are: the job that
+    // asked is about to break the block, and the item comes down with it. Not those at its feet or
+    // under it: every drop of a dig lies on the next block to dig (seen: left to the end, they took
+    // 9 to 13 blocks broken by the paths to them, and one bot ended four down with no way up).
+    BlockPattern               mLeaveOn;
     int                        mPicked{0};
     int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
@@ -418,7 +439,7 @@ public:
             };
             if (!mPending.empty() && (mDigIn || mPending.size() >= kRun || away(at[i]) > kRunReach || away(mPending.front().pos) > kRunReach)) {
                 mDigIn      = false;
-                mInner      = makeCollect(kRunCollect);
+                mInner      = makeCollect(kRunCollect, blocksFor(mText));
                 mCollecting = true;
                 return JobStep::running();
             }
@@ -766,7 +787,7 @@ private:
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
-std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }
+std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn) { return std::make_unique<CollectJob>(radius, std::move(leaveOn)); }
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item) {
     return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item));
 }
