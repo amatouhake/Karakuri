@@ -358,11 +358,20 @@ inline constexpr int kLookAhead   = 40; // steps played ahead to add the gathers
 // three digs from one place; and logs at the start and again at the end).
 inline std::map<std::string, int> gathersAhead(std::string const& item, int count, ItemCounts inv, RecipeLookup const& known, Nearby nearby) {
     std::map<std::string, int> total;
+    bool                       moved = false;
     for (int i = 0; i < kLookAhead; ++i) {
         auto s = detail::Obtainer{inv, known, nearby}.need(item, count, 0);
         if (s.kind == ObtainStep::Kind::Have || s.kind == ObtainStep::Kind::Stuck) break;
         if (s.kind == ObtainStep::Kind::Gather) total[s.item] += s.count;
         if (!detail::pretend(s, inv, nearby, known)) break;
+        // The first gather is a walk: what stood beside the bot when it was asked does not stand
+        // beside it after (seen: a table at the spawn counted on, a new one made twenty blocks off
+        // out of a log the fire was to have, and a second walk for logs). A station the bot puts
+        // down on the way is where it works, and stays counted.
+        if (s.kind == ObtainStep::Kind::Gather && !moved) {
+            nearby = {};
+            moved  = true;
+        }
     }
     return total;
 }

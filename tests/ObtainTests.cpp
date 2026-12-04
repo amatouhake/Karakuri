@@ -228,6 +228,14 @@ void played() {
     check(iron.gathers == 3, "obtain played: three gathers for an iron pickaxe (wood, stone, ore)");
     check((int)iron.log.size() == 9, "obtain played: nine steps in all");
     check(iron.log.front() == "gather *_log x8", "obtain played: the wood for the furnace's fire taken with the first logs");
+    // A table or a furnace beside the bot at the start is not beside it after the walk to the trees
+    // (seen: a table at the spawn counted on, four logs gathered, one of them gone into a new table
+    // twenty blocks off, and a second walk for the fire's logs).
+    for (int t = 1; t < 4; ++t) {
+        Nearby near{(t & 2) != 0, (t & 1) != 0};
+        auto   first = nextToObtain(mc("iron_pickaxe"), 1, {}, RecipeLookup(recipesOf), near);
+        check(first.kind == ObtainStep::Kind::Gather && first.item == "*_log" && first.count >= 8, "obtain: a station near the start does not make the first logs fewer");
+    }
     check(stockFuel({{mc("oak_planks"), 8}, {mc("stick"), 8}}) == 0 && stockFuel({{mc("oak_log"), 2}, {mc("coal"), 1}}) == 11.0f,
           "obtain: planks and sticks are not what a smelt is planned on");
     // Adding up never asks for less than the step itself, and with a wooden pickaxe never adds
