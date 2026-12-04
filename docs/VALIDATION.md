@@ -36,7 +36,7 @@ but the last four changes) and `1a3d0f8789095d7ba6d81cf1cfef5a3e369b670c340d9b5f
 | `obtain_far_table` (new; on `51a6d02f…`: 95.9 to 107.5 s, 10 steps, logs twice) | | 93.1 to 95.2 s, 9 steps |
 | `obtain_deep` (new; on `51a6d02f…`: 3 steps in three trials of five, `gather 8` then `gather 1`, 4 to 5 placed, none 3) | | 19.9 to 20.9 s, 2 steps in all five, 3 to 4 placed, walk 5 |
 | `obtain_furnace_pit` (new; on `1a3d0f87…`: level -2, none 5) | | 14.1 to 14.3 s, level -1, walk 5 (`pillar 1` after the smelt) |
-| `gather_stray` (new; on `51a6d02f…`: 14.2 to 24.8 s, the sapling fetched in three trials, the dirt under it dug in a fourth with 4 cobblestone placed) | | 10.1 to 12.0 s, the sapling left, nothing placed |
+| `gather_stray` (new; on `51a6d02f…`: 14.2 to 24.8 s, the sapling fetched in four trials of five, in one of them with 4 cobblestone placed and the dirt under it dug) | | 10.1 to 12.0 s, the sapling left, nothing placed |
 
 Guards on the same build: `gather_edge` 28.9 to 30.2 s, `gather_pack_tool` 6.4 to 6.9 s,
 `obtain_stone_tool` 37.4 to 41.9 s in 3 steps, `drown_mining` 45.5 to 58.5 s with 40 of 40 in all
@@ -48,7 +48,7 @@ nothing, peaceful, `obtain iron_pickaxe`; one run per build):
 
 | build | steps | time | broken (by paths) | placed | level | walk back |
 |---|---|---|---|---|---|---|
-| `9d4bbeb6…` (before any of this) | 12 | 156 s | 42 (18) | 12 | | walk |
+| `9d4bbeb6…` (before any of this) | 12 | 156 s | 42 (18) | 8 cobblestone, 4 dirt | +1 | walk |
 | `51a6d02f…` (the dig, the look ahead, the drops; arenas all passing) | 13 | 188 s | 53 (19) | 9 cobblestone, 6 dirt | -3 | none |
 | `9c5253ed…` | 9 | 143 s | 45 (21) | 6 dirt | -4 | walk |
 
@@ -56,8 +56,9 @@ The run on `51a6d02f…` is why the last four changes exist: the arenas passed a
 Read from its log: `gather 4 *_log` and four more after the furnace (a crafting table stood near
 the spawn, was counted on, and a new one was made out of a log twenty blocks off); `gather 13
 stone`, then `gather 2`, `2` and `1` (each walk out of the dig was a pillar of the cobblestone
-just dug); two walks of seven blocks up, three and two of them pillared, to saplings; and the
-pickaxe made beside the furnace in the ore's hole. Each got a case above.
+just dug); two walks of seven blocks up during the dig for stone, three and two of them pillared,
+to items that were not its drops (which ones was not logged; the inventory ended with four
+saplings); and the pickaxe made beside the furnace in the ore's hole. Each got a case above.
 
 What was changed, in the order it was built:
 
@@ -80,9 +81,11 @@ What was changed, in the order it was built:
   on its walks and placed 6 dirt, all in one walk to the last block of ore (`pillar 6`), and it
   ends four blocks under where it started (with a way back). Nobody has watched this build from
   a client.
-- A drop was left on the ground in two gathers of the 70 in the last sweep (one of dirt, one of
-  stone, `1 drop left on the ground`), which the sweeps before a gather went for its own drops
-  only did not show in those cases. Not looked into.
+- A drop was left on the ground in two trials of the last sweep (one of the five of `gather_dirt`,
+  one of `gather_stray`: `1 drop left on the ground`), which the sweeps before a gather went for
+  its own drops only did not show in those cases. A drop one collect missed was outside every
+  later one; the last collect now looks around every block the job broke (the entry's last
+  paragraph).
 - A plain `gather` holds nothing back: `gather_deep` still pillars out on one cobblestone in every
   trial (15 or 16 of 16 in hand). Only `obtain` knows what the blocks are for.
 - The first choice of an `obtain` takes 24 to 42 ms on the server thread (the recipes are ranked
@@ -92,6 +95,16 @@ What was changed, in the order it was built:
   opens the furnace); the case was changed to put the furnace in the wall.
 - Places to stand are still not planned for a whole tree or seam, a drop on leaves still costs a
   climb, and walking is not counted.
+
+**The build after the sweep**, `81ccf77f5a4da770bfc947b7fba0369de9f63c973a8bc20b44d8ca46dae4db11`,
+is the one left installed: the last collect of a gather looks around every block the job broke,
+`bot_status` counts what a job holds back, and the tool text of `obtain` says what it does at its
+end. On it, 15 trials each: `gather_dirt` 12.8 to 19.0 s, no drop left, 12 dirt in hand in 14
+trials and 10 in one (2 placed on the walk out), walk back 15; `gather_stray` 10.2 to 22.0 s, no
+drop left, 12 cobblestone in 14 and 11 in one (1 placed), walk back 15, nothing placed toward the
+sapling, which was in the inventory at the end of two trials (where it lay then was not looked
+at). 5 trials each: `obtain_deep` 2 steps in all five, walk 5; `obtain_furnace_pit` level -1,
+walk 5. The table above was not run again on this build.
 
 ## 2026-12-04: what a job costs and where it leaves the bot (the numbers before a plan)
 
