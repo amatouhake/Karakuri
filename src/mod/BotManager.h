@@ -37,7 +37,13 @@ struct Bot {
     std::deque<std::pair<uint64_t, std::unique_ptr<Job>>> queue;
     ItemCounts           invAtJobStart; // to report what the job picked up or used
     ItemCounts           placed;        // blocks the job's paths placed as scaffold, by name
+    int                  broke{0};      // blocks the job broke, its paths' included
+    int                  pathBroke{0};  // of those, the ones a path broke to get somewhere
+    int                  levelAtJobStart{0}; // the height of the bot's feet when the job started
     ScaffoldPolicy       scaffold;      // what paths may place: the agent's standing order
+    // Items the job is getting for their own sake: its paths do not place them (seen: a furnace's
+    // cobblestone pillared with on the way out of the dig, and a second and a third dig for it).
+    std::vector<std::string> reserved;
     std::unique_ptr<Job> reflex; // a reflex that has taken the body from `job`
     ReflexArbiter        arbiter;
     Reflex               acting{Reflex::None}; // the reflex that has the body (none while a flee yields to the job)
@@ -81,8 +87,13 @@ public:
     // What the bot's paths may place (core/Scaffold.h). Unset arguments keep their value.
     std::string    setScaffold(std::string const& name, std::optional<int> keep, std::optional<bool> planks);
     ScaffoldPolicy scaffoldPolicy(SimulatedPlayer& sp);
+    // What the bot's job keeps from its paths until it ends, by item name; `reserve` adds one.
+    void                     reserve(SimulatedPlayer& sp, std::string const& item);
+    std::vector<std::string> reserved(SimulatedPlayer& sp);
     // A path placed a block for the bot's job: reported with the job's result.
     void           notePlaced(SimulatedPlayer& sp, std::string const& block);
+    // The bot broke a block for its job, on the way somewhere (`path`) or as the work itself.
+    void           noteBroke(SimulatedPlayer& sp, bool path);
     std::vector<std::string> names() const;
     std::string              setTrace(std::string const& name, int every);
     SimulatedPlayer*         player(std::string const& name);

@@ -12,6 +12,175 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-04: digging with a way back, one gather for the steps ahead, drops gone for where they land
+
+What was changed after the numbers below (the entry after this one), and what the same cases gave
+then. Nobody watched from a client: everything here is from the server log and the decision log.
+
+Build `9c5253ed6fe69b2b9d796f1348780fb33e32b1942672c8ea32d0ba7a5b424485`, 5 trials each, no deaths,
+nobody hurt, every job done. "Before" is the build named in each row's note, or the table below.
+The other builds named: `51a6d02f39794a6100aaf9b3d8d5dacb9d07790731f55ad4ed953a047b0e6522` (all
+but the last four changes) and `1a3d0f8789095d7ba6d81cf1cfef5a3e369b670c340d9b5f1832d2fa20089eb4`
+(all but the walk back up at the end of an obtain).
+
+| case | before | on this build |
+|---|---|---|
+| `gather_dirt` | 14.2 to 15.6 s, 13 to 14 broken, walk back: none 5 | 12.9 to 14.6 s, 12 broken, level -3 to -2, walk 5 |
+| `gather_stone` | 13.7 to 17.7 s, none 3, walk 2 | 12.9 to 13.2 s, 16 broken, level -3, walk 5 |
+| `gather_cave` | 28.1 to 76.6 s, three bots on the room's floor, two hurt, two gave up short | 21.4 to 27.0 s, 24 of 24 in all five, level -2 to -1, walk 5 |
+| `gather_deep` (16 stone under two of dirt; on `9d4bbeb6…`: 17.6 to 19.4 s, level -5, none 5) | | 20.4 to 24.1 s, 19 to 20 broken (4 to 5 by paths), 4 placed, level 0, walk 5 |
+| `gather_logs` | 30.1 to 31.9 s | 30.2 to 31.6 s |
+| `gather_tall` | 43.5 to 47.9 s, 7 to 8 dirt placed, one bot left six up with no way down | 40.8 to 43.8 s, nothing placed, walk 5 |
+| `obtain_stone_pickaxe` | 22.2 to 24.4 s, 4 steps | 21.4 to 23.3 s, 4 steps |
+| `obtain_iron_pickaxe` | 101.0 to 124.7 s, 12 to 13 steps, six or seven gathers | 91.2 to 96.7 s, 9 steps, three gathers (8 logs, 13 stone, 3 ore) |
+| `obtain_far_table` (new; on `51a6d02f…`: 95.9 to 107.5 s, 10 steps, logs twice) | | 93.1 to 95.2 s, 9 steps |
+| `obtain_deep` (new; on `51a6d02f…`: 3 steps in three trials of five, `gather 8` then `gather 1`, 4 to 5 placed, none 3) | | 19.9 to 20.9 s, 2 steps in all five, 3 to 4 placed, walk 5 |
+| `obtain_furnace_pit` (new; on `1a3d0f87…`: level -2, none 5) | | 14.1 to 14.3 s, level -1, walk 5 (`pillar 1` after the smelt) |
+| `gather_stray` (new; on `51a6d02f…`: 14.2 to 24.8 s, the sapling fetched in four trials of five, in one of them with 4 cobblestone placed and the dirt under it dug) | | 10.1 to 12.0 s, the sapling left, nothing placed |
+
+Guards on the same build: `gather_edge` 28.9 to 30.2 s, `gather_pack_tool` 6.4 to 6.9 s,
+`obtain_stone_tool` 37.4 to 41.9 s in 3 steps, `drown_mining` 45.5 to 58.5 s with 40 of 40 in all
+five and nobody in water at the end, `gather_pond` 92.2 to 105.2 s with 4 of 4 (way back
+`unsettled`: the bot ends in the water).
+
+**In the generated world** (the world reset to its template, one bot at -40.5 69 6.5 with
+nothing, peaceful, `obtain iron_pickaxe`; one run per build):
+
+| build | steps | time | broken (by paths) | placed | level | walk back |
+|---|---|---|---|---|---|---|
+| `9d4bbeb6…` (before any of this) | 12 | 156 s | 42 (18) | 8 cobblestone, 4 dirt | +1 | walk |
+| `51a6d02f…` (the dig, the look ahead, the drops; arenas all passing) | 13 | 188 s | 53 (19) | 9 cobblestone, 6 dirt | -3 | none |
+| `9c5253ed…` | 9 | 143 s | 45 (21) | 6 dirt | -4 | walk |
+
+The run on `51a6d02f…` is why the last four changes exist: the arenas passed and the world did not.
+Read from its log: `gather 4 *_log` and four more after the furnace (a crafting table stood near
+the spawn, was counted on, and a new one was made out of a log twenty blocks off); `gather 13
+stone`, then `gather 2`, `2` and `1` (each walk out of the dig was a pillar of the cobblestone
+just dug); two walks of seven blocks up during the dig for stone, three and two of them pillared,
+to items that were not its drops (which ones was not logged; the inventory ended with four
+saplings); and the pickaxe made beside the furnace in the ore's hole. Each got a case above.
+
+What was changed, in the order it was built:
+
+- **Where a gather digs**: a block under the level the job started at is taken only
+  if the bot can still walk back up from where its drop will lie, a block over an open drop of more
+  than three, water or lava is not taken, and a gather that ends with no way back paths out.
+- **What an obtain gathers**: a gather takes what the steps after it need of the same blocks; the
+  fire is planned on logs and coal, not on the planks and sticks of the tools; a gather sent for an
+  item breaks a few more blocks when a path used some.
+- **Drops**: a collect goes to where an item comes to rest. The tall tree's 7 to 9 placed blocks
+  were all walks to drops still in the air over a branch; every log was in reach from the ground
+  (the plans' goals are in the log line now, which is how that was read).
+- **After the run in the world**: a station beside the start is not counted on after the first
+  gather; what an obtain's gathers are for is held back from its paths; a gather's collect goes
+  for its own drops only; an obtain walks back up at its end.
+
+**Open**:
+
+- The generated world was run at one place, peaceful, by day: once on each earlier build, three
+  times on the last. The blocks its walks break (17 to 23) are the way down to the ore and to
+  the drops there, and the blocks placed are the way back out (read from the plans of the run on
+  `9c5253ed…`: `pillar 6` out of the first ore's hole toward the next). Its time is not shorter
+  than before. Nobody has watched these builds from a client.
+- A drop was left on the ground in two trials of the last sweep (one of the five of `gather_dirt`,
+  one of `gather_stray`: `1 drop left on the ground`), which the sweeps before a gather went for
+  its own drops only did not show in those cases. A drop one collect missed was outside every
+  later one; the last collect now looks around every block the job broke (the entry's last
+  paragraph).
+- The first `obtain` of a server's run takes about 30 ms of a tick to rank the recipes (on the
+  builds before the last, every obtain did: 24 to 42 ms).
+- The walk out at the end of an `obtain` was seen in `obtain_furnace_pit` only, one block of
+  pillar. On a furnace it stood on, a bot could not pillar at all (`placing failed`: the click
+  opens the furnace); the case was changed to put the furnace in the wall.
+- Places to stand are still not planned for a whole tree or seam, a drop on leaves still costs a
+  climb, and walking is not counted.
+
+**The build after the sweep**, `81ccf77f5a4da770bfc947b7fba0369de9f63c973a8bc20b44d8ca46dae4db11`:
+the last collect of a gather looks around every block the job broke,
+`bot_status` counts what a job holds back, and the tool text of `obtain` says what it does at its
+end. On it, 15 trials each: `gather_dirt` 12.8 to 19.0 s, no drop left, 12 dirt in hand in 14
+trials and 10 in one (2 placed on the walk out), walk back 15; `gather_stray` 10.2 to 22.0 s, no
+drop left, 12 cobblestone in 14 and 11 in one (1 placed), walk back 15, nothing placed toward the
+sapling, which was in the inventory at the end of two trials (where it lay then was not looked
+at). 5 trials each: `obtain_deep` 2 steps in all five, walk 5; `obtain_furnace_pit` level -1,
+walk 5. The table above was not run again on this build.
+
+**The last build**, `ce2edaa6936d1b11a95994231832594410aa303729eb1f1a6ffbd8f842f31a8b`, adds two
+of the open points below: a plain `gather` holds back from its paths what its blocks give, and
+the recipes are ranked once for the server's run. Every case above was run again on it, 5 trials
+each, no deaths, nobody hurt, every job done, walk back 5 of 5 where the bot does not end in
+water:
+
+| case | on `ce2edaa6…` |
+|---|---|
+| `gather_dirt` | 12.9 to 17.3 s, 12 dirt in hand in all five |
+| `gather_stone` | 13.0 to 16.2 s, 16 cobblestone in all five |
+| `gather_cave` | 21.4 to 24.4 s, 24 of 24 |
+| `gather_deep` | 20.8 to 25.1 s, 3 dirt placed and no cobblestone, 16 or 17 cobblestone in hand (before: 15 or 16, one pillared with) |
+| `gather_logs` / `gather_tall` / `gather_edge` | 29.9 to 32.1 s / 40.7 to 44.5 s, nothing placed / 28.4 to 29.8 s |
+| `gather_pack_tool` / `gather_stray` | 6.3 to 6.6 s / 10.2 to 18.1 s, nothing placed |
+| `obtain_stone_pickaxe` / `obtain_stone_tool` | 21.7 to 25.7 s / 35.1 to 41.9 s |
+| `obtain_iron_pickaxe` / `obtain_far_table` | 93.9 to 101.2 s / 93.3 to 99.4 s, 9 steps in all ten |
+| `obtain_deep` / `obtain_furnace_pit` | 20.0 to 20.9 s, 2 steps / 14.1 to 14.3 s, level -1 |
+| `drown_mining` / `gather_pond` | 43.0 to 51.6 s, 40 of 40 (way back unsettled 2, walk 3) / 92.8 to 103.4 s, one drop left in one trial |
+
+`choosing the next step took` was logged once in the server's run (31 ms, the first obtain), not
+once a job. The generated world on this build, three runs, each after a reset to the template:
+9 steps in all three; 149, 164 and 164 s; 40, 47 and 45 blocks broken (17, 23 and 21 by paths);
+3, 9 and 9 blocks placed (dirt, and 2 granite in one), no cobblestone; ended 1, 2 and 2 blocks
+over where it started; walk back in all three. Against the one run before any of this (12 steps,
+156 s) the steps and the cobblestone are fewer and the time is not: the dig to the ore and the
+30 s of the smelt are most of it.
+
+## 2026-12-04: what a job costs and where it leaves the bot (the numbers before a plan)
+
+A player who watched `gather` and `obtain` from a client said each job ends but is not done the
+way a player would do it (the entry below). DESIGN.md 5.2 now says what is missing (a plan for the
+set of blocks; amounts added up across an `obtain`). Before any of that is built, the cost is
+counted: a job that broke or placed a block reports `blocks_broken`, `path_broke`, `level` and
+`way_out` (DESIGN.md 5.4), and `tools/scenario.py` prints them. Nothing a bot does was changed.
+
+Build `9d4bbeb6527f7fcbe7c4ef572015c7cb28993c3b58dea6754d80e926976894a3`, 5 trials each, no
+deaths, every job ended. "Level" is the bot's height at the end against the start; "walk back" is
+whether it can get to the starting height on foot with nothing broken or placed.
+
+| case | time | blocks broken (by its paths) | placed | level | walk back |
+|---|---|---|---|---|---|
+| `gather_dirt` (12 dirt by hand) | 14.2 to 15.6 s | 13 to 14 (2 to 3) | 0 | -3 | none 5 |
+| `gather_stone` (16 stone under the bot) | 13.7 to 17.7 s | 16 (0) | 0 to 1 | -2 to -1 | none 3, walk 2 |
+| `gather_cave` (new: 24 stone, a room six high under a roof of three) | 28.1 to 76.6 s | 23 to 29 (0 to 6) | 0 to 13 | -9 in three, -2 in two | none 4, walk 1 |
+| `gather_logs` (two trunks of four) | 30.1 to 31.9 s | 8 (0) | 0 | 0 | walk 5 |
+| `gather_tall` (new: a trunk of seven with a branch of three, 10 logs) | 43.5 to 47.9 s | 10 to 11 (0 to 1) | 7 to 8 dirt | 0 in four, +6 in one | walk 4, none 1 |
+| `obtain_stone_pickaxe` | 22.2 to 24.4 s | 7 (0) | 0 | 0 | walk 5 |
+| `obtain_iron_pickaxe` | 101.0 to 124.7 s | 24 to 29 (0 to 3) | 0 to 2 | 0 to 1 | walk 5 |
+
+- **Dirt and stone from the ground**: the bot ends one to three blocks down in what it dug. From
+  the dirt pit it cannot walk out, every time; from the stone it can in two of five.
+- **A cave under the stone**: three of five bots ended on the floor of the room (y 92), two of
+  them hurt once, two giving up short (`broke 20 of 24` and `21 of 24: gave up after 4 blocks it
+  could not break: moved out of reach`). The two that stayed in the roof ended two blocks down,
+  one with a way back.
+- **A tall tree**: 7 or 8 blocks placed for ten logs (a pillar beside the trunk up to the branch
+  would be about four: an estimate, not run). One bot ended on top, six blocks up, with no way
+  down on foot.
+- **`obtain iron_pickaxe`**: 12 steps in four trials and 13 in one, six or seven of them
+  gathers: logs, 8 stone, then two or three more gathers of 2 or 3 stone each (furnace, sword,
+  pickaxe), ore, logs again. A stone pickaxe takes one gather of each.
+
+On `3de6fd95b4956d01a9a8c133a86296687e0dcaaeed1091feb1a5d8a31ea80015`, the first build with
+these counts, the same cases gave the same picture (dirt: none 5; tall tree: 8 to 14 placed; iron
+pickaxe: 12 steps in four trials, 14 in one). Two things were wrong with it and are why the table
+is from the build after: a bot standing at the edge of its cell over a dug one got `unsettled`
+(one of five in `gather_stone`; the cell that holds the bot up is now looked for), and
+`gather_cave` stopped at 90 s with two jobs still running (150 s now).
+
+**Open**: all of it; these are the numbers a plan for the set of blocks and an `obtain` that adds
+its amounts up are to be compared with. Not counted: how far the bot walks, and the time spent
+walking against the time spent breaking. The cases are arenas: `obtain` in the generated world
+was watched from a client only (the entry below), and the look for a way out, which runs on the
+server thread when a job ends, was timed only here (never over 10 ms, the mark at which it is
+logged); on a hillside it looks at up to 6000 cells.
+
 ## 2026-12-03: the menu, follow and give with a real player
 
 Build: `Karakuri.dll` SHA-256 `b7e45ecf8d10411120cd46d83dd58046b2c7b0416a9647a4ba3e6a1b9174ea83`.

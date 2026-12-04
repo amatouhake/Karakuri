@@ -109,6 +109,16 @@ SCENARIOS = {
     # that: the height the bot ends at is the measure.
     "gather_stone":    dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone"],
                             monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 16")], job=True),
+    # The same stone with a cave under it: a room six high whose roof is three blocks of stone, under
+    # the bot. Nothing looks at what is under a block before it is broken (seen from a client: stone
+    # dug straight down): how often the bot ends in the room, and hurt.
+    "gather_cave":     dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone",
+                                   "fill {x-2} 92 {z-2} {x+2} 97 {z+2} air"],
+                            monsters=[], seconds=150, after=[(0.0, "kr gather {bot} stone 24")], job=True),
+    # Stone where it is in the generated world: under two blocks of dirt and the grass (seen from a
+    # client: dug straight down to it). How the bot gets down to it and where that leaves it.
+    "gather_deep":     dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 90 {z-5} {x+5} 97 {z+5} stone"],
+                            monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 16")], job=True),
     # Dirt by hand from the ground the bot stands on, as a player asked for from the menu: how long
     # twelve blocks take (breaking one takes 0.75 s).
     "gather_dirt":     dict(setup=[], monsters=[], seconds=60, after=[(0.0, "kr gather {bot} dirt 12")], job=True),
@@ -116,6 +126,12 @@ SCENARIOS = {
     # send the bot back and forth between them. Two columns of four logs, four blocks east and west.
     "gather_logs":     dict(setup=["fill {x+4} {y} {z} {x+4} {y+3} {z} oak_log", "fill {x-4} {y} {z} {x-4} {y+3} {z} oak_log"],
                             monsters=[], seconds=75, after=[(0.0, 'kr gather {bot} "*_log" 8')], job=True),
+    # A tree taller than the bot reaches, with a branch, as an acacia has: a trunk of seven logs and
+    # three more going off sideways near the top (seen from a client: the bot pillared up, then
+    # placed blocks sideways and walked along them). How many blocks it places for ten logs.
+    "gather_tall":     dict(setup=["give {bot} dirt 32", "fill {x+4} {y} {z} {x+4} {y+6} {z} oak_log", "setblock {x+5} {y+5} {z} oak_log",
+                                   "fill {x+6} {y+6} {z} {x+7} {y+6} {z} oak_log"],
+                            monsters=[], seconds=120, after=[(0.0, 'kr gather {bot} "*_log" 10')], job=True),
     # A tree at the edge of the radius, as the nearest one was in task A: four logs in a row away
     # from the bot, the first 31 blocks off and inside the default radius of 32, the others beyond
     # it. A bot that has walked to the first must find the rest.
@@ -167,6 +183,29 @@ SCENARIOS = {
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # What the generated world has and the cases above do not (seen there: 13 steps, logs twice,
+    # stone four times, 15 blocks placed). A crafting table beside the bot and the tree, the stone
+    # and the ore 20 blocks and more away, out of the 16 a craft looks for a table in.
+    "obtain_far_table":     dict(setup=["setblock {x+1} {y} {z+1} crafting_table", "fill {x+24} {y} {z-1} {x+24} {y+5} {z} oak_log",
+                                        "fill {x+20} {y} {z+3} {x+22} {y+2} {z+5} stone", "fill {x+19} {y} {z-4} {x+20} {y} {z-3} iron_ore"],
+                                 monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # Stone under two blocks of dirt and a furnace asked for: eight cobblestone, and the way back up
+    # from the dig is not to be paid for with them (seen: a pillar of two out of the hole, the count
+    # short by those, and a second and a third dig).
+    "obtain_deep":          dict(setup=["give {bot} wooden_pickaxe", "give {bot} crafting_table", "fill {x-5} 90 {z-5} {x+5} 97 {z+5} stone"],
+                                 monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} furnace")], job=True),
+    # Where an obtain ends: the furnace is in the wall at the bottom of a shaft five deep, out of
+    # reach from the grass, and the bot has the ore and the coal (seen: an iron pickaxe made beside
+    # the furnace in the ore's hole, three blocks down, and no way up on foot).
+    "obtain_furnace_pit":   dict(setup=["give {bot} raw_iron 1", "give {bot} coal 1", "fill {x+3} 96 {z} {x+3} 100 {z} air",
+                                        "setblock {x+4} 96 {z} furnace"],
+                                 monsters=[], seconds=90, after=[(0.0, "kr obtain {bot} iron_ingot")], job=True),
+    # Something lying where the job did not drop it: a sapling on top of a pillar five high, six
+    # blocks from the dig (seen: saplings from a tree fetched from a pit, seven blocks pillared).
+    "gather_stray":         dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone",
+                                        "fill {x+4} {y} {z+4} {x+4} {y+4} {z+4} dirt", "setblock {x+4} {y+5} {z+4} oak_sapling",
+                                        "setblock {x+4} {y+5} {z+4} air destroy"],
+                                 monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 12")], job=True),
     # Stone in hand and no pickaxe: the one to make is a stone one, not a wooden one that wears out
     # after 59 blocks (seen in an agent run: three wooden ones toward 128 cobblestone).
     "obtain_stone_tool":    dict(setup=["give {bot} cobblestone 3", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
@@ -238,7 +277,7 @@ SCENARIOS = {
                             after=[(3.0, "kr follow {bot} {bot}x"), (5.0, "kr goto {bot}x {x+20} {y} {z+15}"),
                                    (25.0, "kr goto {bot}x {x-12} {y} {z-10}")], job=True),
 }
-UNDER_Y, UNDER_R = 78, 5
+UNDER_Y, UNDER_R = 78, 6  # as wide as the widest thing a case puts under the grass, and one more
 
 ap = argparse.ArgumentParser()
 ap.add_argument("workdir")
@@ -354,8 +393,24 @@ def run_batch(name, sc, batch, lanes):
             y=(snap.get("pos") or [None, None, None])[1],
             # How far the bot is from its partner ({bot}x), in cases that have one.
             partner=dist(snap.get("pos"), last.get("bots", {}).get(b + "x", {}).get("pos")),
+            # What the last job cost and where it left the bot, from the data of its result (builds
+            # before these facts give None): blocks broken (and how many of them by its paths),
+            # blocks its paths placed, how far above or below where it started it ended, and whether
+            # it can walk back to that height without breaking or placing anything.
+            work=work_of(ends[-1]) if ends else None,
         ))
     return out
+
+def work_of(e):
+    d = e.get("data") or {}
+    if "blocks_broken" not in d:
+        return None
+    return dict(broke=int(d["blocks_broken"]), path=int(d["path_broke"]),
+                placed=sum(int(v) for k, v in d.items() if k.startswith("placed:")),
+                level=int(d["level"]), out=d["way_out"])
+
+def span(v):
+    return "-" if not v else str(min(v)) if min(v) == max(v) else f"{min(v)} to {max(v)}"
 
 def dist(a, b):
     return None if not a or not b else round(sum((p - q) ** 2 for p, q in zip(a, b)) ** 0.5, 1)
@@ -404,6 +459,14 @@ try:
                   f"job at the end: " + ", ".join(f"{k} {v}" for k, v in sorted(states.items()))
                   + f", in water at the end {sum(t['wet'] for t in alive)}"
                   + (f", least air at the end {min(t['air'] for t in alive)} of 300" if alive else ""))
+            w = [t["work"] for t in trials if t["work"]]
+            if w:
+                outs = {}
+                for x in w:
+                    outs[x["out"]] = outs.get(x["out"], 0) + 1
+                print(f"   work in {len(w)} trials: broke {span([x['broke'] for x in w])} blocks ({span([x['path'] for x in w])} by its paths), "
+                      f"placed {span([x['placed'] for x in w])}, ended {span([x['level'] for x in w])} blocks from the height it started at, "
+                      "way back to that height on foot: " + ", ".join(f"{k} {v}" for k, v in sorted(outs.items())))
             for t in trials:
                 print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} "
                       + (f"partner at {t['partner']} " if t["partner"] is not None else "") + "job "

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -100,9 +101,14 @@ inline int gatherSearchRadius(int radius, BlockOffset const& bot) {
 // OpenCells): of a shell, those come last. Dirt under grass was broken through the grass, eight
 // blocks in 7 s, and every drop then took a block of grass dug to get at it (seen: 12 dirt in 21 s,
 // as long as with a walk to each).
+//
+// `strands` says of a candidate that taking it leaves the bot where it cannot walk back up from
+// (core/Niche.h, keepsWayOut): of a shell, one that does not comes before one that does, as long as
+// it is not sealed either. It is asked of the shell's members only, the nearest to the bot first,
+// until one passes (seen: 12 dirt, and the bot three blocks down in a pit with no way out).
 inline int nextToGather(
     std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float radius = 1e30f, std::vector<char> const* sealed = nullptr,
-    float shell = kGatherShell
+    float shell = kGatherShell, std::function<bool(int)> const* strands = nullptr
 ) {
     auto  len     = [](BlockOffset const& o) { return std::sqrt((float)(o.x * o.x + o.y * o.y + o.z * o.z)); };
     auto  off     = [&](BlockOffset const& c) { return len({c.x - bot.x, c.y - bot.y, c.z - bot.z}); };
@@ -110,6 +116,22 @@ inline int nextToGather(
     auto  inReach = [&](BlockOffset const& c) { return (off(c) <= radius || len(c) <= radius) && len(c) <= kGatherRange; };
     for (auto const& c : fromStart)
         if (inReach(c)) nearest = std::min(nearest, len(c));
+    if (strands) {
+        std::vector<int> open;
+        for (int i = 0; i < (int)fromStart.size(); ++i) {
+            auto const& c = fromStart[i];
+            if (len(c) > nearest + shell || !inReach(c)) continue;
+            if (sealed && i < (int)sealed->size() && (*sealed)[i]) continue;
+            open.push_back(i);
+        }
+        std::sort(open.begin(), open.end(), [&](int a, int b) {
+            float da = off(fromStart[a]), db = off(fromStart[b]);
+            if (std::abs(da - db) > 1e-4f) return da < db;
+            return listedBefore(fromStart[a], fromStart[b]);
+        });
+        for (int i : open)
+            if (!(*strands)(i)) return i;
+    }
     int   best  = -1;
     float bestD = 1e30f;
     bool  bestSealed = true;

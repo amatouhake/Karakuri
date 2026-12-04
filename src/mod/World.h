@@ -27,6 +27,10 @@ private:
     Player&      mPlayer;
 };
 
+// The cell the bot's feet are in, or the one beside it that holds it up when it stands at the edge
+// of its own over a dug one (seen: x 1800.8, and nothing said of the way out).
+path::Pos standingCell(Player const& p, path::WorldView const& world);
+
 // Classification from the block alone (break time not filled in).
 path::CellKind classify(Block const& b);
 
@@ -77,6 +81,7 @@ struct PathScaffold {
     int heldBack{0};
     int slot{-1};
 };
-PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy);
+// `reserved`: item names the bot's job keeps for itself; they are held back like the policy's.
+PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::vector<std::string> const& reserved = {});
 
 } // namespace karakuri

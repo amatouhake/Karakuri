@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <unordered_set>
 #include <vector>
 
 namespace karakuri {
@@ -188,6 +189,90 @@ inline std::optional<path::Pos> shelterSpot(path::WorldView const& world, path::
                 bestD = d;
             }
     return best;
+}
+
+// A block with nothing under it for more than `maxFall` cells, or with a liquid or something that
+// burns down there: breaking it drops what it gives, and a bot that stood on it, into a cave (seen:
+// stone gathered from the roof of a room six high, three bots of five on its floor, two hurt).
+inline bool overDrop(path::WorldView const& world, path::Pos p, int maxFall = 3) {
+    using path::CellKind;
+    for (int k = 1; k <= maxFall + 1; ++k) {
+        auto c = world.cell(p.down(k));
+        if (c.kind == CellKind::Water || c.kind == CellKind::Danger) return true;
+        if (!path::canOccupy(c)) return false;
+    }
+    return true;
+}
+
+// The world with one block taken out.
+struct Without final : path::WorldView {
+    path::WorldView const& world;
+    path::Pos              gone;
+    Without(path::WorldView const& w, path::Pos p) : world(w), gone(p) {}
+    path::Cell cell(path::Pos p) const override { return p == gone ? path::Cell{path::CellKind::Air} : world.cell(p); }
+};
+
+// ---- Where a job leaves the bot (docs/DESIGN.md 5.2, L1) -------------------------------------------
+//
+// Whether the bot can get from `feet` to ground at the height `level` on foot: walking, a step up
+// of one block, a drop of at most `maxFall`, with nothing broken, placed or swum. What a job that
+// dug or climbed is measured by (seen from a client: a gather that ended two blocks down in the
+// pit it had dug, another at the bottom of a shaft). Looked at as far as `reach` blocks sideways
+// and `maxCells` cells; beyond that nothing is said.
+enum class WayOut { Walk, None, Unsettled };
+
+inline char const* toString(WayOut w) { return w == WayOut::Walk ? "walk" : w == WayOut::None ? "none" : "unsettled"; }
+
+inline WayOut wayOut(path::WorldView const& world, path::Pos feet, int level, int reach = 24, int maxCells = 6000, int maxFall = 3) {
+    auto room  = [&](path::Pos p) { return path::canOccupy(world.cell(p)) && path::canOccupy(world.cell(p.up())); };
+    auto stand = [&](path::Pos p) { return room(p) && path::canStandOn(world.cell(p.down())); };
+    if (!stand(feet)) return WayOut::Unsettled; // in the air, in water: not something to walk from
+    std::unordered_set<path::Pos, path::PosHash> seen{feet};
+    std::vector<path::Pos>                       todo{feet};
+    bool                   cut = false;
+    auto                   visit = [&](path::Pos q) {
+        if (seen.count(q)) return;
+        if (std::abs(q.x - feet.x) > reach || std::abs(q.z - feet.z) > reach || (int)seen.size() >= maxCells) {
+            cut = true;
+            return;
+        }
+        seen.insert(q);
+        todo.push_back(q);
+    };
+    static constexpr path::Pos kSides[] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    while (!todo.empty()) {
+        auto p = todo.back();
+        todo.pop_back();
+        if (p.y == level) return WayOut::Walk;
+        for (auto const& d : kSides) {
+            auto q = p + d;
+            if (stand(q)) visit(q);
+            else if (room(q)) { // a drop: the column under it is free down to a floor
+                for (int k = 1; k <= maxFall; ++k) {
+                    if (!path::canOccupy(world.cell(q.down(k)))) break;
+                    if (path::canStandOn(world.cell(q.down(k + 1)))) {
+                        visit(q.down(k));
+                        break;
+                    }
+                }
+            } else if (stand(q.up()) && path::canOccupy(world.cell(p.up(2)))) visit(q.up()); // a step up, the head clear
+        }
+    }
+    return cut ? WayOut::Unsettled : WayOut::None;
+}
+
+// Whether a bot that has taken the block at `p`, and stands where its drop lies to pick it up, can
+// still walk to ground at the height `level`. No: there is no room to stand there (a block taken
+// from under a cover), or no way up on foot from there (the second block down a shaft). Where the
+// look does not reach, nothing is known and it is not held against the block.
+inline bool keepsWayOut(path::WorldView const& world, path::Pos p, int level, int reach = 10, int maxCells = 500) {
+    Without   after(world, p);
+    path::Pos at = p;
+    for (int k = 0; k < 4 && path::canOccupy(after.cell(at.down())); ++k) at = at.down();
+    if (path::canOccupy(after.cell(at.down()))) return false;            // the drop is gone down a hole
+    if (!path::canOccupy(after.cell(at.up()))) return false;             // no room over it
+    if (!path::canStandOn(after.cell(at.down()))) return false;          // it lies in a liquid
+    return wayOut(after, at, level, reach, maxCells) != WayOut::None;
 }
 
 } // namespace karakuri

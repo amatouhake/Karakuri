@@ -157,6 +157,18 @@ std::string packedHarvestTool(Player const& p, Block const& b) {
     return best;
 }
 
+path::Pos standingCell(Player const& p, path::WorldView const& world) {
+    auto      f = p.getFeetPos();
+    path::Pos feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+    if (path::canStandOn(world.cell(feet.down()))) return feet;
+    for (float dx : {0.0f, 0.3f, -0.3f})
+        for (float dz : {0.0f, 0.3f, -0.3f}) {
+            path::Pos c{(int)std::floor(f.x + dx), feet.y, (int)std::floor(f.z + dz)};
+            if (path::canStandOn(world.cell(c.down()))) return c;
+        }
+    return feet;
+}
+
 int scaffoldSlot(Player const& p) {
     auto& inv = p.getInventory();
     if (isScaffold(p.getSelectedItem())) return p.getSelectedItemSlot();
@@ -250,22 +262,30 @@ std::vector<BlockHit> findBlocksAround(Player& p, BlockPos c, BlockPattern const
     return hits;
 }
 
-PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy) {
+PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::vector<std::string> const& reserved) {
     auto& inv   = p.getInventory();
-    int   plain = 0, planks = 0;
+    int   plain = 0, planks = 0, kept = 0;
+    auto  keeps = [&](ItemStack const& it) {
+        return !it.isNull() && std::find(reserved.begin(), reserved.end(), std::string(it.getTypeName())) != reserved.end();
+    };
     for (int i = 0; i < 9; ++i) {
-        if (isPlainScaffold(inv.getItem(i))) plain += inv.getItem(i).mCount;
-        if (isPlanks(inv.getItem(i))) planks += inv.getItem(i).mCount;
+        auto const& it = inv.getItem(i);
+        if (keeps(it)) {
+            if (isScaffold(it)) kept += it.mCount;
+            continue;
+        }
+        if (isPlainScaffold(it)) plain += it.mCount;
+        if (isPlanks(it)) planks += it.mCount;
     }
     PathScaffold out;
     out.count    = spendable(plain, planks, policy);
-    out.heldBack = heldBack(plain, planks, policy);
+    out.heldBack = heldBack(plain, planks, policy) + kept;
     if (out.count <= 0) return out;
     for (auto const* s : kScaffold)
         for (int i = 0; i < 9 && out.slot < 0; ++i)
-            if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == s) out.slot = i;
+            if (!keeps(inv.getItem(i)) && !inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == s) out.slot = i;
     for (int i = 0; i < 9 && out.slot < 0 && policy.planks; ++i)
-        if (isPlanks(inv.getItem(i))) out.slot = i;
+        if (!keeps(inv.getItem(i)) && isPlanks(inv.getItem(i))) out.slot = i;
     return out;
 }
 

@@ -94,7 +94,7 @@ private:
         if (mReplans > 60) return JobStep::fail("too many replans");
         path::Options opt;
         opt.allowDig       = true;
-        auto scaffold      = pathScaffold(sp, policy(sp));
+        auto scaffold      = pathScaffold(sp, policy(sp), reserved(sp));
         opt.scaffoldBlocks = scaffold.count;
         mScaffold          = scaffold.count;
         mHeldBack          = scaffold.heldBack;
@@ -121,10 +121,11 @@ private:
             breaks += (int)s.breaks.size();
         }
         logger().info(
-            "{} plan {}: {} steps (walk {}, ascend {}, descend {}, bridge {}, pillar {}, dig-down {}, swim {}; {} "
+            "{} plan {} for {}: {} steps (walk {}, ascend {}, descend {}, bridge {}, pillar {}, dig-down {}, swim {}; {} "
             "blocks to break), {} nodes, {:.1f} ms over the ticks",
             sp.getRealName(),
             toString(st),
+            mLabel,
             mSteps.size(),
             moves[0],
             moves[1],
@@ -192,6 +193,7 @@ private:
                 auto bp   = toBlock(b);
                 auto kind = classify(region.getBlock(bp));
                 if (kind == path::CellKind::Air || kind == path::CellKind::Passable) {
+                    if (mBreaking) BotManager::instance().noteBroke(sp, true); // this path's own swing
                     ++mBreakIdx;
                     mBreaking   = false;
                     mBreakTicks = 0;
@@ -225,7 +227,7 @@ private:
                 if (mPlaceTries > 0) BotManager::instance().notePlaced(sp, blockName(region, toBlock(target)));
                 mPhase = Phase::Move;
             } else {
-                auto scaffold = pathScaffold(sp, policy(sp));
+                auto scaffold = pathScaffold(sp, policy(sp), reserved(sp));
                 int  slot     = scaffold.slot;
                 mHeldBack     = scaffold.heldBack;
                 if (slot < 0) return JobStep::fail("out of scaffold blocks to place" + heldBackNote());
@@ -319,9 +321,14 @@ private:
         return mAnyScaffold ? ScaffoldPolicy{0, true} : BotManager::instance().scaffoldPolicy(sp);
     }
 
+    // What the job is getting for its own sake is not placed by its paths; a flee places anything.
+    std::vector<std::string> reserved(SimulatedPlayer& sp) const {
+        return mAnyScaffold ? std::vector<std::string>{} : BotManager::instance().reserved(sp);
+    }
+
     // Why there are fewer blocks to place than the hotbar holds, for a failure message.
     std::string heldBackNote() const {
-        return mHeldBack > 0 ? fmt::format("; {} more are held back: planks, or kept by set_scaffold", mHeldBack) : "";
+        return mHeldBack > 0 ? fmt::format("; {} more are held back: planks, kept by set_scaffold, or what the job is getting", mHeldBack) : "";
     }
 
     // Whether the bot can walk on from `a` into `b` without stopping: both plain walks on one line.

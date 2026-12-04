@@ -172,7 +172,8 @@ json botStatus(std::string const& name) {
         inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
     }
     out["inventory"] = inv;
-    out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold).count; // blocks a path may place right now
+    // Blocks a path may place right now: without what the running job is getting for its own sake.
+    out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold, BotManager::instance().reserved(*sp)).count;
     return out;
 }
 
@@ -475,12 +476,15 @@ std::vector<Tool> const& tools() {
          }},
         {"gather",
          "Break `count` blocks matching `block` (a name, a list or a * pattern: *_log, cobblestone, *iron_ore), "
-         "walking to each and picking up the drops. It looks `radius` around the bot as it goes and around the place "
+         "walking to each and picking up the drops. One plain item name stands for the blocks that give it: dirt is "
+         "dirt and grass_block, cobblestone is stone and cobblestone, raw_iron the iron ores. It looks `radius` around the bot as it goes and around the place "
          "where the job started (default 32, max 64), never farther than 64 from that place nor more than 16 above or "
          "below it, and takes "
          "the blocks in shells around that place, within a shell the nearest to the bot first: stone under the bot "
          "comes out as a pit around that place, not as a shaft, and a tree it has walked to is finished before the "
-         "next. `count` is 1 to 256. It is find_blocks, mine and "
+         "next. Under the height it started at it takes first what leaves it a way back up on foot, never a block "
+         "with a cave or a drop under it, and when the work still left it where it cannot walk back (down at stone "
+         "under the ground, up a pillar) it ends with a path back to that height (data: climbed_out). `count` is 1 to 256. It is find_blocks, mine and "
          "collect_items in one job. Ends done with what it broke (data: broke:<block> counts), also when it ran out "
          "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"count", kInt}, {"radius", kInt}, {"wait_seconds", kWait},
@@ -498,11 +502,14 @@ std::vector<Tool> const& tools() {
         {"obtain",
          "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
          "stone_pickaxe, iron_pickaxe, furnace, torch, cobblestone, iron_ingot. It runs gather, "
-         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way "
+         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way, "
+         "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
          "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
          "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
-         "(it goes on from the inventory). Done with the steps it ran (data: item, count, steps); failed, with the "
+         "(it goes on from the inventory). Its paths do not place what it is gathering for the crafts (they place "
+         "something else or dig), and it walks back up to the height it started at when the work left it in a hole "
+         "(data: climbed_out). Done with the steps it ran (data: item, count, steps); failed, with the "
          "same, when a step failed twice or nothing is known to give the item. Replaces the current job.",
          obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
          [](json const& a) {
@@ -652,7 +659,9 @@ std::vector<Tool> const& tools() {
          "Wait for bot events newer than `after` (an event id or event_cursor; 0 = everything kept). Kinds: "
          "job_started, job_queued, job_finished (state done/failed/cancelled, with inventory_change: items gained or used, and data: "
          "the result as fields; bot_at is where the job left the bot, table and furnace where craft and smelt found or "
-         "placed theirs, left_behind the drops a gather could not pick up), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
+         "placed theirs, left_behind the drops a gather could not pick up; a job that broke or placed blocks adds blocks_broken (path_broke of them "
+         "on its way), level (blocks above or below the height it started at) and way_out: none when the bot cannot walk back to "
+         "that height without breaking or placing a block, as in a pit it dug), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "

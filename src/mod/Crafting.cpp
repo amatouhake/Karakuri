@@ -7,6 +7,7 @@
 #include "core/Crafting.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -690,6 +691,23 @@ private:
 // "Have `count` of `item`", from whatever the bot has (docs/DESIGN.md 5.2, L3): asks
 // core/Obtain.h for the next skill, runs it, and asks again with the inventory as it is then.
 // Gather, craft and smelt do the work; this only strings them together.
+// The game's recipes with what has a source first (core/Obtain.h), worked out once for the server's
+// run and not once a job: the recipes do not change while it runs, and the first answer of every
+// obtain took 24 to 42 ms of a tick on it. Server thread only.
+RecipeLookup rankedRecipes() {
+    static std::map<std::string, std::vector<RecipeInfo>> raw, ranked;
+    static RecipeLookup const rank = sourcedFirst([](std::string const& item) {
+        auto it = raw.find(item);
+        if (it == raw.end()) it = raw.emplace(item, recipesFor(item)).first;
+        return it->second;
+    });
+    return [](std::string const& item) {
+        auto it = ranked.find(item);
+        if (it == ranked.end()) it = ranked.emplace(item, rank(item)).first;
+        return it->second;
+    };
+}
+
 class ObtainJob final : public Job {
 public:
     ObtainJob(std::string item, int count) : mItem(fullName(std::move(item))), mCount(std::max(1, count)) {}
@@ -704,50 +722,57 @@ public:
     }
 
     JobStep step(SimulatedPlayer& sp) override {
+        if (!mLevel) mLevel = (int)std::floor(sp.getFeetPos().y + 0.1f);
         if (mInner) {
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            if (mLeaving) return finish(sp, mEndWhy); // however the walk out went: the answer stands
             // Where the stations are is the caller's to know too: the next craft looks for them.
             for (auto const& [key, value] : r.facts)
                 if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
             if (r.state == JobState::Failed) {
                 // The same step failing twice running will fail a third time: say what it was.
-                if (mLast == mFailed) return finish(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
+                if (mLast == mFailed) return end(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
                 mFailed = mLast;
                 mWhy    = r.reason;
             } else {
                 mFailed.clear();
             }
         }
-        RecipeLookup lookup = [this](std::string const& item) {
-            auto it = mRecipes.find(item);
-            if (it == mRecipes.end()) it = mRecipes.emplace(item, recipesFor(item)).first;
-            return it->second;
-        };
+        if (!mKnown) mKnown = rankedRecipes();
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
-        auto next    = nextToObtain(mItem, mCount, inventoryCounts(sp), lookup, near);
+        auto t0      = std::chrono::steady_clock::now();
+        auto next    = nextToObtainKnown(mItem, mCount, inventoryCounts(sp), mKnown, near);
+        // Looks ahead through every step to the goal when the next one is a gather: on the server
+        // thread, so said when it is more than a fifth of a tick.
+        if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
+            logger().warn("{} obtain {}: choosing the next step took {:.1f} ms", sp.getRealName(), shortName(mItem), ms);
         switch (next.kind) {
         case ObtainStep::Kind::Have:
-            return finish(sp, "");
+            return end(sp, "");
         case ObtainStep::Kind::Stuck:
-            return finish(sp, next.why);
+            return end(sp, next.why);
         case ObtainStep::Kind::Craft:
             mLast  = fmt::format("craft {} {}", next.count, shortName(next.item));
             mInner = makeCraft(next.item, next.count, true);
             break;
         case ObtainStep::Kind::Gather:
             mLast  = fmt::format("gather {} {}", next.count, next.item);
-            mInner = makeGather(next.item, next.count, 48);
+            mInner = makeGather(next.item, next.count, 48, next.toward);
+            // What is gathered here is for the crafts ahead: the paths of this job, the walk out
+            // of the dig among them, place something else or nothing.
+            BotManager::instance().reserve(sp, next.toward);
+            BotManager::instance().reserve(sp, mItem);
             break;
         case ObtainStep::Kind::Smelt:
             mLast  = fmt::format("smelt {} {}", next.count, shortName(next.item));
             mInner = makeSmelt(next.item, next.count);
             break;
         }
-        if ((int)mSteps.size() >= kMaxSteps) return finish(sp, fmt::format("not there after {} steps", kMaxSteps));
+        if ((int)mSteps.size() >= kMaxSteps) return end(sp, fmt::format("not there after {} steps", kMaxSteps));
         mSteps.push_back(mLast);
         logger().info("{} obtain {}: {} (for {})", sp.getRealName(), shortName(mItem), mLast, shortName(next.toward));
         return JobStep::running();
@@ -755,6 +780,21 @@ public:
 
 private:
     static constexpr int kMaxSteps = 60;
+
+    // The last thing an obtain does, as a gather does: back to the height it started at when the
+    // bot cannot walk there. Each gather on the way climbs back to where it started itself, which
+    // is the hole the one before it left (seen: an iron pickaxe made three blocks down beside the
+    // furnace in the ore's hole, and no way up on foot).
+    JobStep end(SimulatedPlayer& sp, std::string why) {
+        BlockWorld world(sp.getDimensionBlockSource(), sp);
+        auto       feet = standingCell(sp, world);
+        if (!mLevel || feet.y >= *mLevel || wayOut(world, feet, *mLevel) != WayOut::None) return finish(sp, std::move(why));
+        mLeaving = true;
+        mEndWhy  = std::move(why);
+        mLast    = "climb out";
+        mInner   = makePathGoto(BlockPos{feet.x, *mLevel, feet.z}, 1.0f);
+        return JobStep::running();
+    }
 
     JobStep finish(SimulatedPlayer& sp, std::string why) {
         if (mInner) mInner->cancel(sp);
@@ -774,6 +814,7 @@ private:
         r.facts.emplace_back("item", mItem);
         r.facts.emplace_back("count", std::to_string(have));
         r.facts.emplace_back("steps", std::to_string(mSteps.size()));
+        if (mLeaving) r.facts.emplace_back("climbed_out", "true");
         for (auto const& [key, value] : mStations) r.facts.emplace_back(key, value);
         return r;
     }
@@ -784,7 +825,10 @@ private:
     std::string                                    mLast;   // the step running, or the last one run
     std::string                                    mFailed; // the last step, when it failed
     std::string                                    mWhy;
-    std::map<std::string, std::vector<RecipeInfo>> mRecipes;
+    std::optional<int>                             mLevel;          // the height of the feet when the job started
+    bool                                           mLeaving{false}; // the walk back to that height is running
+    std::string                                    mEndWhy;
+    RecipeLookup                                   mKnown;  // the recipes, what has a source first (core/Obtain.h)
     std::map<std::string, std::string>             mStations; // the table and furnace facts of the steps
     std::unique_ptr<Job>                           mInner;
 };

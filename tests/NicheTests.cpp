@@ -1,5 +1,6 @@
 // Tests for core/Niche.h: which block of the wall a closed-in bot breaks to put a station in.
 
+#include "core/BlockMatch.h"
 #include "core/Niche.h"
 
 #include <algorithm>
@@ -26,6 +27,49 @@ struct Ground final : path::WorldView {
         return it == cells.end() ? rest : it->second;
     }
 };
+
+// A gather of the solid blocks of a box under and around `start`, as the job runs it: the next
+// block by nextToGather, with what the job leaves out (over a drop, beside a liquid) and what it
+// takes last (closed in, or no way back from it). The bot goes to where each drop lies when it can
+// stand there, and falls with its floor when that is what it took.
+struct Dug {
+    Pos  bot;
+    int  taken{0};
+    int  fell{0};        // the longest fall
+    bool overDrop{false}; // a block was taken that had a drop under it
+};
+Dug gatherSim(Ground& w, Pos start, int count, int half = 8, int depth = 8) {
+    Dug d{start};
+    for (int n = 0; n < count; ++n) {
+        std::vector<BlockOffset> from;
+        std::vector<Pos>         at;
+        std::vector<char>        sealed;
+        OpenCells                open(w, d.bot);
+        for (int x = -half; x <= half; ++x)
+            for (int z = -half; z <= half; ++z)
+                for (int y = start.y - depth; y < start.y; ++y) {
+                    Pos p{start.x + x, y, start.z + z};
+                    if (w.cell(p).kind != CellKind::Solid || overDrop(w, p) || letsLiquidIn(w, p)) continue;
+                    from.push_back({x, y - start.y, z});
+                    at.push_back(p);
+                    sealed.push_back(open.sealed(p));
+                }
+        std::function<bool(int)> strands = [&](int i) { return at[i].y < start.y && !keepsWayOut(w, at[i], start.y); };
+        int i = nextToGather(from, {d.bot.x - start.x, d.bot.y - start.y, d.bot.z - start.z}, 1e30f, &sealed, kGatherShell, &strands);
+        if (i < 0) break;
+        Pos p = at[i];
+        d.overDrop = d.overDrop || overDrop(w, p);
+        w.set(p, {CellKind::Air});
+        ++d.taken;
+        Pos lies = p;
+        while (lies.y > start.y - 40 && path::canOccupy(w.cell(lies.down()))) lies = lies.down();
+        if (path::canOccupy(w.cell(lies.up()))) d.bot = lies;
+        int fall = 0;
+        while (d.bot.y > start.y - 40 && path::canOccupy(w.cell(d.bot.down()))) d.bot = d.bot.down(), ++fall;
+        d.fell = std::max(d.fell, fall);
+    }
+    return d;
+}
 
 } // namespace
 
@@ -158,6 +202,82 @@ void nicheTests() {
     auto west = [&](Pos p) { return p.x == 1 && p.y <= 62; };
     auto away = shelterSpot(lawn, on, west);
     check(away && away->x <= -1 + 0 && lawn.cell(away->down()).kind == CellKind::Solid, "shelter: on solid ground, away from the row they stand in");
+    // Where a job leaves the bot: on the lawn it walks; two down in a pit it does not; a stair of one
+    // block lets it out; on a pillar three high it drops, on one five high it does not.
+    Ground yard;
+    for (int x = -30; x <= 30; ++x)
+        for (int z = -30; z <= 30; ++z)
+            for (int y = 61; y <= 70; ++y) yard.set({x, y, z}, {CellKind::Air});
+    check(wayOut(yard, on, 61) == WayOut::Walk, "way out: on the ground it started on");
+    yard.set({0, 60, 0}, {CellKind::Air});
+    yard.set({0, 59, 0}, {CellKind::Air});
+    check(wayOut(yard, {0, 59, 0}, 61) == WayOut::None, "way out: none from a pit two deep");
+    yard.set({1, 60, 0}, {CellKind::Air});
+    check(wayOut(yard, {0, 59, 0}, 61) == WayOut::Walk, "way out: up a step cut into the side");
+    yard.set({0, 59, 0}, {CellKind::Solid, 15, false});
+    yard.set({0, 60, 0}, {CellKind::Solid, 15, false});
+    yard.set({1, 60, 0}, {CellKind::Solid, 15, false});
+    for (int y = 61; y <= 63; ++y) yard.set({5, y, 5}, {CellKind::Solid, 15, false});
+    check(wayOut(yard, {5, 64, 5}, 61) == WayOut::Walk, "way out: down from a pillar three high");
+    yard.set({5, 64, 5}, {CellKind::Solid, 15, false});
+    yard.set({5, 65, 5}, {CellKind::Solid, 15, false});
+    check(wayOut(yard, {5, 66, 5}, 61) == WayOut::None, "way out: not down from one five high");
+    check(wayOut(yard, {0, 61, 0}, 40) == WayOut::Unsettled, "way out: a level that is not within what was looked at is not called none");
+    check(wayOut(yard, {0, 63, 0}, 61) == WayOut::Unsettled, "way out: nothing said of a bot in the air");
+    // A block with a room under it is over a drop; one with a floor three cells down is not.
+    Ground roofed;
+    for (int y = 50; y <= 55; ++y) roofed.set({0, y, 0}, {CellKind::Air});
+    check(overDrop(roofed, {0, 56, 0}) && !overDrop(roofed, {1, 56, 0}), "drop: a room six high under the block");
+    roofed.set({0, 50, 0}, {CellKind::Solid, 15, false});
+    roofed.set({0, 51, 0}, {CellKind::Solid, 15, false});
+    roofed.set({0, 52, 0}, {CellKind::Solid, 15, false});
+    check(!overDrop(roofed, {0, 56, 0}), "drop: three cells down to a floor is a step, not a drop");
+    roofed.set({0, 53, 0}, {CellKind::Water});
+    check(overDrop(roofed, {0, 56, 0}), "drop: water down there");
+
+    // Taking a block and standing where it was: from the ground's top layer the way back is a step;
+    // from under a cover there is no room; a second block down a shaft leaves none.
+    Ground turf;
+    for (int x = -30; x <= 30; ++x)
+        for (int z = -30; z <= 30; ++z)
+            for (int y = 61; y <= 70; ++y) turf.set({x, y, z}, {CellKind::Air});
+    check(keepsWayOut(turf, {0, 60, 0}, 61) && keepsWayOut(turf, {3, 60, 0}, 61), "keeps: the top layer of the ground");
+    check(!keepsWayOut(turf, {0, 59, 0}, 61), "keeps: not a block from under the top layer, no room over it");
+    turf.set({0, 60, 0}, {CellKind::Air});
+    check(!keepsWayOut(turf, {0, 59, 0}, 61), "keeps: not the second block straight down");
+    turf.set({1, 60, 0}, {CellKind::Air});
+    check(keepsWayOut(turf, {0, 59, 0}, 61), "keeps: the second block down once there is a step beside it");
+
+    // Whole gathers, block by block. Stone under the feet: the bot ends where it can walk back up,
+    // never deep. (The order alone gave a bowl two deep for 16 blocks and the bot at its bottom
+    // with no way out, three times in five.)
+    for (int count : {12, 16, 130}) {
+        Ground quarry;
+        for (int x = -30; x <= 30; ++x)
+            for (int z = -30; z <= 30; ++z)
+                for (int y = 61; y <= 70; ++y) quarry.set({x, y, z}, {CellKind::Air});
+        auto d = gatherSim(quarry, {0, 61, 0}, count);
+        check(d.taken == count, "dig: all the blocks asked for");
+        check(wayOut(quarry, d.bot, 61) == WayOut::Walk, "dig: the bot can walk back to the height it started at");
+        check(61 - d.bot.y <= (count > 100 ? 6 : 3) && d.fell <= 1, "dig: not deep, and never a fall of more than a block");
+    }
+    // The same over a room six high under a roof of three: nothing is taken from over the room, and
+    // the bot never comes down into it.
+    Ground cave;
+    for (int x = -30; x <= 30; ++x)
+        for (int z = -30; z <= 30; ++z)
+            for (int y = 61; y <= 70; ++y) cave.set({x, y, z}, {CellKind::Air});
+    for (int x = -2; x <= 2; ++x)
+        for (int z = -2; z <= 2; ++z)
+            for (int y = 52; y <= 57; ++y) cave.set({x, y, z}, {CellKind::Air});
+    auto over = gatherSim(cave, {0, 61, 0}, 40);
+    check(over.taken == 40 && !over.overDrop && over.fell <= 1 && over.bot.y >= 58, "dig: over a cave, the roof's last layer is left and the bot stays out of the room");
+    check(wayOut(cave, over.bot, 61) == WayOut::Walk, "dig: over a cave, the way back on foot");
+    bool roofWhole = true;
+    for (int x = -2; x <= 2; ++x)
+        for (int z = -2; z <= 2; ++z) roofWhole = roofWhole && cave.cell({x, 58, z}).kind == CellKind::Solid;
+    check(roofWhole, "dig: the layer over the room is whole");
+
     check(shelterCells(on).size() == 14 && shelterCells(on).back() == Pos{0, 63, 0}, "shelter: fourteen cells, the roof last");
     // The ground under a wall comes before the wall: at a ledge it is the only thing the wall can
     // be placed against, and it has the block the bot stands on beside it.

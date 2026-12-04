@@ -96,6 +96,20 @@ inline float fuelIn(ItemCounts const& inv) {
     return total;
 }
 
+// What a smelt is planned on: coal, charcoal and logs. A furnace takes one kind of fuel at a time,
+// and loaded with what was left over it burned the planks and the sticks the last craft was to be
+// made of (seen: a walk back to the trees for one more log, after the smelt, every time).
+inline float stockFuel(ItemCounts const& inv) {
+    float total = 0;
+    for (auto const& [name, n] : inv)
+        for (auto const& f : kFuels)
+            if (f.suffix != "_planks" && f.suffix != ":stick" && name.size() >= f.suffix.size() && std::string_view(name).substr(name.size() - f.suffix.size()) == f.suffix) {
+                total += f.smelts * (float)n;
+                break;
+            }
+    return total;
+}
+
 inline constexpr int kLogBatch = 4; // logs a gather for wood takes at least
 // Blocks from which a dig is not started with a wooden pickaxe when a stone one can be made.
 inline constexpr int kWoodenDig = 32;
@@ -163,9 +177,9 @@ struct Obtainer {
             std::string input(s->from);
             // Everything a smelt needs before it starts: the furnace, the fuel, then what goes in.
             if (!nearby.furnace && have("minecraft:furnace") == 0) return need("minecraft:furnace", 1, depth + 1);
-            if (fuelIn(inv) < (float)more) {
+            if (stockFuel(inv) < (float)more) {
                 // Wood burns and is everywhere; what is smelted is not counted as its own fuel.
-                int logs = have("minecraft:oak_log") + (int)(((float)more - fuelIn(inv)) / 1.5f) + 1;
+                int logs = have("minecraft:oak_log") + (int)(((float)more - stockFuel(inv)) / 1.5f) + 1;
                 if (input == "minecraft:oak_log") logs += more;
                 return need("minecraft:oak_log", logs, depth + 1);
             }
@@ -282,10 +296,102 @@ inline RecipeLookup sourcedFirst(RecipeLookup recipes) {
     };
 }
 
-// The next skill to run toward having `count` of `item`, from the inventory as it is.
+namespace detail {
+
+// What a step leaves behind, as the jobs do it, for looking ahead: a gather gives what it is for;
+// a craft that needs a table makes and places one; a smelt places the furnace and burns what burns.
+// False when the step cannot be played (the look ahead ends there, nothing more).
+inline bool pretend(ObtainStep const& s, ItemCounts& inv, Nearby& near, RecipeLookup const& recipes) {
+    std::string const table = "minecraft:crafting_table";
+    switch (s.kind) {
+    case ObtainStep::Kind::Gather:
+        inv[s.toward] += s.count;
+        return true;
+    case ObtainStep::Kind::Craft: {
+        auto plan = planCraft(s.item, s.count, inv, recipes, true);
+        if (!plan.ok()) return false;
+        if (plan.needsTable() && !near.table && inv[table] == 0) {
+            auto first = planCraft(table, 1, inv, recipes, true);
+            if (!first.ok()) return false;
+            plan = planCraft(s.item, s.count, first.after, recipes, true);
+            if (!plan.ok()) return false;
+        }
+        inv = plan.after;
+        if (plan.needsTable() && !near.table) {
+            if (--inv[table] < 0) return false;
+            near.table = true;
+        }
+        return true;
+    }
+    case ObtainStep::Kind::Smelt: {
+        if (!near.furnace) {
+            if (--inv["minecraft:furnace"] < 0) return false;
+            near.furnace = true;
+        }
+        if (inv[s.item] < s.count) return false;
+        inv[s.item] -= s.count;
+        float left = (float)s.count;
+        for (auto const& f : kFuels) // the best fuel first
+            for (auto& [name, n] : inv)
+                if (name != s.item && name.size() >= f.suffix.size() && std::string_view(name).substr(name.size() - f.suffix.size()) == f.suffix)
+                    while (n > 0 && left > 0) {
+                        --n;
+                        left -= f.smelts;
+                    }
+        if (left > 0) return false;
+        inv[s.toward] += s.count;
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+} // namespace detail
+
+inline constexpr int kGatherBatch = 64; // a gather is not made longer than this by what comes after it
+inline constexpr int kLookAhead   = 40; // steps played ahead to add the gathers up
+
+// How many blocks of each pattern the steps from here to the goal gather in all, when each step is
+// taken as it comes (the inventory of every later step is pretended). The first gather of a kind
+// then takes that many (seen: 8 stone for a furnace, then 3 for a pickaxe, then 2 for a sword,
+// three digs from one place; and logs at the start and again at the end).
+inline std::map<std::string, int> gathersAhead(std::string const& item, int count, ItemCounts inv, RecipeLookup const& known, Nearby nearby) {
+    std::map<std::string, int> total;
+    bool                       moved = false;
+    for (int i = 0; i < kLookAhead; ++i) {
+        auto s = detail::Obtainer{inv, known, nearby}.need(item, count, 0);
+        if (s.kind == ObtainStep::Kind::Have || s.kind == ObtainStep::Kind::Stuck) break;
+        if (s.kind == ObtainStep::Kind::Gather) total[s.item] += s.count;
+        if (!detail::pretend(s, inv, nearby, known)) break;
+        // The first gather is a walk: what stood beside the bot when it was asked does not stand
+        // beside it after (seen: a table at the spawn counted on, a new one made twenty blocks off
+        // out of a log the fire was to have, and a second walk for logs). A station the bot puts
+        // down on the way is where it works, and stays counted.
+        if (s.kind == ObtainStep::Kind::Gather && !moved) {
+            nearby = {};
+            moved  = true;
+        }
+    }
+    return total;
+}
+
+// The next skill to run toward having `count` of `item`, from the inventory as it is. A gather
+// takes what the later steps will ask of the same blocks too, as far as the tool in hand lasts.
+// `known` is the recipes as sourcedFirst gives them: a job keeps one, so what it has worked out
+// about the recipes is not worked out again for every step (seen: 44 ms for one answer).
+inline ObtainStep nextToObtainKnown(std::string const& item, int count, ItemCounts const& inv, RecipeLookup const& known, Nearby nearby = {}) {
+    auto step = detail::Obtainer{inv, known, nearby}.need(item, count, 0);
+    if (step.kind != ObtainStep::Kind::Gather) return step;
+    auto ahead = gathersAhead(item, count, inv, known, nearby);
+    int  all   = std::min(ahead[step.item], kGatherBatch);
+    // A wooden pickaxe lasts 59 blocks, and a long dig waits for a stone one (kWoodenDig).
+    if (auto const* s = sourceOf(step.toward); s && s->tier >= 1 && pickaxeTier(inv) < 2) all = std::min(all, kWoodenDig - 1);
+    step.count = std::max(step.count, all);
+    return step;
+}
 inline ObtainStep nextToObtain(std::string const& item, int count, ItemCounts const& inv, RecipeLookup const& recipes, Nearby nearby = {}) {
-    auto known = sourcedFirst(recipes);
-    return detail::Obtainer{inv, known, nearby}.need(item, count, 0);
+    return nextToObtainKnown(item, count, inv, sourcedFirst(recipes), nearby);
 }
 
 } // namespace karakuri

@@ -74,7 +74,9 @@ std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients = f
 std::unique_ptr<Job> makeObtain(std::string item, int count);
 // Breaks `count` blocks matching `pattern` (a name, a list or a * pattern, as find_blocks takes),
 // nearest first within `radius`, picking up the drops after each.
-std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius);
+// `item`: what the blocks are gathered for. The job then goes on, a few blocks at most, until the
+// inventory has gained `count` of it (any log for a log).
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {});
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);
@@ -112,7 +114,10 @@ std::unique_ptr<Job> makeSurface();
 // Fills `why` when it cannot.
 std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // Walks over dropped items within `radius` until none are left (or none can be reached).
-std::unique_ptr<Job> makeCollect(float radius = 8.0f);
+// `leaveOn`: a block pattern; items lying on such a block over the bot's head are left (a gather is
+// about to break it).
+// `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
+std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
 // Attacks `target`, or the nearest monster within `radius` when no target is given.
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius = 16.0f);
 

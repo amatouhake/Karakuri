@@ -2,6 +2,7 @@
 
 #include "core/Flee.h"
 #include "core/Niche.h"
+#include "core/Obtain.h"
 #include "core/Reflex.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
@@ -87,7 +88,10 @@ public:
                 return JobStep::fail("engine refused to start breaking");
             mStarted = true;
         }
-        if (blockName(region, mPos) != mBlock) return JobStep::done(fmt::format("broke {}", mBlock)).with("broke", mBlock);
+        if (blockName(region, mPos) != mBlock) {
+            BotManager::instance().noteBroke(sp, false);
+            return JobStep::done(fmt::format("broke {}", mBlock)).with("broke", mBlock);
+        }
         if (!withinReach(sp, center(mPos))) {
             sp.simulateStopDestroyingBlock();
             return JobStep::fail("moved out of reach");
@@ -215,7 +219,8 @@ private:
 
 class CollectJob final : public Job {
 public:
-    explicit CollectJob(float radius) : mRadius(radius) {}
+    explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {})
+    : mRadius(radius), mLeaveOn(leaveOn), mAround(std::move(around)) {}
 
     std::string describe() const override { return fmt::format("collect items within {:.0f}", mRadius); }
 
@@ -254,12 +259,22 @@ public:
             mSkipped.push_back(id);
             return JobStep::running();
         }
-        auto f = item->getPosition();
-        mWalk  = makePathGoto(BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)}, mTries == 0 ? 1.0f : 0.0f);
+        mWalk = makePathGoto(restCell(sp, *item), mTries == 0 ? 1.0f : 0.0f);
         return JobStep::running();
     }
 
 private:
+    // The cell an item lies in, or the one it is falling to: a drop is gone for the moment its block
+    // breaks, and one still in the air was walked to where it was then (seen: a pillar of five to a
+    // log's drop two blocks over a branch, which it came to rest on).
+    static BlockPos restCell(SimulatedPlayer& sp, Actor const& item) {
+        auto     f = item.getPosition();
+        BlockPos c{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+        auto&    region = sp.getDimensionBlockSource();
+        for (int i = 0; i < 16 && isAir(region, {c.x, c.y - 1, c.z}); ++i) --c.y;
+        return c;
+    }
+
     Actor* nearestItem(SimulatedPlayer& sp) {
         auto  c = sp.getPosition();
         AABB  box{c - Vec3{mRadius, mRadius, mRadius}, c + Vec3{mRadius, mRadius, mRadius}};
@@ -269,6 +284,19 @@ private:
             if (!a || a->getTypeName() != "minecraft:item") continue;
             auto id = a->getOrCreateUniqueID();
             if (std::find(mSkipped.begin(), mSkipped.end(), id) != mSkipped.end()) continue;
+            if (!mAround.empty()) {
+                auto p    = a->getPosition();
+                bool ours = false;
+                for (auto const& b : mAround)
+                    ours = ours || (p.x >= b.x - 2.0f && p.x <= b.x + 3.0f && p.z >= b.z - 2.0f && p.z <= b.z + 3.0f && p.y >= b.y - 8.0f && p.y <= b.y + 1.5f);
+                if (!ours) continue;
+            }
+            if (!mLeaveOn.empty()) {
+                auto rest = restCell(sp, *a);
+                if (rest.y >= (int)std::floor(sp.getFeetPos().y + 0.5f) + 2
+                    && mLeaveOn.matches(blockName(sp.getDimensionBlockSource(), {rest.x, rest.y - 1, rest.z})))
+                    continue;
+            }
             float d = a->getPosition().distanceTo(c);
             if (d <= bestD) {
                 bestD = d;
@@ -279,6 +307,15 @@ private:
     }
 
     float                      mRadius;
+    // Items lying on one of these blocks over the bot's head are left where they are: the job that
+    // asked is about to break the block, and the item comes down with it. Not those at its feet or
+    // under it: every drop of a dig lies on the next block to dig (seen: left to the end, they took
+    // 9 to 13 blocks broken by the paths to them, and one bot ended four down with no way up).
+    BlockPattern               mLeaveOn;
+    // The blocks whose drops this collect is for: an item is gone for only where one of them drops
+    // (two blocks around it and down to eight under it). Empty: every item in the radius (seen: a
+    // dig for stone, and seven blocks pillared out of the pit to saplings a tree had shed).
+    std::vector<BlockPos>      mAround;
     int                        mPicked{0};
     int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
@@ -294,7 +331,20 @@ private:
 // asked for at the surface, the bot at y 1).
 class GatherJob final : public Job {
 public:
-    GatherJob(std::string pattern, int count, int radius) : mText(std::move(pattern)), mPattern(mText), mCount(std::max(1, count)), mRadius(radius) {}
+    GatherJob(std::string pattern, int count, int radius, std::string item = {})
+    : mText(std::move(pattern)), mPattern(blocksFor(mText)), mCount(std::max(1, count)), mRadius(radius), mItem(std::move(item)) {
+        mNeed = mCount;
+    }
+
+    // The blocks to look for. One plain name that is an item with blocks known to give it stands
+    // for those blocks: dirt is in the grass too, cobblestone comes out of stone (seen: 12 dirt
+    // asked for, the grass left alone and the dirt dug out from under it).
+    static std::string blocksFor(std::string const& text) {
+        if (text.find_first_of(",*") != std::string::npos) return text;
+        auto name = text.find(':') == std::string::npos ? "minecraft:" + text : text;
+        if (auto const* s = sourceOf(name); s && s->kind == Source::Kind::Gather && s->item == name) return std::string(s->from);
+        return text;
+    }
 
     std::string describe() const override { return fmt::format("gather {} {}", mCount, mText); }
 
@@ -305,7 +355,10 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (mPattern.empty()) return JobStep::fail("block is empty");
-        if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+        if (mHeld < 0) {
+            mHeld  = sp.getSelectedItemSlot();
+            mHave0 = holding(sp);
+        }
         if (!mStart) {
             auto f = sp.getFeetPos();
             mStart = BlockPos{(int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)};
@@ -315,10 +368,17 @@ public:
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            if (mLeaving) return finish(sp, mEndWhy); // however the walk out went: the blocks are in hand
             if (mCollecting) {
                 mCollecting = false;
                 notePending(sp);
-                if (mEnding) return finish(sp, mEndWhy);
+                if (mEnding) {
+                    // Gathered for an item, and the inventory is short of it (a drop left lying, a
+                    // block of it placed by a path on the way: 13 stone asked for a furnace, a
+                    // pickaxe and a sword, 2 of it pillared with, and a second dig for those 2): a
+                    // few more blocks, here and now.
+                    if (!extend(sp)) return leave(sp);
+                }
             }
             if (mMining) {
                 mMining = false;
@@ -329,6 +389,13 @@ public:
                     // blocks, not now: a walk to every drop and a wait made a player watch the bot
                     // break a block, turn, wait, and break the next (1.6 s a block of dirt).
                     mPending.push_back({mTarget, mBefore});
+                    if (mBrokenAt.size() < 256) mBrokenAt.push_back(mTarget);
+                    // What the block gives is what the job is for: its paths, the walk out of the
+                    // dig among them, place something else or dig (seen: 16 stone asked for, one
+                    // of the cobblestone pillared with on the way out, 15 in hand).
+                    for (auto const& s : kSources)
+                        if (s.kind == Source::Kind::Gather && s.item.front() != '*' && BlockPattern(s.from).matches(mBlock))
+                            BotManager::instance().reserve(sp, std::string(s.item));
                     // Broken through what covers it (dirt through the grass over it): the drop lies
                     // where no later block opens a way to it. Gone for now, the bot ends up in the
                     // hole, and the blocks around it there drop at its feet.
@@ -348,7 +415,7 @@ public:
                 ++mByType[name];
             }
         mNear.clear();
-        if (mBroken >= mCount) return end(sp, "");
+        if (mBroken >= mNeed) return end(sp, "");
         // The order is around the start; the radius is around the bot, which may have walked to a
         // tree at its edge. Enough of the nearest to hold a whole shell of them (in stone a shell
         // is that many blocks).
@@ -361,11 +428,16 @@ public:
         BlockWorld world(sp.getDimensionBlockSource(), sp);
         OpenCells  open(world, {(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)});
         std::vector<char> sealed;
-        int        wet = 0;
+        int        wet = 0, hollow = 0;
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
             if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z})) {
                 ++wet;
+                continue;
+            }
+            // Not a block with a cave under it: its drop, and a bot standing on it, go down there.
+            if (h.pos.y < (int)std::floor(f.y + 0.5f) && overDrop(world, {h.pos.x, h.pos.y, h.pos.z})) {
+                ++hollow;
                 continue;
             }
             from.push_back({h.pos.x - mStart->x, h.pos.y - mStart->y, h.pos.z - mStart->z});
@@ -374,14 +446,19 @@ public:
             if (std::abs(h.pos.x - (int)std::floor(f.x)) <= 5 && std::abs(h.pos.y - (int)std::floor(f.y)) <= 6 && std::abs(h.pos.z - (int)std::floor(f.z)) <= 5)
                 mNear.emplace_back(h.pos, blockName(sp.getDimensionBlockSource(), h.pos));
         }
-        if (int i = nextToGather(from, bot, (float)mRadius, &sealed); i >= 0) {
+        // Of what is under the height the job started at, first a block that leaves the bot a way
+        // back up on foot from where its drop lies (core/Niche.h, keepsWayOut).
+        std::function<bool(int)> strands = [&](int i) {
+            return at[i].y < mStart->y && !keepsWayOut(world, {at[i].x, at[i].y, at[i].z}, mStart->y);
+        };
+        if (int i = nextToGather(from, bot, (float)mRadius, &sealed, kGatherShell, &strands); i >= 0) {
             // Before the bot leaves the drops behind: the next block is a walk away, or the run is long.
             auto away = [&](BlockPos const& b) {
                 return std::max({std::abs(b.x - (int)std::floor(f.x)), std::abs(b.y - (int)std::floor(f.y)), std::abs(b.z - (int)std::floor(f.z))});
             };
             if (!mPending.empty() && (mDigIn || mPending.size() >= kRun || away(at[i]) > kRunReach || away(mPending.front().pos) > kRunReach)) {
                 mDigIn      = false;
-                mInner      = makeCollect(kRunCollect);
+                mInner      = makeCollect(kRunCollect, blocksFor(mText), pendingAt());
                 mCollecting = true;
                 return JobStep::running();
             }
@@ -393,14 +470,19 @@ public:
             mMining = true;
             return JobStep::running();
         }
-        if (wet > 0 && mSkip.empty())
-            return end(sp, fmt::format("no more {} within {} blocks that can be broken without letting water in ({} left beside water under the ground)", mText, mRadius, wet));
+        if ((wet > 0 || hollow > 0) && mSkip.empty()) {
+            std::string left;
+            if (wet > 0) left = fmt::format("{} left beside water under the ground", wet);
+            if (hollow > 0) left += fmt::format("{}{} left over a cave or a drop", left.empty() ? "" : ", ", hollow);
+            return end(sp, fmt::format("no more {} within {} blocks that can be broken safely ({})", mText, mRadius, left));
+        }
         // In reach: within the radius of the bot or of the start, and no farther than the range from the start.
         return end(sp, mSkip.empty() ? fmt::format("no more {} within {} blocks of the bot or of where it started (it goes {} from there at most)", mText, mRadius, kGatherRange)
                                     : fmt::format("no more {} it can break within {} blocks of the bot or of where it started ({})", mText, mRadius, mLastFailure));
     }
 
 private:
+    static constexpr int    kExtra    = 8; // blocks broken beyond the count for an item the inventory is short of
     static constexpr size_t kRun      = 8; // blocks broken before their drops are picked up
     static constexpr int    kRunReach = 4; // as long as the next block and the first drop are this near
     // How far around the bot the drops of a run are gone for: the run reaches kRunReach to either
@@ -427,11 +509,45 @@ private:
 
     // The end of the job when it has all it can get: the drops of the last run first.
     JobStep end(SimulatedPlayer& sp, std::string why) {
-        if (mPending.empty() || mEnding) return finish(sp, std::move(why));
-        mEnding     = true;
-        mEndWhy     = std::move(why);
-        mInner      = makeCollect(kRunCollect);
+        if (mEnding) return finish(sp, std::move(why));
+        mEnding = true;
+        mEndWhy = std::move(why);
+        if (mPending.empty() && mUnpicked.empty()) {
+            if (extend(sp)) return JobStep::running();
+            return leave(sp);
+        }
+        // Around every block of the job, not the last run's only: a drop an earlier collect did
+        // not get is gone for once more (seen: one of 12 dirt left lying in one gather of five).
+        mInner      = makeCollect(kRunCollect, {}, mBrokenAt);
         mCollecting = true;
+        return JobStep::running();
+    }
+
+    std::vector<BlockPos> pendingAt() const {
+        std::vector<BlockPos> out;
+        for (auto const& p : mPending) out.push_back(p.pos);
+        return out;
+    }
+
+    // Whether the job goes on for the item's sake: it ended on its count, and the inventory gained
+    // less of the item than that.
+    bool extend(SimulatedPlayer& sp) {
+        int shortBy = mItem.empty() ? 0 : mCount - (holding(sp) - mHave0);
+        if (!mEndWhy.empty() || shortBy <= 0 || mNeed + shortBy > mCount + kExtra) return false;
+        mNeed  += shortBy;
+        mEnding = false;
+        return true;
+    }
+
+    // The last thing a gather does: back to the height it started at, when the bot cannot walk
+    // there from where the work left it (down a shaft to stone under the ground, up a pillar beside
+    // a trunk). The path digs or pillars as any other; its own failure is not the gather's.
+    JobStep leave(SimulatedPlayer& sp) {
+        BlockWorld world(sp.getDimensionBlockSource(), sp);
+        auto       feet = standingCell(sp, world);
+        if (mBroken == 0 || !mStart || wayOut(world, feet, mStart->y) != WayOut::None) return finish(sp, mEndWhy);
+        mLeaving = true;
+        mInner   = makePathGoto(BlockPos{feet.x, mStart->y, feet.z}, 1.0f);
         return JobStep::running();
     }
 
@@ -451,6 +567,7 @@ private:
         if (mLeft > 0) msg += fmt::format("; {} drop{} left on the ground (could not be picked up)", mLeft, mLeft == 1 ? "" : "s");
         auto r = JobStep::done(msg);
         if (mLeft > 0) r.facts.emplace_back("left_behind", std::to_string(mLeft));
+        if (mLeaving) r.facts.emplace_back("climbed_out", "true");
         for (auto const& [name, n] : mByType) r.facts.emplace_back("broke:" + name, std::to_string(n));
         return r;
     }
@@ -460,7 +577,20 @@ private:
     std::string                mText;
     BlockPattern               mPattern;
     int                        mCount, mRadius;
+    std::string                mItem;        // the item the blocks are for, when the caller named one
+    int                        mNeed{0};     // blocks to break: `mCount`, and more when the item is short
+    int                        mHave0{0};    // how many of the item the bot held at the start
     int                        mBroken{0}, mFailures{0};
+
+    // How many of the item the inventory holds; a log of any wood for a log.
+    int holding(SimulatedPlayer& sp) const {
+        if (mItem.empty()) return 0;
+        bool anyLog = mItem.ends_with("_log");
+        int  n      = 0;
+        for (auto const& [name, count] : inventoryCounts(sp))
+            if (name == mItem || (anyLog && name.ends_with("_log"))) n += count;
+        return n;
+    }
     bool                       mMining{false};
     bool                       mCollecting{false};
     int                        mLeft{0};   // drops the collect after a block could not pick up
@@ -481,7 +611,9 @@ private:
     std::map<std::string, int> mByType;
     std::vector<BlockPos>      mSkip;
     std::vector<Pending>       mPending;       // blocks broken whose drops have not been gone for yet
+    std::vector<BlockPos>      mBrokenAt;      // every block broken: where the last collect looks
     bool                       mEnding{false}; // the last collect is running; `mEndWhy` is the job's reason
+    bool                       mLeaving{false}; // the walk back to the starting height is running
     bool                       mSealed{false}; // the block being broken has no face open to the bot (core/Niche.h, OpenCells)
     bool                       mDigIn{false};  // such a block was broken: its drop is gone for before the next block
     std::string                mEndWhy;
@@ -683,9 +815,11 @@ private:
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
-std::unique_ptr<Job> makeCollect(float radius) { return std::make_unique<CollectJob>(radius); }
-std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius) {
-    return std::make_unique<GatherJob>(std::move(pattern), count, radius);
+std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
+    return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
+}
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item) {
+    return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item));
 }
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {
