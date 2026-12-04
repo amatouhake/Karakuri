@@ -133,11 +133,31 @@ close a cell, naming the cell"):
     console, with the three sides of the failed try still standing: `sheltered at (-43,69,3);
     inventory -5 dirt`, the bot closed in.
 
-**Open**: the fixes were not looked at from a client (how the dirt gather looks now, the
-torch line in chat, a shelter with a real player beside the bot: the one beside it here was a
-bot; the shelter at the ledge); a shelter with a monster in a wall cell was not
-run, nor one over a drop deeper than a block or with the bot standing on a slab; a missing log is
-named as one kind (`acacia_log (one way of several)`).
+  - **From a client on `146d31b9…`.** The shelter at the ledge closed, and again after its walls
+    were broken (`sheltered at (-43,69,3); inventory -14 dirt`, 7.5 s for 14 blocks: about twice
+    as long a block as in the scenarios, not looked into). With the player a block beside the bot
+    it moved a cell and closed. With the player stepping into a wall cell while it built, the
+    other sides were closed and it ended `out of blocks with 1 gaps left; inventory -10 dirt`: it
+    had ten, and the count was only of the gaps up to the first it had no block for. Every
+    shelter after that, with no block at all, said the same. The torch line in chat was as
+    above. `gather 12 dirt` took 16 s and left the bot two blocks down in the pit it had dug
+    (`pos -43.5, 67.0`).
+  - **Short of blocks.** The job counts the gaps before the first block and does not begin with
+    fewer blocks than gaps. On `12f664d2920dda5d2661e818ef5203acdf17e2372f3e26ddc1018402cc352772`,
+    `shelter_short` (new case, 4 dirt), 5 of 5: `shelter failed: needs 10 blocks at
+    (1000,101,1000) and has 4 in the hotbar (dirt, cobblestone and the like)`, the 4 kept.
+    `shelter_ledge`, `shelter_alone` and `shelter_blocked` 5 of 5 done, as before.
+  - **`obtain 1 iron_pickaxe` watched from a client** on `146d31b9…` (done after 8 steps, 114 s):
+    for logs higher up the bot pillared, then placed blocks sideways and walked along them to
+    another part of the tree; for stone it dug straight down, with nothing looked at under it.
+    Each step ends, but the way they are done is not how a player would do the whole task.
+
+**Open**: a gather digs where the blocks are nearest and ends where that leaves it (in a pit, or
+at the bottom of a shaft): nothing weighs what the place is like for the next job or what is
+under a shaft. Somebody stepping into a wall while a shelter is built costs the blocks already
+placed (the job moves and begins again, or says what it is short of): not seen on the new build.
+Not run: a shelter with a monster in a wall cell, over a drop deeper than a block, or with the
+bot on a slab. A missing log is named as one kind (`acacia_log (one way of several)`).
 
 **Not seen**: a name or a count typed wrong into a form; how close the bot stays in a follow,
 measured; a second player; a client on another machine.

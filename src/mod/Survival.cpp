@@ -182,6 +182,11 @@ bool somebodyIn(SimulatedPlayer& sp, path::Pos c) {
     return found;
 }
 
+bool clearCell(BlockSource& region, BlockPos const& p) {
+    auto k = classify(region.getBlock(p));
+    return k == path::CellKind::Air || k == path::CellKind::Passable;
+}
+
 class ShelterJob final : public Job {
 public:
     std::string describe() const override { return "shelter"; }
@@ -207,6 +212,20 @@ public:
             // Not where somebody stands in a cell of the wall (seen from a client: the player a
             // block beside the bot, and the shelter left open on that side): a cell beside it.
             if (moveAway(sp)) return JobStep::running();
+            // Not begun with fewer blocks than there are gaps (seen from a client: ten blocks went
+            // into walls somebody stepped into, and every shelter after that said "out of blocks
+            // with 1 gaps left"): what is short is said, and the blocks are kept.
+            int gaps = 0;
+            for (auto const& cell : shelterCells({mFeet.x, mFeet.y, mFeet.z}))
+                if (clearCell(region, {cell.x, cell.y, cell.z})) ++gaps;
+            if (int have = scaffoldCount(sp); have < gaps)
+                return JobStep::fail(fmt::format(
+                           "needs {} block{} at ({},{},{}) and has {} in the hotbar (dirt, cobblestone and the like){}", gaps,
+                           gaps == 1 ? "" : "s", mFeet.x, mFeet.y, mFeet.z, have,
+                           mMoves > 0 ? "; it moved out of the way of somebody and left the blocks it had placed" : ""
+                ))
+                    .with("needs", std::to_string(gaps))
+                    .with("has", std::to_string(have));
             // Stand in the middle of the cell first: a bot overlapping a wall cell blocks placing there.
             sp.simulateMoveToLocation(Vec3{mFeet.x + 0.5f, (float)mFeet.y, mFeet.z + 0.5f}, 1.0f, false);
             mStarted = true;
@@ -220,6 +239,7 @@ public:
         // Cells to close, in an order where each one has something to be placed against.
         BlockPos const f = mFeet;
         int      open = 0, blocked = 0;
+        bool     dry = false;
         BlockPos where = f;
         for (auto const& cell : shelterCells({f.x, f.y, f.z})) {
             BlockPos c{cell.x, cell.y, cell.z};
@@ -227,7 +247,10 @@ public:
             if (k != path::CellKind::Air && k != path::CellKind::Passable) continue;
             ++open;
             int slot = scaffoldSlot(sp);
-            if (slot < 0) return JobStep::fail(fmt::format("out of blocks with {} gaps left", open));
+            if (slot < 0) { // counted to the end: the message says how many are open, not the first
+                dry = true;
+                continue;
+            }
             // A cell that stays open after six tries takes no block (seen: a player stood in it, and
             // the job went on clicking for 79 s until another replaced it): the next gap.
             int& tries = mTries[{c.x, c.y, c.z}];
@@ -245,6 +268,10 @@ public:
             ++mUnsupported; // nothing to place against: try the next gap
         }
         mUnsupported = 0;
+        if (dry)
+            return JobStep::fail(fmt::format("out of blocks with {} gap{} left open at ({},{},{})", open, open == 1 ? "" : "s", f.x, f.y, f.z))
+                .with("needs", std::to_string(open))
+                .with("has", "0");
         // Nothing was clicked this round, so nothing changes any more: the gaps left are the cells
         // that take no block and the ones that had only those to be placed against. Somebody
         // stepped in after the start: once more somewhere else, then that is said.
@@ -321,11 +348,6 @@ int perched(BlockSource& region, BlockPos const& feet) {
         if (side) break;
     }
     return k;
-}
-
-bool clearCell(BlockSource& region, BlockPos const& p) {
-    auto k = classify(region.getBlock(p));
-    return k == path::CellKind::Air || k == path::CellKind::Passable;
 }
 
 // Digs straight down three blocks, drops in and closes the top: the cap sits in the ground layer,

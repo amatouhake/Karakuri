@@ -219,6 +219,9 @@ SCENARIOS = {
     # "4 gaps had nothing to place against"): the wall there needs ground put under it first.
     "shelter_ledge":   dict(setup=["give {bot} dirt 20", "fill {x+1} 100 {z-2} {x+3} 100 {z+2} air"], monsters=[], seconds=30,
                             after=[(3.0, "kr shelter {bot}")], job=True),
+    # Fewer blocks than gaps (seen from a client: "out of blocks with 1 gaps left" with none at all):
+    # it is to say how many it needs and has, and keep them.
+    "shelter_short":   dict(setup=["give {bot} dirt 4"], monsters=[], seconds=15, after=[(3.0, "kr shelter {bot}")], job=True),
     "shelter_blocked": dict(setup=["give {bot} dirt 20", "kr spawn {bot}x {x+1}.5 {y} {z}.5"], monsters=[], seconds=40,
                             after=[(3.0, "kr shelter {bot}")], job=True),
     # What a craft says it is short of, from an empty inventory (seen from a client: "short of 2
