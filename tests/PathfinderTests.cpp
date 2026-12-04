@@ -160,6 +160,22 @@ void climbToHeight() {
     check(held.state == SearchState::Found && held.path.back().to.y == 3, "climb: the lowest height is kept");
 }
 
+// A step that stands on what an earlier step of the same path broke is where the path ends.
+void standsOnItsOwnBreak() {
+    std::vector<Step> path{
+        {{0, 1, 0}, {1, 1, 0}, Move::Walk, {{1, 2, 0}}, std::nullopt},  // into a column, its head room broken
+        {{1, 1, 0}, {2, 2, 0}, Move::Ascend, {}, std::nullopt},
+        {{2, 2, 0}, {1, 3, 0}, Move::Ascend, {}, std::nullopt},         // back over it: onto the block that is gone
+        {{1, 3, 0}, {0, 3, 0}, Move::Walk, {}, std::nullopt},
+    };
+    check(soundSteps(path) == 2, "own break: the path holds up to the step onto the broken block");
+    path[2] = {{2, 2, 0}, {2, 3, 0}, Move::Pillar, {}, Pos{2, 2, 0}};
+    path[3] = {{2, 3, 0}, {1, 3, 0}, Move::Bridge, {}, Pos{1, 2, 0}};
+    check(soundSteps(path) == 4, "own break: a block put back is a floor again");
+    path[3] = {{2, 3, 0}, {1, 3, 0}, Move::Walk, {}, std::nullopt};
+    check(soundSteps(path) == 3, "own break: and without it the walk does not hold");
+}
+
 void bridgeGap() {
     MapWorld w({
         corridor("BBBBBBBBBB"), // y0 deep floor (far below)
@@ -320,6 +336,7 @@ void pathfinderTests() {
     bedrockWall();
     pillarUp();
     climbToHeight();
+    standsOnItsOwnBreak();
     bridgeGap();
     lavaDetour();
     noDigNextToLava();

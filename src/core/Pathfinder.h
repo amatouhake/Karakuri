@@ -144,6 +144,13 @@ private:
     int                                    mMaxNodes{40000};
 };
 
+// How many of the path's first steps still hold once its own breaks are made. The search looks at
+// the world as it is, so a later step may stand on a block an earlier one broke for its head room
+// (seen in a dig, run after run at the same cells: an ascend onto a block two over the bot, which
+// stood in the column where the block had been, 80 ticks to the timeout). The steps from there on
+// are for a new plan, made when the bot is at the last one that holds.
+size_t soundSteps(std::vector<Step> const& path);
+
 // Distance used by the goal test (from the feet cell, or from eye height when `fromEyes`).
 float distanceToGoal(Pos p, Goal const& g);
 inline bool goalReached(Pos p, Goal const& g) { return p.y >= g.minY && distanceToGoal(p, g) <= g.range + 1e-3f; }

@@ -140,6 +140,12 @@ private:
             mPlanMs
         );
         mPartial     = st == path::SearchState::Partial;
+        // A step onto a block the path itself breaks on the way: the plan ends before it.
+        if (auto sound = path::soundSteps(mSteps); sound < mSteps.size()) {
+            logger().info("{} plan cut to {} of {} steps: the next stands on a block the path breaks", sp.getRealName(), sound, mSteps.size());
+            mSteps.resize(sound);
+            mPartial = true;
+        }
         int expanded = mSearch->expanded();
         mSearch.reset();
         if (mSteps.empty()) {
