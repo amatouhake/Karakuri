@@ -240,6 +240,7 @@ void BotManager::startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> jo
     bot.jobId         = id;
     bot.invAtJobStart = inventoryCounts(sp);
     bot.placed.clear();
+    bot.reserved.clear();
     bot.broke = bot.pathBroke = 0;
     bot.levelAtJobStart       = (int)std::floor(sp.getFeetPos().y + 0.1f);
     logger().info("{} job {} started", bot.name, job->describe());
@@ -305,6 +306,17 @@ std::string BotManager::setScaffold(std::string const& name, std::optional<int> 
 ScaffoldPolicy BotManager::scaffoldPolicy(SimulatedPlayer& sp) {
     auto* bot = find(sp.getRealName());
     return bot ? bot->scaffold : ScaffoldPolicy{};
+}
+
+void BotManager::reserve(SimulatedPlayer& sp, std::string const& item) {
+    auto* bot = find(sp.getRealName());
+    if (bot && !item.empty() && std::find(bot->reserved.begin(), bot->reserved.end(), item) == bot->reserved.end()) bot->reserved.push_back(item);
+}
+
+std::vector<std::string> BotManager::reserved(SimulatedPlayer& sp) {
+    auto* bot = find(sp.getRealName());
+    // A reflex's own paths place what there is: getting away comes first.
+    return bot && bot->job && bot->acting == Reflex::None ? bot->reserved : std::vector<std::string>{};
 }
 
 void BotManager::notePlaced(SimulatedPlayer& sp, std::string const& block) {

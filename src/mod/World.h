@@ -81,6 +81,7 @@ struct PathScaffold {
     int heldBack{0};
     int slot{-1};
 };
-PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy);
+// `reserved`: item names the bot's job keeps for itself; they are held back like the policy's.
+PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::vector<std::string> const& reserved = {});
 
 } // namespace karakuri

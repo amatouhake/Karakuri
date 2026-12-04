@@ -7,6 +7,7 @@
 #include "core/Crafting.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -747,6 +748,10 @@ public:
         case ObtainStep::Kind::Gather:
             mLast  = fmt::format("gather {} {}", next.count, next.item);
             mInner = makeGather(next.item, next.count, 48, next.toward);
+            // What is gathered here is for the crafts ahead: the paths of this job, the walk out
+            // of the dig among them, place something else or nothing.
+            BotManager::instance().reserve(sp, next.toward);
+            BotManager::instance().reserve(sp, mItem);
             break;
         case ObtainStep::Kind::Smelt:
             mLast  = fmt::format("smelt {} {}", next.count, shortName(next.item));
