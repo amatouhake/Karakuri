@@ -475,12 +475,15 @@ std::vector<Tool> const& tools() {
          }},
         {"gather",
          "Break `count` blocks matching `block` (a name, a list or a * pattern: *_log, cobblestone, *iron_ore), "
-         "walking to each and picking up the drops. It looks `radius` around the bot as it goes and around the place "
+         "walking to each and picking up the drops. One plain item name stands for the blocks that give it: dirt is "
+         "dirt and grass_block, cobblestone is stone and cobblestone, raw_iron the iron ores. It looks `radius` around the bot as it goes and around the place "
          "where the job started (default 32, max 64), never farther than 64 from that place nor more than 16 above or "
          "below it, and takes "
          "the blocks in shells around that place, within a shell the nearest to the bot first: stone under the bot "
          "comes out as a pit around that place, not as a shaft, and a tree it has walked to is finished before the "
-         "next. `count` is 1 to 256. It is find_blocks, mine and "
+         "next. Under the height it started at it takes first what leaves it a way back up on foot, never a block "
+         "with a cave or a drop under it, and when the work still left it where it cannot walk back (down at stone "
+         "under the ground, up a pillar) it ends with a path back to that height (data: climbed_out). `count` is 1 to 256. It is find_blocks, mine and "
          "collect_items in one job. Ends done with what it broke (data: broke:<block> counts), also when it ran out "
          "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"count", kInt}, {"radius", kInt}, {"wait_seconds", kWait},
@@ -498,7 +501,8 @@ std::vector<Tool> const& tools() {
         {"obtain",
          "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
          "stone_pickaxe, iron_pickaxe, furnace, torch, cobblestone, iron_ingot. It runs gather, "
-         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way "
+         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way, "
+         "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
          "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
          "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
