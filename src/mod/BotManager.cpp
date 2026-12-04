@@ -242,6 +242,8 @@ void BotManager::startJob(Bot& bot, SimulatedPlayer& sp, std::unique_ptr<Job> jo
     bot.placed.clear();
     bot.reserved.clear();
     bot.broke = bot.pathBroke = 0;
+    bot.walked = 0;
+    bot.walkedFrom.reset();
     bot.levelAtJobStart       = (int)std::floor(sp.getFeetPos().y + 0.1f);
     logger().info("{} job {} started", bot.name, job->describe());
     emit(bot, "job_started", job->describe(), bot.jobId);
@@ -546,6 +548,7 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
             if (sp->isAlive()) {
                 auto f = sp->getFeetPos();
                 facts.emplace_back("bot_at", fmt::format("{},{},{}", (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z)));
+                if (bot.walked >= 1.0f) facts.emplace_back("walked", std::to_string((int)std::lround(bot.walked)));
                 // What the work cost and where it left the bot (docs/DESIGN.md 5.4, evaluation): the
                 // blocks broken, and whether the bot can walk back to the height it started at.
                 if (bot.broke > 0 || !bot.placed.empty()) {
@@ -818,6 +821,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             startJob(bot, sp, std::move(bot.held), mNextJobId++);
         }
         if (bot.job) {
+            // How far the job walks the bot: the measure of a job that goes back and forth.
+            auto at = sp.getFeetPos();
+            if (bot.walkedFrom) bot.walked += at.distanceTo(*bot.walkedFrom);
+            bot.walkedFrom = at;
             auto r = bot.job->step(sp);
             if (r.finished()) {
                 finishJob(bot, bot.job, r, "job");

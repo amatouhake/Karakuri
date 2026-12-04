@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_set>
 
 namespace karakuri::path {
 
@@ -70,6 +71,19 @@ bool safeToBreak(WorldView const& w, Pos p, bool aboveCleared) { return safeToBr
 Search::Search(Pos start, Goal goal, Options opt) : mGoal(goal), mOpt(opt), mStart(start), mBest(start), mEnd(start) {
     mNodes[start] = Node{};
     mOpen.push({h(start) * mOpt.heuristicWeight, start});
+}
+
+size_t soundSteps(std::vector<Step> const& path) {
+    std::unordered_set<Pos, PosHash> broken;
+    for (size_t i = 0; i < path.size(); ++i) {
+        auto const& s     = path[i];
+        Pos         floor = s.to.down();
+        // A swim has no floor, and a pillar or a bridge puts its own down.
+        if (s.move != Move::Swim && broken.contains(floor) && !(s.place && *s.place == floor)) return i;
+        for (auto const& b : s.breaks) broken.insert(b);
+        if (s.place) broken.erase(*s.place);
+    }
+    return path.size();
 }
 
 float distanceToGoal(Pos p, Goal const& g) {

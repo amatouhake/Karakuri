@@ -547,7 +547,7 @@ private:
         auto       feet = standingCell(sp, world);
         if (mBroken == 0 || !mStart || wayOut(world, feet, mStart->y) != WayOut::None) return finish(sp, mEndWhy);
         mLeaving = true;
-        mInner   = makePathGoto(BlockPos{feet.x, mStart->y, feet.z}, 1.0f);
+        mInner   = makePathClimb(BlockPos{feet.x, mStart->y, feet.z}, 1.5f);
         return JobStep::running();
     }
 

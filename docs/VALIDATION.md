@@ -12,6 +12,128 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-04: the tool a path breaks with, a climb that ends at its height, a plan cut at its own breaks
+
+What the generated world's run was read for after the entry below, and what was changed. Nobody
+watched from a client: everything here is from the server log and the decision log.
+
+Before: `ce2edaa6936d1b11a95994231832594410aa303729eb1f1a6ffbd8f842f31a8b` (the last build of the
+entry below). After: `2ed2e91c19adcbe0b0b7f330d4581129ada2e7e305983657eeef75b17168889a`.
+
+**The same job on both builds, in turn** (the world reset to its template before each run, one bot
+at -40.5 69 6.5 with nothing, peaceful, by day, `obtain iron_pickaxe`; five runs each, the two
+builds alternating):
+
+| build | time | steps | broken (by paths) | placed | `step timed out` | walk back |
+|---|---|---|---|---|---|---|
+| `ce2edaa6…` | 150, 215, 140, 154, 146 s | 9 in all five | 40 to 57 (16 to 34) | 3 to 9 dirt | 4, in three runs | walk 5 |
+| `2ed2e91c…` | 156, 142, 142, 124, 126 s | 9 in all five | 36 to 50 (12 to 27) | 0 to 7 dirt | none | walk 5 |
+
+The times overlap; the medians are 150 and 142 s. Where the time of the runs on `2ed2e91c…` went,
+from the log's step lines: the eight logs 39 to 46 s, the 13 stone 30 to 35 s, the three ore 18
+to 45 s, the smelt 30 or 31 s, the last craft 0 to 4 s. The run of 215 s on `ce2edaa6…` spent
+101 s on the ore (32 to 39 s in its other four); that build does not log what a block was broken
+with, so why was not read.
+
+What was found, in the order it was found. The builds between the two were diagnostic and their
+hashes were not kept, except where one is named.
+
+- **Walking is counted**: a job reports `walked`, the blocks it moved the bot. On the build with
+  only this (`e4866a0155c4ca1be33782c65cd9ac11a4a863f4d71ebcd99e2376d9c7624ace`): 150 and 142 s,
+  167 and 141 blocks walked. On `2ed2e91c…`: 102 to 162.
+- **A path broke with whatever the bot held.** A log line for a block that took more than 60
+  ticks gave `took 151 ticks to break minecraft:stone ... with minecraft:iron_ingot in hand`: after the smelt the ingots were in the selected slot, and the walk to the
+  crafting table broke two to four blocks of stone at 7.5 s each, in three of the eight runs that
+  had the log line. The pickaxes were in the hotbar (slots 3 and 7 in the run that listed them).
+  The slot was chosen with `Block::getDestroySpeed(item)`, which gave one number for every item
+  (logged: 0.5 on dirt and 0.6 on grass for a pickaxe, a sword, a log and an ingot alike), so the
+  "best" slot was always the one already selected. Read from the code, not from a log: a path
+  after a `mine` step had the pickaxe because that step had selected it (its choice asks the item
+  whether it can harvest the block). The speed is now asked of the item; logged after the change: 2.0 for a wooden pickaxe
+  and 4.0 for a stone one on andesite, diorite and ores, 1.5 for a sword on leaves, 1.0 for
+  everything else. No block took 100 ticks or more in the 17 runs since.
+- **A climb back to a height ended a block under it.** On a build that left the walk back to the
+  end of the obtain (`d90701b7493005cf55fae5a3f9e5e95732c263a123fea928ff0071873083e9e6`), two of
+  three runs ended `climbed_out` with `level -1` and `way_out: none`: the path's goal was "within
+  one block of the cell over the bot at that height", which the cell under it also is. The goal
+  now holds the height. The same goal was in a gather's own walk back. In the 22 runs since: walk
+  21, unsettled 1, none 0. (Leaving the walk back to the
+  end of the obtain was not kept: 123 to 183 s on the builds that had it, no shorter than
+  without.)
+- **A step onto a block the path itself breaks.** `step timed out` came at the same cells run
+  after run (an ascend to a cell two over the bot's feet, the bot on the ground in that cell's
+  own column, where it was read): 19 times in 12 of the 16 runs that logged where. The search plans on the world as
+  it is; a step into a column broke the block over the bot's head, and a later step of the same
+  plan stood on that block. A found plan is now cut before such a step and the rest planned from
+  there: a plan was cut (`plan cut to 5 of 9 steps`) 7 times in the 9 runs since, and no `step timed out` in them.
+  Each timeout was 4 s.
+
+**The arenas**, all 62 cases of `tools/scenario.py`, 5 trials each. The first table is the 17 cases
+the entry below ran on `ce2edaa6…`; in all of them, on both builds, every job was done and nobody
+was hurt.
+
+| case | `ce2edaa6…` (from the entry below) | `2ed2e91c…` |
+|---|---|---|
+| `gather_dirt` / `gather_stone` | 12.9 to 17.3 s / 13.0 to 16.2 s | 12.8 to 14.6 s / 12.9 to 15.9 s |
+| `gather_cave` / `gather_deep` | 21.4 to 24.4 s / 20.8 to 25.1 s, 3 placed | 21.4 to 26.1 s / 21.8 to 24.2 s, 3 placed |
+| `gather_logs` / `gather_tall` / `gather_edge` | 29.9 to 32.1 s / 40.7 to 44.5 s / 28.4 to 29.8 s | 29.5 to 32.5 s / 41.3 to 43.0 s, nothing placed / 29.4 to 30.4 s |
+| `gather_pack_tool` / `gather_stray` | 6.3 to 6.6 s / 10.2 to 18.1 s | 6.3 to 7.0 s / 10.4 to 15.4 s, nothing placed, the sapling in the inventory at the end of one trial |
+| `obtain_stone_pickaxe` / `obtain_stone_tool` | 21.7 to 25.7 s / 35.1 to 41.9 s | 21.6 to 25.7 s / 36.5 to 47.9 s |
+| `obtain_iron_pickaxe` / `obtain_far_table` | 93.9 to 101.2 s / 93.3 to 99.4 s, 9 steps | 89.5 to 96.2 s / 91.2 to 98.7 s, 9 steps |
+| `obtain_deep` / `obtain_furnace_pit` | 20.0 to 20.9 s, 2 steps / 14.1 to 14.3 s, level -1 | 19.6 to 21.2 s, 2 steps / 14.8 to 15.1 s, level 0 |
+| `drown_mining` / `gather_pond` | 43.0 to 51.6 s / 92.8 to 103.4 s, one drop left in one trial | 42.7 to 51.9 s / 95.4 to 98.2 s, no drop left |
+
+The walk back was `walk` in all five trials of each, but `gather_pond` (unsettled 5: the bot ends
+in the water). `obtain_furnace_pit` ends at the height it started at, not a block under it.
+
+The other 45 cases were run on both builds for this entry, `ce2edaa6…` after `2ed2e91c…`:
+
+| cases | `ce2edaa6…` | `2ed2e91c…` |
+|---|---|---|
+| `spider_armed`, `zombie_unarmed`, `zombies3_unarmed`, `skeleton_unarmed`, `skeleton_close`, `creeper`, `pack_unarmed`, `digin_zombie_3`, `digin_zombie_6` | 5 of 5 alive in each; unhurt 0, 5, 5, 5, 5, 5, 2, 2, 4 | The same counts |
+| `spider_unarmed` / `digin_zombie_9` / `zombie_cave` | 5 of 5 alive; unhurt 4 / 4 / 0 | 5 of 5 alive; unhurt 5 / 5 / 2 |
+| `camped` | 5 of 5 alive, 3 unhurt | 4 of 5 alive, 1 death, 3 unhurt |
+| `enderman_angry` | 2 of 5 alive, 3 deaths | 1 of 5 alive, 4 deaths |
+| `drown_flowing` | done 4, failed 1 (`running out of air`, the surface reflex), 31.4 to 51.5 s | done 5, 48.8 to 54.5 s |
+| `drown_flowing_noblock` / `drown_flowing_bare` | done 5 / done 5, 47.0 to 56.5 s | done 5, 45.8 to 69.3 s / done 4 and one still running when the case ended (`no path` to a block under the water after 20000 nodes), 45.4 to 52.1 s |
+| `drown_ledge`, `drown_roofed`, `shaft_goto`, `shaft_mine`, `swim_across` | 5 of 5 alive and unhurt; 14.7 to 15.0 s, 3.6 to 3.9 s, 15.1 to 15.3 s for the last three | The same; 14.7 to 14.9 s, 3.7 to 4.0 s, 15.1 to 15.3 s |
+| `clear_pit` / `clear_block` | 32.1 to 39.3 s / 24.7 to 27.1 s | 34.8 to 38.2 s / 24.9 to 28.8 s |
+| `fill_pit`, `fill_pit_inside`, `fill_wall`, `fill_floor`, `fill_beside` | 17.9 to 18.3, 17.0 to 17.2, 7.2 to 7.4, 7.3 to 7.6, 2.9 to 3.1 s | 17.9 to 18.1 s, the rest the same |
+| `obtain_birch` / `resume_obtain` | 91.0 to 96.6 s / 77.0 to 79.5 s | 93.1 to 104.3 s / 77.7 to 78.8 s |
+| `craft_in_hole`, `craft_dug_in`, `craft_in_tree`, `smelt_offcentre`, `pillar_offcentre` | done 5 in each | done 5 in each, within 0.3 s of the same times |
+| `farm_field` / `farm_harvest` | 10.9 to 13.9 s / 5.2 to 10.3 s | 10.3 to 13.3 s / 5.2 to 8.7 s |
+| `shelter_alone`, `shelter_ledge`, `shelter_blocked`, `give_bread`, `follow_walk` | done 5 in each (the first four; `follow_walk` has no job at its end), nobody hurt | The same |
+| `shelter_short`, `craft_torch` (cases that are to fail) | failed 5 in each | failed 5 in each |
+
+`camped` and `enderman_angry` have lost trials before (9 of 10 and 26 of 30 alive, 4 of 10 and 7
+of 20, in "the older cases on the build with the new jobs" of 2026-12-03); five trials do not
+tell the two builds apart. What the jobs of these 45 cases broke, how much of it their paths
+broke and what they placed were the same ranges on both builds in every case that reports them
+but three: `drown_flowing` (22 to 40 broken with 0 to 4 by paths before, the failed trial among
+them; 40 and 0 after), `obtain_birch` (24 to 25 with 0 to 1 by paths; 24 to 27 with 0 to 3) and
+`drown_flowing_bare` (four trials counted after). Drops were left on the ground in
+`drown_flowing_noblock` only: in one trial before, in two after (3 and 2 drops), where the walk
+back was unsettled 2 and walk 3 before, unsettled 4 and walk 1 after. In the sweep on
+`2ed2e91c…` a plan was cut twice, and no job ended `no progress` or `too many replans`.
+
+**Open**:
+
+- `did not land` (a wait of 2 s after a dig down or a pillar) was logged in 3 of the 5 runs on
+  `2ed2e91c…`, at the same cells; not looked into.
+- Read from the code and not seen on the server: a path breaks by hand when the tool is in the
+  pack and not the hotbar (a `mine` step brings its tool out of the pack; a path does not), and
+  the planner's price for a block still comes out about three times too high when the bot holds
+  something that is no tool for it (the held item's progress scaled by the speeds alone: about 37
+  ticks for stone with an ingot in hand and a stone pickaxe in the hotbar, against about 11).
+- One trial of `drown_flowing_bare` on `2ed2e91c…` was still running when the case ended, after
+  `no path` to a block under the water; not looked into.
+- The step for the ore took 18 to 45 s in the five runs on `2ed2e91c…` (32 to 39 s and once 101 s
+  on `ce2edaa6…`); what makes the difference was not read.
+- The eight logs take 39 to 46 s, about as long as before: places to stand are not planned for a
+  whole tree, and a log is broken by hand (61 ticks, logged once).
+- The generated world was run at one place, peaceful, by day. Nobody has watched these builds
+  from a client.
+
 ## 2026-12-04: digging with a way back, one gather for the steps ahead, drops gone for where they land
 
 What was changed after the numbers below (the entry after this one), and what the same cases gave
@@ -93,7 +215,7 @@ What was changed, in the order it was built:
   pillar. On a furnace it stood on, a bot could not pillar at all (`placing failed`: the click
   opens the furnace); the case was changed to put the furnace in the wall.
 - Places to stand are still not planned for a whole tree or seam, a drop on leaves still costs a
-  climb, and walking is not counted.
+  climb, and walking is not counted (it is from the entry above on).
 
 **The build after the sweep**, `81ccf77f5a4da770bfc947b7fba0369de9f63c973a8bc20b44d8ca46dae4db11`:
 the last collect of a gather looks around every block the job broke,

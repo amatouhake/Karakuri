@@ -72,6 +72,8 @@ struct Goal {
     Pos   target;
     float range{0};          // done when the distance from the feet (or eyes) to `target` <= range
     bool  fromEyes{false};   // measure from eye height (for "within reach of a block")
+    int   minY{-100000};     // and the feet no lower than this (for "back up to a height": a range of 1
+                             // around a cell also holds the cell under it)
 };
 
 struct Options {
@@ -142,9 +144,16 @@ private:
     int                                    mMaxNodes{40000};
 };
 
+// How many of the path's first steps still hold once its own breaks are made. The search looks at
+// the world as it is, so a later step may stand on a block an earlier one broke for its head room
+// (seen in a dig, run after run at the same cells: an ascend onto a block two over the bot, which
+// stood in the column where the block had been, 80 ticks to the timeout). The steps from there on
+// are for a new plan, made when the bot is at the last one that holds.
+size_t soundSteps(std::vector<Step> const& path);
+
 // Distance used by the goal test (from the feet cell, or from eye height when `fromEyes`).
 float distanceToGoal(Pos p, Goal const& g);
-inline bool goalReached(Pos p, Goal const& g) { return distanceToGoal(p, g) <= g.range + 1e-3f; }
+inline bool goalReached(Pos p, Goal const& g) { return p.y >= g.minY && distanceToGoal(p, g) <= g.range + 1e-3f; }
 
 // Cell predicates, shared with the executor.
 bool canOccupy(Cell const& c);  // feet or head may be here

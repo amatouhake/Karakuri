@@ -13,6 +13,7 @@
 
 class Block;
 class BlockSource;
+class ItemStack;
 class Player;
 
 namespace karakuri {
@@ -35,6 +36,7 @@ path::Pos standingCell(Player const& p, path::WorldView const& world);
 path::CellKind classify(Block const& b);
 
 // The hotbar slot whose item breaks `b` fastest (the selected slot when nothing is better).
+float toolSpeed(ItemStack const& it, Block const& b);
 int bestToolSlot(Player const& p, Block const& b);
 // The item name of the best tool outside the hotbar that gets this block's drop, or empty.
 std::string packedHarvestTool(Player const& p, Block const& b);

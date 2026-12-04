@@ -40,6 +40,8 @@ struct Bot {
     int                  broke{0};      // blocks the job broke, its paths' included
     int                  pathBroke{0};  // of those, the ones a path broke to get somewhere
     int                  levelAtJobStart{0}; // the height of the bot's feet when the job started
+    float                walked{0};     // how far the bot moved while the job had the body, in blocks
+    std::optional<Vec3>  walkedFrom;    // where it was a tick ago, while the job had the body
     ScaffoldPolicy       scaffold;      // what paths may place: the agent's standing order
     // Items the job is getting for their own sake: its paths do not place them (seen: a furnace's
     // cobblestone pillared with on the way out of the dig, and a second and a third dig for it).
