@@ -49,6 +49,19 @@ struct JobTraits {
     bool rawGaze{false};    // a debug probe that looks where it is told: no gaze guard
 };
 
+// A job the flee stopped because the bot dug in can be taken up again by the mod (the bot's
+// standing order `resume`) once it is day: 30 s after daybreak, when what burns has burnt, and no
+// sooner after the stop than 30 s the first time and twice as long each time after (1, 2, 4 and
+// 8 min). Whatever sent it back into its hole by day is still outside half a minute later (seen:
+// three tries gone in 100 s, each stopped within a second). Five times at most for one order, so
+// a bot something waits for all day (a witch does not burn) stops walking out to it.
+inline constexpr int kResumeWait  = 600;
+inline constexpr int kResumeTries = 5;
+inline bool resumeNow(bool night, long long sinceStop, long long sinceDay, int triesSoFar = 1) {
+    long long wait = (long long)kResumeWait << (triesSoFar > 1 ? (triesSoFar > 5 ? 4 : triesSoFar - 1) : 0);
+    return !night && sinceStop >= wait && sinceDay >= kResumeWait;
+}
+
 // Declares a job stuck when the distance to its goal has not shrunk by `minGain` within `window`
 // ticks. The engine's navigation can stop short without reporting it, so every movement job
 // watches its own progress.

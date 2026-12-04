@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -77,6 +78,9 @@ struct CraftPlan {
     std::vector<CraftStep> steps;   // in order; the last one makes the wanted item
     ItemCounts             missing; // what the inventory lacks for it, down to raw materials when planning deep
     ItemCounts             after;   // the inventory once every step is done (as if the missing items were there)
+    // Missing items that stand for one of several: the others that would do as well, or none
+    // listed when the choice was made further up (oak logs for "any planks").
+    std::map<std::string, std::vector<std::string>> either;
 
     [[nodiscard]] bool ok() const { return missing.empty() && !steps.empty(); }
     [[nodiscard]] bool needsTable() const {
@@ -116,9 +120,16 @@ struct CraftPlanner {
     std::vector<std::string> making; // the items being planned up the stack: a recipe must not need itself
     std::vector<std::string> loops;  // items up the stack this plan ran back into (ingot from block from ingot)
 
-    void lack(std::string const& item, int n) {
+    std::map<std::string, std::vector<std::string>> either;
+    int                      arbitrary{0}; // inside the first of several alternatives, taken for want of a better
+
+    void lack(std::string const& item, int n, std::vector<std::string> const& accepts) {
         missing[item] += n;
         inv[item]     += n; // carry on as if it were there, so the list of what is missing is complete
+        if (arbitrary > 0) either[item] = {};
+        else if (accepts.size() > 1 && !either.count(item))
+            for (auto const& a : accepts)
+                if (a != item) either[item].push_back(a);
     }
 
     // Plans `count` more of `item`. False when no recipe can be planned at all (a raw material, or
@@ -160,6 +171,7 @@ struct CraftPlanner {
         inv     = t.inv;
         steps   = t.steps;
         missing = t.missing;
+        either  = t.either;
     }
 
     bool use(RecipeInfo const& r, int crafts, int depth) {
@@ -188,9 +200,14 @@ struct CraftPlanner {
                     }
                 }
                 // None: plan the first, which records the raw materials it lacks.
-                if (!made) made = make(req->accepts.front(), need, depth + 1);
+                if (!made) {
+                    bool several = req->accepts.size() > 1;
+                    arbitrary   += several;
+                    made         = make(req->accepts.front(), need, depth + 1);
+                    arbitrary   -= several;
+                }
             }
-            if (!made) lack(req->accepts.front(), need);
+            if (!made) lack(req->accepts.front(), need, req->accepts);
         }
         return false;
     }
@@ -202,10 +219,11 @@ struct CraftPlanner {
 // crafted first where a recipe allows; `missing` then lists the raw materials still lacking.
 // Without it, `missing` lists the ingredients of the item's own recipe.
 inline CraftPlan planCraft(std::string const& item, int count, ItemCounts inv, RecipeLookup const& recipes, bool deep) {
-    detail::CraftPlanner p{recipes, deep, std::move(inv), {}, {}, {}, {}};
+    detail::CraftPlanner p{recipes, deep, std::move(inv), {}, {}, {}, {}, {}, 0};
     CraftPlan            out;
     if (p.make(item, count, 0)) out.steps = std::move(p.steps);
     out.missing = std::move(p.missing);
+    out.either  = std::move(p.either);
     out.after   = std::move(p.inv);
     for (auto it = out.after.begin(); it != out.after.end();) it = it->second == 0 ? out.after.erase(it) : std::next(it);
     return out;

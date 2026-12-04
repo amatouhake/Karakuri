@@ -1,5 +1,6 @@
 #include "mod/Mcp.h"
 
+#include "core/Area.h"
 #include "core/BlockMatch.h"
 
 #include "mod/BotManager.h"
@@ -98,6 +99,15 @@ int integer(json const& a, char const* key) {
 int optInt(json const& a, char const* key, int def) { return a.contains(key) && a[key].is_number() ? (int)a[key].get<double>() : def; }
 
 BlockPos blockArg(json const& a) { return {integer(a, "x"), integer(a, "y"), integer(a, "z")}; }
+// Corner `n` (1 or 2) of a box given as x1 y1 z1 x2 y2 z2.
+BlockPos cornerArg(json const& a, int n) {
+    auto k = std::to_string(n);
+    return {integer(a, ("x" + k).c_str()), integer(a, ("y" + k).c_str()), integer(a, ("z" + k).c_str())};
+}
+Box boxArg(json const& a) {
+    auto p = cornerArg(a, 1), q = cornerArg(a, 2);
+    return boxBetween({p.x, p.y, p.z}, {q.x, q.y, q.z});
+}
 
 SimulatedPlayer& bot(std::string const& name) {
     auto* sp = BotManager::instance().player(name);
@@ -118,6 +128,7 @@ json botStatus(std::string const& name) {
     json job = nullptr;
     if (!i->job.empty()) {
         job = json{{"id", i->jobId}, {"description", i->job}};
+        if (!i->jobStep.empty()) job["step"] = i->jobStep; // of a job made of several skills
         if (!i->pausedBy.empty()) job["paused_by"] = i->pausedBy; // waiting behind that reflex
     }
     json queue = json::array();
@@ -129,8 +140,10 @@ json botStatus(std::string const& name) {
         {"scaffold", {{"keep", i->scaffold.keep}, {"planks", i->scaffold.planks}}},
         {"reflex", i->reflex},
         {"reflexes_enabled", i->reflexesEnabled},
+        {"resume", i->resume},
         {"last_result", i->lastResult},
     };
+    if (!i->held.empty()) out["waiting_for_day"] = i->held;
     auto* sp = i->player;
     if (!sp) {
         out["in_world"] = false;
@@ -334,7 +347,7 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"bot_status",
-         "A bot's position, health, hunger (0-20), current job, last job result, reflex state and inventory; in_water, and "
+         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state and inventory; in_water, and "
          "air_seconds while its air is not full (drowning starts at 0).",
          obj({{"bot", kBot}}, {"bot"}),
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},
@@ -355,6 +368,78 @@ std::vector<Tool> const& tools() {
          "neighbor. Replaces the current job.",
          obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePlace(blockArg(a)); }); }},
+        {"clear_area",
+         "Break every block in the box between (x1,y1,z1) and (x2,y2,z2), corners in any order, at most 4096 cells "
+         "(16 x 16 x 16): a pit, a cut into a slope, the ground for a floor. Top layer first, with the best tool in "
+         "the hotbar; stone goes by hand too (slowly, and it drops nothing). The drops are picked up at the end. "
+         "Water, lava and bedrock stay. Done when nothing it can break is left (data: cleared, broke:<block> counts, "
+         "left = cells that are not air); failed, with the same data, when blocks are still there. Replaces the "
+         "current job.",
+         obj({{"bot", kBot}, {"x1", kInt}, {"y1", kInt}, {"z1", kInt}, {"x2", kInt}, {"y2", kInt}, {"z2", kInt},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "x1", "y1", "z1", "x2", "y2", "z2"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 need(boxArg(a).volume() <= kAreaCells, "the box is more than 4096 cells; send it in parts");
+                 return makeClearArea(cornerArg(a, 1), cornerArg(a, 2));
+             });
+         }},
+        {"fill_area",
+         "Fill the empty cells of the box between (x1,y1,z1) and (x2,y2,z2) with `block` (dirt, cobblestone, "
+         "oak_planks) from the inventory, one block a cell: a hole, a floor, a wall, a platform. Bottom layer first, "
+         "each layer from its far side back toward where the bot stood. Plants in the way are broken; cells that hold "
+         "something already are left alone, and so is water. Count the cells first: it stops when the blocks run out. "
+         "Done when no cell is empty (data: filled, left = empty cells, water); failed, with the same data, when some "
+         "are. At most 4096 cells. Replaces the current job.",
+         obj({{"bot", kBot}, {"x1", kInt}, {"y1", kInt}, {"z1", kInt}, {"x2", kInt}, {"y2", kInt}, {"z2", kInt},
+              {"block", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "x1", "y1", "z1", "x2", "y2", "z2", "block"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 need(boxArg(a).volume() <= kAreaCells, "the box is more than 4096 cells; send it in parts");
+                 return makeFillArea(cornerArg(a, 1), cornerArg(a, 2), str(a, "block"));
+             });
+         }},
+        {"follow",
+         "Stay near a player (or another bot), by name as chat events give it: the bot walks after them, digging and "
+         "bridging like goto, and keeps within `distance` blocks (default 3, 2 to 16). Runs until stopped or replaced "
+         "by another job, so do not wait for it to finish; it fails when the player is gone for 15 s or cannot be "
+         "reached. Reflexes still interrupt it.",
+         obj({{"bot", kBot}, {"player", {{"type", "string"}}}, {"distance", kInt}, {"queue", kQueue}}, {"bot", "player"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 return makeFollow(str(a, "player"), (float)std::clamp(optInt(a, "distance", 3), 2, 16));
+             });
+         }},
+        {"give",
+         "Hand items to a player (or another bot): walk up to them and drop `count` of `item` at their feet (omit "
+         "count for all of it). The result's data says what left the inventory (gave) and what the player picked up "
+         "within 3 s (received); a player with a full inventory leaves it on the ground. Fails when the bot has "
+         "fewer than `count`. Replaces the current job.",
+         obj({{"bot", kBot}, {"player", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "player", "item"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) { return makeGive(str(a, "player"), str(a, "item"), optInt(a, "count", 0)); });
+         }},
+        {"farm",
+         "Tend a field: every dirt, grass or farmland block in the box between (x1,y1,z1) and (x2,y2,z2) (give the "
+         "ground's level; the crops stand one above). Ripe wheat, carrots, potatoes and beetroot are harvested, the "
+         "drops picked up and the cell planted again; bare farmland is planted; dirt and grass are tilled with a hoe "
+         "from the inventory and planted, as far as there are seeds (`seed`: wheat_seeds, carrot, potato or "
+         "beetroot_seeds; omit for whatever the bot has). Crops still growing are left: call it again later (wheat "
+         "takes a few minutes to tens of minutes). Farmland wants water within 4 blocks, or it dries and turns back. "
+         "Done with what the field holds now (data: harvested, tilled, planted, growing, ripe, bare); failed when a "
+         "cell it tried did not work. At most 4096 cells. Replaces the current job.",
+         obj({{"bot", kBot}, {"x1", kInt}, {"y1", kInt}, {"z1", kInt}, {"x2", kInt}, {"y2", kInt}, {"z2", kInt},
+              {"seed", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "x1", "y1", "z1", "x2", "y2", "z2"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 need(boxArg(a).volume() <= kAreaCells, "the box is more than 4096 cells; send it in parts");
+                 return makeFarm(cornerArg(a, 1), cornerArg(a, 2), a.value("seed", ""));
+             });
+         }},
         {"hold", "Select hotbar slot 0-8.", obj({{"bot", kBot}, {"slot", kInt}}, {"bot", "slot"}), [](json const& a) {
              return onGame([=] {
                  auto err = BotManager::instance().hold(str(a, "bot"), integer(a, "slot"));
@@ -410,6 +495,23 @@ std::vector<Tool> const& tools() {
                  return makeGather(str(a, "block"), count, std::clamp(optInt(a, "radius", 32), 1, 64));
              });
          }},
+        {"obtain",
+         "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
+         "stone_pickaxe, iron_pickaxe, furnace, torch, cobblestone, iron_ingot. It runs gather, "
+         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way "
+         "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
+         "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
+         "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
+         "(it goes on from the inventory). Done with the steps it ran (data: item, count, steps); failed, with the "
+         "same, when a step failed twice or nothing is known to give the item. Replaces the current job.",
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) {
+                 int count = optInt(a, "count", 1);
+                 need(count >= 1 && count <= 256, "count is 1 to 256");
+                 return makeObtain(str(a, "item"), count);
+             });
+         }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "
@@ -456,6 +558,21 @@ std::vector<Tool> const& tools() {
         {"stop", "Cancel the current job.", obj({{"bot", kBot}}, {"bot"}), [](json const& a) {
              return onGame([=] {
                  auto err = BotManager::instance().stop(str(a, "bot"));
+                 need(err.empty(), err);
+                 return botStatus(str(a, "bot"));
+             });
+         }},
+        {"set_resume",
+         "A standing order for one bot: when a flee ends with the bot dug in, the job it stopped is normally left to "
+         "you to send again. With resume on the bot takes it up again itself, 30 s after daybreak (by day 30 s after the "
+         "stop, then 1, 2, 4 and 8 min), at most five times for one order; the stopped job's result then has data resumes: true, "
+         "bot_status shows it as waiting_for_day, and a new job_started event follows. Only jobs that can start over "
+         "from what the bot holds are taken up again: obtain. Any new job or stop cancels the wait. Off by default.",
+         obj({{"bot", kBot}, {"enabled", {{"type", "boolean"}}}}, {"bot", "enabled"}),
+         [](json const& a) {
+             return onGame([=] {
+                 need(a.contains("enabled") && a["enabled"].is_boolean(), "enabled must be true or false");
+                 auto err = BotManager::instance().setResume(str(a, "bot"), a["enabled"].get<bool>());
                  need(err.empty(), err);
                  return botStatus(str(a, "bot"));
              });
@@ -603,7 +720,8 @@ json handle(json const& msg) {
             {"serverInfo", {{"name", "karakuri"}, {"version", "0.1.0"}}},
             {"instructions",
              "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, gather, place, craft, smelt, "
-             "chest_put, chest_take, collect_items, eat, attack) run "
+             "chest_put, chest_take, collect_items, eat, attack; obtain for an item with everything it takes; clear_area, "
+             "fill_area and farm over a box of blocks; follow and give for a player) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Paths place blocks from the hotbar when the way needs it (never planks unless set_scaffold "
              "allows; set_scaffold keep=N holds blocks back), and a job's result says what its paths placed. A job replaces the current one; with queue=true it runs after it instead, so a sequence "

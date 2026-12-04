@@ -14,19 +14,20 @@ agents. This file is the working manual for coding agents.
   build. A server result goes there with the DLL hash.
 - `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation
   and the threat table, the closed-in check, the pathfinder search, craft
-  planning, the scaffold policy, inventory diffs) without game types, tested in `tests/` (the
-  pathfinder and the closed-in check on ASCII maps).
+  planning, the next skill toward an item, the order a box is cleared and filled in, what a
+  field's cell needs, the block a closed-in bot breaks to make room for a station, the cells open to a gathering bot, where a shelter goes, names typed into a form, the scaffold policy, inventory diffs) without game types, tested in
+  `tests/` (the pathfinder and the closed-in check on ASCII maps).
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`
-  (L1 skills, path execution), `Crafting` (craft, smelt, chests), `Survival`
-  (sleep, shelter, dig in), `World` (block classification for the
-  pathfinder, block search), `Commands`, `Debug` (`/kr debug` probes), `Mcp`
+  (L1 skills, path execution), `Crafting` (craft, smelt, chests, obtain), `Area` (clear and fill a
+  box), `Farm` (tend a field), `Social` (follow, give), `Survival` (sleep, shelter, dig in), `World` (block classification for the
+  pathfinder, block search), `Commands`, `Menu` (`/kr menu`, the forms), `Debug` (`/kr debug` probes), `Mcp`
   (the MCP server and its tools), `DecisionLog` (the JSONL log evaluation
   reads), `Game` (helpers, and `observe`, which fills the observation).
 - `src/core/Events.h`: the thread-safe event log that `wait_for_event` reads.
 - `spike/`: the feasibility probe mod. Throwaway code with its own
   `xmake.lua`.
-- `tools/scenario.py`: repeats fixed cases (fights, a bot mining into water; no
-  agent) on floating arenas and counts how they ended from the decision log. Run it before and after a
+- `tools/scenario.py`: repeats fixed cases (fights, a bot mining into water, jobs such as
+  filling a pit or getting an iron pickaxe from nothing; no agent) on floating arenas and counts how they ended from the decision log. Run it before and after a
   change to reflexes or survival skills and put both counts in VALIDATION.md.
 - `tools/world_reset.py`: puts the test world back to a saved template.
 - `tools/night_run.py`: sets up an agent night run on that server (clears the
@@ -36,6 +37,8 @@ agents. This file is the working manual for coding agents.
   prompt in `tools/iron_prompt.txt`).
 - `tools/chest_run.py`: the same for task C (a stand-in player asks in chat
   for items in a chest, prompt in `tools/chest_prompt.txt`).
+- `tools/help_run.py`: the same for the helper jobs (a stand-in player asks for stone cleared, a pit
+  filled, a field tended, to be followed and handed bread; prompt in `tools/help_prompt.txt`).
 - `tools/bds_driver.py`: runs a test server and forwards console commands
   from a file.
 - Machine-specific paths: `AGENTS.local.md` if present (gitignored; never

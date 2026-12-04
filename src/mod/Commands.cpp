@@ -17,6 +17,7 @@
 #include "mc/server/commands/CommandPositionFloat.h"
 #include "mc/server/commands/CommandRawText.h"
 #include "mc/world/actor/Actor.h"
+#include "mc/world/actor/player/Player.h"
 
 #include <cmath>
 
@@ -72,6 +73,33 @@ struct BotText {
     SoftEnum<BotName> bot;
     CommandRawText    message;
 };
+struct BotPlayer {
+    SoftEnum<BotName> bot;
+    std::string       player;
+};
+struct BotGive {
+    SoftEnum<BotName> bot;
+    std::string       player;
+    std::string       item;
+    Optional<int>     count;
+};
+struct BotBox {
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat from;
+    CommandPositionFloat to;
+};
+struct BotBoxBlock {
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat from;
+    CommandPositionFloat to;
+    std::string          block;
+};
+struct BotBoxSeed {
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat from;
+    CommandPositionFloat to;
+    std::string          seed;
+};
 struct BotScaffold {
     SoftEnum<BotName> bot;
     int               keep;
@@ -126,6 +154,12 @@ void registerCommands() {
         for (auto const& n : names) all += (all.empty() ? "" : ", ") + n;
         out.success(fmt::format("{} bot(s): {}", names.size(), all));
     });
+    cmd.overload().text("menu").execute([](CommandOrigin const& origin, CommandOutput& out) {
+        auto* e = origin.getEntity();
+        if (!e || !e->isPlayer() || static_cast<Player*>(e)->isSimulated()) return out.error("the menu is a form: run it as a player");
+        openMenu(*static_cast<Player*>(e));
+        out.success("menu opened");
+    });
     cmd.overload<OneBot>().text("status").required("bot").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
             out.success(bots.status(p.bot));
@@ -140,6 +174,12 @@ void registerCommands() {
         [&bots](CommandOrigin const&, CommandOutput& out, BotToggle const& p) {
             bool on = p.state == Toggle::on;
             reply(out, bots.setReflexes(p.bot, on), fmt::format("reflexes {} for {}", on ? "on" : "off", p.bot));
+        }
+    );
+    cmd.overload<BotToggle>().text("resume").required("bot").required("state").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotToggle const& p) {
+            bool on = p.state == Toggle::on;
+            reply(out, bots.setResume(p.bot, on), fmt::format("{} {} a job a flee stopped up again by day", std::string(p.bot), on ? "takes" : "does not take"));
         }
     );
     cmd.overload<BotAt>().text("goto").required("bot").required("pos").execute(
@@ -160,6 +200,40 @@ void registerCommands() {
             reply(out, bots.assign(p.bot, makePlace(pos)), "place started");
         }
     );
+    cmd.overload<BotBox>().text("clear").required("bot").required("from").required("to").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBox const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeClearArea(a, b)), "clear started");
+        }
+    );
+    cmd.overload<BotBoxBlock>().text("fill").required("bot").required("from").required("to").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxBlock const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeFillArea(a, b, p.block)), "fill started");
+        }
+    );
+    cmd.overload<BotPlayer>().text("follow").required("bot").required("player").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotPlayer const& p) {
+            reply(out, bots.assign(p.bot, makeFollow(p.player)), "follow started");
+        }
+    );
+    cmd.overload<BotGive>().text("give").required("bot").required("player").required("item").optional("count").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotGive const& p) {
+            reply(out, bots.assign(p.bot, makeGive(p.player, p.item, p.count.has_value() ? *p.count : 0)), "give started");
+        }
+    );
+    cmd.overload<BotBox>().text("farm").required("bot").required("from").required("to").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBox const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeFarm(a, b)), "farm started");
+        }
+    );
+    cmd.overload<BotBoxSeed>().text("farm").required("bot").required("from").required("to").required("seed").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxSeed const& p, Command const& c) {
+            auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
+            reply(out, bots.assign(p.bot, makeFarm(a, b, p.seed)), "farm started");
+        }
+    );
     cmd.overload<BotSlot>().text("hold").required("bot").required("slot").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, BotSlot const& p) {
             reply(out, bots.hold(p.bot, p.slot), fmt::format("{} holds slot {}", p.bot, p.slot));
@@ -173,6 +247,11 @@ void registerCommands() {
     cmd.overload<BotItem>().text("craft").required("bot").required("item").optional("count").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
             reply(out, bots.assign(p.bot, makeCraft(p.item, p.count.has_value() ? *p.count : 1)), "craft started");
+        }
+    );
+    cmd.overload<BotItem>().text("obtain").required("bot").required("item").optional("count").execute(
+        [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
+            reply(out, bots.assign(p.bot, makeObtain(p.item, p.count.has_value() ? *p.count : 1)), "obtain started");
         }
     );
     cmd.overload<BotBlock>().text("gather").required("bot").required("block").optional("count").execute(

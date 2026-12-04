@@ -141,6 +141,22 @@ int harvestSlot(Player const& p, Block const& b) {
     return best;
 }
 
+std::string packedHarvestTool(Player const& p, Block const& b) {
+    auto&       inv = p.getInventory();
+    std::string best;
+    float       top = -1;
+    for (int i = 9; i < inv.getContainerSize(); ++i) {
+        auto const& it   = inv.getItem(i);
+        Item const* item = it.isNull() ? nullptr : it.mItem.get();
+        if (!item || !item->canDestroySpecial(b)) continue;
+        if (float s = b.getDestroySpeed(it); s > top) {
+            top  = s;
+            best = it.getTypeName();
+        }
+    }
+    return best;
+}
+
 int scaffoldSlot(Player const& p) {
     auto& inv = p.getInventory();
     if (isScaffold(p.getSelectedItem())) return p.getSelectedItemSlot();

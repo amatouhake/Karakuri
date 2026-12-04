@@ -12,6 +12,626 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-03: the menu, follow and give with a real player
+
+Build: `Karakuri.dll` SHA-256 `b7e45ecf8d10411120cd46d83dd58046b2c7b0416a9647a4ba3e6a1b9174ea83`.
+One player joined the test server with a Bedrock client on the same machine (the client's exact
+version was not recorded), peaceful, daytime, the generated world. A bot (`vex`) with 8 bread
+stood at the spawn. The player drove it from `/kr menu` only and reported what they saw; the times
+are from the server log.
+
+| Check | Seen by the player | In the server log |
+|---|---|---|
+| `/kr menu` | The form opened: the list of bots, then `vex` and its buttons, which did what they say | |
+| "Come to me" | (among the buttons that worked) | `goto (-62,69,22)` started 22 s after the player joined, `done: 0 replans` 26.6 s later: the player had walked about 65 blocks from the spawn |
+| "Follow me", the player walking around | The bot came along | `follow <player>` started; it ran 35 s, until the give replaced it |
+| "Give me an item…", bread, 3 | Three loaves reached the player | `give 3 bread to <player> done: dropped 3 bread in front of <player>; <player> picked up 3`, 2.4 s |
+
+The first time these jobs ran beside a real player, and the first time the forms were opened.
+Then the other buttons, one by one:
+
+| Button | Seen by the player | In the server log |
+|---|---|---|
+| "Stop", during a follow | The follow ended, `vex: stopped` in chat | |
+| "Get an item…" and "Gather blocks…", dirt | The dirt was gathered, but slowly to watch: a block broken, the bot turning to face ahead again, a wait, the next block | `obtain 13 dirt` done in 25 s, `gather 12 dirt` in 17 s: 1.4 to 1.9 s a block, where breaking dirt by hand takes 0.75 s. After every block the gather walks to its drop and waits half a second |
+| "Craft…", torch | `vex: crafting 1 torch` in chat and nothing made; the chat did not say why | `craft 1 torch failed: cannot make torch: short of 2 bamboo, 1 charcoal`, at once |
+| "Eat" | It ate | `eat done: hunger 20` |
+| "Sleep" | `vex: going to sleep`, then the bot only faced ahead; the chat did not say why | `sleep failed: beds only work at night` |
+| "Take shelter" | It walled itself in and left one side open, and stopped there | `shelter started`, and no end for 79 s, until the sleep replaced it. The job clicked at a cell that took no block for as long as it ran |
+
+What that led to, on `9ed22e8e5d27b708b1ee154acb085beb42ec3d48f561ecfa53e151420005494a` (the
+commits "Tell the player in chat how a job from the menu ended" and "End a shelter that cannot
+close a cell, naming the cell"):
+
+- A job started from the menu tells the player how it ends (`vex: failed craft 1 torch: cannot
+  make torch: …`, `vex: done …`); a job that was stopped or replaced says nothing more. Seen by
+  the player on that build, in white in the chat: `vex: done goto (-64,70,22): 0 replans` after
+  "Come to me", `vex: failed craft 1 torch: cannot make torch: short of 2 bamboo, 1 charcoal`
+  after "Craft…", `vex: failed sleep: beds only work at night` after "Sleep" by day.
+- A shelter gives a cell six clicks and then ends, naming it. `shelter_blocked` (a second bot
+  standing in the cell east of the bot, 20 dirt, `shelter`), 5 trials each: on `b7e45ecf…` 5 still
+  running at 40 s; on `9ed22e8e…` 5 `failed` after 5.0 to 5.5 s with `4 gaps left open at …: no
+  block could be placed at (1001,101,1000) (is somebody standing there?)`. With nobody in the
+  way, one run on that build: `shelter done: sheltered at (1000,101,1000)`.
+
+- The gather's walk to every drop, on `12af020f931d816114e81acf218ede5ae6f1573ecd5ee3218683d0dde030bfe1`
+  (the commit "Pick a gather's drops up once for a run of blocks"): the drops are gone for after
+  eight blocks, before the next block is more than four blocks from the bot, and at the end.
+  5 trials each, against the counts on `9ed22e8e…` (dirt) and `b7e45ecf…` (the others, 10 trials):
+
+  | Case | Before | `12af020f…` |
+  |---|---|---|
+  | `gather_stone` (16 stone, a stone pickaxe) | 22.6 to 28.6 s | 13.7 to 15.6 s |
+  | `gather_logs` (two trunks of four, four blocks east and west) | 39.6 to 45.5 s | 29.9 to 31.8 s, `broke 8 of 8`, `+8 oak_log` in all five |
+  | `gather_edge` (a trunk 20 blocks off) | 29.4 to 31.4 s | 28.9 to 30.1 s |
+  | `gather_dirt` (12 dirt by hand, new case) | 19.6 to 21.9 s | **20.2 to 23.1 s: no faster.** The first eight blocks go in 7 s from where the bot stands, with no turn or wait between them; then the drops lie in the holes, and the walks to them dig (`2 blocks to break`, 16 to 18 dirt in the pack for 12 asked) |
+  | `drown_mining` (40 stone, 90 s) | 3 of 5 done in 83 to 85 s | 3 of 5 done in 72.5 to 83.3 s |
+  | `gather_pond` (180 s) | 10 done in 98.0 to 105.8 s | 5 done in 96.6 to 103.8 s, a drop left in two |
+  | `obtain_iron_pickaxe` | 10 done in 121 to 142 s | 5 done in 104.2 to 116.2 s, 12 or 13 steps |
+  | `obtain_stone_pickaxe` | 5 done in 25.8 to 29.8 s | 5 done in 22.6 to 26.6 s |
+
+  On the way: with the collect's radius left at 6 blocks, `gather_logs` ended `broke 8 of 8; 2
+  drops left on the ground` (3 in one) in 5 of 5: the walk to the drops under one trunk took the
+  bot out of range of the other's. The radius of a run's collect is 10.
+
+- The three points that were left open, on `06153de66d2c2aec4b1e7b8453275a42a48ccaab2f2c7ecb35c9153b4418401d`
+  (the commits "Take the blocks whose drops a gather can get at first" and "Name what can be
+  gathered when a craft is short") and on `3e5b39aca0b0f36af2cadeae57055cc81035369e3a9d4513fca6f841c852238f`
+  ("Build a shelter beside a cell somebody stands in"; the gather and the plan are the same in
+  both). Nobody watched: the counts are from scenarios, 5 trials each unless said.
+
+  - **Dirt.** On `12af020f…` every `gather_dirt` broke `dirt` only, through the grass over it, and
+    ended with 16 to 18 dirt for 12 asked: each drop lay in a cell closed in under the grass, and
+    the way to it was a block of grass dug. A gather now takes a block with a face open to where
+    the bot is before one without (within a shell, as before), and goes for the drop of one it
+    broke through its cover at once; that puts the bot in the hole, where the blocks around it
+    drop at its feet.
+
+    | Case | `12af020f…` | `06153de6…` |
+    |---|---|---|
+    | `gather_dirt` (12 dirt by hand) | 20.2 to 23.1 s, 16 to 18 dirt | **14.2 to 16.2 s**, 13 or 14 dirt (breaking 12 by hand is 9 s); on `3e5b39ac…` 14.3 to 16.1 s |
+    | `gather_stone` | 13.7 to 15.6 s | 13.7 to 16.1 s |
+    | `gather_logs` | 29.9 to 31.8 s, `+8 oak_log` in five | 29.9 to 31.5 s, `+8 oak_log` in five |
+    | `gather_edge` | 28.9 to 30.1 s | 28.5 to 30.3 s |
+    | `gather_pond` | 5 done in 96.6 to 103.8 s, a drop left in two | 5 done in 92.8 to 104.2 s, a drop left in three |
+    | `drown_mining` (90 s) | 3 of 5 done in 72.5 to 83.3 s | 6 of 15 done in 77.2 to 87.8 s, 8 still running, 1 stopped by the surface reflex after 85 s; 15 alive and unhurt. The case ends around its time limit, and these counts do not tell the two builds apart |
+    | `obtain_iron_pickaxe` | 5 done in 104.2 to 116.2 s | 5 done in 107.8 to 121.2 s, 11 to 13 steps |
+    | `obtain_stone_pickaxe` | 5 done in 22.6 to 26.6 s | 5 done in 21.8 to 23.1 s |
+    | `obtain_stone_tool`, `gather_pack_tool` | (not run on that build) | 5 done in 40.2 to 47.8 s, 4 or 5 steps; 5 done in 6.3 to 7.0 s |
+
+  - **Torch.** `craft` plans with the recipes in the order `obtain` uses: what leads back to
+    something that can be gathered first, and of a slot's alternatives one that is gathered before
+    one out of a furnace. What is missing is listed with what else would do. `craft_torch` (new
+    case: `kr craft <bot> torch`, nothing in the inventory), 5 of 5: `missing ingredients; torch
+    needs 1 coal (or similar), 1 stick; even with ingredients=true it is short of 1 acacia_log (one
+    way of several), 1 coal (or charcoal)` (on `3e5b39ac…`; `06153de6…` said `(or another kind)`,
+    which is not true of every material named that way). The menu's craft runs with ingredients
+    on and ends `cannot make torch: short of …` with the same list; that line was not read. The
+    plan takes about twice as long as it did (`craft plan for 1 stone_pickaxe: 3 steps`, 9.6 to
+    12.5 ms; 5.3 to 6.1 ms for a wooden pickaxe from logs before), a quarter of a tick.
+  - **Shelter.** Before the first block the job looks for a mob or a player in the cells it has to
+    close, and builds in the nearest cell where there is none; if a cell takes no block later, it
+    moves once more, then ends naming the cell as before. `shelter_blocked` (a second bot in the
+    cell east of the bot) on `3e5b39ac…`, 5 of 5: `shelter done: sheltered at (999,101,1000), out
+    of the way of somebody who stood beside it` after 5.9 to 6.3 s, one step west (`plan found: 1
+    steps` 0.1 s after the start), the bot closed in, the other 1.9 blocks from it and outside. On
+    `9ed22e8e…` it was 5 `failed` with four gaps left. `shelter_alone` (new case, nobody beside
+    it), 5 of 5: `sheltered at (1000,101,1000)` after 5.5 to 5.8 s, 10 dirt, where it stood.
+    On `06153de6…` the other bot was not found at the start (it was looked for among the entities
+    of a box, which did not hold it; players are now asked for as well): the job closed what it
+    could for 5 s, then moved, and ended closed in on the diagonal after 10.3 to 10.6 s.
+  - **Shelter at a ledge.** From a client on `3e5b39ac…`: "Take shelter" with the bot at the edge
+    of a step (the ground a block lower on its east side) put up three sides and left the east
+    one and the roof open; after 15 s `shelter failed: 4 gaps had nothing to place against at
+    (-43,69,3); inventory -6 dirt`. The wall cell there had air under it and the bot's own cell
+    beside it. The job now closes the ground under the four sides first (it has the block the
+    bot stands on beside it). On `146d31b988029fc6cfd69c563692ae148c03df6094818639a7e4893c7b6de9f1`,
+    `shelter_ledge` (new case: the ground a block lower along the east side), 5 of 5:
+    `sheltered at (1000,101,1000); inventory -11 dirt` after 6.0 to 6.3 s, the bot closed in.
+    `shelter_alone` 5 of 5 after 5.5 to 5.8 s with 10 dirt and `shelter_blocked` 5 of 5 after 5.9
+    to 6.4 s, as before. The case was not run on the build before. At the ledge itself, from the
+    console, with the three sides of the failed try still standing: `sheltered at (-43,69,3);
+    inventory -5 dirt`, the bot closed in.
+
+  - **From a client on `146d31b9…`.** The shelter at the ledge closed, and again after its walls
+    were broken (`sheltered at (-43,69,3); inventory -14 dirt`, 7.5 s for 14 blocks: about twice
+    as long a block as in the scenarios, not looked into). With the player a block beside the bot
+    it moved a cell and closed. With the player stepping into a wall cell while it built, the
+    other sides were closed and it ended `out of blocks with 1 gaps left; inventory -10 dirt`: it
+    had ten, and the count was only of the gaps up to the first it had no block for. Every
+    shelter after that, with no block at all, said the same. The torch line in chat was as
+    above. `gather 12 dirt` took 16 s and left the bot two blocks down in the pit it had dug
+    (`pos -43.5, 67.0`).
+  - **Short of blocks.** The job counts the gaps before the first block and does not begin with
+    fewer blocks than gaps. On `12f664d2920dda5d2661e818ef5203acdf17e2372f3e26ddc1018402cc352772`,
+    `shelter_short` (new case, 4 dirt), 5 of 5: `shelter failed: needs 10 blocks at
+    (1000,101,1000) and has 4 in the hotbar (dirt, cobblestone and the like)`, the 4 kept.
+    `shelter_ledge`, `shelter_alone` and `shelter_blocked` 5 of 5 done, as before.
+  - **`obtain 1 iron_pickaxe` watched from a client** on `146d31b9…` (done after 8 steps, 114 s):
+    for logs higher up the bot pillared, then placed blocks sideways and walked along them to
+    another part of the tree; for stone it dug straight down, with nothing looked at under it.
+    Each step ends, but the way they are done is not how a player would do the whole task.
+
+**Open**: a gather digs where the blocks are nearest and ends where that leaves it (in a pit, or
+at the bottom of a shaft): nothing weighs what the place is like for the next job or what is
+under a shaft. Somebody stepping into a wall while a shelter is built costs the blocks already
+placed (the job moves and begins again, or says what it is short of): not seen on the new build.
+Not run: a shelter with a monster in a wall cell, over a drop deeper than a block, or with the
+bot on a slab. A missing log is named as one kind (`acacia_log (one way of several)`).
+
+**Not seen**: a name or a count typed wrong into a form; how close the bot stays in a follow,
+measured; a second player; a client on another machine.
+
+## 2026-12-03: a gather that keeps out of water under the ground, and what it counts
+
+Builds: `8478ff6789ad56826512174ab72ca9a2101d56e8b59d5d082c474dbecace2ee7` (the commit "Keep a
+gather from breaking into water under the ground") and
+`b7e45ecf8d10411120cd46d83dd58046b2c7b0416a9647a4ba3e6a1b9174ea83` (with "Count the blocks a
+gather's own path broke" on top).
+
+A `gather` no longer takes a block that has water or lava over it, or beside it with something
+solid over the block (`core/Niche.h`, `letsLiquidIn`); when only such blocks are left it ends
+saying so. On open ground (sand on a beach) water beside a block is left alone.
+
+| What | Before (`fa340504…`, the section below) | `8478ff67…` |
+|---|---|---|
+| `obtain cobblestone 128` from nothing at the spawn, the world reset, peaceful, by day; one trial | The job stopped under water at (37,56,24), twice; the bot drowned the first time | **`done: has 140 cobblestone after 5 steps`** (`gather 4 *_log; craft 1 wooden_pickaxe; gather 128 stone,cobblestone; craft 1 stone_pickaxe; gather 96 stone,cobblestone`), 6.8 min, no reflex, 20 health, the bot at (33,54,16) |
+| `drown_mining`, 5 trials (40 stone around a column of water, 90 s) | 5 alive, the gather still running at the end | 5 alive and unhurt; 3 `done` with `broke 40 of 40` in 83 to 85 s, 2 still running |
+| `drown_flowing`, `_noblock`, `_bare`, 5 trials each | 5 alive and unhurt, enclosed, the gather stopped by the reflex | The same: the water of these cases falls on the bot's own column as the case starts |
+| `gather_stone`, `gather_edge`, 5 trials each | 10 of 10 `done` | 5 of 5 `done` (25 to 28 s; 30 to 31 s) |
+
+`gather_pond` with the case's time raised from 120 s to 180 s: 10 of 10 `done` in 98.0 to 105.8 s
+(and 5 of 5 in 92 to 105 s under the old limit on the same build). The two lanes "still running at
+120 s" of the section below were slow, not stuck: in the lane read, the time goes into breaking
+logs from the water and into searches that end `no path` (1.3 to 1.6 s each).
+
+**The count.** `gather_logs` on `8478ff67…`: 3 of 5 ended `broke 7 of 8: no more *_log …` with
+`inventory +8 oak_log`: the path to the top of a trunk broke a log on its way (`1 blocks to
+break`), and only blocks the job mined itself were counted. A block of the kind that was beside
+the bot when the last one was chosen and is gone now counts too. On `b7e45ecf…`, 10 trials each:
+
+| Case | Result |
+|---|---|
+| `gather_logs` | 10 `done` in 39.6 to 45.5 s: 9 `broke 8 of 8`, **1 still `broke 7 of 8`** (not looked into) |
+| `gather_edge` | 10 `done`, `broke 4 of 4`, 29.4 to 31.4 s |
+| `gather_stone` | 10 `done`, `broke 16 of 16`, 22.6 to 28.6 s |
+| `obtain_iron_pickaxe` | 10 `done` in 121 to 142 s, 12 to 14 steps |
+
+**Not seen**: a second place in the generated world; lava; a gather that ends because only blocks
+beside water are left; task C by an agent on these builds.
+
+## 2026-12-03: an agent with clear, fill, farm, follow and give
+
+Build: `Karakuri.dll` SHA-256 `fa340504d20b65f8f3f2f2f571a47aa346e96c826973aad778e1df9d228dd179`.
+One agent run with [`tools/help_run.py`](../tools/help_run.py) (new; prompt in
+`tools/help_prompt.txt`), peaceful, daytime. The script builds a flat pad over the spawn area with
+a block of stone on it, a pit in it and grass for a field beside a block of water, and puts a
+stand-in player (a second bot, ann) on it. When the agent's bot is in the world it is given a
+wooden pickaxe, a hoe, 9 seeds, 8 dirt and 4 bread, and ann asks in chat, one message each: clear
+the stone, fill the pit, tend the field, follow her and hand her 2 bread when she says she has
+stopped. She walks 15 blocks and back when the follow starts. The prompt does not say what she asks.
+
+`PASS: clear yes, fill yes, farm yes, follow yes, give yes, deaths 0, spawns 1, jobs started 5 (0 failed)`
+
+From the decision log and the agent's report: `clear_area` broke 8 stone, `left 0`; `fill_area`
+placed 4 dirt, `left 0`; `farm` tilled 9, planted 9, `growing 9`, `bare 0`; `follow` ran 32 s and
+was replaced by the `give`, which reported 2 bread gone and 2 received by ann. About 22 tool
+calls. The first use of these five tools by an agent.
+
+| Feedback | Status |
+|---|---|
+| `follow` says nothing about how it goes: no distance in `bot_status`, no event when the bot falls behind | Open. The script does not measure the distance either: "follow yes" is the job having started |
+| `wait_for_event` without a bot filter returns the other bot's `job_finished` too, and chat matches any filter | Open |
+| `after: 0` on the first wait may return events from before the spawn | Open |
+| The scaffold policy counts the dirt given for the pit as placeable: on rough ground a `goto` could spend it | Open (`set_scaffold keep` is the way to hold it back) |
+
+**Also on this build**, with no agent:
+
+- `obtain cobblestone 128` from nothing at the spawn, a third time (world reset; the same place,
+  so the same water): `craft 1 wooden_pickaxe`, `gather 128`, `craft 1 stone_pickaxe`, `gather 89`,
+  and 2.2 min into that gather the surface reflex stopped the job under water at the same spot.
+  This time `closed the water off over its head at (37,56,24)` 1 s later and the reflex was over
+  in 2 s: **alive at 20 health, the order stopped** (`the job took it under, so it is not
+  resumed`). The 128 in one order have still not been seen; the order was not given again.
+- `gather_pond`, 10 trials: 10 alive and unhurt, **8 `done` in 91.5 to 102.5 s, 2 still running at
+  120 s** (10 of 10 on `7b590247…`). Not looked into.
+
+**Not seen**: these jobs beside a real player; a second run; `follow` measured.
+
+## 2026-12-03: tasks A, C and B with an agent, on the builds with `obtain`
+
+Build: `Karakuri.dll` SHA-256 `81b9e270051694cdab53e1afa0dbc1520f5d2380f998ab8e8b9f1f6c34be8c62`
+(the commit "Wait twice as long after each stop before a job is taken up again"). One agent run
+each with `tools/iron_run.py` and `tools/chest_run.py`, the prompts unchanged, world reset before
+each, peaceful, daytime. The agent is a headless Claude Code with the karakuri tools only.
+
+| Task | Result (the script's line, from the decision log) | What the agent called |
+|---|---|---|
+| A, an iron pickaxe from nothing | `PASS: iron pickaxe after 4350 ticks (3.6 min of game time), deaths 0, spawns 1, jobs started 1 (0 failed)` | One `obtain iron_pickaxe`: 12 steps (logs, wooden pickaxe, stone, furnace, stone, stone pickaxe, stone, stone sword, iron ore, smelt 3, 4 more logs, iron pickaxe). About 11 tool calls; the three runs before took 9 or 10 jobs each, and the fourth 19 calls |
+| C, 128 cobblestone to the chest a player asks for in chat | `PASS: chest at 4,61,0 holds 128 of 128 cobblestone (8.1 min of game time after the request), deaths 0, spawns 1, jobs started 4 (1 failed), chat replies 2` | `obtain cobblestone 128` (**failed with 91** after 6.2 min), `obtain stone_pickaxe` (one craft), `obtain cobblestone 128` again (one gather of 40, 73 s), `chest_put`. About 22 tool calls |
+
+No reflex fired in either run and the bots stayed at 20 health.
+
+What failed in task C, from the server log: the obtain made a wooden pickaxe and dug until it wore
+out, three times over (`gather 128`, `craft 1 wooden_pickaxe`, `gather 86`, `gather 4 *_log`,
+`craft 1 wooden_pickaxe`, `gather 37`, `gather 37`), never a stone one with up to 91 cobblestone in
+hand; and the third wooden pickaxe went into the pack (slot 9), where the gather did not look:
+`minecraft:stone needs a better tool to drop anything; none in the hotbar`, twice, and the order
+ended. The agent got out of it by asking for a stone pickaxe itself.
+
+Feedback from the two agents:
+
+| Feedback | Status |
+|---|---|
+| `obtain` makes wooden pickaxes one after another with stone in hand | Fixed in the next build (below) |
+| A crafted pickaxe outside the hotbar is not used, and the failure says "none in the hotbar" | Fixed in the next build (below) |
+| No sign of progress while a long `obtain` runs: `wait_for_event` on `job_finished` is quiet for minutes | `bot_status` shows the step now (below). Still no event per step |
+| The first four logs were not enough: a second walk to a tree after the smelt | Open |
+| A sword is made on peaceful too | Open: the rule does not look at the difficulty |
+| The furnace stays under the ground (y 47) and the table at the surface; path blocks (8 dirt, 4 diorite; 28 dirt in task C) stay in the world | Open (known); the result says where they are |
+| The failure lists `gather 37` twice and does not say how much each step brought | Open |
+| No tool only reads what a chest holds | Open |
+
+**After those runs**, build `1d259b63476b13be53a4e6d2c06dec9fb6d5c257557a707862cd618af8ba9a4b`
+(the commits "Make a stone pickaxe when the stone for it is in hand", "Take a tool out of the pack
+when the hotbar has none for the block", "Show the step an obtain is at in bot_status"). The rule
+(`core/Obtain.h`): with three cobblestone in hand and no stone pickaxe, the pickaxe to make is a
+stone one when the bot has none, or when 32 blocks or more are still to dig. 5 trials each:
+
+| Case | `81b9e270…` | `1d259b63…` |
+|---|---|---|
+| `obtain_stone_tool`: 3 cobblestone in hand, no pickaxe, `obtain cobblestone 20` | 5 done, each with `craft 1 wooden_pickaxe` | 5 done: 4 with `craft 1 stone_pickaxe`, 1 with a wooden one (its path to the logs had placed one of the three cobblestone) |
+| `gather_pack_tool`: the hotbar full of dirt, a wooden pickaxe in the pack, `gather stone 3` | 0 done: `needs a better tool …; none in the hotbar` after 0.2 to 0.5 s | 5 done in 7.0 to 9.1 s |
+| `obtain_stone_pickaxe` | (5 done in 26 to 30 s, above) | 5 done in 25.8 to 29.8 s, 4 steps |
+| `obtain_iron_pickaxe` | (5 done in 107 to 125 s, 12 steps) | 5 done in 100.0 to 131.4 s, 11 to 13 steps |
+
+Over MCP on that build: `bot_status` during `obtain stone_pickaxe` read `"step": "1: gather 4 *_log"`
+2 s and 12 s in and `"3: gather 3 stone,cobblestone"` 22 s in; `set_resume` with `enabled` true and
+false changed `resume` in `bot_status` (the first call of that tool; with `on` for the argument it
+answers `enabled must be true or false`).
+
+**Task B on that build** (`1d259b63…`; `tools/night_run.py`, the prompt unchanged, world reset,
+normal difficulty, the bot spawned at dusk with nothing; night run 20):
+
+`PASS: deaths 0, spawns 1, day seen, logs mined after day 4`
+
+From the agent's report: 5 logs and a wooden sword before dark; night fell 40 s after the spawn,
+with a second gather running. A zombie hit the bot three times (20 to 11 health) and the fight
+reflex killed it; a creeper came within 4 blocks, the flee dug the bot in and stopped the gather.
+It sat the night out in the hole and came back to 16 health. After the day event the agent waited
+30 s and sent a gather for 4 logs; a zombie alive in the shade hit the bot on the way and set it on
+fire (16 to 12), the fight reflex killed it, and the gather finished. The agent used neither
+`obtain` nor `set_resume`.
+
+| Feedback (task B) | Status |
+|---|---|
+| Night fell 40 s after the spawn, and nothing says how long until night: the dusk event came before the bot existed | Open |
+| `nearby_entities` does not say whether a monster is burning, in the shade or in a cave below | Open |
+| A gather left 2 of its drops on the ground and only counted them | Open (known) |
+| `wait_for_event` ends at 45 s: about 10 calls for one night | Open (known) |
+| Nothing suggests getting food before night | Open |
+
+**The order that failed, on that build**, with no agent: the world reset, peaceful, daytime, a bot
+with nothing at the spawn, `obtain cobblestone 128`. `gather 4 *_log`, `craft 1 wooden_pickaxe`,
+`gather 128 stone,cobblestone` (2.4 min, until the pickaxe wore out), then `craft 1 stone_pickaxe`
+and `gather 89`: the rule did what it is for. 1.9 min into that gather the bot was under water at
+(36,56,25), under the ground: the surface reflex stopped the job, and `not rising at y 56.2:
+minecraft:dirt is over the bot`, every 2 s for 34 s, until **the bot drowned** with the stone
+pickaxe in its hand. So the 128 were not reached in this trial either, for another reason: a
+gather that digs into water under the ground, and a reflex that has no answer to a block over the
+bot's own column (both in the list of DESIGN.md 7 since the task C runs; this is the first death
+from the second).
+
+**A block over the bot's own column**, after that death: build
+`fa340504d20b65f8f3f2f2f571a47aa346e96c826973aad778e1df9d228dd179` (the commit "Break the block
+over a bot's head when it is under water with no way up"). Where the surface reflex said `… is
+over the bot` and gave up, it now breaks that block, standing on the floor when there is one, and
+goes on up (eight blocks at most on one way up). 5 trials each:
+
+| Case | `1d259b63…` | `fa340504…` |
+|---|---|---|
+| `drown_roofed`: a flooded room in stone, two high, two blocks of dirt over the bot and air above them | **0 of 5 alive** (drowned) | 5 of 5 alive and unhurt. In the lane read: the reflex 5 s in, `is under minecraft:dirt … breaks it to get up` 1 s later, `broke the block over its head in 79 ticks`, the reflex over 1 s after that with 126 of 300 air left |
+| `drown_mining`, `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare`, `drown_ledge` | (10 of 10 alive and unhurt in each, the section of the older cases below) | 5 of 5 alive and unhurt in each |
+| `shaft_goto`, `shaft_mine`, `swim_across` | (10 of 10 `done`) | 5 of 5 `done` |
+| `gather_pond` | (10 of 10 `done` in 92 to 105 s of the 120; 101.5 to 109.5 s since the pillar change) | 3 of 5 `done`, 2 still running at 120 s; no reflex fired in it, so this change was not on its way. The case has had 10 s to spare since the pillar change |
+
+**Not seen**: the generated world's flooded cave again (the room of the scenario has one block of
+dirt to break and air over it; what was over the dirt at y 58 is not known); stone overhead with no
+pickaxe (by hand it takes longer than the air lasts); 128 cobblestone in one `obtain`; a second run
+of any of the three tasks on these builds; an agent using
+`clear_area`, `fill_area`, `farm`, `follow`, `give` or `set_resume`.
+
+## 2026-12-03: a stopped job taken up again by day
+
+Build: `Karakuri.dll` SHA-256 `87465964e9788f6639817177aa9f194067893da2aa17c1a427df9714f8e59ccd`
+(the commit "Add a standing order that takes a job a flee stopped up again by day").
+
+A standing order for one bot, off by default: `/kr resume <bot> on|off`, MCP `set_resume`. When a
+flee ends with the bot dug in and stops its job, a job that can start over from what the bot holds
+(`obtain`, the only one so far) is kept and started again 30 s after daybreak, or 30 s after the
+stop by day, three times at most for one order as first built (`core/Job.h`, `resumeNow`; see the
+end of this section for what it is now). The stopped job's
+result says so (`resumes: true`), and `bot_status` shows the wait.
+
+| What | Result |
+|---|---|
+| `resume_obtain`, 5 trials: a hurt bot at night with a skeleton 7 blocks off, `resume on`, `obtain stone_pickaxe`, the day set 20 s in | 5 done in 80 to 89 s. In the lane read: `dug in` 3 s in, `stopped: … it is taken up again by day (resume is on)`, `day broke`, 30 s later `takes obtain 1 stone_pickaxe up again (1 of 3)`, done 30 s after that |
+| The generated world, normal difficulty, night from the start (13000), `resume on`, `obtain iron_pickaxe`; one trial | The bot fled a creeper 44 s in and `dug in` at 75 s; it sat out the night, 7.5 min. 30 s after daybreak it took the job up again: the table in a gap, stone, a furnace, a stone pickaxe, then a creeper by day and `dug in` again; 30 s later the second time: 3 raw iron out of a cave at y 48, and as the smelt began three zombies there: eight hits in 12 s and **the bot died, the raw iron in its hands. FAIL** (`deaths 1`) |
+
+After that trial two more changes, and the trial again:
+
+- `bac82e8af3fd14a558f0d877c8502420ba637a8a9c65c58034519446ea504b99` (the commit "Have an obtain
+  make a sword before it goes for ore"): `obtain_iron_pickaxe` 5 done in 107 to 125 s, 12 steps
+  (`… craft 1 stone_pickaxe; gather 2 stone,cobblestone; craft 1 stone_sword; gather 3 iron_ore …`),
+  `obtain_stone_pickaxe` 5 done in 26 to 30 s as before.
+- The same build in the generated world, night from the start, `resume on`: `dug in` 35 s in with
+  three logs, the night sat out. After daybreak the job was taken up three times, 30 s apart, and
+  each time a flee put the bot back in a hole within 1 to 27 s; the third stop was the order's
+  last (`send it again when it is safe`). **Alive at 13 health, nothing obtained: FAIL**. What
+  waited outside by day was not looked up.
+- So the wait doubles after every stop now (30 s, then 1, 2, 4 and 8 min) and the order holds for
+  five times (the commit "Wait twice as long after each stop before a job is taken up again",
+  `81b9e270051694cdab53e1afa0dbc1520f5d2380f998ab8e8b9f1f6c34be8c62`).
+- The trial once more, on `1d259b63476b13be53a4e6d2c06dec9fb6d5c257557a707862cd618af8ba9a4b` (that
+  build with the stone pickaxe and pack tool changes of the section above), the world reset, night
+  from the start, `resume on`: a flee 25 s in, `dug in` at (-35,61,48) 40 s in, the job stopped
+  with `it is taken up again by day (resume is on)`. The night sat out, 7.9 min. 30 s after `day
+  broke`: `takes obtain 1 iron_pickaxe up again (1 of 5)`, and 2 min 55 s later `done: has 1
+  iron_pickaxe after 13 steps`, the stone sword among them. **PASS: the pickaxe after a night, no
+  death, 20 health at the end**; the only damage in the run was a point from the fall at the spawn.
+  No monster came near it after daybreak, so the longer waits and the sword were not put to use.
+
+**Not seen**: a second trial that ends so (one of the three with the order did, and the two before it were on other
+builds); a bot with a sword in a cave with monsters; the longer waits; the order giving up after
+five; a second bot. `set_resume` was called over MCP once (the section above).
+
+**Open**: what killed it is the cave, not the night. Nothing looks into the dark a gather digs
+its way to, the bot goes down unarmed, and a flee under the ground has no room (11 points of
+health in a fall in the fourth task C run, the same place in the list of DESIGN.md 7).
+
+## 2026-12-03: an iron pickaxe in the generated world, without an agent
+
+Task A's world and scoring ([`tools/iron_run.py`](../tools/iron_run.py) with `--setup-only` and
+`--check-only`: the reset world, no stations within 64 blocks of the spawn), and in place of the
+agent one command, `kr obtain smith iron_pickaxe`, sent again by hand when it stopped. One trial
+per row; nobody watched.
+
+Builds (`Karakuri.dll` SHA-256):
+
+- `399c4b01d517e8e0365c1cebd5a4174408de7e32f4044ffbde1989ac08286653` (the commit "Add /kr menu,
+  forms that drive a bot without typing coordinates").
+- `b9f304e7cb877751bfca93f3589d180d061cb4fedd810a05e2e029803696f7ed`: a station goes into a gap
+  broken into the wall when the bot has no free cell beside it (`core/Niche.h`).
+- `58ad3425e51355a1a8a77b45769d3f5c4fe07ed6351cec838f3952ff6405169b`: an `obtain` passes on where
+  its steps put the table and the furnace.
+- `21f012cfb640e5bf27509ddd9f54c53ab6be5865b2f10dd8c2193dfc97672f87`: a path steps to the middle of
+  its cell before a pillar jump.
+- `50c2eb7687294302e9dda601c20655852b37c439d477797960a2506718d399af` (the commit "Leave monsters
+  that shoot out of the room a flee waits for to dig in").
+- `9f0dc440b627ee239b28ea3729afd85d06e4bc0737d2668a5d0ac87943abf543` (the commit "Pick a station's
+  spot clear of the bot's body, and on leaves too"): where a station goes is `spotBeside` in
+  `core/Niche.h`.
+- `9195da0e1064a68c974b634e80a03d3501288e3dec08eac53943cfe41d44900c`: that tree with the one line of
+  the flee change taken out again, for the counts before it.
+
+| Build | World | What happened |
+|---|---|---|
+| `399c4b01` | Peaceful, day, the daylight cycle off (task A's setup) | **PASS: the iron pickaxe after 5259 ticks (4.4 min), no death, one job.** 10 steps: `gather 4 *_log; craft 1 wooden_pickaxe; gather 8 stone,cobblestone; craft 1 furnace; gather 3 stone,cobblestone; craft 1 stone_pickaxe; gather 3 iron_ore,deepslate_iron_ore; smelt 3 raw_iron; gather 4 *_log; craft 1 iron_pickaxe`. Every material was within the gather's 48 blocks of the spawn |
+| `399c4b01` | Normal, night from the start | 48 s in, a flee from a skeleton and a zombie: 56 s of running, seven hits, health 20 to 1, then `dug in`; the `obtain` ended `stopped: the bot dug in while fleeing; send it again when it is safe`. Sent again after `time set 500`: `failed` in 0.4 s, `craft 1 wooden_pickaxe failed twice: no free spot to place a crafting_table` (the bot in its hole) |
+| `58ad3425` | The same | A flee from a creeper and a skeleton, `dug in` at health 18, the `obtain` stopped. Sent again at once, in the hole, at night: the table went into a gap (`table at (-45,66,0), in a gap it broke into the wall`), then stone, a furnace and a stone pickaxe from under the ground, and `gather 3 iron_ore` `failed twice`: `pillar jump did not rise` at every replan, the bot 0.2 off the middle of its cell in a tunnel with dirt over the next column |
+| `21f012cf` | The same | A spider killed with the fists (15 hits, health 20 to 16), 2.5 min of work, then a flee from three monsters: five arrows in 30 s of running and **the bot died** |
+| `50c2eb76` | Peaceful, day, three bots at once from (135,63,-5), (-154,64,-114) and (5,64,166) | **None of the three.** One after 42 s: `craft 1 wooden_pickaxe failed twice: no free spot to place a crafting_table`, the bot on a leaf of the tree it had cut, with air beside it and leaves a level up. Two after 9 steps, the raw iron in hand, 1.4 and 2.5 min in: `smelt 3 raw_iron failed twice: could not reach a furnace: nothing was placed (something may be in the way)`, each bot in its tunnel 0.3 off the middle of its cell |
+| `9f0dc440` | The same three places | **All three: the iron pickaxe after 2.0, 4.0 and 4.0 min**, 9 or 10 steps, no death; tables and furnaces where the bots stood (`furnace at (139,47,-17)`, 16 blocks under the ground) |
+| `50c2eb76` | Normal, night from the start | Two arrows, the flee at health 12, `dug in` 4.6 s later at health 9. Sent again after `time set 500`: 34 s of gathering, then a witch: `dug in` 6 s into the flee, poisoned down to health 1. Sent again a minute later: the table in a gap, 4 s of digging for stone, the witch still there, `dug in` again. **Alive at health 1 and hunger 16 with no food, no pickaxe: FAIL** (never obtained; no death) |
+
+**Scenarios for what was changed** (5 trials each unless said):
+
+| Case | Before | After |
+|---|---|---|
+| `craft_in_hole`: three logs, the bot in a hole one block wide, `obtain wooden_pickaxe` | not run (the failure above is the same case) | 5 done in 1.4 to 1.6 s (`b9f304e7`, and again on `21f012cf`) |
+| `craft_dug_in`: the same after `digin` | not run | 5 done (`b9f304e7`, `21f012cf`) |
+| `pillar_offcentre`: a `goto` three blocks straight up from 0.28 off the middle of the cell, stone over the next column | 0 done: `no progress after 3 replans (3.0 blocks left)` (`58ad3425`) | 5 done in 4.5 to 4.8 s, `0 replans` (`21f012cf`) |
+| `pack_unarmed`: a skeleton 9 blocks off and two zombies 8 and 9 off, 20 trials | 20 alive, 10 unhurt, health at the end 4, 11, 12, 15, 18, 19 in six (`21f012cf` and `9195da0e`, 10 each) | 20 alive, 14 unhurt, health at the end 13 and 18 in two (`50c2eb76`, twice 10) |
+| `skeleton_close`: a skeleton 5 blocks from a bot at 12 health, so that the hole is dug under fire, 10 trials | 10 alive, 6 unhurt, 4 hit once or twice while they ran (`9195da0e`) | 10 alive, 10 unhurt (`50c2eb76`) |
+| `smelt_offcentre`: a furnace to place from 0.3 off the middle of a cell in a corridor one block wide | 0 done: `nothing was placed (something may be in the way)` (`50c2eb76`) | 5 done in 10.5 s (`9f0dc440`) |
+| `craft_in_tree`: three logs, the bot on a leaf with leaves a level up beside it | 0 done: `no free spot to place a crafting_table` (`50c2eb76`) | 5 done in 0.5 s (`9f0dc440`) |
+| `skeleton_unarmed`, `zombies3_unarmed`, 10 trials | 10 alive in each, 10 and 9 unhurt (`7b590247`) | The same (`50c2eb76`) |
+
+After the pillar change (`21f012cf`, 5 trials each): `shaft_goto`, `shaft_mine`, `swim_across`,
+`gather_stone`, `gather_logs`, `gather_edge`, `clear_pit`, `fill_pit`, `fill_floor`,
+`obtain_iron_pickaxe` 5 done in each, at the times of the section below; the `drown_*` cases 5
+alive and unhurt in each; `zombie_cave` and `digin_zombie_3` 5 alive in each. `gather_pond` is
+slower: 4 done in 101 to 105 s and one still running at its 120 s, then 10 of 10 done in 101.5 to
+109.5 s on `50c2eb76`, against 92 to 105 s before. The pillars out of the pond now wait for the
+bot to reach the middle of its cell.
+
+`craft_in_hole` and `craft_dug_in` again on `9f0dc440`: 5 done in each.
+
+A fault in the tool, found on the way: a lane was cleared up to five blocks over the grass and
+the obtain cases build a pillar of six logs, so a log stayed and the next case's bot gathered it
+(`+1 birch_log` in three `gather_logs` trials of the section below). The lane is cleared seven
+high now. For one run (`9f0dc440`, the first of two) it was eight high, more than a `fill` takes,
+so nothing was cleared: that run's `craft_in_hole`, `craft_dug_in` and `obtain_iron_pickaxe` found
+the stations of the cases before them (7 steps in 68 to 74 s) and are not counted here.
+
+**What this says**: by day and with nothing hostile the chain reached the pickaxe from four
+places on land within 170 blocks of the spawn, one trial each, after the first try from three of
+them had failed on where a station goes. That is four places in one world, each with trees, stone
+and iron ore within the gather's 48 blocks. At night `obtain` did not finish in any of four
+trials: every flee that ends in a hole stops it, which is the rule (the agent is told to send it
+again), and nothing sends it again. The bot died in one of the four; each was one trial on a
+different build, so they do not measure the changes. The scenarios above do.
+
+**Not seen, or open**: a place with no tree, stone or ore within 48 blocks (the job fails there:
+nothing explores; three bots moved into chunks that were not loaded yet failed at once with `no
+more *_log within 48 blocks`, which was the setup's fault and says nothing about the sea they were
+over); a witch (it does not burn by day and its poison reaches a fleeing bot; the
+bot can neither fight it nor wait it out without food); `obtain` or any job taken up again by the
+mod itself when the danger is over; a night trial that ends with the pickaxe; more than one trial a
+row; the niche where the wall is something a player built (the rule only keeps away from liquids,
+falling blocks and unloaded cells); `/kr menu` from a client (from the console it answers `the menu
+is a form: run it as a player`, which is all that was seen of it).
+
+## 2026-12-03: getting an item from nothing
+
+Builds (`Karakuri.dll` SHA-256):
+
+- `4261d02468a0f764616fa81f9b856bdcbbbc6362264792e3f9d2ddc3bacb20b7`: the first `obtain`.
+- `370d969032586040a61f338ea42aac4f36a67359bf185658f65c662f051ab254`: recipes and alternatives that lead
+  back to something with a known source come first.
+- `0fbef38485808c1cbea782c577a0e2b29c3c3789b5a8bf0370ed5eb1798fc371` (built from the working tree
+  that became the commit "Add an obtain job that works toward an item from nothing", before the
+  text the MCP server describes its tools with was extended): a smelt adds another kind of fuel
+  when the fire goes out with input left, and gives unsmelted input back.
+
+New job, a command and an MCP tool: `obtain <item> [count]`. After every skill it asks
+`core/Obtain.h` for the next one from the inventory as it is then (craft, gather, smelt), and runs
+it; it holds no plan. It fails when the same step fails twice, or after 60 steps.
+
+**Scenarios** (an empty inventory on a floating arena with a pillar of 12 oak logs, 45 stone and,
+for the iron case, 4 iron ore; nothing else):
+
+| Case | `4261d024` (5) | `370d9690` (5) | `0fbef384` (10) |
+|---|---|---|---|
+| `obtain_stone_pickaxe` | 0 done: `no recipe makes minecraft:bamboo`, 0 steps | 5 done in 26 to 32 s, 4 steps | 10 done in 26 to 35 s, 4 steps: `gather 4 *_log; craft 1 wooden_pickaxe; gather 3 stone,cobblestone; craft 1 stone_pickaxe` |
+| `obtain_iron_pickaxe` | not run | 0 done: failed after 11 steps | 10 done in 114 to 132 s, 10 or 11 steps: `gather 4 *_log; craft 1 wooden_pickaxe; gather 8 stone,cobblestone; craft 1 furnace; gather 2 stone,cobblestone; craft 1 stone_pickaxe; gather 3 iron_ore,deepslate_iron_ore; smelt 3 raw_iron; gather 4 *_log; craft 1 iron_pickaxe` |
+
+No bot was hurt in any trial.
+
+**What the failures were**:
+
+- The craft plan takes an item's first recipe and a slot's first alternative when the inventory
+  gives it nothing to go on, and the server's first recipe for sticks is from bamboo. `obtain` now
+  sorts recipes and alternatives so that what leads to a known source comes first.
+- The smelt put one log in as fuel (the furnace takes one kind at a time, and the rest of the wood
+  was planks and sticks by then), made 1 ingot and ended with 2 raw iron left in the furnace; the
+  next gather found no ore left on the arena. The smelt now adds what else burns when the fire is
+  out, and takes back what it could not smelt.
+
+**Seen besides**: a gather for stone that came back one or two short (11 steps instead of 10); the
+job asked for the rest and went on.
+
+**Not seen**: `obtain` in the generated world (a tree, stone and ore that have to be found, at
+night, with monsters); an item whose way needs more than the table has (anything from a mob, a
+plant or a chest); a count above 1; a tool breaking or a death on the way; coal as fuel; an agent
+using the tool (the tool itself was called once: the next section). On the arena every material is within 8 blocks.
+
+## 2026-12-03: the older cases on the build with the new jobs
+
+Build: `Karakuri.dll` SHA-256 `7b590247ce5abbf9876055a3029ae59759cd3a788db3f5809cb98e92b5512105`
+(the commit "Add an obtain job that works toward an item from nothing"). The jobs of this day
+changed code the older ones share (`place` clicks again and can name its item, `smelt` adds fuel
+and gives input back, the hotbar helpers moved), so the 24 older cases were run again, 10 trials
+each, and compared with the last counts in the sections below.
+
+| Cases | Result | Before |
+|---|---|---|
+| `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `zombies3_unarmed`, `skeleton_unarmed`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 alive in each, no deaths | The same or better (`zombie_cave` 19 of 20, `dig_in` at 3 blocks 9 or 10 of 10) |
+| `camped` | 9 of 10 alive, 1 death | 26 of 30, 6 deaths |
+| `enderman_angry` | 4 of 10 alive | 7 of 20 |
+| `drown_mining`, `drown_flowing`, `drown_flowing_noblock`, `drown_flowing_bare`, `drown_ledge` | 10 of 10 alive and unhurt in each | The same |
+| `shaft_goto`, `shaft_mine`, `swim_across`, `gather_stone`, `gather_logs`, `gather_edge`, `gather_pond` | 10 of 10 `done` in each (`gather_logs` 45 to 53 s with `broke 7 of 8` once; `gather_pond` 92 to 105 s, one drop left on the ground in two) | The same |
+
+Also on this build: `obtain_birch` (the iron pickaxe arena with birch logs for the tree), 5 of 5
+done in 116 to 123 s, 10 steps: nothing on the way asks for oak by name. And the two tools called
+once over MCP on a flat arena: `farm` over a field with three ripe wheat returned `done` with
+`harvested 3, tilled 0, planted 4` and `inventory_change {wheat: 3}`; `obtain stone_pickaxe`
+returned `done` after 4 steps with the same steps as the command, `done` after 0 steps when asked
+again, and `failed` with `no recipe makes minecraft:dragon_egg, and no block or furnace is known to
+give it` for something it cannot get.
+
+## 2026-12-03: tending a field
+
+Build: `Karakuri.dll` SHA-256 `4261d02468a0f764616fa81f9b856bdcbbbc6362264792e3f9d2ddc3bacb20b7`,
+built from the working tree that became the commit "Add a farm job that harvests, replants and
+tills a field" with the first version of `obtain` (below) in it as well.
+
+New job, a command and an MCP tool: `farm`, over the dirt, grass and farmland of a box. Ripe crops
+are broken, their drops picked up and the cell planted again; bare farmland is planted; dirt and
+grass are tilled with a hoe and planted, as far as there are seeds. What a cell needs is
+`core/Farm.h`. The hoe and the seeds are used on the block's top with
+`simulateUseItemInSlotOnBlock`, and the job waits for the world to show farmland, or the crop.
+
+**Scenarios** (5 trials each; a field 3 x 3 beside the bot: a row of ripe wheat on farmland, a row
+of bare farmland, a row of grass with a tuft of short grass on one block):
+
+| Case | Result |
+|---|---|
+| `farm_field`: a wooden hoe and 9 seeds | 5 done in 11 to 14 s: `harvested 3, tilled 3, planted 9; the field has 9 growing`, the inventory +3 wheat and 3 to 5 seeds fewer (the harvest gave 4 to 6 back). One trial said `tilled 4` |
+| `farm_harvest`: nothing in the inventory | 5 done in 6 to 9 s: `harvested 3, tilled 0, planted 4` or `5` (the seeds the harvest gave), and the rest named: `1` or `2 farmland bare, 3` or `4 dirt or grass not tilled (nothing left to plant)` |
+
+So a hoe tills and a seed plants through the same call that places a block, and both showed in the
+world within the two seconds the job clicks for.
+
+**Seen besides**: `tilled 4` on a field with three blocks to till, and `4 dirt or grass not tilled`
+in one `farm_harvest` trial where there were three: a block of farmland had turned back to dirt
+during the job. Not looked into (a bot that jumps or drops onto farmland tramples it, as a player
+does).
+
+**Not seen**: a crop growing ripe on its own and a second visit to the field; farmland with and
+without water over more than a minute; carrots, potatoes and beetroot (the table has them, only
+wheat was run); a field of more than 9 blocks; an agent using the tool.
+
+## 2026-12-03: clearing and filling a box, following a player, handing over items
+
+Builds (`Karakuri.dll` SHA-256):
+
+- `e7cf1d0ad80afa34d195a1f487c1789b2f17cd54e61308405115ec31d9da5a38`: the first `clear` and `fill`.
+- `529bf4041a42d8f17c2a26e6160a7399dbf118dcc42d6252b4cc86fd3d041da8`: `place` clicks again when a
+  click placed nothing, `clear` looks at the box again after collecting; `follow` and `give` added.
+- `5a2df00d2aba785aed4c7e0e4612b0a64ee2cbcca8767b0e386b2a48f75ef74b`: a `fill` gives the cells it
+  gave up on another turn, and sends the bot two columns off when it stands in the cells left.
+- After: `0ed9fe5eea7f955086657e2ca483b526920c011bcb036c61b34720bb18588169` (built from the working
+  tree that became the commit "Keep a fill from placing into cells the bot's body reaches into"):
+  the cells a body reaches into count as the bot's own.
+
+New jobs, each a command and an MCP tool: `clear` / `clear_area` (break every block of a box, top
+layer first), `fill` / `fill_area` (fill its empty cells with a block from the inventory, bottom
+layer first), `follow` (stay near a player) and `give` (drop items in front of a player). The
+order of the cells is `core/Area.h`.
+
+**Scenarios** (`tools/scenario.py`, no agent, no monsters; jobs sent from the console). The job's
+result is read from the world when it ends (`left` counts the cells still not air, or still empty).
+
+| Case | `e7cf1d0a…` (5 trials) | `529bf404…` (5) | `5a2df00d…` (5) | After, `0ed9fe5e…` (10) |
+|---|---|---|---|---|
+| `clear_pit`: a pit 4 x 4 x 2 dug into grass by hand | 3 done, 2 failed with 1 block left (`path placed 1 dirt`) | 5 done | | 10 done, 34 to 43 s; in 5 a path placed 1 or 2 dirt that the job then broke too (`cleared 33`, `34`) |
+| `clear_block`: 27 stone on the grass, a stone pickaxe | 5 done, 26 to 29 s | | | 10 done, 23 to 30 s |
+| `fill_pit`: the same pit filled with 32 dirt | 0: placed 2, then `nothing was placed` six times | 0: placed 31 of 32 | 5 done, 19 s | 10 done, 18 s |
+| `fill_pit_inside`: the bot standing in the pit | 0: placed 2 | 0: placed 31 of 32 | 5 done, 18 s | 10 done, 17 s |
+| `fill_wall`: 5 x 3 of cobblestone on the grass | 0: placed 2 | 5 done, 7 s | | 10 done, 7 s |
+| `fill_floor`: 3 x 5 over a trench four deep | 0: placed 2 | 5 done, 7 s | | 10 done, 7 s |
+| `fill_beside`: 2 x 3 on the bot's level, the bot 0.2 from the cells' edge | | | | 10 done, 3 s |
+| `give_bread`: 3 of 5 loaves to a second bot 8 blocks off | | 5 done: `dropped 3 … picked up 3` | | 10 done, 4 s |
+| `follow_walk`: the other bot walks 25 blocks off and back past | | 5 within 2.8 blocks at the end, job running | | 10 within 2.8 |
+
+What the failures were:
+
+- **Two blocks, then nothing** (`e7cf1d0a…`): of blocks placed tick after tick only the first two
+  appeared; the click reports success either way. `place` now clicks again for up to a second.
+  A filled pit takes about 0.55 s a block.
+- **A block of the bot's own in a cleared pit**: the walk to the drops bridged with a dirt block.
+  `clear` looks at the box again after collecting and breaks what is there.
+- **The last cell of a pit** (`529bf404…`, 10 of 10): the cell the bot had just stepped out of,
+  onto the column next to it, stayed empty. The same with a box on the bot's own level right
+  beside it, over MCP on `5a2df00d…` (`placed 5 … 1 cell still empty: nothing was placed`). Where
+  the body was at that moment was not logged; a body is 0.6 wide, and both ended once `fill` took
+  the columns it reaches into as the bot's own and stepped two columns away from them
+  (`fill_beside` puts the bot 0.2 from the cells' edge for this).
+
+**Checked from the console** on `5a2df00d…`, after `fill_pit_inside`: `fill … stone replace air`
+over the pit's box changed 0 blocks, `fill … stone replace dirt` 32.
+
+**Over MCP** (JSON-RPC by hand, `5a2df00d…`): `clear_area` (6 grass blocks, `cleared: 6, left: 0`),
+`fill_area` (6 cobblestone; a box of 17 cubed refused with `the box is more than 4096 cells`),
+`give` (`gave: 2, received: 2, to: m2`; `no player named nobody in the world`; `only 2 bread in the
+inventory` for 9) and `follow` (running; 2.8 blocks from the other bot after it had walked 11).
+
+**Not seen**: any of these with a real player (the player was a second bot each time) or driven by
+an agent; a reflex taking the body in the middle of one; a box in or beside water (`fill` leaves
+cells of water as they are and says how many); a box larger than 32 cells; `follow` over anything
+but flat grass.
+
 ## 2026-11-30: what a job result says (the bot's place, the stations, the drops left)
 
 Builds (`Karakuri.dll` SHA-256):

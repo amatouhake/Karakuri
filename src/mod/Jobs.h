@@ -27,6 +27,12 @@ public:
     // In the middle of something that must not be dropped (a reflex closing the bot in): it keeps
     // the body until it ends, even when the reason it started is gone.
     [[nodiscard]] virtual bool        committed() const { return false; }
+    // The same order as a new job, for one that can be given again from wherever it was stopped
+    // (it reads what is left to do from the world or the inventory); null for the others.
+    [[nodiscard]] virtual std::unique_ptr<Job> again() const { return nullptr; }
+
+    // What a job made of several skills is at now ("3: gather 8 stone,cobblestone"); empty for the others.
+    [[nodiscard]] virtual std::string doing() const { return {}; }
 
     // Advances the job by one tick.
     virtual JobStep step(SimulatedPlayer& sp) = 0;
@@ -49,12 +55,23 @@ std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaf
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach);
 // Breaks `pos`. With `needDrop`, refuses blocks the hotbar cannot harvest (they would drop nothing).
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop = true);
-std::unique_ptr<Job> makePlace(BlockPos pos);
+// Places the held block at `pos`; with `item` (a full name, minecraft:dirt), that item from the
+// inventory instead.
+std::unique_ptr<Job> makePlace(BlockPos pos, std::string item = {});
+// Breaks every block in the box between two corners (at most kAreaCells cells), from the top
+// down, and picks up the drops. Water, lava and what cannot be broken stay.
+std::unique_ptr<Job> makeClearArea(BlockPos a, BlockPos b);
+// Fills the empty cells of the box between two corners with the block item `item` from the
+// inventory, from the bottom up. Plants in the way are broken; water is left.
+std::unique_ptr<Job> makeFillArea(BlockPos a, BlockPos b, std::string item);
 std::unique_ptr<Job> makeEat();
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
 // within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the
 // recipe lacks is crafted from the inventory first (and a crafting table, when none is around).
 std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients = false);
+// Gets `count` of `item` into the inventory from whatever is there: gathers the raw materials,
+// crafts and smelts, tools, table and furnace included, one skill after another.
+std::unique_ptr<Job> makeObtain(std::string item, int count);
 // Breaks `count` blocks matching `pattern` (a name, a list or a * pattern, as find_blocks takes),
 // nearest first within `radius`, picking up the drops after each.
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius);
@@ -64,6 +81,16 @@ std::unique_ptr<Job> makeSmelt(std::string item, int count);
 // Moves items between the inventory and a chest (the nearest one, or the one at `pos`).
 // An empty `item` means any item; count <= 0 means all.
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos);
+// Tends the field in the box between two corners: takes ripe crops and plants them again, plants
+// bare farmland, and opens dirt and grass with a hoe when there is a seed to go in. `seed` is the
+// item to plant (minecraft:wheat_seeds); empty: whatever seed the inventory has.
+std::unique_ptr<Job> makeFarm(BlockPos a, BlockPos b, std::string seed = {});
+// Stays within `distance` blocks of the player (or bot) called `player`, walking after them, until
+// the job is stopped or replaced.
+std::unique_ptr<Job> makeFollow(std::string player, float distance = 3.0f);
+// Walks up to the player and drops `count` of `item` in front of them (count <= 0: all of it). The
+// result says what left the inventory and what the player picked up.
+std::unique_ptr<Job> makeGive(std::string player, std::string item, int count);
 // Runs from nearby monsters (L0 flee reflex): heads for the way out that keeps farthest from all
 // of them, and digs in (or pillars up) when it gets a moment or is cornered. Holds still once
 // enclosed.

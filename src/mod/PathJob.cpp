@@ -231,6 +231,18 @@ private:
                 if (slot < 0) return JobStep::fail("out of scaffold blocks to place" + heldBackNote());
                 if (s.move == Move::Pillar) {
                     if (!mJumped) {
+                        // The body is 0.6 wide: off the middle of the cell a shoulder is under
+                        // whatever is over the next column, and the jump stops there (seen in a
+                        // tunnel: "pillar jump did not rise" until the job gave up). A second at
+                        // most; then the jump is tried from where the bot is.
+                        auto mid = floorCenter(s.from);
+                        auto at  = sp.getFeetPos();
+                        if (std::max(std::abs(at.x - mid.x), std::abs(at.z - mid.z)) > 0.15f && mStepTicks <= 20) {
+                            sp.simulateMoveToLocation(mid, 1.0f, true);
+                            return JobStep::running();
+                        }
+                        sp.simulateStopMoving();
+                        mStepTicks = 1;
                         sp.setSelectedSlot(slot);
                         sp.simulateJump();
                         mJumped = true;

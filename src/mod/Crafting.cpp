@@ -5,8 +5,11 @@
 #include "mod/Jobs.h"
 
 #include "core/Crafting.h"
+#include "core/Niche.h"
+#include "core/Obtain.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
+#include "mod/World.h"
 
 #include "ll/api/service/Bedrock.h"
 
@@ -161,45 +164,13 @@ std::optional<BlockPos> nearestBlock(Player& p, std::set<std::string> const& nam
     return best;
 }
 
-int hotbarSlotOf(Player const& p, std::string const& name) {
-    auto& inv = p.getInventory();
-    for (int i = 0; i < 9; ++i)
-        if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) return i;
-    return -1;
-}
-
-// Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory
-// (a crafted furnace often lands there when the hotbar is full).
-int bringToHotbar(Player& p, std::string const& name) {
-    if (int s = hotbarSlotOf(p, name); s >= 0) return s;
-    auto& inv  = p.getInventory();
-    int   from = -1;
-    for (int i = 9; i < inv.getContainerSize(); ++i)
-        if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) from = i;
-    if (from < 0) return -1;
-    int to = p.getSelectedItemSlot();
-    for (int i = 0; i < 9; ++i)
-        if (inv.getItem(i).isNull()) to = i; // prefer an empty hotbar slot
-    ItemStack a = inv.getItem(from), b = inv.getItem(to);
-    inv.setItem(to, a);
-    inv.setItem(from, b);
-    p.sendInventory(false);
-    return to;
-}
-
-// A free spot next to the bot to put a station on: air with solid ground, not where the bot stands.
+// A free spot next to the bot to put a station on (core/Niche.h says which).
 std::optional<BlockPos> spotNextTo(Player& p) {
-    auto&    region = p.getDimensionBlockSource();
-    auto     f      = p.getFeetPos();
-    BlockPos feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)};
-    for (int r = 1; r <= 2; ++r)
-        for (int dx = -r; dx <= r; ++dx)
-            for (int dz = -r; dz <= r; ++dz) {
-                if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
-                BlockPos q{feet.x + dx, feet.y, feet.z + dz};
-                if (isAir(region, q) && isSolid(region, {q.x, q.y - 1, q.z}) && withinReach(p, center(q))) return q;
-            }
-    return std::nullopt;
+    auto       f = p.getFeetPos();
+    BlockWorld world(p.getDimensionBlockSource(), p);
+    auto       q = spotBeside(world, f.x, f.y, f.z);
+    if (!q || !withinReach(p, center(BlockPos{q->x, q->y, q->z}))) return std::nullopt;
+    return BlockPos{q->x, q->y, q->z};
 }
 
 // Gets the bot within reach of a station block: finds one nearby, walks to it, or places one from
@@ -226,7 +197,7 @@ public:
             mInner = makeApproach(*pos, kReach - 1.0f);
             return JobStep::running();
         }
-        if (mPlaced++ > 0) return JobStep::fail(fmt::format("placing a {} failed", shortName(mItem)));
+        if (mPlaced > 0) return JobStep::fail(fmt::format("placing a {} failed", shortName(mItem)));
         int slot = bringToHotbar(sp, mItem);
         if (slot < 0)
             return JobStep::fail(fmt::format(
@@ -235,7 +206,17 @@ public:
                 kStationSearch
             ));
         auto spot = spotNextTo(sp);
-        if (!spot) return JobStep::fail(fmt::format("no free spot to place a {}", shortName(mItem)));
+        if (!spot) {
+            // Closed in (the hole of a dig-in, a shaft): break a block of the wall for it, once.
+            auto       f = sp.getFeetPos();
+            BlockWorld world(sp.getDimensionBlockSource(), sp);
+            auto       niche = mDug ? std::nullopt : nicheBeside(world, {(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)});
+            if (!niche) return JobStep::fail(fmt::format("no free spot to place a {}", shortName(mItem)));
+            mDug   = true;
+            mInner = makeMine({niche->x, niche->y, niche->z}, false);
+            return JobStep::running();
+        }
+        ++mPlaced;
         sp.setSelectedSlot(slot);
         mInner = makePlace(*spot);
         return JobStep::running();
@@ -253,6 +234,10 @@ public:
         r.reason += fmt::format("; {} {} at ({})", mPlaced > 0 ? "placed the" : "used the", shortName(mItem), at);
         r.facts.emplace_back(key, at);
         if (mPlaced > 0) r.facts.emplace_back(std::string(key) + "_placed", "true");
+        if (mDug) {
+            r.reason += " in a gap it broke into the wall";
+            r.facts.emplace_back(std::string(key) + "_dug", "true");
+        }
     }
 
 private:
@@ -262,6 +247,7 @@ private:
     std::unique_ptr<Job>  mInner;
     int                   mApproached{0};
     int                   mPlaced{0};
+    bool                  mDug{false}; // broke a block beside the bot to make room for the station
 };
 
 // ---- Recipes ---------------------------------------------------------------------------------------
@@ -330,9 +316,21 @@ std::string describeNeeds(RecipeInfo const& r) {
 // ---- Jobs --------------------------------------------------------------------------------------------
 
 // "3 iron_ingot, 1 oak_log"
-std::string listCounts(ItemCounts const& counts) {
+// What a plan is short of, with what else would do: "1 coal (or charcoal), 1 oak_log (one way of several)".
+std::string listMissing(CraftPlan const& plan) {
     std::string s;
-    for (auto const& [name, n] : counts) s += (s.empty() ? "" : ", ") + std::to_string(n) + " " + shortName(name);
+    for (auto const& [name, n] : plan.missing) {
+        s += (s.empty() ? "" : ", ") + std::to_string(n) + " " + shortName(name);
+        auto it = plan.either.find(name);
+        if (it == plan.either.end()) continue;
+        if (it->second.empty() || it->second.size() > 3) {
+            s += " (one way of several)";
+            continue;
+        }
+        std::string others;
+        for (auto const& o : it->second) others += (others.empty() ? "" : ", ") + shortName(o);
+        s += " (or " + others + ")";
+    }
     return s;
 }
 
@@ -380,11 +378,13 @@ private:
     std::optional<JobStep> plan(SimulatedPlayer& sp) {
         // One pass over the game's recipes per item, however often the planner asks.
         std::map<std::string, std::vector<RecipeInfo>> cache;
-        RecipeLookup lookup = [&cache](std::string const& item) {
+        // What can be gathered first (core/Obtain.h, sourcedFirst): in the game's order a torch from
+        // nothing was "short of 2 bamboo, 1 charcoal".
+        RecipeLookup lookup = sourcedFirst([&cache](std::string const& item) {
             auto it = cache.find(item);
             if (it == cache.end()) it = cache.emplace(item, recipesFor(item)).first;
             return it->second;
-        };
+        });
         auto own = lookup(mItem);
         if (own.empty()) return JobStep::fail(fmt::format("no crafting recipe makes {}", shortName(mItem)));
 
@@ -402,10 +402,10 @@ private:
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()
         );
         if (!best.ok()) {
-            if (mDeep) return JobStep::fail(fmt::format("cannot make {}: short of {}", shortName(mItem), listCounts(full.missing)));
+            if (mDeep) return JobStep::fail(fmt::format("cannot make {}: short of {}", shortName(mItem), listMissing(full)));
             std::string hint;
             if (auto deep = planCraft(mItem, mCount, inv, lookup, true); deep.ok()) hint = "; ingredients=true would craft them from the inventory first";
-            else if (!deep.missing.empty()) hint = "; even with ingredients=true it is short of " + listCounts(deep.missing);
+            else if (!deep.missing.empty()) hint = "; even with ingredients=true it is short of " + listMissing(deep);
             return JobStep::fail(fmt::format("missing ingredients; {} needs {}{}", shortName(mItem), describeNeeds(own.front()), hint));
         }
         // A 3x3 recipe with no crafting table around: make one first, if the materials allow.
@@ -493,6 +493,16 @@ public:
             mLastOut    = got;
             mLastChange = mTicks;
         }
+        // The fire is out with items still to go: the fuel loaded was all the bot had of one kind
+        // (a furnace takes one kind at a time). Put the next kind in (seen: 3 raw iron loaded with
+        // the last plank, one ingot out, sticks left in the inventory).
+        if (!in.isNull() && c->getItem(1).isNull() && blockName(sp.getDimensionBlockSource(), *mPos) != "minecraft:lit_furnace"
+            && mTicks - mLastFuel > 40) {
+            mLastFuel = mTicks;
+            if (!withinReach(sp, center(*mPos)) || !addFuel(sp, *c, (float)in.mCount)) return finish(sp, "out of fuel");
+            sp.sendInventory(false);
+            mLastChange = mTicks;
+        }
         if (mTicks - mLastChange > 20 * 20) return finish(sp, "the furnace stopped (out of fuel?)");
         return JobStep::running();
     }
@@ -521,26 +531,34 @@ private:
         auto const& fuel     = c->getItem(1);
         float       have     = fuel.isNull() ? 0 : fuelValue(fuel.getTypeName()) * fuel.mCount;
         float       needMore = mLoadedCount - have;
-        if (needMore > 0) {
-            std::string best;
-            for (int i = 0; i < invSize; ++i) {
-                auto const& it = inv.getItem(i);
-                if (it.isNull() || it.getTypeName() == mItem) continue;
-                if (!fuel.isNull() && it.getTypeName() != fuel.getTypeName()) continue; // must stack with what is there
-                if (fuelValue(it.getTypeName()) > fuelValue(best)) best = it.getTypeName();
-            }
-            if (best.empty() && have <= 0) {
-                moveItemsToSlot(*c, 1, inv, -1, mItem, mLoadedCount); // give the input back
-                sp.sendInventory(false);
-                return JobStep::fail("no fuel in the inventory (coal, charcoal, logs, planks or sticks)");
-            }
-            if (!best.empty()) moveItemsToSlot(inv, invSize, *c, 1, best, (int)std::ceil(needMore / fuelValue(best)));
+        if (needMore > 0 && !addFuel(sp, *c, needMore) && have <= 0) {
+            moveItemsToSlot(*c, 1, inv, -1, mItem, mLoadedCount); // give the input back
+            sp.sendInventory(false);
+            return JobStep::fail("no fuel in the inventory (coal, charcoal, logs, planks or sticks)");
         }
         sp.sendInventory(false);
         mLoaded     = true;
         mLastChange = mTicks;
         logger().info("{} loaded the furnace at ({},{},{}) with {} {}", sp.getRealName(), mPos->x, mPos->y, mPos->z, mLoadedCount, shortName(mItem));
         return JobStep::running();
+    }
+
+    // Moves fuel for `smelts` items from the inventory into the furnace's fuel slot: the best kind
+    // the bot has that stacks with what is in the slot, as many as it has of it. False when it has
+    // none.
+    bool addFuel(SimulatedPlayer& sp, Container& c, float smelts) {
+        auto&       inv     = sp.getInventory();
+        int         invSize = inv.getContainerSize();
+        auto const& fuel    = c.getItem(1);
+        std::string best;
+        for (int i = 0; i < invSize; ++i) {
+            auto const& it = inv.getItem(i);
+            if (it.isNull() || it.getTypeName() == mItem) continue;
+            if (!fuel.isNull() && it.getTypeName() != fuel.getTypeName()) continue; // must stack with what is there
+            if (fuelValue(it.getTypeName()) > fuelValue(best)) best = it.getTypeName();
+        }
+        if (best.empty()) return false;
+        return moveItemsToSlot(inv, invSize, c, 1, best, (int)std::ceil(smelts / fuelValue(best))) > 0;
     }
 
     // Moves into one specific slot (to >= 0), or back into any inventory slot (to < 0, from slot 0).
@@ -578,6 +596,9 @@ private:
             auto const& out = c->getItem(2);
             std::string name = out.isNull() ? "" : out.getTypeName();
             if (!name.empty()) taken = moveItems(*c, 3, sp.getInventory(), sp.getInventory().getContainerSize(), name, 64);
+            // What did not get smelted comes back too: left in the furnace it was lost to whoever
+            // counted the inventory (seen: 2 raw iron left in, and more ore mined for them).
+            if (!problem.empty()) moveItems(*c, 1, sp.getInventory(), sp.getInventory().getContainerSize(), mItem, 64);
             // Only slot 2 should be taken; moveItems scanned slots 0-2 for that name, which is fine
             // unless input and output are the same item (they never are for vanilla recipes).
             sp.sendInventory(false);
@@ -597,6 +618,7 @@ private:
     int                     mLoadedCount{0};
     int                     mLastOut{0};
     int                     mLastChange{0};
+    int                     mLastFuel{0};
 };
 
 class ChestJob final : public Job {
@@ -665,8 +687,111 @@ private:
     int                     mApproached{0};
 };
 
+// "Have `count` of `item`", from whatever the bot has (docs/DESIGN.md 5.2, L3): asks
+// core/Obtain.h for the next skill, runs it, and asks again with the inventory as it is then.
+// Gather, craft and smelt do the work; this only strings them together.
+class ObtainJob final : public Job {
+public:
+    ObtainJob(std::string item, int count) : mItem(fullName(std::move(item))), mCount(std::max(1, count)) {}
+
+    std::string describe() const override { return fmt::format("obtain {} {}", mCount, shortName(mItem)); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<ObtainJob>(mItem, mCount); }
+    std::string          doing() const override { return mInner ? fmt::format("{}: {}", mSteps.size(), mLast) : std::string(); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            // Where the stations are is the caller's to know too: the next craft looks for them.
+            for (auto const& [key, value] : r.facts)
+                if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
+            if (r.state == JobState::Failed) {
+                // The same step failing twice running will fail a third time: say what it was.
+                if (mLast == mFailed) return finish(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
+                mFailed = mLast;
+                mWhy    = r.reason;
+            } else {
+                mFailed.clear();
+            }
+        }
+        RecipeLookup lookup = [this](std::string const& item) {
+            auto it = mRecipes.find(item);
+            if (it == mRecipes.end()) it = mRecipes.emplace(item, recipesFor(item)).first;
+            return it->second;
+        };
+        Nearby near;
+        near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
+        near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
+        auto next    = nextToObtain(mItem, mCount, inventoryCounts(sp), lookup, near);
+        switch (next.kind) {
+        case ObtainStep::Kind::Have:
+            return finish(sp, "");
+        case ObtainStep::Kind::Stuck:
+            return finish(sp, next.why);
+        case ObtainStep::Kind::Craft:
+            mLast  = fmt::format("craft {} {}", next.count, shortName(next.item));
+            mInner = makeCraft(next.item, next.count, true);
+            break;
+        case ObtainStep::Kind::Gather:
+            mLast  = fmt::format("gather {} {}", next.count, next.item);
+            mInner = makeGather(next.item, next.count, 48);
+            break;
+        case ObtainStep::Kind::Smelt:
+            mLast  = fmt::format("smelt {} {}", next.count, shortName(next.item));
+            mInner = makeSmelt(next.item, next.count);
+            break;
+        }
+        if ((int)mSteps.size() >= kMaxSteps) return finish(sp, fmt::format("not there after {} steps", kMaxSteps));
+        mSteps.push_back(mLast);
+        logger().info("{} obtain {}: {} (for {})", sp.getRealName(), shortName(mItem), mLast, shortName(next.toward));
+        return JobStep::running();
+    }
+
+private:
+    static constexpr int kMaxSteps = 60;
+
+    JobStep finish(SimulatedPlayer& sp, std::string why) {
+        if (mInner) mInner->cancel(sp);
+        mInner.reset();
+        int  have = inventoryCounts(sp)[mItem];
+        auto msg  = fmt::format("has {} {} after {} step{}", have, shortName(mItem), mSteps.size(), mSteps.size() == 1 ? "" : "s");
+        if (!mSteps.empty()) {
+            std::string list;
+            for (auto const& s : mSteps) list += (list.empty() ? "" : "; ") + s;
+            msg += " (" + list + ")";
+        }
+        if (!why.empty()) msg += ": " + why;
+        for (char const* key : {"table", "furnace"})
+            if (auto it = mStations.find(key); it != mStations.end())
+                msg += fmt::format("; {} at ({}){}", key, it->second, mStations.count(std::string(key) + "_dug") ? ", in a gap it broke into the wall" : "");
+        auto r = have >= mCount ? JobStep::done(msg) : JobStep::fail(msg);
+        r.facts.emplace_back("item", mItem);
+        r.facts.emplace_back("count", std::to_string(have));
+        r.facts.emplace_back("steps", std::to_string(mSteps.size()));
+        for (auto const& [key, value] : mStations) r.facts.emplace_back(key, value);
+        return r;
+    }
+
+    std::string                                    mItem;
+    int                                            mCount;
+    std::vector<std::string>                       mSteps;  // what was run, in order
+    std::string                                    mLast;   // the step running, or the last one run
+    std::string                                    mFailed; // the last step, when it failed
+    std::string                                    mWhy;
+    std::map<std::string, std::vector<RecipeInfo>> mRecipes;
+    std::map<std::string, std::string>             mStations; // the table and furnace facts of the steps
+    std::unique_ptr<Job>                           mInner;
+};
+
 } // namespace
 
+std::unique_ptr<Job> makeObtain(std::string item, int count) { return std::make_unique<ObtainJob>(std::move(item), count); }
 std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients) {
     return std::make_unique<CraftJob>(std::move(item), count, ingredients);
 }

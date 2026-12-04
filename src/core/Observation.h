@@ -125,7 +125,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 struct FleeView {
     std::vector<Threat> threats;       // creepers weigh double
     float               nearest{1e9f}; // horizontal distance to the nearest
-    float               pursuer{1e9f}; // ...to the nearest that is coming: the one a dig-in races
+    float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races
     float               creeper{1e9f}; // 3D distance from the feet to the nearest creeper
 };
 
@@ -137,7 +137,9 @@ inline FleeView fleeView(Observation const& o) {
         v.threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
         float flat = std::hypot(o.eyeX - m.x, o.eyeZ - m.z);
         v.nearest  = std::min(v.nearest, flat);
-        if (m.coming()) v.pursuer = std::min(v.pursuer, flat);
+        // One that shoots does not have to arrive: running for room from it only gives it time
+        // (seen: five arrows in 30 s of running, and no dig-in), and the hole stops its arrows.
+        if (m.coming() && !profileOf(m.type).ranged) v.pursuer = std::min(v.pursuer, flat);
         if (isCreeper) v.creeper = std::min(v.creeper, detail::dist(o.feetX, o.feetY, o.feetZ, m));
     }
     return v;

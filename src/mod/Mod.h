@@ -3,6 +3,8 @@
 #include "ll/api/io/Logger.h"
 #include "ll/api/mod/NativeMod.h"
 
+class Player;
+
 namespace karakuri {
 
 class Mod {
@@ -26,6 +28,8 @@ inline ll::io::Logger& logger() { return Mod::getInstance().getSelf().getLogger(
 // Soft enum of bot names, used for command completion.
 enum class BotName : int {};
 void registerCommands();
+// Sends a player the forms that drive bots without typing (Menu.cpp).
+void openMenu(::Player& player);
 
 }
 namespace ll::command { class CommandHandle; }

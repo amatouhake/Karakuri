@@ -34,6 +34,12 @@ SCENARIOS = {
                             # Already after the bot, as they were there: a summoned zombie takes about a second to pick a target.
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
+    # A night's pack as an obtain met it in the generated world: one that shoots and two that walk
+    # up, the bot unarmed and at full health. The flee ran for room to dig until the arrows killed it.
+    "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
+    # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
+    # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.
+    "skeleton_close":  dict(setup=["damage {bot} 8"], monsters=[("skeleton", 5, 0)], seconds=45),
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
                             after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
@@ -79,6 +85,12 @@ SCENARIOS = {
     "drown_ledge":     dict(setup=["fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x-1} 96 {z} {x} 98 {z} water",
                                    "fill {x} 99 {z} {x} 100 {z} air"],
                             monsters=[], seconds=60, after=[(2.0, "tp {bot} {x}.2 96 {z}.5")], water=True),
+    # Under water with a block over its own column (the death of an obtain for 128 cobblestone: dirt
+    # over the bot under the ground, "not rising" for 34 s). A flooded room in stone two high, three
+    # by three, two blocks of dirt over it and open air above those; the bot is put in its middle.
+    "drown_roofed":    dict(setup=["fill {x-4} 80 {z-4} {x+4} 100 {z+4} stone", "fill {x-1} 96 {z-1} {x+1} 97 {z+1} water",
+                                   "fill {x} 98 {z} {x} 99 {z} dirt", "setblock {x} 100 {z} air"],
+                            monsters=[], seconds=60, after=[(2.0, "tp {bot} {x}.5 96 {z}.5")], water=True),
     # Where the third task C run lost five minutes: a bot floating in the shaft it dug, the walls
     # five blocks higher than the water. A 1x1 shaft in stone with water three deep at its bottom;
     # the bot drops in, floats, and is sent to a place on the grass. It has a pickaxe and blocks to
@@ -97,6 +109,9 @@ SCENARIOS = {
     # that: the height the bot ends at is the measure.
     "gather_stone":    dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone"],
                             monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 16")], job=True),
+    # Dirt by hand from the ground the bot stands on, as a player asked for from the menu: how long
+    # twelve blocks take (breaking one takes 0.75 s).
+    "gather_dirt":     dict(setup=[], monsters=[], seconds=60, after=[(0.0, "kr gather {bot} dirt 12")], job=True),
     # Blocks in two places as far from the start, as the logs of two trees are: the order must not
     # send the bot back and forth between them. Two columns of four logs, four blocks east and west.
     "gather_logs":     dict(setup=["fill {x+4} {y} {z} {x+4} {y+3} {z} oak_log", "fill {x-4} {y} {z} {x-4} {y+3} {z} oak_log"],
@@ -111,12 +126,117 @@ SCENARIOS = {
     # over the middle of a pond 11 wide and 5 deep, out of reach from the bank. The bot has to swim
     # to them and break them from the water.
     "gather_pond":     dict(setup=["fill {x+3} 96 {z-5} {x+13} 100 {z+5} water", "fill {x+8} {y} {z} {x+8} {y+3} {z} oak_log"],
-                            monsters=[], seconds=120, after=[(0.0, 'kr gather {bot} "*_log" 4')], water=True),
+                            monsters=[], seconds=180, after=[(0.0, 'kr gather {bot} "*_log" 4')], water=True),
     # Swimming on purpose must not look like drowning: a moat six wide around the bot, its surface
     # one block under the grass, and a goto to the far side.
     "swim_across":     dict(setup=["fill {x-8} 96 {z-8} {x+8} 99 {z+8} water", "fill {x-8} 100 {z-8} {x+8} 100 {z+8} air",
                                    "fill {x-2} 96 {z-2} {x+2} 99 {z+2} dirt", "fill {x-2} 100 {z-2} {x+2} 100 {z+2} grass_block"],
                             monsters=[], seconds=40, after=[(0.0, "kr goto {bot} {x+14} {y} {z}")], water=True),
+    # Terraforming (clear, fill): the line's job detail says what the box held when the job ended,
+    # read from the world. A pit 4 x 4 and two deep dug into the arena beside the bot, by hand.
+    "clear_pit":       dict(setup=[], monsters=[], seconds=120,
+                            after=[(0.0, "kr clear {bot} {x+2} 99 {z-2} {x+5} 100 {z+1}")], job=True),
+    # A block of stone 3 x 3 x 3 standing on the grass, with a pickaxe: the top comes off first.
+    "clear_block":     dict(setup=["give {bot} stone_pickaxe", "fill {x+3} {y} {z-1} {x+5} {y+2} {z+1} stone"], monsters=[], seconds=120,
+                            after=[(0.0, "kr clear {bot} {x+3} {y} {z-1} {x+5} {y+2} {z+1}")], job=True),
+    # The same pit, already there, filled with dirt the bot holds (32 cells, 40 blocks).
+    "fill_pit":        dict(setup=["give {bot} dirt 40", "fill {x+2} 99 {z-2} {x+5} 100 {z+1} air"], monsters=[], seconds=120,
+                            after=[(0.0, "kr fill {bot} {x+2} 99 {z-2} {x+5} 100 {z+1} dirt")], job=True),
+    # The bot in the pit it is to fill: it must not build itself in.
+    "fill_pit_inside": dict(setup=["give {bot} dirt 40", "fill {x-2} 99 {z-2} {x+1} 100 {z+1} air"], monsters=[], seconds=120,
+                            after=[(2.0, "kr fill {bot} {x-2} 99 {z-2} {x+1} 100 {z+1} dirt")], job=True),
+    # A wall on the grass, five wide and three high, of cobblestone.
+    "fill_wall":       dict(setup=["give {bot} cobblestone 20"], monsters=[], seconds=90,
+                            after=[(0.0, "kr fill {bot} {x+3} {y} {z-2} {x+3} {y+2} {z+2} cobblestone")], job=True),
+    # A floor over a gap: a trench three wide and five long, four deep, to be covered at ground
+    # level only (one layer, nothing under it: each block hangs on the one before).
+    "fill_floor":      dict(setup=["give {bot} cobblestone 20", "fill {x+3} 97 {z-2} {x+5} 100 {z+2} air"], monsters=[], seconds=90,
+                            after=[(0.0, "kr fill {bot} {x+3} 100 {z-2} {x+5} 100 {z+2} cobblestone")], job=True),
+    # Cells on the bot's own level right beside it, the bot off the middle of its cell (put 0.3
+    # from the edge toward them): its body is in the nearest ones, and it has to step back.
+    "fill_beside":     dict(setup=["give {bot} cobblestone 12"], monsters=[], seconds=60,
+                            after=[(0.0, "tp {bot} {x}.8 {y} {z}.5"), (1.5, "kr fill {bot} {x+1} {y} {z-1} {x+2} {y} {z+1} cobblestone")], job=True),
+    # An item from nothing (obtain). Everything it takes stands on the arena: two trunks of six
+    # logs, a block of stone and four iron ore, each within 8 blocks of the bot, which has nothing.
+    "obtain_stone_pickaxe": dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} stone_pickaxe")], job=True),
+    "obtain_iron_pickaxe":  dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
+                                        "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
+                                 monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # The same with birch for the tree: nothing on the way may ask for oak by name.
+    "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
+                                        "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
+                                 monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # Stone in hand and no pickaxe: the one to make is a stone one, not a wooden one that wears out
+    # after 59 blocks (seen in an agent run: three wooden ones toward 128 cobblestone).
+    "obtain_stone_tool":    dict(setup=["give {bot} cobblestone 3", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} cobblestone 20")], job=True),
+    # The pickaxe in the pack and the hotbar full of dirt: the gather is to take it in hand.
+    "gather_pack_tool":     dict(setup=[*[f"replaceitem entity {{bot}} slot.hotbar {i} dirt 64" for i in range(9)],
+                                        "replaceitem entity {bot} slot.inventory 0 wooden_pickaxe", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[], seconds=60, after=[(0.0, "kr gather {bot} stone 3")], job=True),
+    # The standing order `resume`: a skeleton sends a hurt bot into a hole and stops its obtain; the
+    # day comes 20 s in, and 30 s after that the bot is to take the obtain up again and finish it.
+    "resume_obtain":        dict(setup=["damage {bot} 8", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
+                                 monsters=[("skeleton", 0, 7)], seconds=150,
+                                 after=[(0.0, "kr resume {bot} on"), (0.2, "kr obtain {bot} stone_pickaxe"), (20.0, "time set 0")], job=True),
+    # A station where there is no room for one: the bot in a hole one block wide, with three logs.
+    # The table has to go into a gap broken into the wall. Then the same in the hole of a dig-in.
+    "craft_in_hole":        dict(setup=["give {bot} oak_log 3", "fill {x} 99 {z} {x} 100 {z} air"],
+                                 monsters=[], seconds=60, after=[(2.0, "kr obtain {bot} wooden_pickaxe")], job=True),
+    "craft_dug_in":         dict(setup=["give {bot} oak_log 3"],
+                                 monsters=[], seconds=90, after=[(0.0, "kr digin {bot}"), (20.0, "kr obtain {bot} wooden_pickaxe")], job=True),
+    # A station beside a bot that stands off the middle of its cell in a corridor one block wide:
+    # the cell its shoulder is in is no place for the furnace (seen: "nothing was placed").
+    "smelt_offcentre":      dict(setup=["give {bot} furnace", "give {bot} raw_iron", "give {bot} oak_planks 2",
+                                        "fill {x-1} {y} {z-1} {x+1} {y+1} {z+1} stone", "fill {x-1} {y} {z} {x+1} {y+1} {z} air"],
+                                 monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.2 {y} {z}.5"), (1.5, "kr smelt {bot} raw_iron")], job=True),
+    # And up a tree: the bot on a leaf with air beside it and leaves a level up, as after a gather.
+    "craft_in_tree":        dict(setup=["give {bot} oak_log 3", 'setblock {x} 103 {z} oak_leaves ["persistent_bit"=true]',
+                                        'setblock {x+1} 104 {z} oak_leaves ["persistent_bit"=true]'],
+                                 monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.5 104 {z}.5"), (1.5, "kr obtain {bot} wooden_pickaxe")], job=True),
+    # A pillar from off the middle of a cell, with a block over the next column at the height the
+    # jump reaches: the bot's shoulder is under it (seen in a tunnel: "pillar jump did not rise").
+    "pillar_offcentre":     dict(setup=["give {bot} cobblestone 8", "setblock {x+1} 103 {z} stone", "setblock {x+1} 104 {z} stone"],
+                                 monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.78 101 {z}.5"), (1.5, "kr goto {bot} {x} 104 {z}")], job=True),
+    # Farming. A field of three rows beside the bot: ripe wheat on farmland, bare farmland, and
+    # grass (one with a tuft on it). A hoe and nine seeds: every cell is to end with wheat growing.
+    "farm_field":      dict(setup=["give {bot} wooden_hoe", "give {bot} wheat_seeds 9",
+                                   "fill {x+2} 100 {z-1} {x+3} 100 {z+1} farmland",
+                                   'fill {x+2} {y} {z-1} {x+2} {y} {z+1} wheat ["growth"=7]',
+                                   "setblock {x+4} {y} {z} short_grass"],
+                            monsters=[], seconds=60, after=[(0.0, "kr farm {bot} {x+2} 100 {z-1} {x+4} 100 {z+1}")], job=True),
+    # The same field and no hoe and no seeds but what the harvest gives: the ripe row is taken and
+    # planted again, and the rest as far as the seeds go.
+    "farm_harvest":    dict(setup=["fill {x+2} 100 {z-1} {x+3} 100 {z+1} farmland",
+                                   'fill {x+2} {y} {z-1} {x+2} {y} {z+1} wheat ["growth"=7]'],
+                            monsters=[], seconds=60, after=[(0.0, "kr farm {bot} {x+2} 100 {z-1} {x+4} 100 {z+1}")], job=True),
+    # A shelter with somebody standing in one of its wall cells (seen from a client: the player stood
+    # beside the bot, and the job went on clicking at that cell until another job replaced it). The
+    # job is to end, saying which cell took no block.
+    "shelter_alone":   dict(setup=["give {bot} dirt 20"], monsters=[], seconds=30, after=[(3.0, "kr shelter {bot}")], job=True),
+    # At a ledge (seen from a client: the ground a block lower on one side, that side left open with
+    # "4 gaps had nothing to place against"): the wall there needs ground put under it first.
+    "shelter_ledge":   dict(setup=["give {bot} dirt 20", "fill {x+1} 100 {z-2} {x+3} 100 {z+2} air"], monsters=[], seconds=30,
+                            after=[(3.0, "kr shelter {bot}")], job=True),
+    # Fewer blocks than gaps (seen from a client: "out of blocks with 1 gaps left" with none at all):
+    # it is to say how many it needs and has, and keep them.
+    "shelter_short":   dict(setup=["give {bot} dirt 4"], monsters=[], seconds=15, after=[(3.0, "kr shelter {bot}")], job=True),
+    "shelter_blocked": dict(setup=["give {bot} dirt 20", "kr spawn {bot}x {x+1}.5 {y} {z}.5"], monsters=[], seconds=40,
+                            after=[(3.0, "kr shelter {bot}")], job=True),
+    # What a craft says it is short of, from an empty inventory (seen from a client: "short of 2
+    # bamboo, 1 charcoal" for a torch): the detail is to name what can be gathered.
+    "craft_torch":     dict(setup=[], monsters=[], seconds=10, after=[(1.0, "kr craft {bot} torch")], job=True),
+    # Helping a player (follow, give). The player is a second bot, {bot}x, 8 blocks off; the lines
+    # say how far from it the bot was at the end.
+    # Three of five loaves handed over: the detail says what left the bot and what the other got.
+    "give_bread":      dict(setup=["give {bot} bread 5", "kr spawn {bot}x {x+8}.5 {y} {z}.5"], monsters=[], seconds=30,
+                            after=[(3.0, "kr give {bot} {bot}x bread 3")], job=True),
+    # The other walks 25 blocks away around a corner, then back past the bot: the follower is to be
+    # within its distance (3) at the end, the job still running.
+    "follow_walk":     dict(setup=["kr spawn {bot}x {x+8}.5 {y} {z}.5"], monsters=[], seconds=50,
+                            after=[(3.0, "kr follow {bot} {bot}x"), (5.0, "kr goto {bot}x {x+20} {y} {z+15}"),
+                                   (25.0, "kr goto {bot}x {x-12} {y} {z-10}")], job=True),
 }
 UNDER_Y, UNDER_R = 78, 5
 
@@ -174,14 +294,16 @@ def build_arena(k):
     g = ARENA_Y
     return [
         f"fill {x - UNDER_R} {UNDER_Y} {z - UNDER_R} {x + UNDER_R} {g - 6} {z + UNDER_R} air",
-        f"fill {x1} {g + 1} {z1} {x2} {g + 5} {z2} air",
+        # Up to the top of the tallest thing a case builds (a pillar of six logs): a log left at
+        # {g + 6} was gathered by the next case's bot (seen: "+1 birch_log" in gather_logs).
+        f"fill {x1} {g + 1} {z1} {x2} {g + 7} {z2} air",  # 65 x 65 x 7: a fill takes 32768 blocks at most
         f"fill {x1} {g - 5} {z1} {x2} {g - 1} {z2} dirt",
         f"fill {x1} {g} {z1} {x2} {g} {z2} grass_block",
     ]
 
 def run_batch(name, sc, batch, lanes):
     bots = [f"s{k}" for k in range(lanes)]
-    send(*[f"kr remove {b}" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
+    send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
     for k in range(lanes):
         send(*build_arena(k), wait=0.3)
     send("time set 18000", "weather clear", wait=0.5)
@@ -230,8 +352,13 @@ def run_batch(name, sc, batch, lanes):
             wet=bool(snap.get("in_water")),
             air=snap.get("air", 300),  # ticks of air left of 300 (builds before the surface reflex do not log it)
             y=(snap.get("pos") or [None, None, None])[1],
+            # How far the bot is from its partner ({bot}x), in cases that have one.
+            partner=dist(snap.get("pos"), last.get("bots", {}).get(b + "x", {}).get("pos")),
         ))
     return out
+
+def dist(a, b):
+    return None if not a or not b else round(sum((p - q) ** 2 for p, q in zip(a, b)) ** 0.5, 1)
 
 def median(v):
     v = sorted(v)
@@ -278,9 +405,11 @@ try:
                   + f", in water at the end {sum(t['wet'] for t in alive)}"
                   + (f", least air at the end {min(t['air'] for t in alive)} of 300" if alive else ""))
             for t in trials:
-                print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} job "
+                print(f"     y {t['y']} hurts {t['hurts']} surface {t['surfaces']} "
+                      + (f"partner at {t['partner']} " if t["partner"] is not None else "") + "job "
                       + (f"{t['job'][0]} after {t['job'][1]} s: {t['job'][2][:90]}" if t["job"] else "still running"))
         sys.stdout.flush()
 finally:
-    send(*[f"kr remove s{k}" for k in range(args.lanes)], "kill @e[family=monster]", wait=0.5)
+    send(*[f"kr remove s{k}" for k in range(args.lanes)], *[f"kr remove s{k}x" for k in range(args.lanes)],
+         "kill @e[family=monster]", wait=0.5)
     send(*[f"tickingarea remove kr_lane{k}" for k in range(args.lanes)])

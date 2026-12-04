@@ -16,6 +16,11 @@
 
 void pathfinderTests();
 void pocketTests();
+void areaTests();
+void farmTests();
+void obtainTests();
+void menuTests();
+void nicheTests();
 
 namespace {
 int gFailures = 0;
@@ -33,6 +38,12 @@ namespace {
 using namespace karakuri;
 
 void progressWatch() {
+    check(!resumeNow(true, 5000, 5000), "resume: not at night");
+    check(!resumeNow(false, 5000, kResumeWait - 1) && !resumeNow(false, kResumeWait - 1, 5000), "resume: not before what burns has burnt, nor at once after the stop");
+    check(resumeNow(false, kResumeWait, kResumeWait), "resume: by day, half a minute after both");
+    check(!resumeNow(false, kResumeWait, 50000, 2) && resumeNow(false, 2 * kResumeWait, 50000, 2) && !resumeNow(false, 15 * kResumeWait, 50000, 5)
+              && resumeNow(false, 16 * kResumeWait, 50000, 5),
+          "resume: twice as long after every stop");
     ProgressWatch w(3, 0.5);
     w.reset(10);
     check(!w.update(9), "progress resets the window");
@@ -461,6 +472,10 @@ void observation() {
     check(v.pursuer > 1e8f, "none of them is coming: nothing races a dig-in");
     o.monsters[1].sees = true;
     check(std::abs(fleeView(o).pursuer - 10) < 1e-3f, "the room for a dig-in is measured to the one that is");
+    auto archer = at("skeleton", 4, 0, 0);
+    archer.sees = true;
+    o.monsters.push_back(archer);
+    check(std::abs(fleeView(o).pursuer - 10) < 1e-3f && std::abs(fleeView(o).nearest - 4) < 1e-3f, "one that shoots is no race: it need not arrive");
 }
 
 void reflexPursued() {
@@ -626,6 +641,14 @@ void blockOrder() {
     // A block far beyond the nearest is not taken while nearer ones are left, however near the bot is to it.
     std::vector<BlockOffset> two{{1, 0, 0}, {9, 0, 0}};
     check(nextToGather(two, {8, 0, 0}) == 0, "gather: the shell around the start comes before the bot's own distance");
+    // Dirt under grass: the block under the bot's feet has no open face, one two blocks off at the foot of a bank has. Of one shell the open one comes first, however near the other.
+    std::vector<BlockOffset> dirt{{0, -2, 0}, {2, -1, 0}};
+    std::vector<char>        shut{1, 0};
+    check(nextToGather(dirt, {0, 0, 0}) == 0 && nextToGather(dirt, {0, 0, 0}, 1e30f, &shut) == 1, "gather: a block whose drop the bot can get at before one that is closed in");
+    std::vector<char> all{1, 1}, far{0, 1};
+    check(nextToGather(dirt, {0, 0, 0}, 1e30f, &all) == 0, "gather: all closed in, the nearest as before");
+    check(nextToGather(two, {8, 0, 0}, 1e30f, &far) == 0 && nextToGather({{1, 0, 0}, {9, 0, 0}}, {8, 0, 0}, 1e30f, &shut) == 0,
+          "gather: the shell still comes first, closed in or not");
 }
 
 } // namespace
@@ -663,6 +686,10 @@ void craftPlan() {
     check(!iron.ok() && iron.missing.size() == 1 && iron.missing["iron_ingot"] == 3, "ingots are not made from blocks made of ingots: 3 ingots are missing");
     auto none = planCraft("wooden_pickaxe", 1, {}, recipes, true);
     check(!none.ok() && none.missing.size() == 1 && none.missing["oak_log"] == 2, "from nothing, the raw material is what is missing");
+    check(none.either.count("oak_log") && none.either["oak_log"].empty(), "and it is said to stand for one of several (any planks)");
+    check(shallow.either["oak_planks"].size() == 1 && shallow.either["oak_planks"][0] == "birch_planks" && !shallow.either.count("stick"),
+          "what else a slot takes is listed with what is missing");
+    check(iron.either.empty(), "nothing else does for an ingot");
     auto block = planCraft("iron_ingot", 9, {{"iron_block", 1}}, recipes, true);
     check(block.ok() && block.steps.size() == 1 && block.after["iron_ingot"] == 9, "an ingot from a block the bot has is fine");
 
@@ -700,6 +727,11 @@ int main() {
     craftPlan();
     pathfinderTests();
     pocketTests();
+    areaTests();
+    farmTests();
+    obtainTests();
+    menuTests();
+    nicheTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

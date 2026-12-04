@@ -8,9 +8,12 @@
 #include "mod/Mod.h"
 #include "mod/World.h"
 
+#include "core/Niche.h"
+
 #include "ll/api/service/Bedrock.h"
 
 #include "mc/server/SimulatedPlayer.h"
+#include "mc/world/actor/ActorCategory.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/item/ItemStack.h"
@@ -18,8 +21,11 @@
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/material/Material.h"
 
+#include <map>
+#include <tuple>
 #include <cmath>
 #include <optional>
+#include <set>
 
 namespace karakuri {
 
@@ -154,16 +160,72 @@ bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     return false;
 }
 
+// Whether a mob or a player other than the bot reaches into the cell: no block is placed there.
+// The players are asked for as well: a bot a block beside this one was not found among the
+// entities of the box.
+bool somebodyIn(SimulatedPlayer& sp, path::Pos c) {
+    AABB box{Vec3{c.x - 1.0f, c.y - 2.0f, c.z - 1.0f}, Vec3{c.x + 2.0f, c.y + 2.0f, c.z + 2.0f}};
+    for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || a == &sp || !a->isAlive()) continue;
+        if (!a->isPlayer() && !a->hasCategory(ActorCategory::Mob)) continue;
+        auto f = a->getFeetPos();
+        if (bodyReachesInto(f.x, f.y, f.z, c)) return true;
+    }
+    bool found = false;
+    if (auto level = ll::service::getLevel())
+        level->forEachPlayer([&](Player& p) {
+            if (&p == &sp || !p.isAlive() || p.getDimensionId() != sp.getDimensionId()) return true;
+            auto f = p.getFeetPos();
+            if (bodyReachesInto(f.x, f.y, f.z, c)) found = true;
+            return !found;
+        });
+    return found;
+}
+
+bool clearCell(BlockSource& region, BlockPos const& p) {
+    auto k = classify(region.getBlock(p));
+    return k == path::CellKind::Air || k == path::CellKind::Passable;
+}
+
 class ShelterJob final : public Job {
 public:
     std::string describe() const override { return "shelter"; }
     JobTraits   traits() const override { return {.protective = true}; }
 
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mMove) mMove->pause(sp);
+    }
+
     JobStep step(SimulatedPlayer& sp) override {
         auto& region = sp.getDimensionBlockSource();
+        if (mMove) {
+            if (!mMove->step(sp).finished()) return JobStep::running();
+            mMove.reset(); // wherever that ended: the cell the bot is in now is looked at again
+            mStarted = false;
+            mTicks   = 0;
+            return JobStep::running();
+        }
         if (!mStarted) {
             if (!sp.isOnGround()) return JobStep::running();
             mFeet = feetBlock(sp);
+            // Not where somebody stands in a cell of the wall (seen from a client: the player a
+            // block beside the bot, and the shelter left open on that side): a cell beside it.
+            if (moveAway(sp)) return JobStep::running();
+            // Not begun with fewer blocks than there are gaps (seen from a client: ten blocks went
+            // into walls somebody stepped into, and every shelter after that said "out of blocks
+            // with 1 gaps left"): what is short is said, and the blocks are kept.
+            int gaps = 0;
+            for (auto const& cell : shelterCells({mFeet.x, mFeet.y, mFeet.z}))
+                if (clearCell(region, {cell.x, cell.y, cell.z})) ++gaps;
+            if (int have = scaffoldCount(sp); have < gaps)
+                return JobStep::fail(fmt::format(
+                           "needs {} block{} at ({},{},{}) and has {} in the hotbar (dirt, cobblestone and the like){}", gaps,
+                           gaps == 1 ? "" : "s", mFeet.x, mFeet.y, mFeet.z, have,
+                           mMoves > 0 ? "; it moved out of the way of somebody and left the blocks it had placed" : ""
+                ))
+                    .with("needs", std::to_string(gaps))
+                    .with("has", std::to_string(have));
             // Stand in the middle of the cell first: a bot overlapping a wall cell blocks placing there.
             sp.simulateMoveToLocation(Vec3{mFeet.x + 0.5f, (float)mFeet.y, mFeet.z + 0.5f}, 1.0f, false);
             mStarted = true;
@@ -176,35 +238,88 @@ public:
         if (++mTicks % 5 != 0) return JobStep::running();
         // Cells to close, in an order where each one has something to be placed against.
         BlockPos const f = mFeet;
-        BlockPos const cells[] = {
-            {f.x + 1, f.y, f.z}, {f.x - 1, f.y, f.z}, {f.x, f.y, f.z + 1}, {f.x, f.y, f.z - 1},
-            {f.x + 1, f.y + 1, f.z}, {f.x - 1, f.y + 1, f.z}, {f.x, f.y + 1, f.z + 1}, {f.x, f.y + 1, f.z - 1},
-            {f.x + 1, f.y + 2, f.z}, // a corner block for the roof to attach to
-            {f.x, f.y + 2, f.z},
-        };
-        int open = 0;
-        for (auto const& c : cells) {
-            auto k = classify(region.getBlock(c));
+        int      open = 0, blocked = 0;
+        bool     dry = false;
+        BlockPos where = f;
+        for (auto const& cell : shelterCells({f.x, f.y, f.z})) {
+            BlockPos c{cell.x, cell.y, cell.z};
+            auto     k = classify(region.getBlock(c));
             if (k != path::CellKind::Air && k != path::CellKind::Passable) continue;
             ++open;
             int slot = scaffoldSlot(sp);
-            if (slot < 0) return JobStep::fail(fmt::format("out of blocks with {} gaps left", open));
+            if (slot < 0) { // counted to the end: the message says how many are open, not the first
+                dry = true;
+                continue;
+            }
+            // A cell that stays open after six tries takes no block (seen: a player stood in it, and
+            // the job went on clicking for 79 s until another replaced it): the next gap.
+            int& tries = mTries[{c.x, c.y, c.z}];
+            if (tries >= 6) {
+                ++blocked;
+                where = c;
+                mNoGo.insert({c.x, c.y, c.z});
+                continue;
+            }
             // Place against any solid neighbor of the cell (not the bot's own cells).
-            if (placeAgainstNeighbor(sp, c, slot)) return JobStep::running(); // one block per step; checked on the next round
+            if (placeAgainstNeighbor(sp, c, slot)) {
+                ++tries;
+                return JobStep::running(); // one block per step; checked on the next round
+            }
             ++mUnsupported; // nothing to place against: try the next gap
         }
         mUnsupported = 0;
+        if (dry)
+            return JobStep::fail(fmt::format("out of blocks with {} gap{} left open at ({},{},{})", open, open == 1 ? "" : "s", f.x, f.y, f.z))
+                .with("needs", std::to_string(open))
+                .with("has", "0");
+        // Nothing was clicked this round, so nothing changes any more: the gaps left are the cells
+        // that take no block and the ones that had only those to be placed against. Somebody
+        // stepped in after the start: once more somewhere else, then that is said.
+        if (blocked > 0) {
+            if (moveAway(sp)) return JobStep::running();
+            return JobStep::fail(fmt::format(
+                "{} gap{} left open at ({},{},{}): no block could be placed at ({},{},{}) (is somebody standing there?)", open, open == 1 ? "" : "s",
+                f.x, f.y, f.z, where.x, where.y, where.z
+            ));
+        }
         // Done once closed, or once only unsupported gaps are left (reported, so the agent can fix
         // them). The bot simply stays inside afterwards.
-        if (open == 0) return JobStep::done(fmt::format("sheltered at ({},{},{})", f.x, f.y, f.z));
+        if (open == 0)
+            return JobStep::done(fmt::format("sheltered at ({},{},{}){}", f.x, f.y, f.z, mMoves > 0 ? ", out of the way of somebody who stood beside it" : ""))
+                .with("moves", std::to_string(mMoves));
         if (mTicks > 20 * 15)
             return JobStep::fail(fmt::format("{} gaps had nothing to place against at ({},{},{})", open, f.x, f.y, f.z));
         return JobStep::running();
     }
 
 private:
+    static constexpr int kMoves = 2; // how often the shelter is begun again somewhere else
+
+    // Starts a walk to the nearest cell whose walls nobody stands in (core/Niche.h, shelterSpot),
+    // when that is not the one the bot is in. False when there is none, or it has moved enough.
+    bool moveAway(SimulatedPlayer& sp) {
+        if (mMoves >= kMoves) return false;
+        BlockWorld world(sp.getDimensionBlockSource(), sp);
+        auto       taken = [&](path::Pos c) { return mNoGo.count({c.x, c.y, c.z}) > 0 || somebodyIn(sp, c); };
+        path::Pos  feet{mFeet.x, mFeet.y, mFeet.z};
+        // Only for a wall cell that takes no block: not for the ground the bot happens to stand on.
+        bool       inTheWay = false;
+        for (auto const& w : shelterCells(feet)) inTheWay = inTheWay || taken(w);
+        if (!inTheWay) return false;
+        auto       spot = shelterSpot(world, feet, taken);
+        if (!spot || *spot == feet) return false;
+        ++mMoves;
+        mTries.clear();
+        mMove = makePathGoto(BlockPos{spot->x, spot->y, spot->z}, 0.0f);
+        return true;
+    }
+
     BlockPos mFeet;
     int      mUnsupported{0};
+    int      mMoves{0};
+    std::unique_ptr<Job>                     mMove;  // the walk to another cell
+    std::map<std::tuple<int, int, int>, int> mTries; // clicks on a cell that is still open
+    std::set<std::tuple<int, int, int>>      mNoGo;  // cells that took no block
 };
 
 // Solid on all four sides at feet and head height, open above: a shaft (dug earlier, or a hole
@@ -233,11 +348,6 @@ int perched(BlockSource& region, BlockPos const& feet) {
         if (side) break;
     }
     return k;
-}
-
-bool clearCell(BlockSource& region, BlockPos const& p) {
-    auto k = classify(region.getBlock(p));
-    return k == path::CellKind::Air || k == path::CellKind::Passable;
 }
 
 // Digs straight down three blocks, drops in and closes the top: the cap sits in the ground layer,
@@ -404,6 +514,7 @@ public:
         auto& region = sp.getDimensionBlockSource();
         auto  f      = sp.getFeetPos();
         if (mDig || mSettling) return dig(sp, region);
+        if (mUp) return breakUp(sp, region);
         if (!BotManager::instance().observation(sp).submerged || f.y > mBest + 0.25f) {
             mBest  = f.y;
             mStuck = 0;
@@ -439,6 +550,17 @@ public:
             }
             if (side.any())
                 return giveUp(sp, fmt::format("not rising at y {:.1f}: its head is under a block over the next column, and it did not get clear of it", f.y));
+            // Something solid over its own column (seen: drowned under dirt, two blocks of water
+            // around it under the ground, the reflex saying so for 34 s): through it, as a player
+            // would go, and on up from there.
+            if (isSolid(region, over) && mUpCount < kUpMax && BlockWorld(region, sp).cell({over.x, over.y, over.z}).breakTicks >= 0) {
+                mUp      = over;
+                mUpTicks = 0;
+                ++mUpCount;
+                if (mHeld < 0) mHeld = sp.getSelectedItemSlot();
+                logger().info("{} is under {} at ({},{},{}) with no air: breaks it to get up", sp.getRealName(), blockName(region, over), over.x, over.y, over.z);
+                return JobStep::running();
+            }
             return giveUp(sp, fmt::format("not rising at y {:.1f}: {} is over the bot", f.y, blockName(region, over)));
         }
         int slot = scaffoldSlot(sp);
@@ -462,7 +584,7 @@ public:
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
-        if (mDig) sp.simulateStopDestroyingBlock();
+        if (mDig || mUp) sp.simulateStopDestroyingBlock();
         if (mHeld >= 0) sp.setSelectedSlot(mHeld); // back to what the bot held before it dug and placed
         mHeld = -1;
     }
@@ -581,14 +703,45 @@ private:
         return JobStep::running();
     }
 
+    // Breaks the block over the bot's head, standing on the floor when there is one right under it
+    // (off the ground a block takes five times as long), and goes on rising when it is gone.
+    JobStep breakUp(SimulatedPlayer& sp, BlockSource& region) {
+        auto f = sp.getFeetPos();
+        bool floor = isSolid(region, BlockPos{(int)std::floor(f.x), (int)std::floor(f.y - 0.6f), (int)std::floor(f.z)});
+        sp.simulateWorldMove(Vec3{0, floor ? -1.0f : 1.0f, 0}, 1.0f);
+        auto const& b = region.getBlock(*mUp);
+        if (b.isAir() || b.getMaterial().mLiquid) {
+            logger().info("{} broke the block over its head in {} ticks", sp.getRealName(), mUpTicks);
+            mUp.reset();
+            mStuck = 0;
+            mBest  = f.y;
+            if (mHeld >= 0) sp.setSelectedSlot(mHeld);
+            mHeld = -1;
+            return JobStep::running();
+        }
+        if (!withinReach(sp, center(*mUp)) || ++mUpTicks > 20 * 25) {
+            sp.simulateStopDestroyingBlock();
+            return giveUp(sp, fmt::format("not rising at y {:.1f}: could not break {} over the bot", f.y, blockName(region, *mUp)));
+        }
+        if (!sp.isSimulatingDestroyingBlock()) {
+            sp.setSelectedSlot(bestToolSlot(sp, b));
+            sp.simulateLookAt(center(*mUp), sim::LookDuration::Instant);
+            sp.simulateDestroyBlock(*mUp, faceToward(*mUp, sp.getEyePos()));
+        }
+        return JobStep::running();
+    }
+
     JobStep giveUp(SimulatedPlayer& sp, std::string why) {
         sp.simulateStopMoving();
         return JobStep::fail(std::move(why));
     }
 
     static constexpr int kStuckTicks = 20; // in still water it gains a quarter block in 4 ticks
+    static constexpr int kUpMax      = 8;  // blocks over its head it breaks on one way up
     static constexpr int kSideTicks  = 40; // the way to the middle of a cell is under half a block
 
+    std::optional<BlockPos> mUp;   // the block over its head being broken to get up
+    int                     mUpTicks{0}, mUpCount{0};
     std::optional<BlockPos> mDig;  // the wall block being broken for a block to place
     std::vector<BlockPos>   mDug;  // wall blocks already broken or given up
     int                     mDigTicks{0}, mDropTicks{0};
