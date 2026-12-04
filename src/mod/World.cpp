@@ -69,12 +69,21 @@ path::CellKind classify(Block const& b) {
     return K::Partial;
 }
 
+// How fast the item digs the block: 1 for the bare hand and for an item that is no tool for it.
+// Block::getDestroySpeed(item) is not this: it gave the block's hardness for every item (seen: dirt
+// 0.5 and grass 0.6 for a pickaxe, a sword, a log and an ingot alike), so the best slot was always
+// the one already held, and a path broke stone with an iron ingot in hand, 151 ticks a block.
+float toolSpeed(ItemStack const& it, Block const& b) {
+    Item const* item = it.isNull() ? nullptr : it.mItem.get();
+    return item ? item->getDestroySpeed(it, b) : 1.0f;
+}
+
 int bestToolSlot(Player const& p, Block const& b) {
     auto& inv  = p.getInventory();
     int   best = p.getSelectedItemSlot();
-    float top  = b.getDestroySpeed(inv.getItem(best));
+    float top  = toolSpeed(inv.getItem(best), b);
     for (int i = 0; i < 9; ++i) {
-        float s = b.getDestroySpeed(inv.getItem(i));
+        float s = toolSpeed(inv.getItem(i), b);
         if (s > top) {
             top  = s;
             best = i;
@@ -87,8 +96,8 @@ float breakTicks(Player& p, Block const& b) {
     float progress = p.getDestroyProgress(b); // per tick, with the held item
     if (progress <= 0) return -1;
     auto& inv   = p.getInventory();
-    float held  = b.getDestroySpeed(p.getSelectedItem());
-    float best  = b.getDestroySpeed(inv.getItem(bestToolSlot(p, b)));
+    float held  = toolSpeed(p.getSelectedItem(), b);
+    float best  = toolSpeed(inv.getItem(bestToolSlot(p, b)), b);
     float ratio = (held > 0 && best > held) ? held / best : 1.0f;
     return ratio / progress;
 }
@@ -132,7 +141,7 @@ int harvestSlot(Player const& p, Block const& b) {
     float top  = -1;
     for (int i = 0; i < 9; ++i) {
         if (!gets(i)) continue;
-        float s = b.getDestroySpeed(inv.getItem(i));
+        float s = toolSpeed(inv.getItem(i), b);
         if (s > top) {
             top  = s;
             best = i;
@@ -149,7 +158,7 @@ std::string packedHarvestTool(Player const& p, Block const& b) {
         auto const& it   = inv.getItem(i);
         Item const* item = it.isNull() ? nullptr : it.mItem.get();
         if (!item || !item->canDestroySpecial(b)) continue;
-        if (float s = b.getDestroySpeed(it); s > top) {
+        if (float s = toolSpeed(it, b); s > top) {
             top  = s;
             best = it.getTypeName();
         }
