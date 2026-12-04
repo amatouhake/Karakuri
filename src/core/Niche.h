@@ -191,6 +191,27 @@ inline std::optional<path::Pos> shelterSpot(path::WorldView const& world, path::
     return best;
 }
 
+// A block with nothing under it for more than `maxFall` cells, or with a liquid or something that
+// burns down there: breaking it drops what it gives, and a bot that stood on it, into a cave (seen:
+// stone gathered from the roof of a room six high, three bots of five on its floor, two hurt).
+inline bool overDrop(path::WorldView const& world, path::Pos p, int maxFall = 3) {
+    using path::CellKind;
+    for (int k = 1; k <= maxFall + 1; ++k) {
+        auto c = world.cell(p.down(k));
+        if (c.kind == CellKind::Water || c.kind == CellKind::Danger) return true;
+        if (!path::canOccupy(c)) return false;
+    }
+    return true;
+}
+
+// The world with one block taken out.
+struct Without final : path::WorldView {
+    path::WorldView const& world;
+    path::Pos              gone;
+    Without(path::WorldView const& w, path::Pos p) : world(w), gone(p) {}
+    path::Cell cell(path::Pos p) const override { return p == gone ? path::Cell{path::CellKind::Air} : world.cell(p); }
+};
+
 // ---- Where a job leaves the bot (docs/DESIGN.md 5.2, L1) -------------------------------------------
 //
 // Whether the bot can get from `feet` to ground at the height `level` on foot: walking, a step up
@@ -238,6 +259,20 @@ inline WayOut wayOut(path::WorldView const& world, path::Pos feet, int level, in
         }
     }
     return cut ? WayOut::Unsettled : WayOut::None;
+}
+
+// Whether a bot that has taken the block at `p`, and stands where its drop lies to pick it up, can
+// still walk to ground at the height `level`. No: there is no room to stand there (a block taken
+// from under a cover), or no way up on foot from there (the second block down a shaft). Where the
+// look does not reach, nothing is known and it is not held against the block.
+inline bool keepsWayOut(path::WorldView const& world, path::Pos p, int level, int reach = 10, int maxCells = 500) {
+    Without   after(world, p);
+    path::Pos at = p;
+    for (int k = 0; k < 4 && path::canOccupy(after.cell(at.down())); ++k) at = at.down();
+    if (path::canOccupy(after.cell(at.down()))) return false;            // the drop is gone down a hole
+    if (!path::canOccupy(after.cell(at.up()))) return false;             // no room over it
+    if (!path::canStandOn(after.cell(at.down()))) return false;          // it lies in a liquid
+    return wayOut(after, at, level, reach, maxCells) != WayOut::None;
 }
 
 } // namespace karakuri

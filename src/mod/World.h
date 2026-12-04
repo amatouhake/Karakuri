@@ -27,6 +27,10 @@ private:
     Player&      mPlayer;
 };
 
+// The cell the bot's feet are in, or the one beside it that holds it up when it stands at the edge
+// of its own over a dug one (seen: x 1800.8, and nothing said of the way out).
+path::Pos standingCell(Player const& p, path::WorldView const& world);
+
 // Classification from the block alone (break time not filled in).
 path::CellKind classify(Block const& b);
 

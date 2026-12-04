@@ -157,6 +157,18 @@ std::string packedHarvestTool(Player const& p, Block const& b) {
     return best;
 }
 
+path::Pos standingCell(Player const& p, path::WorldView const& world) {
+    auto      f = p.getFeetPos();
+    path::Pos feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+    if (path::canStandOn(world.cell(feet.down()))) return feet;
+    for (float dx : {0.0f, 0.3f, -0.3f})
+        for (float dz : {0.0f, 0.3f, -0.3f}) {
+            path::Pos c{(int)std::floor(f.x + dx), feet.y, (int)std::floor(f.z + dz)};
+            if (path::canStandOn(world.cell(c.down()))) return c;
+        }
+    return feet;
+}
+
 int scaffoldSlot(Player const& p) {
     auto& inv = p.getInventory();
     if (isScaffold(p.getSelectedItem())) return p.getSelectedItemSlot();
