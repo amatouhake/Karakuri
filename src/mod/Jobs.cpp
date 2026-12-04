@@ -390,6 +390,12 @@ public:
                     // break a block, turn, wait, and break the next (1.6 s a block of dirt).
                     mPending.push_back({mTarget, mBefore});
                     if (mBrokenAt.size() < 256) mBrokenAt.push_back(mTarget);
+                    // What the block gives is what the job is for: its paths, the walk out of the
+                    // dig among them, place something else or dig (seen: 16 stone asked for, one
+                    // of the cobblestone pillared with on the way out, 15 in hand).
+                    for (auto const& s : kSources)
+                        if (s.kind == Source::Kind::Gather && s.item.front() != '*' && BlockPattern(s.from).matches(mBlock))
+                            BotManager::instance().reserve(sp, std::string(s.item));
                     // Broken through what covers it (dirt through the grass over it): the drop lies
                     // where no later block opens a way to it. Gone for now, the bot ends up in the
                     // hole, and the blocks around it there drop at its feet.
