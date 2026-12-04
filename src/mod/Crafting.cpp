@@ -691,6 +691,23 @@ private:
 // "Have `count` of `item`", from whatever the bot has (docs/DESIGN.md 5.2, L3): asks
 // core/Obtain.h for the next skill, runs it, and asks again with the inventory as it is then.
 // Gather, craft and smelt do the work; this only strings them together.
+// The game's recipes with what has a source first (core/Obtain.h), worked out once for the server's
+// run and not once a job: the recipes do not change while it runs, and the first answer of every
+// obtain took 24 to 42 ms of a tick on it. Server thread only.
+RecipeLookup rankedRecipes() {
+    static std::map<std::string, std::vector<RecipeInfo>> raw, ranked;
+    static RecipeLookup const rank = sourcedFirst([](std::string const& item) {
+        auto it = raw.find(item);
+        if (it == raw.end()) it = raw.emplace(item, recipesFor(item)).first;
+        return it->second;
+    });
+    return [](std::string const& item) {
+        auto it = ranked.find(item);
+        if (it == ranked.end()) it = ranked.emplace(item, rank(item)).first;
+        return it->second;
+    };
+}
+
 class ObtainJob final : public Job {
 public:
     ObtainJob(std::string item, int count) : mItem(fullName(std::move(item))), mCount(std::max(1, count)) {}
@@ -723,12 +740,7 @@ public:
                 mFailed.clear();
             }
         }
-        if (!mKnown)
-            mKnown = sourcedFirst([this](std::string const& item) {
-                auto it = mRecipes.find(item);
-                if (it == mRecipes.end()) it = mRecipes.emplace(item, recipesFor(item)).first;
-                return it->second;
-            });
+        if (!mKnown) mKnown = rankedRecipes();
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
@@ -816,7 +828,6 @@ private:
     std::optional<int>                             mLevel;          // the height of the feet when the job started
     bool                                           mLeaving{false}; // the walk back to that height is running
     std::string                                    mEndWhy;
-    std::map<std::string, std::vector<RecipeInfo>> mRecipes;
     RecipeLookup                                   mKnown;  // the recipes, what has a source first (core/Obtain.h)
     std::map<std::string, std::string>             mStations; // the table and furnace facts of the steps
     std::unique_ptr<Job>                           mInner;
