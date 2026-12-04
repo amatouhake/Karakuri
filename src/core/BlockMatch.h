@@ -106,16 +106,74 @@ inline int gatherSearchRadius(int radius, BlockOffset const& bot) {
 // (core/Niche.h, keepsWayOut): of a shell, one that does not comes before one that does, as long as
 // it is not sealed either. It is asked of the shell's members only, the nearest to the bot first,
 // until one passes (seen: 12 dirt, and the bot three blocks down in a pit with no way out).
+//
+// `need` is how many blocks the job still wants (0: not said, and the rule is the shells alone). With few blocks around (ore, logs: `kGatherTour`
+// at most), "nearest to the bot" is measured as the walk that takes `need` of them beginning with
+// this one, each next block the nearest to the last: a seam of two a little nearer than a seam of
+// three gave two blocks and then a tunnel to the other seam for the third (seen: 42 to 45 s and 51
+// to 54 blocks walked, against 22 s and 32 from the seam of three alone). The shells are not
+// kept then: they are for a mass of blocks, and of a few they cut a seam in two (its upper block
+// in the shell, the ones under it not, and the next pick on the other side of the start).
+//
+// Of those few, a block whose drop is closed in or that strands the bot is still taken before
+// one that is neither when that one is `kStrandDetour` farther: the job walks out at its end
+// anyway, a few blocks of pillar, and the walk to the other block is through stone (seen: two ore
+// from a seam and the third, at the bot's feet, left for one 14 blocks off; with the shells gone,
+// for one 8 off that lay open in a cave, 19 blocks broken on the way).
+inline constexpr int   kGatherTour   = 48;
+inline constexpr float kStrandDetour = 3.0f;
 inline int nextToGather(
     std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float radius = 1e30f, std::vector<char> const* sealed = nullptr,
-    float shell = kGatherShell, std::function<bool(int)> const* strands = nullptr
+    float shell = kGatherShell, std::function<bool(int)> const* strands = nullptr, int need = 0
 ) {
     auto  len     = [](BlockOffset const& o) { return std::sqrt((float)(o.x * o.x + o.y * o.y + o.z * o.z)); };
-    auto  off     = [&](BlockOffset const& c) { return len({c.x - bot.x, c.y - bot.y, c.z - bot.z}); };
+    auto  between = [&](BlockOffset const& a, BlockOffset const& b) { return len({a.x - b.x, a.y - b.y, a.z - b.z}); };
+    auto  toBot   = [&](BlockOffset const& c) { return between(c, bot); };
     float nearest = 1e30f;
-    auto  inReach = [&](BlockOffset const& c) { return (off(c) <= radius || len(c) <= radius) && len(c) <= kGatherRange; };
-    for (auto const& c : fromStart)
-        if (inReach(c)) nearest = std::min(nearest, len(c));
+    auto  inReach = [&](BlockOffset const& c) { return (toBot(c) <= radius || len(c) <= radius) && len(c) <= kGatherRange; };
+    std::vector<int> reach;
+    for (int i = 0; i < (int)fromStart.size(); ++i)
+        if (inReach(fromStart[i])) {
+            nearest = std::min(nearest, len(fromStart[i]));
+            reach.push_back(i);
+        }
+    bool tour = need >= 1 && (int)reach.size() <= kGatherTour;
+    // The walk from the bot that begins with this block.
+    auto off = [&](BlockOffset const& c) {
+        float d = toBot(c);
+        if (!tour) return d;
+        std::vector<int> left;
+        for (int i : reach)
+            if (fromStart[i].x != c.x || fromStart[i].y != c.y || fromStart[i].z != c.z) left.push_back(i);
+        BlockOffset at = c;
+        for (int n = 1; n < need && !left.empty(); ++n) {
+            size_t best = 0;
+            for (size_t k = 1; k < left.size(); ++k)
+                if (between(fromStart[left[k]], at) < between(fromStart[left[best]], at)) best = k;
+            d  += between(fromStart[left[best]], at);
+            at  = fromStart[left[best]];
+            left.erase(left.begin() + (std::ptrdiff_t)best);
+        }
+        return d;
+    };
+    if (tour) {
+        // Of a few blocks: the shortest walk, unless its drop is closed in or it strands the bot
+        // and one that does neither is a step or two farther.
+        std::vector<std::pair<float, int>> order;
+        for (int i : reach) order.emplace_back(off(fromStart[i]), i);
+        if (order.empty()) return -1;
+        std::sort(order.begin(), order.end(), [&](auto const& a, auto const& b) {
+            if (std::abs(a.first - b.first) > 1e-4f) return a.first < b.first;
+            return listedBefore(fromStart[a.second], fromStart[b.second]);
+        });
+        for (auto const& [d, i] : order) {
+            if (d > order.front().first + kStrandDetour) break;
+            if (sealed && i < (int)sealed->size() && (*sealed)[i]) continue;
+            if (strands && (*strands)(i)) continue;
+            return i;
+        }
+        return order.front().second;
+    }
     if (strands) {
         std::vector<int> open;
         for (int i = 0; i < (int)fromStart.size(); ++i) {

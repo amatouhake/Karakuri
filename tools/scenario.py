@@ -119,6 +119,12 @@ SCENARIOS = {
     # client: dug straight down to it). How the bot gets down to it and where that leaves it.
     "gather_deep":     dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 90 {z-5} {x+5} 97 {z+5} stone"],
                             monsters=[], seconds=90, after=[(0.0, "kr gather {bot} stone 16")], job=True),
+    # Ore as it lay in the generated world: a seam of three, one over the other, some blocks down
+    # on one side, and a seam of two a little nearer on the other side (seen: two taken from the first, then
+    # a walk of 14 blocks to the other seam for the third, 15 s more than three from one seam).
+    "gather_seams":    dict(setup=["give {bot} stone_pickaxe", "fill {x-6} 88 {z-5} {x+6} 97 {z+5} stone",
+                                   "fill {x+6} 91 {z} {x+6} 93 {z} iron_ore", "fill {x-4} 92 {z+1} {x-4} 93 {z+1} iron_ore"],
+                            monsters=[], seconds=120, after=[(0.0, "kr gather {bot} iron_ore 3")], job=True),
     # Dirt by hand from the ground the bot stands on, as a player asked for from the menu: how long
     # twelve blocks take (breaking one takes 0.75 s).
     "gather_dirt":     dict(setup=[], monsters=[], seconds=60, after=[(0.0, "kr gather {bot} dirt 12")], job=True),

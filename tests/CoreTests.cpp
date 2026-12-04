@@ -649,6 +649,29 @@ void blockOrder() {
     check(nextToGather(dirt, {0, 0, 0}, 1e30f, &all) == 0, "gather: all closed in, the nearest as before");
     check(nextToGather(two, {8, 0, 0}, 1e30f, &far) == 0 && nextToGather({{1, 0, 0}, {9, 0, 0}}, {8, 0, 0}, 1e30f, &shut) == 0,
           "gather: the shell still comes first, closed in or not");
+    // Two seams of ore under the start: two blocks a little nearer on one side, three on the other.
+    // One block wanted, the nearer; three wanted, the seam that has them.
+    std::vector<BlockOffset> seams{{-4, -8, 1}, {-4, -9, 1}, {6, -8, 0}, {6, -9, 0}, {6, -10, 0}};
+    check(nextToGather(seams, {0, 0, 0}) == 0, "gather: one block wanted, the nearer seam");
+    check(nextToGather(seams, {0, 0, 0}, 1e30f, nullptr, kGatherShell, nullptr, 3) == 2, "gather: three wanted, the seam of three");
+    check(nextToGather(seams, {0, 0, 0}, 1e30f, nullptr, kGatherShell, nullptr, 2) == 0, "gather: two wanted, the nearer seam has them");
+    // The first of the three taken: the next is under it, though the other seam is nearer to the start.
+    std::vector<BlockOffset> after{{-4, -8, 1}, {-4, -9, 1}, {6, -9, 0}, {6, -10, 0}};
+    check(nextToGather(after, {5, -8, 0}, 1e30f, nullptr, kGatherShell, nullptr, 2) == 2, "gather: and the seam is finished before the other is begun");
+    std::vector<BlockOffset> last{{-4, -8, 1}, {-4, -9, 1}, {6, -10, 0}};
+    check(nextToGather(last, {5, -9, 0}, 1e30f, nullptr, kGatherShell, nullptr, 1) == 2, "gather: down to its last block");
+    check(nextToGather(last, {5, -9, 0}) != 2, "gather: with no count said, the shell as before");
+    // The last of a seam strands the bot and the other seam does not: the one at its feet all the same.
+    std::vector<BlockOffset> rest{{6, -10, 0}, {-4, -8, 1}};
+    std::function<bool(int)> deep = [&](int i) { return rest[i].y <= -10; };
+    check(nextToGather(rest, {6, -8, 1}, 1e30f, nullptr, 4.0f, &deep, 1) == 0, "gather: a block that strands the bot before a walk to one far off");
+    std::vector<BlockOffset> near8{{6, -10, 0}, {14, -8, 1}};
+    check(nextToGather(near8, {6, -8, 1}, 1e30f, nullptr, 4.0f, &deep, 1) == 0, "gather: or to one eight blocks off");
+    std::vector<BlockOffset> pit{{0, -3, 0}, {2, -2, 0}};
+    std::function<bool(int)> low = [&](int i) { return pit[i].y <= -3; };
+    check(nextToGather(pit, {0, -1, 0}, 1e30f, nullptr, 4.0f, &low, 1) == 1, "gather: and one that does not, when it is a step away");
+    std::vector<char> shut8{1, 0};
+    check(nextToGather(near8, {6, -8, 1}, 1e30f, &shut8, 4.0f, nullptr, 1) == 0, "gather: a block closed in before one that lies open eight blocks off");
 }
 
 } // namespace
