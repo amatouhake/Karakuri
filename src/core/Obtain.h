@@ -9,6 +9,7 @@
 
 #include "core/Crafting.h"
 
+#include <cmath>
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -142,6 +143,7 @@ struct Obtainer {
     ItemCounts const&   inv;
     RecipeLookup const& recipes;
     Nearby              nearby;
+    bool                batch{true}; // a gather for wood takes kLogBatch at least (not when adding up ahead)
 
     int have(std::string const& item) const {
         auto it = inv.find(item);
@@ -171,7 +173,7 @@ struct Obtainer {
                 if (s->tier >= 2 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
                 // Wood goes into nearly everything on the way (planks, sticks, a table, fuel): a
                 // walk to a tree for the one log the next craft lacks was made five times over.
-                if (s->from == "*_log") more = std::max(more, kLogBatch);
+                if (batch && s->from == "*_log") more = std::max(more, kLogBatch);
                 return {ObtainStep::Kind::Gather, std::string(s->from), more, {}, item};
             }
             std::string input(s->from);
@@ -179,7 +181,7 @@ struct Obtainer {
             if (!nearby.furnace && have("minecraft:furnace") == 0) return need("minecraft:furnace", 1, depth + 1);
             if (stockFuel(inv) < (float)more) {
                 // Wood burns and is everywhere; what is smelted is not counted as its own fuel.
-                int logs = have("minecraft:oak_log") + (int)(((float)more - stockFuel(inv)) / 1.5f) + 1;
+                int logs = have("minecraft:oak_log") + (int)std::ceil(((float)more - stockFuel(inv)) / 1.5f);
                 if (input == "minecraft:oak_log") logs += more;
                 return need("minecraft:oak_log", logs, depth + 1);
             }
@@ -355,12 +357,14 @@ inline constexpr int kLookAhead   = 40; // steps played ahead to add the gathers
 // How many blocks of each pattern the steps from here to the goal gather in all, when each step is
 // taken as it comes (the inventory of every later step is pretended). The first gather of a kind
 // then takes that many (seen: 8 stone for a furnace, then 3 for a pickaxe, then 2 for a sword,
-// three digs from one place; and logs at the start and again at the end).
+// three digs from one place; and logs at the start and again at the end). Each gather is counted
+// as what its step lacks, not as the few logs a walk to a tree takes at least: added up, those
+// made eight logs of the five an iron pickaxe takes (three for the crafts, two for the fire).
 inline std::map<std::string, int> gathersAhead(std::string const& item, int count, ItemCounts inv, RecipeLookup const& known, Nearby nearby) {
     std::map<std::string, int> total;
     bool                       moved = false;
     for (int i = 0; i < kLookAhead; ++i) {
-        auto s = detail::Obtainer{inv, known, nearby}.need(item, count, 0);
+        auto s = detail::Obtainer{inv, known, nearby, false}.need(item, count, 0);
         if (s.kind == ObtainStep::Kind::Have || s.kind == ObtainStep::Kind::Stuck) break;
         if (s.kind == ObtainStep::Kind::Gather) total[s.item] += s.count;
         if (!detail::pretend(s, inv, nearby, known)) break;
