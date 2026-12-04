@@ -172,7 +172,8 @@ json botStatus(std::string const& name) {
         inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
     }
     out["inventory"] = inv;
-    out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold).count; // blocks a path may place right now
+    // Blocks a path may place right now: without what the running job is getting for its own sake.
+    out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold, BotManager::instance().reserved(*sp)).count;
     return out;
 }
 
@@ -506,7 +507,9 @@ std::vector<Tool> const& tools() {
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
          "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
          "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
-         "(it goes on from the inventory). Done with the steps it ran (data: item, count, steps); failed, with the "
+         "(it goes on from the inventory). Its paths do not place what it is gathering for the crafts (they place "
+         "something else or dig), and it walks back up to the height it started at when the work left it in a hole "
+         "(data: climbed_out). Done with the steps it ran (data: item, count, steps); failed, with the "
          "same, when a step failed twice or nothing is known to give the item. Replaces the current job.",
          obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"count", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
          [](json const& a) {
