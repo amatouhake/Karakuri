@@ -183,6 +183,23 @@ SCENARIOS = {
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # What the generated world has and the cases above do not (seen there: 13 steps, logs twice,
+    # stone four times, 15 blocks placed). A crafting table beside the bot and the tree, the stone
+    # and the ore 20 blocks and more away, out of the 16 a craft looks for a table in.
+    "obtain_far_table":     dict(setup=["setblock {x+1} {y} {z+1} crafting_table", "fill {x+24} {y} {z-1} {x+24} {y+5} {z} oak_log",
+                                        "fill {x+20} {y} {z+3} {x+22} {y+2} {z+5} stone", "fill {x+19} {y} {z-4} {x+20} {y} {z-3} iron_ore"],
+                                 monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # Stone under two blocks of dirt and a furnace asked for: eight cobblestone, and the way back up
+    # from the dig is not to be paid for with them (seen: a pillar of two out of the hole, the count
+    # short by those, and a second and a third dig).
+    "obtain_deep":          dict(setup=["give {bot} wooden_pickaxe", "give {bot} crafting_table", "fill {x-5} 90 {z-5} {x+5} 97 {z+5} stone"],
+                                 monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} furnace")], job=True),
+    # Something lying where the job did not drop it: a sapling on top of a pillar five high, six
+    # blocks from the dig (seen: saplings from a tree fetched from a pit, seven blocks pillared).
+    "gather_stray":         dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone",
+                                        "fill {x+4} {y} {z+4} {x+4} {y+4} {z+4} dirt", "setblock {x+4} {y+5} {z+4} oak_sapling",
+                                        "setblock {x+4} {y+5} {z+4} air destroy"],
+                                 monsters=[], seconds=75, after=[(0.0, "kr gather {bot} stone 12")], job=True),
     # Stone in hand and no pickaxe: the one to make is a stone one, not a wooden one that wears out
     # after 59 blocks (seen in an agent run: three wooden ones toward 128 cobblestone).
     "obtain_stone_tool":    dict(setup=["give {bot} cobblestone 3", "fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone"],
