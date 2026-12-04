@@ -20,37 +20,46 @@ set of blocks; amounts added up across an `obtain`). Before any of that is built
 counted: a job that broke or placed a block reports `blocks_broken`, `path_broke`, `level` and
 `way_out` (DESIGN.md 5.4), and `tools/scenario.py` prints them. Nothing a bot does was changed.
 
-Build `3de6fd95b4956d01a9a8c133a86296687e0dcaaeed1091feb1a5d8a31ea80015`, 5 trials each, no
-deaths. "Level" is the bot's height at the end against the start; "walk back" is whether it can
-get to the starting height on foot with nothing broken or placed.
+Build `9d4bbeb6527f7fcbe7c4ef572015c7cb28993c3b58dea6754d80e926976894a3`, 5 trials each, no
+deaths, every job ended. "Level" is the bot's height at the end against the start; "walk back" is
+whether it can get to the starting height on foot with nothing broken or placed.
 
 | case | time | blocks broken (by its paths) | placed | level | walk back |
 |---|---|---|---|---|---|
-| `gather_dirt` (12 dirt by hand) | 14.3 to 17.1 s | 13 to 14 (2 to 3) | 0 | -3 | none 5 |
-| `gather_stone` (16 stone under the bot) | 13.7 to 14.2 s | 16 (0) | 0 to 1 | -2 | none 4, unsettled 1 |
-| `gather_cave` (new: 24 stone, a room six high under a roof of three) | done 3 (21.9, 26.9, 84.1 s), running 2 at 90 s | 24 to 30 (0 to 6) | 0 to 11 | -2, -9, -9 | walk 1, none 2 |
-| `gather_logs` (two trunks of four) | 28.4 to 32.0 s | 8 (0) | 0 | 0 | walk 5 |
-| `gather_tall` (new: a trunk of seven with a branch of three, 10 logs) | 48.2 to 59.8 s | 11 (1) | 8 to 14 dirt | 0 | walk 5 |
-| `obtain_stone_pickaxe` | 22.1 to 25.4 s | 7 (0) | 0 | 0 | walk 5 |
-| `obtain_iron_pickaxe` | 106.0 to 142.5 s | 24 to 27 (1 to 4) | 0 to 3 | 0 to 2 | walk 5 |
+| `gather_dirt` (12 dirt by hand) | 14.2 to 15.6 s | 13 to 14 (2 to 3) | 0 | -3 | none 5 |
+| `gather_stone` (16 stone under the bot) | 13.7 to 17.7 s | 16 (0) | 0 to 1 | -2 to -1 | none 3, walk 2 |
+| `gather_cave` (new: 24 stone, a room six high under a roof of three) | 28.1 to 76.6 s | 23 to 29 (0 to 6) | 0 to 13 | -9 in three, -2 in two | none 4, walk 1 |
+| `gather_logs` (two trunks of four) | 30.1 to 31.9 s | 8 (0) | 0 | 0 | walk 5 |
+| `gather_tall` (new: a trunk of seven with a branch of three, 10 logs) | 43.5 to 47.9 s | 10 to 11 (0 to 1) | 7 to 8 dirt | 0 in four, +6 in one | walk 4, none 1 |
+| `obtain_stone_pickaxe` | 22.2 to 24.4 s | 7 (0) | 0 | 0 | walk 5 |
+| `obtain_iron_pickaxe` | 101.0 to 124.7 s | 24 to 29 (0 to 3) | 0 to 2 | 0 to 1 | walk 5 |
 
-- **Dirt and stone from the ground**: the bot ends two or three blocks down in what it dug, and
-  cannot walk out, every time. (The one `unsettled` is a bot that was not standing when the job
-  ended.)
-- **A cave under the stone**: four of five bots ended in the room, at its floor (y 92) or on the
-  way down (y 94, still at work after 90 s); one of them was hurt once, one gave up at 22 of 24
-  (`gave up after 4 blocks it could not break: moved out of reach`) with 11 cobblestone placed.
-  One took its 24 from the roof and ended two down with a way back.
-- **A tall tree**: 8 to 14 blocks placed for ten logs. A pillar beside the trunk to the height
-  of the branch would be four.
-- **`obtain iron_pickaxe`**: 14 steps in four trials and 16 in one, six to eight of them
-  gathers: logs, 8 stone, then two to four more gathers of 1 to 3 stone each (furnace, sword,
+- **Dirt and stone from the ground**: the bot ends one to three blocks down in what it dug. From
+  the dirt pit it cannot walk out, every time; from the stone it can in two of five.
+- **A cave under the stone**: three of five bots ended on the floor of the room (y 92), two of
+  them hurt once, two giving up short (`broke 20 of 24` and `21 of 24: gave up after 4 blocks it
+  could not break: moved out of reach`). The two that stayed in the roof ended two blocks down,
+  one with a way back.
+- **A tall tree**: 7 or 8 blocks placed for ten logs (a pillar beside the trunk up to the branch
+  would be about four: an estimate, not run). One bot ended on top, six blocks up, with no way
+  down on foot.
+- **`obtain iron_pickaxe`**: 12 steps in four trials and 13 in one, six or seven of them
+  gathers: logs, 8 stone, then two or three more gathers of 2 or 3 stone each (furnace, sword,
   pickaxe), ore, logs again. A stone pickaxe takes one gather of each.
+
+On `3de6fd95b4956d01a9a8c133a86296687e0dcaaeed1091feb1a5d8a31ea80015`, the first build with
+these counts, the same cases gave the same picture (dirt: none 5; tall tree: 8 to 14 placed; iron
+pickaxe: 12 steps in four trials, 14 in one). Two things were wrong with it and are why the table
+is from the build after: a bot standing at the edge of its cell over a dug one got `unsettled`
+(one of five in `gather_stone`; the cell that holds the bot up is now looked for), and
+`gather_cave` stopped at 90 s with two jobs still running (150 s now).
 
 **Open**: all of it; these are the numbers a plan for the set of blocks and an `obtain` that adds
 its amounts up are to be compared with. Not counted: how far the bot walks, and the time spent
 walking against the time spent breaking. The cases are arenas: `obtain` in the generated world
-was watched from a client only (the entry below).
+was watched from a client only (the entry below), and the look for a way out, which runs on the
+server thread when a job ends, was timed only here (never over 10 ms, the mark at which it is
+logged); on a hillside it looks at up to 6000 cells.
 
 ## 2026-12-03: the menu, follow and give with a real player
 
