@@ -290,6 +290,13 @@ private:
         bool arrived = (sp.isOnGround() || inWater) && feet == s.to;
         if (s.move == Move::Pillar || s.move == Move::DigDown) {
             if (arrived) return nextStep();
+            // The block under the bot is gone and the bot is not: off the middle of the cell, its
+            // edge rests on the next block (seen: `did not land` after two seconds, run after run
+            // at the same cells, the bot's cell then the one beside the hole).
+            if (s.move == Move::DigDown && !mMoving && mStepTicks > 5) {
+                sp.simulateMoveToLocation(floorCenter(s.to), 1.0f, true);
+                mMoving = true;
+            }
             if (mStepTicks > 40) return replan(sp, feet, "did not land");
             return JobStep::running();
         }
