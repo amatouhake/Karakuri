@@ -116,7 +116,8 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // Walks over dropped items within `radius` until none are left (or none can be reached).
 // `leaveOn`: a block pattern; items lying on such a block over the bot's head are left (a gather is
 // about to break it).
-std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {});
+// `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
+std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
 // Attacks `target`, or the nearest monster within `radius` when no target is given.
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius = 16.0f);
 

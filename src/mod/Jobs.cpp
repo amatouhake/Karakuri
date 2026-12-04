@@ -219,7 +219,8 @@ private:
 
 class CollectJob final : public Job {
 public:
-    explicit CollectJob(float radius, std::string leaveOn = {}) : mRadius(radius), mLeaveOn(leaveOn) {}
+    explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {})
+    : mRadius(radius), mLeaveOn(leaveOn), mAround(std::move(around)) {}
 
     std::string describe() const override { return fmt::format("collect items within {:.0f}", mRadius); }
 
@@ -283,6 +284,13 @@ private:
             if (!a || a->getTypeName() != "minecraft:item") continue;
             auto id = a->getOrCreateUniqueID();
             if (std::find(mSkipped.begin(), mSkipped.end(), id) != mSkipped.end()) continue;
+            if (!mAround.empty()) {
+                auto p    = a->getPosition();
+                bool ours = false;
+                for (auto const& b : mAround)
+                    ours = ours || (p.x >= b.x - 2.0f && p.x <= b.x + 3.0f && p.z >= b.z - 2.0f && p.z <= b.z + 3.0f && p.y >= b.y - 8.0f && p.y <= b.y + 1.5f);
+                if (!ours) continue;
+            }
             if (!mLeaveOn.empty()) {
                 auto rest = restCell(sp, *a);
                 if (rest.y >= (int)std::floor(sp.getFeetPos().y + 0.5f) + 2
@@ -304,6 +312,10 @@ private:
     // under it: every drop of a dig lies on the next block to dig (seen: left to the end, they took
     // 9 to 13 blocks broken by the paths to them, and one bot ended four down with no way up).
     BlockPattern               mLeaveOn;
+    // The blocks whose drops this collect is for: an item is gone for only where one of them drops
+    // (two blocks around it and down to eight under it). Empty: every item in the radius (seen: a
+    // dig for stone, and seven blocks pillared out of the pit to saplings a tree had shed).
+    std::vector<BlockPos>      mAround;
     int                        mPicked{0};
     int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
@@ -439,7 +451,7 @@ public:
             };
             if (!mPending.empty() && (mDigIn || mPending.size() >= kRun || away(at[i]) > kRunReach || away(mPending.front().pos) > kRunReach)) {
                 mDigIn      = false;
-                mInner      = makeCollect(kRunCollect, blocksFor(mText));
+                mInner      = makeCollect(kRunCollect, blocksFor(mText), pendingAt());
                 mCollecting = true;
                 return JobStep::running();
             }
@@ -497,9 +509,15 @@ private:
             if (extend(sp)) return JobStep::running();
             return leave(sp);
         }
-        mInner      = makeCollect(kRunCollect);
+        mInner      = makeCollect(kRunCollect, {}, pendingAt());
         mCollecting = true;
         return JobStep::running();
+    }
+
+    std::vector<BlockPos> pendingAt() const {
+        std::vector<BlockPos> out;
+        for (auto const& p : mPending) out.push_back(p.pos);
+        return out;
     }
 
     // Whether the job goes on for the item's sake: it ended on its count, and the inventory gained
@@ -787,7 +805,9 @@ private:
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
-std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn) { return std::make_unique<CollectJob>(radius, std::move(leaveOn)); }
+std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
+    return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
+}
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item) {
     return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item));
 }
