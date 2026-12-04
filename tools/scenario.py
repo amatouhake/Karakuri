@@ -194,6 +194,12 @@ SCENARIOS = {
     # short by those, and a second and a third dig).
     "obtain_deep":          dict(setup=["give {bot} wooden_pickaxe", "give {bot} crafting_table", "fill {x-5} 90 {z-5} {x+5} 97 {z+5} stone"],
                                  monsters=[], seconds=150, after=[(0.0, "kr obtain {bot} furnace")], job=True),
+    # Where an obtain ends: the furnace is in the wall at the bottom of a shaft five deep, out of
+    # reach from the grass, and the bot has the ore and the coal (seen: an iron pickaxe made beside
+    # the furnace in the ore's hole, three blocks down, and no way up on foot).
+    "obtain_furnace_pit":   dict(setup=["give {bot} raw_iron 1", "give {bot} coal 1", "fill {x+3} 96 {z} {x+3} 100 {z} air",
+                                        "setblock {x+4} 96 {z} furnace"],
+                                 monsters=[], seconds=90, after=[(0.0, "kr obtain {bot} iron_ingot")], job=True),
     # Something lying where the job did not drop it: a sapling on top of a pillar five high, six
     # blocks from the dig (seen: saplings from a tree fetched from a pit, seven blocks pillared).
     "gather_stray":         dict(setup=["give {bot} stone_pickaxe", "fill {x-5} 79 {z-5} {x+5} 100 {z+5} stone",

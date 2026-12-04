@@ -705,16 +705,18 @@ public:
     }
 
     JobStep step(SimulatedPlayer& sp) override {
+        if (!mLevel) mLevel = (int)std::floor(sp.getFeetPos().y + 0.1f);
         if (mInner) {
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            if (mLeaving) return finish(sp, mEndWhy); // however the walk out went: the answer stands
             // Where the stations are is the caller's to know too: the next craft looks for them.
             for (auto const& [key, value] : r.facts)
                 if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
             if (r.state == JobState::Failed) {
                 // The same step failing twice running will fail a third time: say what it was.
-                if (mLast == mFailed) return finish(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
+                if (mLast == mFailed) return end(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
                 mFailed = mLast;
                 mWhy    = r.reason;
             } else {
@@ -738,9 +740,9 @@ public:
             logger().warn("{} obtain {}: choosing the next step took {:.1f} ms", sp.getRealName(), shortName(mItem), ms);
         switch (next.kind) {
         case ObtainStep::Kind::Have:
-            return finish(sp, "");
+            return end(sp, "");
         case ObtainStep::Kind::Stuck:
-            return finish(sp, next.why);
+            return end(sp, next.why);
         case ObtainStep::Kind::Craft:
             mLast  = fmt::format("craft {} {}", next.count, shortName(next.item));
             mInner = makeCraft(next.item, next.count, true);
@@ -758,7 +760,7 @@ public:
             mInner = makeSmelt(next.item, next.count);
             break;
         }
-        if ((int)mSteps.size() >= kMaxSteps) return finish(sp, fmt::format("not there after {} steps", kMaxSteps));
+        if ((int)mSteps.size() >= kMaxSteps) return end(sp, fmt::format("not there after {} steps", kMaxSteps));
         mSteps.push_back(mLast);
         logger().info("{} obtain {}: {} (for {})", sp.getRealName(), shortName(mItem), mLast, shortName(next.toward));
         return JobStep::running();
@@ -766,6 +768,21 @@ public:
 
 private:
     static constexpr int kMaxSteps = 60;
+
+    // The last thing an obtain does, as a gather does: back to the height it started at when the
+    // bot cannot walk there. Each gather on the way climbs back to where it started itself, which
+    // is the hole the one before it left (seen: an iron pickaxe made three blocks down beside the
+    // furnace in the ore's hole, and no way up on foot).
+    JobStep end(SimulatedPlayer& sp, std::string why) {
+        BlockWorld world(sp.getDimensionBlockSource(), sp);
+        auto       feet = standingCell(sp, world);
+        if (!mLevel || feet.y >= *mLevel || wayOut(world, feet, *mLevel) != WayOut::None) return finish(sp, std::move(why));
+        mLeaving = true;
+        mEndWhy  = std::move(why);
+        mLast    = "climb out";
+        mInner   = makePathGoto(BlockPos{feet.x, *mLevel, feet.z}, 1.0f);
+        return JobStep::running();
+    }
 
     JobStep finish(SimulatedPlayer& sp, std::string why) {
         if (mInner) mInner->cancel(sp);
@@ -785,6 +802,7 @@ private:
         r.facts.emplace_back("item", mItem);
         r.facts.emplace_back("count", std::to_string(have));
         r.facts.emplace_back("steps", std::to_string(mSteps.size()));
+        if (mLeaving) r.facts.emplace_back("climbed_out", "true");
         for (auto const& [key, value] : mStations) r.facts.emplace_back(key, value);
         return r;
     }
@@ -795,6 +813,9 @@ private:
     std::string                                    mLast;   // the step running, or the last one run
     std::string                                    mFailed; // the last step, when it failed
     std::string                                    mWhy;
+    std::optional<int>                             mLevel;          // the height of the feet when the job started
+    bool                                           mLeaving{false}; // the walk back to that height is running
+    std::string                                    mEndWhy;
     std::map<std::string, std::vector<RecipeInfo>> mRecipes;
     RecipeLookup                                   mKnown;  // the recipes, what has a source first (core/Obtain.h)
     std::map<std::string, std::string>             mStations; // the table and furnace facts of the steps
