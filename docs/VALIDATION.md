@@ -34,8 +34,9 @@ reset world, a bot with nothing; five runs each):
 
 Medians 113 and 109 s. In the pairs the new build was the same once, shorter three times (2, 11
 and 8 s) and longer once (14 s). In four runs the stone took 8 to 16 s less; the last step took
-7 to 13 s more, because the bot now walks from the ore's hole back to the table for the last
-craft and then up to the height it started at (`climbed_out` in all five; way out on foot from
+7 to 13 s more and the ore 2 to 7 s less: the way back from the ore's hole toward the table was
+the end of the ore's gather on the old build and is in the last step now, and after the craft
+the bot goes on up to the height it started at (`climbed_out` in all five; way out on foot from
 where it ended in all ten). The old build ended 3 to 5 blocks under that height in four runs of
 five. The furnace was left in the ore's hole, at y 62, in all five runs of the new build and in
 four of the old.
@@ -61,6 +62,14 @@ Others outside 3 s at either end: `gather_stone` 13 to 16 s, 13 to 21 s; `gather
 `drown_flowing` 47 to 51 s, 46 to 57 s; `drown_flowing_noblock` 48 to 70 s, 45 to 54 s;
 `drown_flowing_bare` 36 to 52 s, 48 to 57 s. A gather on its own is as it was (it still climbs
 back).
+
+**A second table in the ore's hole would not shorten it** (looked at before building it; one
+run of `/kr obtain vex iron_ingot 3` on `debb1705…`, which ends in that hole after the smelt). No
+way out on foot from the hole at y 62; the climb to the start height was 26 steps (three blocks
+placed, three broken) and took 14 s, as long as the last step of the pickaxe runs above (12 to
+17 s, the walk to the table and the climb from under it). The bot had one plank left, so a
+second table is a sixth log as well. What is left of the last step is what ending at the start
+height costs.
 
 **Not run: an obtain that fails after a gather has stayed down.** Every obtain above ended done.
 From the code, each way an obtain ends on its own (it has the item, nothing more can be done,
