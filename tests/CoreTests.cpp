@@ -625,6 +625,30 @@ void blockOrder() {
         logs.erase(logs.begin() + i);
     }
     check(walks == 1, "gather: two trees as far away, one walk between them");
+    // A wood of more logs than a few (seen: 63 around, the bot under a trunk it had taken one log
+    // of, the next log over its head left for a tree six blocks off that was nearer the start).
+    {
+        std::vector<BlockOffset> wood{{-22, 4, -4}, {-22, 5, -5}, {-22, 6, -6}, {-22, 7, -6}, {-21, 0, 2}, {-22, 1, 2}, {-22, 2, 2}};
+        for (int k = 0; k < 12; ++k)
+            for (int y = 0; y < 5; ++y) wood.push_back({-34 - 2 * (k % 4), y, -12 + 8 * (k / 4)});
+        int i = nextToGather(wood, {-22, 1, -4}, 32, nullptr, kGatherShell, nullptr, 2);
+        check(i == 0, "gather: in a wood, the log over the bot before a tree nearer the start");
+    }
+    // Stone under the start with ten blocks of it dug, the 96 nearest the start as the search hands
+    // them over, and the bot at their edge: few of them are beside it, and it is a mass all the
+    // same (the nearest block to the bot is 4.47 from the start, the nearest of all 2.83).
+    {
+        std::vector<BlockOffset> stone;
+        for (int x = -9; x <= 9; ++x)
+            for (int z = -9; z <= 9; ++z)
+                for (int y = -2; y >= -10; --y) stone.push_back({x, y, z});
+        auto len = [](BlockOffset const& o) { return o.x * o.x + o.y * o.y + o.z * o.z; };
+        std::stable_sort(stone.begin(), stone.end(), [&](auto const& l, auto const& r) { return len(l) < len(r); });
+        stone.erase(stone.begin(), stone.begin() + 10);
+        stone.resize(96);
+        int i = nextToGather(stone, {0, -1, -4}, 32, nullptr, kGatherShell, nullptr, 1);
+        check(i >= 0 && std::sqrt((float)len(stone[i])) <= std::sqrt((float)len(stone[0])) + kGatherShell, "gather: stone is a mass from its edge too");
+    }
     // A tree at the edge of the radius: one log inside it from the start, three beyond. From the
     // start only the first is in reach; standing at it, the next ones are.
     std::vector<BlockOffset> row{{22, 0, 22}, {23, 0, 23}, {24, 0, 24}, {25, 0, 25}};

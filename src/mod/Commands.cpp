@@ -115,6 +115,17 @@ void reply(CommandOutput& out, std::string const& err, std::string const& ok) {
     else out.error(err);
 }
 
+// Starts a job. A player who asked for it is told in chat how it ends, as from the menu
+// (BotManager::tellWhenDone): the command's own answer only says that it started.
+std::string start(CommandOrigin const& origin, BotManager& bots, std::string const& bot, std::unique_ptr<Job> job) {
+    uint64_t id  = 0;
+    auto     err = bots.assign(bot, std::move(job), &id);
+    auto*    e   = origin.getEntity();
+    if (err.empty() && id != 0 && e && e->isPlayer() && !static_cast<Player*>(e)->isSimulated())
+        bots.tellWhenDone(id, static_cast<Player*>(e)->getRealName());
+    return err;
+}
+
 BlockPos toBlock(Vec3 const& v) {
     return {(int)std::floor(v.x), (int)std::floor(v.y), (int)std::floor(v.z)};
 }
@@ -185,53 +196,53 @@ void registerCommands() {
     cmd.overload<BotAt>().text("goto").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
-            reply(out, bots.assign(p.bot, makePathGoto(pos)), "goto started");
+            reply(out, start(origin, bots, p.bot, makePathGoto(pos)), "goto started");
         }
     );
     cmd.overload<BotAt>().text("mine").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
-            reply(out, bots.assign(p.bot, makeMine(pos)), "mine started");
+            reply(out, start(origin, bots, p.bot, makeMine(pos)), "mine started");
         }
     );
     cmd.overload<BotAt>().text("place").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
-            reply(out, bots.assign(p.bot, makePlace(pos)), "place started");
+            reply(out, start(origin, bots, p.bot, makePlace(pos)), "place started");
         }
     );
     cmd.overload<BotBox>().text("clear").required("bot").required("from").required("to").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotBox const& p, Command const& c) {
             auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
-            reply(out, bots.assign(p.bot, makeClearArea(a, b)), "clear started");
+            reply(out, start(origin, bots, p.bot, makeClearArea(a, b)), "clear started");
         }
     );
     cmd.overload<BotBoxBlock>().text("fill").required("bot").required("from").required("to").required("block").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxBlock const& p, Command const& c) {
             auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
-            reply(out, bots.assign(p.bot, makeFillArea(a, b, p.block)), "fill started");
+            reply(out, start(origin, bots, p.bot, makeFillArea(a, b, p.block)), "fill started");
         }
     );
     cmd.overload<BotPlayer>().text("follow").required("bot").required("player").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotPlayer const& p) {
-            reply(out, bots.assign(p.bot, makeFollow(p.player)), "follow started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotPlayer const& p) {
+            reply(out, start(origin, bots, p.bot, makeFollow(p.player)), "follow started");
         }
     );
     cmd.overload<BotGive>().text("give").required("bot").required("player").required("item").optional("count").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotGive const& p) {
-            reply(out, bots.assign(p.bot, makeGive(p.player, p.item, p.count.has_value() ? *p.count : 0)), "give started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotGive const& p) {
+            reply(out, start(origin, bots, p.bot, makeGive(p.player, p.item, p.count.has_value() ? *p.count : 0)), "give started");
         }
     );
     cmd.overload<BotBox>().text("farm").required("bot").required("from").required("to").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotBox const& p, Command const& c) {
             auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
-            reply(out, bots.assign(p.bot, makeFarm(a, b)), "farm started");
+            reply(out, start(origin, bots, p.bot, makeFarm(a, b)), "farm started");
         }
     );
     cmd.overload<BotBoxSeed>().text("farm").required("bot").required("from").required("to").required("seed").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotBoxSeed const& p, Command const& c) {
             auto a = toBlock(origin.getExecutePosition(c.mVersion, p.from)), b = toBlock(origin.getExecutePosition(c.mVersion, p.to));
-            reply(out, bots.assign(p.bot, makeFarm(a, b, p.seed)), "farm started");
+            reply(out, start(origin, bots, p.bot, makeFarm(a, b, p.seed)), "farm started");
         }
     );
     cmd.overload<BotSlot>().text("hold").required("bot").required("slot").execute(
@@ -240,64 +251,64 @@ void registerCommands() {
         }
     );
     cmd.overload<OneBot>().text("eat").required("bot").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
-            reply(out, bots.assign(p.bot, makeEat()), "eat started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeEat()), "eat started");
         }
     );
     cmd.overload<BotItem>().text("craft").required("bot").required("item").optional("count").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
-            reply(out, bots.assign(p.bot, makeCraft(p.item, p.count.has_value() ? *p.count : 1)), "craft started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotItem const& p) {
+            reply(out, start(origin, bots, p.bot, makeCraft(p.item, p.count.has_value() ? *p.count : 1)), "craft started");
         }
     );
     cmd.overload<BotItem>().text("obtain").required("bot").required("item").optional("count").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
-            reply(out, bots.assign(p.bot, makeObtain(p.item, p.count.has_value() ? *p.count : 1)), "obtain started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotItem const& p) {
+            reply(out, start(origin, bots, p.bot, makeObtain(p.item, p.count.has_value() ? *p.count : 1)), "obtain started");
         }
     );
     cmd.overload<BotBlock>().text("gather").required("bot").required("block").optional("count").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotBlock const& p) {
-            reply(out, bots.assign(p.bot, makeGather(p.block, p.count.has_value() ? *p.count : 1, 32)), "gather started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBlock const& p) {
+            reply(out, start(origin, bots, p.bot, makeGather(p.block, p.count.has_value() ? *p.count : 1, 32)), "gather started");
         }
     );
     cmd.overload<BotItem>().text("smelt").required("bot").required("item").optional("count").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotItem const& p) {
-            reply(out, bots.assign(p.bot, makeSmelt(p.item, p.count.has_value() ? *p.count : 1)), "smelt started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotItem const& p) {
+            reply(out, start(origin, bots, p.bot, makeSmelt(p.item, p.count.has_value() ? *p.count : 1)), "smelt started");
         }
     );
     cmd.overload<BotChest>().text("chest").required("bot").required("op").required("item").optional("count").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, BotChest const& p) {
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotChest const& p) {
             auto job = makeChest(
                 p.op == ChestOp::put,
                 p.item == "all" ? "" : p.item,
                 p.count.has_value() ? *p.count : 0,
                 std::nullopt
             );
-            reply(out, bots.assign(p.bot, std::move(job)), "chest job started");
+            reply(out, start(origin, bots, p.bot, std::move(job)), "chest job started");
         }
     );
     cmd.overload<OneBot>().text("sleep").required("bot").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
-            reply(out, bots.assign(p.bot, makeSleep()), "sleep started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeSleep()), "sleep started");
         }
     );
     cmd.overload<OneBot>().text("shelter").required("bot").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
-            reply(out, bots.assign(p.bot, makeShelter()), "shelter started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeShelter()), "shelter started");
         }
     );
     cmd.overload<OneBot>().text("digin").required("bot").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
-            reply(out, bots.assign(p.bot, makeDigIn()), "dig in started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeDigIn()), "dig in started");
         }
     );
     cmd.overload<OneBot>().text("collect").required("bot").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
-            reply(out, bots.assign(p.bot, makeCollect()), "collect started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeCollect()), "collect started");
         }
     );
     cmd.overload<OneBot>().text("attack").required("bot").execute(
-        [&bots](CommandOrigin const&, CommandOutput& out, OneBot const& p) {
-            reply(out, bots.assign(p.bot, makeAttack(std::nullopt)), "attack started");
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeAttack(std::nullopt)), "attack started");
         }
     );
     cmd.overload<BotScaffold>().text("scaffold").required("bot").required("keep").optional("planks").execute(

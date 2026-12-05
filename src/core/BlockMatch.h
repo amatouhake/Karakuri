@@ -122,6 +122,11 @@ inline int gatherSearchRadius(int radius, BlockOffset const& bot) {
 // for one 8 off that lay open in a cave, 19 blocks broken on the way).
 inline constexpr int   kGatherTour   = 48;
 inline constexpr float kStrandDetour = 3.0f;
+// More blocks than a few are still taken by the walk when they lie apart: a mass is more than this
+// many within three blocks of one of them (stone fills that; a trunk two by two does not). The
+// place the count is taken at is the densest, not the bot's: the search hands over the blocks
+// nearest the start, and a bot at their edge has few beside it in the middle of stone.
+inline constexpr int kGatherMass = 40;
 inline int nextToGather(
     std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float radius = 1e30f, std::vector<char> const* sealed = nullptr,
     float shell = kGatherShell, std::function<bool(int)> const* strands = nullptr, int need = 0
@@ -137,7 +142,21 @@ inline int nextToGather(
             nearest = std::min(nearest, len(fromStart[i]));
             reach.push_back(i);
         }
+    // A few blocks, or many that lie apart (a wood): not a mass of them around one place.
     bool tour = need >= 1 && (int)reach.size() <= kGatherTour;
+    if (need >= 1 && !tour) {
+        int densest = 0;
+        for (int at : reach) {
+            int beside = 0;
+            for (int i : reach) {
+                auto const& a = fromStart[i];
+                auto const& b = fromStart[at];
+                if (std::abs(a.x - b.x) <= 3 && std::abs(a.y - b.y) <= 3 && std::abs(a.z - b.z) <= 3) ++beside;
+            }
+            densest = std::max(densest, beside);
+        }
+        tour = densest <= kGatherMass;
+    }
     // The walk from the bot that begins with this block.
     auto off = [&](BlockOffset const& c) {
         float d = toBot(c);
