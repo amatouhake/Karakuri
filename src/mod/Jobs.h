@@ -78,7 +78,8 @@ std::unique_ptr<Job> makeObtain(std::string item, int count);
 // nearest first within `radius`, picking up the drops after each.
 // `item`: what the blocks are gathered for. The job then goes on, a few blocks at most, until the
 // inventory has gained `count` of it (any log for a log).
-std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {});
+// `stay`: the gather ends where its work left the bot; whoever runs it sees to the way back up.
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {}, bool stay = false);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

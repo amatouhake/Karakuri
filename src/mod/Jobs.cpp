@@ -331,8 +331,8 @@ private:
 // asked for at the surface, the bot at y 1).
 class GatherJob final : public Job {
 public:
-    GatherJob(std::string pattern, int count, int radius, std::string item = {})
-    : mText(std::move(pattern)), mPattern(blocksFor(mText)), mCount(std::max(1, count)), mRadius(radius), mItem(std::move(item)) {
+    GatherJob(std::string pattern, int count, int radius, std::string item = {}, bool stay = false)
+    : mText(std::move(pattern)), mPattern(blocksFor(mText)), mCount(std::max(1, count)), mRadius(radius), mItem(std::move(item)), mStay(stay) {
         mNeed = mCount;
     }
 
@@ -547,7 +547,9 @@ private:
     JobStep leave(SimulatedPlayer& sp) {
         BlockWorld world(sp.getDimensionBlockSource(), sp);
         auto       feet = standingCell(sp, world);
-        if (mBroken == 0 || !mStart || wayOut(world, feet, mStart->y) != WayOut::None) return finish(sp, mEndWhy);
+        // Not when the job that runs this one goes on from here (an obtain: the next step is a
+        // craft at a table a few blocks up or the ore under the stone, and it climbs out itself).
+        if (mStay || mBroken == 0 || !mStart || wayOut(world, feet, mStart->y) != WayOut::None) return finish(sp, mEndWhy);
         mLeaving = true;
         mInner   = makePathClimb(BlockPos{feet.x, mStart->y, feet.z}, 1.5f);
         return JobStep::running();
@@ -580,6 +582,7 @@ private:
     BlockPattern               mPattern;
     int                        mCount, mRadius;
     std::string                mItem;        // the item the blocks are for, when the caller named one
+    bool                       mStay{false}; // no climb back at the end: the caller's job goes on from there
     int                        mNeed{0};     // blocks to break: `mCount`, and more when the item is short
     int                        mHave0{0};    // how many of the item the bot held at the start
     int                        mBroken{0}, mFailures{0};
@@ -820,8 +823,8 @@ std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
     return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
 }
-std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item) {
-    return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item));
+std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item, bool stay) {
+    return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item), stay);
 }
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {

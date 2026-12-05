@@ -761,7 +761,7 @@ public:
             break;
         case ObtainStep::Kind::Gather:
             mLast  = fmt::format("gather {} {}", next.count, next.item);
-            mInner = makeGather(next.item, next.count, 48, next.toward);
+            mInner = makeGather(next.item, next.count, 48, next.toward, true);
             // What is gathered here is for the crafts ahead: the paths of this job, the walk out
             // of the dig among them, place something else or nothing.
             BotManager::instance().reserve(sp, next.toward);
@@ -782,9 +782,11 @@ private:
     static constexpr int kMaxSteps = 60;
 
     // The last thing an obtain does, as a gather does: back to the height it started at when the
-    // bot cannot walk there. Each gather on the way climbs back to where it started itself, which
-    // is the hole the one before it left (seen: an iron pickaxe made three blocks down beside the
-    // furnace in the ore's hole, and no way up on foot).
+    // bot cannot walk there. Its gathers do not climb back themselves: the stone was dug, climbed
+    // out of and gone down into again for the ore beside it (9 s of an iron pickaxe's 118), and
+    // a gather's own climb ends where that gather started, which is the hole the one before it
+    // left (seen: an iron pickaxe made three blocks down beside the furnace in the ore's hole,
+    // and no way up on foot).
     JobStep end(SimulatedPlayer& sp, std::string why) {
         BlockWorld world(sp.getDimensionBlockSource(), sp);
         auto       feet = standingCell(sp, world);
