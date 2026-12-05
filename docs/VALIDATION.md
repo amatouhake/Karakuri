@@ -12,6 +12,75 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-05: logs in a wood taken by the shortest walk
+
+Before: `f18530e053a9a4f7851b072011ffe289e538a28f716eff09c125e8584653b32f` (the build of the entry
+below). After: `cd27e6a0e75cc4c799ce42dc9b80dea81baff7dd2e97ccaa989a4efa0cd77d38`.
+
+**Watched from a client on `f18530e0…`** (one `/kr obtain vex iron_pickaxe`, 130 s, nine steps):
+the bot left a tree it had begun, whose logs looked to be in reach from another side, and went
+to cut another; the whole seemed faster than before; and nothing in chat said when the job had
+ended. From the log of that run: 63 logs were in reach, more than the 48 up to which a gather
+takes blocks by the shortest walk, so the pick was the one for a mass of stone (only blocks
+within 1.5 of the one nearest the job's start). The log over the bot was 22.7 from the start and
+the nearest 21.1, and the bot walked six blocks to the next tree. Four logs of the first tree
+were still there afterwards.
+
+Changed: more than 48 blocks in reach are still taken by the shortest walk unless more than 40
+of them lie within three blocks of one of them. And a job started with a `/kr` command now tells
+the player who ran it how it ended, as the forms did.
+
+**Not seen: the chat message.** It goes to a player, and the runs below were driven from the
+console. The forms and the commands hand over the same name (`getRealName`). The old pick on the
+watched layout is a test in `tests/` (the tree nearer the start before, the log over the bot
+now), not a second look from a client.
+
+**The same job, the two builds in turn** (as in the entry below; five runs each, nobody
+watching):
+
+| build | time | the logs | places gone to for logs | stone | ore and the climb back | broken (by paths) | placed |
+|---|---|---|---|---|---|---|---|
+| `f18530e0…` | 126, 116, 125, 116, 118 s | 31, 30, 35, 30, 30 s | 4, 4, 3, 4, 4 | 32, 33, 35, 33, 33 s | 29, 19, 23, 19, 20 s | 35 to 36 (14 to 15) | 3, 0, 8, 0, 0 |
+| `cd27e6a0…` | 117, 117, 119, 120, 117 s | 28, 27, 28, 28, 28 s | 2 in all five | 29, 34, 31, 34, 33 s | 28, 20, 28, 26, 26 s | 36 to 41 (16 to 20) | 9, 0, 5, 10, 8 |
+
+The logs took 2 to 7 s less. The job as a whole was not shown to be shorter: medians 118 and
+117 s, and of the five pairs the new build was shorter in three (by 9, 6 and 1 s) and longer in
+two (by 1 and 4 s). After the logs the bot stands somewhere else, and in four of the five runs
+it went for other ore, at (-63,61,-1), deeper and with a climb back that the paths dig and
+pillar (more blocks broken by paths, more placed); the old build took ore at (-71,63,9) in four
+runs and at (-57,62,8) in one. What the ore step costs from each place was not looked into.
+
+**The order of the five logs on the new build** (a gather of five acacia logs at the same place
+on a copy of the build that logs each pick, `5e81d29f5380bc0a17ee14b4a595f4cbd67f5d8a8390ff3b7b7a20b5db94fd5f`): the foot of one tree at (-61,68,8), then one log of
+the tree six blocks from it at (-62,71,2), then the three logs over the first; all five from two
+places a block apart, the bot at (-57.4,68,6.5) and (-58.5,68,5.6). The search held three logs
+of the first tree and four of the second, so with four wanted the shorter walk began at the
+second, and with three wanted it was back at the first. The bot no longer walks off to a tree,
+but to a player it still takes a log of another tree before it is done with one, and what the
+watched run left is left again: after the same gather on `cd27e6a0…` the second tree still had
+its four logs at (-62,72,2), (-62,73,1), (-62,74,0) and (-62,75,0), and the first one at
+(-62,72,8). Five were wanted and five taken; a begun tree is not finished for its own sake. In that world
+the two nearest trees are stubs of one log each, high up (earlier runs cut them); the old build
+goes to both first.
+
+**Twenty-one of the cases that gather or obtain, five trials each, on `cd27e6a0…`**, beside the sweep
+of the entry below: all done 5 of 5 on both. Times: `gather_pond` 100 to 114 s before, 88 to
+100 s now; `obtain_stone_tool` 33 to 39 s, 35 to 46 s; `drown_mining` 44 to 57 s, 44 to 61 s;
+`obtain_birch` 78 to 89 s, 81 to 85 s; the other seventeen within 3 s of the sweep before at
+both ends. Blocks broken in the stone cases, before and now: `gather_stone` 16 to 17 and 16 to
+17, `gather_cave` 24 to 25 and 24, `gather_deep` 20 to 21 and 20 to 21, `gather_dirt` 12 and 12,
+`drown_mining` 40 and 40, `clear_pit` 32 to 34 and 32 to 33. The other five cases that run a gather or an obtain, five
+trials each: `drown_flowing`, `drown_flowing_noblock`, `craft_in_hole`, `craft_dug_in` and
+`craft_in_tree` done 5 of 5 on both, nobody hurt, no surface reflex; `drown_flowing_bare` done
+5 before and done 3, still running at the end 2 now (on `686129f7…` it was done 3, failed 1,
+running 1: the entries below have the lean of that case). The fights and the cases that neither
+gather nor obtain were not run on this build.
+
+A build between the two (`b8c9cee251873733585682f9c7d7eadaa151b72d15a69fef6c0a1f3b1410a3e8`) counted the blocks beside the one nearest the bot. Run the
+same way it gave the same two places for logs (27 to 29 s) and 118 to 125 s. It was dropped
+because a bot at the edge of the 96 blocks a search hands over has few of them beside it in the
+middle of stone: replayed in a test, the pick left the shell there; none of the cases showed it.
+
 ## 2026-12-05: five logs for an iron pickaxe, not eight
 
 Nobody watched from a client: everything here is from the server log and the decision log.
