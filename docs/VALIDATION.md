@@ -26,17 +26,19 @@ a tree takes, twice, and the logs for the fire were counted one too many when th
 The look ahead now adds up what each step lacks; the first gather still takes four at least.
 
 **The same job as below, the two builds in turn** (the world reset to its template before each
-run, one bot at -40.5 69 6.5 with nothing, peaceful, by day; five runs each):
+run, one bot at -40.5 69 6.5 with nothing, peaceful, by day; five runs each, and five more each after the sweep further down):
 
 | build | time | median | first gather | the logs | gathers | steps |
 |---|---|---|---|---|---|---|
-| `686129f7…` | 134, 136, 132, 131, 138 s | 134 s | 8 logs | 40, 39, 45, 40, 42 s | 3 | 9 |
-| `f18530e0…` | 119, 128, 116, 127, 116 s | 119 s | 5 logs | 30, 33, 30, 32, 30 s | 3 | 9 |
+| `686129f7…` | 134, 136, 132, 131, 138, 129, 143, 125, 128, 139 s | 133 s | 8 logs | 40, 39, 45, 40, 42, 40, 48, 39, 43, 41 s | 3 | 9 |
+| `f18530e0…` | 119, 128, 116, 127, 116, 117, 127, 118, 117, 125 s | 118.5 s | 5 logs | 30, 33, 30, 32, 30, 30, 32, 30, 30, 33 s | 3 | 9 |
 
-The ranges do not overlap. No run on the new build went back for wood (three gathers in all
-five: logs, stone, ore; which of the wood the furnace burned was not read). Against the build
+The times overlap by 3 s (125 to 143 s and 116 to 128 s; in each of the ten pairs the new build
+was the shorter, by 4 to 22 s); the logs do not (39 to 48 s and 30 to 33 s). No run on the new
+build went back for wood (three gathers in all
+ten: logs, stone, ore; which of the wood the furnace burned was not read). Against the build
 two entries down (`2ed2e91c…`, median 142 s over 15 runs, taken at other times) the median is
-23 s lower.
+23.5 s lower.
 
 The trees at that place were cut by earlier runs (entry below). At a whole tree four blocks from
 the bot (the first gather of `obtain_iron_pickaxe`, five trials): eight logs in 28.0 to 29.1 s on
@@ -55,21 +57,41 @@ the bot (the first gather of `obtain_iron_pickaxe`, five trials): eight logs in 
 | `obtain_furnace_pit` | done 5 | done 5, 14.8 to 15.1 s |
 | `resume_obtain` | done 5, 75.6 to 76.7 s | done 4, 76.8 to 78.7 s; failed 1 |
 
-`resume_obtain` was run ten more times on `f18530e0…`: done 9, failed 1. In both failed trials
+`resume_obtain` did not differ between the builds once it was run more. Ten more trials on
+`f18530e0…` gave done 9, failed 1, which with the five above was 2 of 15 failed against none in
+the 25 run until then on `686129f7…` and `2ed2e91c…`. Twenty more on each build, one after the
+other: done 18, failed 2 on `f18530e0…` and done 18, failed 2 on `686129f7…`. In a failed trial
 the job was stopped by a flee that dug in, taken up again by day as the case means it to be, and
-stopped the same way a second time, the bot hurt three times (the trial ended with the job taken
-up once more; why the skeleton was still there by day was not read). On `686129f7…` and
-`2ed2e91c…` it was done in all 25 trials run. The case asks for a stone pickaxe, whose first
-gather is four logs on both builds (`gather 4 *_log` in every trial), so the change is not in
-what it ran; 2 of 15 against 0 of 25 is not explained. The three other cases that run an
-`obtain` (`craft_in_hole`, `craft_dug_in`, `craft_in_tree`) were done in 5 of 5 on both builds.
-The other 52 cases were not run on this build: the change is in `core/Obtain.h` only.
+stopped the same way a second time (the bot hurt one to four times; the trial ended with the job
+taken up once more; why the skeleton was still there by day was not read). The case asks for a
+stone pickaxe, whose first gather is four logs on both builds (`gather 4 *_log` in every trial).
+In all: 4 of 40 on `f18530e0…`, 2 of 35 on `686129f7…`.
+
+**All 63 cases, five trials each, on `f18530e0…`**, beside the same sweep on `686129f7…` (entry
+below). The cases that end a job ended it the same way in every case but one:
+`drown_flowing_bare` was done 3, failed 1, running 1 before and done 5 now (the lean of the water
+cases is in the entry below). Times that moved: `obtain_iron_pickaxe` 92 to 99 s before, 80 to
+83 s now; `obtain_birch` 90 to 94 s, 78 to 89 s; `obtain_far_table` 91 to 105 s, 84 to 94 s;
+`gather_pond` 93 to 104 s, 100 to 114 s (the case runs `kr gather`, which the changed code is
+not part of; why it was slower was not read). The times of the other job cases overlap those of the sweep before. The fights
+(survived, enclosed, unhurt of 5; the change is not in what they run): `camped` 5, 3, 2 before
+and 5, 1, 5 now; `pack_unarmed` 5, 4, 4 and 5, 5, 3; `zombies3_unarmed` 5, 4, 4 and 5, 5, 5;
+`digin_zombie_9` 5, 4, 4 and 5, 5, 5; `zombie_cave` unhurt 3 and 2; `enderman_angry` survived 1
+and 0; the other eight alike.
 
 **Open**:
 
-- The fire could be two planks, not two logs (a plank burns as long as a log): four logs in
-  all. A smelt is planned on logs because planks and sticks left over were once burned out from
-  under the last craft.
+- Where the 116 to 128 s of the ten runs on `f18530e0…` went, from the log's step lines: the
+  logs 30 to 33 s, the 13 stone 32 to 34 s, the three ore 19 to 32 s, the smelt 30 or 31 s
+  (three items at the game's ten seconds each), the last craft 1 to 4 s. The logs are a
+  walk to the third tree from the bot (the two nearer were cut by earlier runs); at a whole
+  tree they took 16.9 to 19.6 s.
+- Decided, not built: the fire on two planks in place of two logs (a plank burns as long as a
+  log). It would make the first gather four logs, one fewer: about 3 to 4 s by the timing at a
+  whole tree (eight logs 28.0 to 29.1 s, five 16.9 to 19.6 s), of some 120. A smelt is planned
+  on logs because planks and sticks left over were once burned out from under the last craft;
+  for that one log the plan would have to hold planks back for the crafts and the smelt burn
+  only the spare ones.
 - The rest as in the entry below. Nobody has watched this build from a client.
 
 ## 2026-12-05: which of a few blocks a gather takes, and the fall after a dig down
