@@ -129,7 +129,7 @@ inline constexpr float kStrandDetour = 3.0f;
 inline constexpr int kGatherMass = 40;
 inline int nextToGather(
     std::vector<BlockOffset> const& fromStart, BlockOffset const& bot, float radius = 1e30f, std::vector<char> const* sealed = nullptr,
-    float shell = kGatherShell, std::function<bool(int)> const* strands = nullptr, int need = 0
+    float shell = kGatherShell, std::function<bool(int)> const* strands = nullptr, int need = 0, BlockOffset const* last = nullptr
 ) {
     auto  len     = [](BlockOffset const& o) { return std::sqrt((float)(o.x * o.x + o.y * o.y + o.z * o.z)); };
     auto  between = [&](BlockOffset const& a, BlockOffset const& b) { return len({a.x - b.x, a.y - b.y, a.z - b.z}); };
@@ -181,6 +181,19 @@ inline int nextToGather(
         std::vector<std::pair<float, int>> order;
         for (int i : reach) order.emplace_back(off(fromStart[i]), i);
         if (order.empty()) return -1;
+        // What touches the block just taken comes before the rest: the walk is chosen again at
+        // each block for one fewer, and a shorter one may begin at the next tree (seen: the foot
+        // of a tree, a log of the tree beside it, then the rest of the first).
+        if (last) {
+            auto touches = [&](int i) {
+                auto const& c = fromStart[i];
+                return std::abs(c.x - last->x) <= 1 && std::abs(c.y - last->y) <= 1 && std::abs(c.z - last->z) <= 1;
+            };
+            std::vector<std::pair<float, int>> on;
+            for (auto const& o : order)
+                if (touches(o.second)) on.push_back(o);
+            if (!on.empty()) order = std::move(on);
+        }
         std::sort(order.begin(), order.end(), [&](auto const& a, auto const& b) {
             if (std::abs(a.first - b.first) > 1e-4f) return a.first < b.first;
             return listedBefore(fromStart[a.second], fromStart[b.second]);

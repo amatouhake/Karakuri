@@ -634,6 +634,17 @@ void blockOrder() {
         int i = nextToGather(wood, {-22, 1, -4}, 32, nullptr, kGatherShell, nullptr, 2);
         check(i == 0, "gather: in a wood, the log over the bot before a tree nearer the start");
     }
+    // The watched place after the foot of the first tree: three logs known over it, four at the
+    // tree six blocks off, four wanted. The shorter walk begins at the other tree; the tree being
+    // cut comes first.
+    {
+        std::vector<BlockOffset> two{{-21, 0, 2}, {-21, 1, 2}, {-21, 2, 2}, {-21, 2, -4}, {-21, 3, -4}, {-21, 4, -5}, {-21, 5, -6}};
+        BlockOffset foot{-20, -1, 2};
+        check(nextToGather(two, {-17, -1, 0}, 32, nullptr, kGatherShell, nullptr, 4) == 3, "gather: the shorter walk for four begins at the other tree");
+        check(nextToGather(two, {-17, -1, 0}, 32, nullptr, kGatherShell, nullptr, 4, &foot) == 0, "gather: the tree being cut before a log of the next");
+        BlockOffset far{5, 0, 5};
+        check(nextToGather(two, {-17, -1, 0}, 32, nullptr, kGatherShell, nullptr, 4, &far) == 3, "gather: nothing touches the last block, the walk as before");
+    }
     // Stone under the start with ten blocks of it dug, the 96 nearest the start as the search hands
     // them over, and the bot at their edge: few of them are beside it, and it is a mass all the
     // same (the nearest block to the bot is 4.47 from the start, the nearest of all 2.83).
