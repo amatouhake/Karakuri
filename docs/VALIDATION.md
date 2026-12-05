@@ -12,6 +12,64 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-05: an obtain's gathers end where they are
+
+Nobody watched from a client: everything here is from the server log and the decision log.
+
+Before: `0795f02920ab08124ac7ccabbef18b94f24ad9febfea1444432daee6e697d1e0` (the build of the entry
+below). After: `debb170534a12d104d8c4e65c896000ac8e594dae7a7aae6916c798a713ceb77`.
+
+A gather that ended below the height it started at with no way back on foot climbed back before
+it ended, and so did each gather inside an `obtain`: out of the stone's pit to craft, then down
+again for the ore. The gathers of an `obtain` now end where they are, and the `obtain` paths out
+once, at its end.
+
+**The same job, the two builds in turn** (`/kr obtain vex iron_pickaxe` from the console on the
+reset world, a bot with nothing; five runs each):
+
+| build | time | logs | stone | ore | smelt | the last craft and the way out | ended, from the start height | walked |
+|---|---|---|---|---|---|---|---|---|
+| `0795f029…` | 114, 109, 120, 113, 112 s | 23, 24, 26, 24, 24 s | 35, 31, 37, 34, 34 s | 20, 23, 21, 18, 18 s | 30 to 31 s | 5, under 1, 3, 5, 5 s | -3, 0, -4, -5, -5 | 101, 90, 116, 100, 97 |
+| `debb1705…` | 114, 107, 109, 105, 126 s | 25, 23, 25, 23, 30 s | 24, 23, 21, 23, 35 s | 17, 16, 17, 16, 14 s | 30 to 31 s | 17, 13, 14, 12, 14 s | 1, 1, 1, 0, 1 | 91, 87, 77, 74, 122 |
+
+Medians 113 and 109 s. In the pairs the new build was the same once, shorter three times (2, 11
+and 8 s) and longer once (14 s). In four runs the stone took 8 to 16 s less; the last step took
+7 to 13 s more, because the bot now walks from the ore's hole back to the table for the last
+craft and then up to the height it started at (`climbed_out` in all five; way out on foot from
+where it ended in all ten). The old build ended 3 to 5 blocks under that height in four runs of
+five. The furnace was left in the ore's hole, at y 62, in all five runs of the new build and in
+four of the old.
+
+The longer run: in its log step there were two searches for a way to (-64,73,8) that ran out
+of nodes (1.1 and 1.3 s; none in the other nine runs), and its stone step began at another place
+than in the other four and had a path of 21 steps in it (35 s for the stone, 122 blocks walked).
+The searches are not from this change; why that run went so was not looked into further.
+
+So the job is a few seconds shorter in most runs, not in all, and five pairs do not settle by
+how much. Of a run of about 110 s, the logs by hand, the stone, the ore and the smelting
+are about 64 s that the game's break and smelt times fix.
+
+**All 27 cases that gather or obtain, five trials each, on `debb1705…`**, beside the same cases
+on `0795f029…`: all 27 done 5 of 5, no hurt counted, no surface reflex (`resume_obtain` ended at 18 health in
+all five; `resume_obtain` and
+`drown_flowing_bare` had one failure each on the old build; neither failure is in code this
+change touches). `obtain_iron_pickaxe` 82 to 90 s before, 77 to 85 s now; `obtain_birch` 83 to
+92 s, 80 to 84 s; `obtain_far_table` 82 to 92 s, 83 to 91 s; every obtain ended at the height
+it started at but `obtain_stone_tool` (0 to 3 over) and `resume_obtain` (3 over).
+Others outside 3 s at either end: `gather_stone` 13 to 16 s, 13 to 21 s; `gather_seams` 21 to
+23 s, 22 to 31 s; `gather_stray` 10 to 24 s, 10 to 15 s; `drown_mining` 49 to 60 s, 44 to 48 s;
+`drown_flowing` 47 to 51 s, 46 to 57 s; `drown_flowing_noblock` 48 to 70 s, 45 to 54 s;
+`drown_flowing_bare` 36 to 52 s, 48 to 57 s. A gather on its own is as it was (it still climbs
+back).
+
+**Not run: an obtain that fails after a gather has stayed down.** Every obtain above ended done.
+From the code, each way an obtain ends on its own (it has the item, nothing more can be done,
+a step failed twice, too many steps) goes through the same check and climb; one that is stopped
+or replaced stays where it is, where before it would have been left at most one gather deep. The fights and the cases that neither gather nor obtain were not run on this build.
+
+Still not seen from a client: the tree the bot keeps to (entry below), and the chat message of
+a `/kr` command (two entries down).
+
 ## 2026-12-05: the tree being cut before a log of the next
 
 Nobody watched from a client: everything here is from the server log and the decision log.
@@ -39,8 +97,8 @@ took 0 to 6 s more and the ore went either way. Since the build of main two entr
 (`f18530e0…`) the logs went from 30 to 35 s to 22 to 25 s and the whole job from medians near
 118 s to 118 s: what the logs gave, the steps after them took.
 
-**All 26 cases that gather or obtain, five trials each, on `0795f029…`**, beside the same cases
-on `cd27e6a0…`: 24 done 5 of 5 on both. `resume_obtain` done 4, failed 1 (stopped by a flee that
+**All 27 cases that gather or obtain, five trials each, on `0795f029…`**, beside the same cases
+on `cd27e6a0…`: 25 done 5 of 5 on both. `resume_obtain` done 4, failed 1 (stopped by a flee that
 dug in, the failure this case had on 2 of 20 on two builds, two entries down);
 `drown_flowing_bare` done 4, failed 1 by the surface reflex (done 3, running 2 before). Times
 within 3 s at both ends but for `gather_seams` 22 to 30 s before, 21 to 23 s now; `gather_stray`
