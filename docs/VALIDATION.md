@@ -12,6 +12,45 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-05: the tree being cut before a log of the next
+
+Nobody watched from a client: everything here is from the server log and the decision log.
+
+Before: `cd27e6a0e75cc4c799ce42dc9b80dea81baff7dd2e97ccaa989a4efa0cd77d38` (the build of the entry
+below). After: `0795f02920ab08124ac7ccabbef18b94f24ad9febfea1444432daee6e697d1e0`.
+
+The entry below ends with the order the logs were cut in: the foot of one tree, a log of the
+tree beside it, then the rest of the first. Of the few blocks a gather takes by the shortest
+walk, those that touch the block just taken (a block away on each axis at most) now come before
+the rest.
+
+**The same job, the two builds in turn** (as below; five runs each):
+
+| build | time | the logs | places gone to for logs | stone | ore and the climb back |
+|---|---|---|---|---|---|
+| `cd27e6a0…` | 119, 116, 118, 115, 113 s | 27, 28, 28, 29, 28 s | 2 in all five | 29, 30, 33, 29, 29 s | 32, 27, 26, 26, 25 s |
+| `0795f029…` | 121, 120, 118, 112, 115 s | 24, 24, 22, 24, 25 s | 1 in all five | 32, 32, 33, 34, 35 s | 31, 30, 29, 18, 24 s |
+
+On the new build the bot went to the tree at (-61,68,8) and took all five logs there (no second
+`approach` in the log step of any run; which five was not read from the world). The logs took 3
+to 6 s less. The job as a whole was not shown to be shorter: medians 116 and 118 s, the new
+build longer in three pairs (2, 4 and 2 s), the same in one, shorter in one (3 s); the stone
+took 0 to 6 s more and the ore went either way. Since the build of main two entries down
+(`f18530e0…`) the logs went from 30 to 35 s to 22 to 25 s and the whole job from medians near
+118 s to 118 s: what the logs gave, the steps after them took.
+
+**All 26 cases that gather or obtain, five trials each, on `0795f029…`**, beside the same cases
+on `cd27e6a0…`: 24 done 5 of 5 on both. `resume_obtain` done 4, failed 1 (stopped by a flee that
+dug in, the failure this case had on 2 of 20 on two builds, two entries down);
+`drown_flowing_bare` done 4, failed 1 by the surface reflex (done 3, running 2 before). Times
+within 3 s at both ends but for `gather_seams` 22 to 30 s before, 21 to 23 s now; `gather_stray`
+10 to 17 s, 10 to 24 s; `obtain_iron_pickaxe` 79 to 86 s, 82 to 90 s; `obtain_birch` 81 to
+85 s, 83 to 92 s; `obtain_far_table` 82 to 97 s, 82 to 92 s; `drown_mining` 44 to 61 s, 49 to
+60 s; `drown_flowing` 42 to 53 s, 47 to 51 s; `drown_flowing_noblock` 50 to 53 s, 48 to 70 s.
+The fights and the cases that neither gather nor obtain were not run on this build.
+
+Still not seen: the chat message of a `/kr` command (entry below).
+
 ## 2026-12-05: logs in a wood taken by the shortest walk
 
 Before: `f18530e053a9a4f7851b072011ffe289e538a28f716eff09c125e8584653b32f` (the build of the entry
