@@ -86,6 +86,11 @@ and 0; the other eight alike.
   (three items at the game's ten seconds each), the last craft 1 to 4 s. The logs are a
   walk to the third tree from the bot (the two nearer were cut by earlier runs); at a whole
   tree they took 16.9 to 19.6 s.
+- Tried, not kept: the stone pickaxe made out of the first three stone and the other ten dug
+  with it (a trial build, `516e024ad916…`, not in the repository: 10 steps, `gather 3`, the
+  craft, `gather 10`). Three runs of each in turn: 123, 120, 120 s against 120, 119, 117 s on
+  `f18530e0…`; the two digs took 14 or 15 s and 18 to 20 s, the one dig 33 s in all three. What
+  the faster pickaxe saves the second climb out and way down spend.
 - Decided, not built: the fire on two planks in place of two logs (a plank burns as long as a
   log). It would make the first gather four logs, one fewer: about 3 to 4 s by the timing at a
   whole tree (eight logs 28.0 to 29.1 s, five 16.9 to 19.6 s), of some 120. A smelt is planned
