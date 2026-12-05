@@ -451,7 +451,9 @@ public:
         std::function<bool(int)> strands = [&](int i) {
             return at[i].y < mStart->y && !keepsWayOut(world, {at[i].x, at[i].y, at[i].z}, mStart->y);
         };
-        if (int i = nextToGather(from, bot, (float)mRadius, &sealed, kGatherShell, &strands, std::max(1, mNeed - mBroken)); i >= 0) {
+        std::optional<BlockOffset> last;
+        if (!mBrokenAt.empty()) last = BlockOffset{mBrokenAt.back().x - mStart->x, mBrokenAt.back().y - mStart->y, mBrokenAt.back().z - mStart->z};
+        if (int i = nextToGather(from, bot, (float)mRadius, &sealed, kGatherShell, &strands, std::max(1, mNeed - mBroken), last ? &*last : nullptr); i >= 0) {
             // Before the bot leaves the drops behind: the next block is a walk away, or the run is long.
             auto away = [&](BlockPos const& b) {
                 return std::max({std::abs(b.x - (int)std::floor(f.x)), std::abs(b.y - (int)std::floor(f.y)), std::abs(b.z - (int)std::floor(f.z))});
