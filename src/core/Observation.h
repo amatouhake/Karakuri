@@ -115,7 +115,10 @@ inline std::optional<Incoming> incomingFireball(Observation const& o, float reac
 
 // Which way out of the clouds, and away from where a fireball is about to land: the usable option
 // farthest clear of all of them, past their edge. Walked straight at, not pathed: every hit knocks
-// the bot about, and a path whose next step is no longer under it is thrown away.
+// the bot about, and a path whose next step is no longer under it is thrown away. Never toward a
+// dragon within 24 blocks while another way is open: the sitting one breathes away from its body,
+// so the nearest edge is often across the portal under it, and each hit knocks the bot back out
+// into the cloud (seen: four bots held in place there until dead, 3 a hit).
 inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeOption> const& options) {
     struct Area {
         float x, z, r;
@@ -124,12 +127,16 @@ inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeO
     for (auto const& c : o.clouds) areas.push_back({c.x, c.z, c.radius + 1.0f});
     if (auto f = incomingFireball(o)) areas.push_back({f->x, f->z, 4.0f});
     if (areas.empty()) return std::nullopt;
+    SeenMonster const* dragon = nullptr;
+    for (auto const& m : o.monsters)
+        if (profileOf(m.type).ownJob && std::hypot(m.x - o.feetX, m.z - o.feetZ) < 24.0f) dragon = &m;
     std::optional<size_t> best;
     float                 bestClear = -1e9f;
     for (size_t i = 0; i < options.size(); ++i) {
         if (!options[i].usable) continue;
         float clear = 1e9f;
         for (auto const& a : areas) clear = std::min(clear, std::hypot(options[i].x - a.x, options[i].z - a.z) - a.r);
+        if (dragon && (options[i].x - o.feetX) * (dragon->x - o.feetX) + (options[i].z - o.feetZ) * (dragon->z - o.feetZ) > 0) clear -= 1000.0f;
         if (clear > bestClear) {
             bestClear = clear;
             best      = i;

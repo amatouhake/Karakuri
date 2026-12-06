@@ -89,6 +89,18 @@ void fireballTests() {
         if (op.x < -5.0f) op.usable = false;
     auto next = cloudEscape(o, options);
     check(next && options[*next].x < 0, "escape: the open side nearest that, where straight back is no ground");
+    // The sitting dragon breathes away from its body, so the quickest way out is often toward it:
+    // across the portal, against the knockback of each hit (seen: four bots died that way).
+    o.clouds = {{-1, 64, 0, 3}};
+    o.monsters.push_back({"ender_dragon", 8, 64, 0});
+    options = fleeRing(0, 0, 6, 16);
+    auto away = cloudEscape(o, options);
+    check(away && options[*away].x < 0, "escape: away from the dragon even through more of the cloud");
+    for (auto& op : options)
+        if (op.x < 0) op.usable = false;
+    auto toward = cloudEscape(o, options);
+    check(toward && options[*toward].x > 0, "escape: toward the dragon when nothing else is open");
+    o.monsters.clear();
     o.clouds.clear();
     check(!cloudEscape(o, options), "escape: nothing to escape");
 }
