@@ -64,10 +64,27 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         if (++mTicks > 20 * 60 * 40) return end(JobStep::fail("not dead after 40 minutes"));
         if ((int)sp.getDimensionId() != 2) return end(JobStep::fail("not in the End"));
+        // Health only comes back with hunger at 18 or more, and the eat reflex waits for 6: a bot
+        // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it,
+        // and one at 7 died on its 27 s way back to its place. So it eats whenever it can, even on
+        // the way somewhere (not up a cage's column, where a walk cut short is a fall).
+        if (!mEating && hunger(sp) <= 17 && sp.getHealth() < 20 && findFoodSlot(sp) >= 0 && (!mInner || sp.getHealth() < 14) && sp.isOnGround()) {
+            if (mInner) {
+                mInner->cancel(sp);
+                mInner.reset();
+            }
+            mInner  = makeEat();
+            mEating = true;
+            return JobStep::running();
+        }
         if (mInner) {
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            if (mEating) {
+                mEating = false;
+                return JobStep::running();
+            }
             onInner(sp, r);
             if (mNoBow) return end(JobStep::fail("out of arrows, or no bow"));
         }
@@ -80,12 +97,6 @@ public:
         mSawDragon         = true;
         mDragonHealth      = dragon.health;
 
-        // Health only comes back with hunger at 18 or more, and the eat reflex waits for 6: a bot
-        // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it.
-        if (hunger(sp) <= 17 && sp.getHealth() < 20 && findFoodSlot(sp) >= 0) {
-            mInner = makeEat();
-            return JobStep::running();
-        }
 
         if (mPhase == Phase::Crystals) {
             // The open ones first: a cage is climbed to, which is better done once the dragon has
@@ -436,7 +447,7 @@ private:
     int                     mStageFailures{0};
     int                     mTicks{0}, mArrows{0};
     bool                    mOpenCages;
-    bool                    mSawDragon{false}, mNoBow{false}, mSitting{false};
+    bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0};
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
