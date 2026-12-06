@@ -70,7 +70,22 @@ bool hostileTo(Actor const& a, Player const& p) {
     if (!a.hasCategory(ActorCategory::Monster)) return false;
     auto const& type = a.getTypeName();
     if (type != "minecraft:enderman" && type != "minecraft:zombie_pigman") return true;
-    return a.isAngry() || a.mTargetId == p.getOrCreateUniqueID();
+    // After this player, not merely angry: an angry one may be after something else, and hitting it
+    // turns it on the bot.
+    return a.mTargetId == p.getOrCreateUniqueID();
+}
+
+std::pair<int, int> angryEndermen(Player& p, float radius) {
+    auto center = p.getPosition();
+    AABB box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
+    int  angry = 0, after = 0;
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:enderman") continue;
+        bool mine = a->mTargetId == p.getOrCreateUniqueID();
+        if (a->isAngry() || mine) ++angry;
+        if (mine) ++after;
+    }
+    return {angry, after};
 }
 
 Actor* nearestMonster(Player& p, float radius, bool creepers) {

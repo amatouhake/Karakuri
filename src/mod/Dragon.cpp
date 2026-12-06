@@ -64,6 +64,10 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         if (++mTicks > 20 * 60 * 40) return end(JobStep::fail("not dead after 40 minutes"));
         if ((int)sp.getDimensionId() != 2) return end(JobStep::fail("not in the End"));
+        if (mTicks % 400 == 0) {
+            auto [angry, after] = angryEndermen(sp, 32);
+            if (angry > 0) logger().info("{} dragon fight: {} angry endermen within 32 blocks, {} after the bot", sp.getRealName(), angry, after);
+        }
         // Health only comes back with hunger at 18 or more, and the eat reflex waits for 6: a bot
         // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it,
         // and one at 7 died on its 27 s way back to its place. So it eats whenever it can, even on

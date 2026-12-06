@@ -12,6 +12,7 @@
 #include "core/Pocket.h"
 
 #include <string>
+#include <utility>
 
 class Actor;
 class BlockSource;
@@ -35,8 +36,10 @@ bool        isSolid(BlockSource& region, BlockPos const& pos);
 bool        stopsArrow(BlockSource& region, BlockPos const& pos);
 
 // A monster that will attack the player: hostile ones always, neutral ones (endermen, zombie
-// pigmen) only once angry or after that player. A calm enderman is no threat and must not be hit.
+// pigmen) only once after that player. A calm enderman is no threat and must not be hit.
 bool hostileTo(Actor const& monster, Player const& p);
+// Endermen within `radius` that are angry (or after the player), and how many of them are after it.
+std::pair<int, int> angryEndermen(Player& p, float radius);
 
 // Nearest living monster hostile to the player within `radius`, or nullptr.
 Actor* nearestMonster(Player& p, float radius, bool creepers = true);
