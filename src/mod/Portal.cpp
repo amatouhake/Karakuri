@@ -158,19 +158,25 @@ public:
         }
         if (!mPortal) {
             // A Nether portal, or the End's exit portal (a floor of end_portal in a bedrock rim).
+            if (mWaited % 20 != 0) { // looked for once a second while it forms
+                ++mWaited;
+                return JobStep::running();
+            }
             auto hits = findBlocks(sp, BlockPattern("portal,end_portal"), 16, 1);
             // In the End the exit portal is in the middle of the island: walked to first from
-            // wherever the dragon fight ended (seen: 20 blocks off, "no portal within 16").
-            if (hits.empty() && dim == 2 && !mToMiddle) {
-                mToMiddle = true;
-                auto f    = sp.getFeetPos();
-                if (std::hypot(f.x, f.z) > 8) {
-                    float k = 6 / std::hypot(f.x, f.z);
+            // wherever the dragon fight ended (seen: 20 blocks off, "no portal within 16"), and it
+            // only forms after the dragon's death throes, about 10 s.
+            if (hits.empty() && dim == 2) {
+                auto f = sp.getFeetPos();
+                if (!mToMiddle && std::hypot(f.x, f.z) > 8) {
+                    mToMiddle = true;
+                    float k   = 6 / std::hypot(f.x, f.z);
                     int   x = (int)std::floor(f.x * k), z = (int)std::floor(f.z * k);
-                    mWalk   = makePathGoto(BlockPos{x, region.getAboveTopSolidBlock(x, z, false, false), z}, 2.0f);
-                    mBeside = false;
+                    mWalk     = makePathGoto(BlockPos{x, region.getAboveTopSolidBlock(x, z, false, false), z}, 2.0f);
+                    mBeside   = false;
                     return JobStep::running();
                 }
+                if (++mWaited < 20 * 30) return JobStep::running();
             }
             if (hits.empty()) return JobStep::fail("no portal within 16 blocks");
             mPortal = hits.front().pos;
@@ -211,7 +217,7 @@ private:
     std::optional<BlockPos> mPortal;
     std::unique_ptr<Job>    mWalk;
     bool                    mBeside{false}, mToMiddle{false};
-    int                     mTicks{0}, mPush{0};
+    int                     mTicks{0}, mPush{0}, mWaited{0};
 };
 
 } // namespace
