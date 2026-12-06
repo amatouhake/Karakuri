@@ -122,6 +122,7 @@ public:
                     if (!mOpenCages) {
                         logger().info("{} dragon fight: the crystal at ({:.0f},{:.0f},{:.0f}) is left in its cage", sp.getRealName(), c.pos.x, c.pos.y, c.pos.z);
                         mSkipped.insert(c.id.rawID);
+                        mCaged.insert(c.id.rawID);
                         continue;
                     }
                     if (!caged) caged = c;
@@ -132,8 +133,9 @@ public:
             }
             if (!next) next = caged;
             if (!next) {
-                logger().info("{} dragon fight: crystals done ({} left that cannot be hit from the ground)", sp.getRealName(), mSkipped.size());
-                note(fmt::format("crystals done ({} left in cages), now the dragon (health {:.0f})", mSkipped.size(), dragon.health));
+                auto left = fmt::format("{} left standing: {} in cages, {} missed", mSkipped.size(), mCaged.size(), mSkipped.size() - mCaged.size());
+                logger().info("{} dragon fight: crystals done ({})", sp.getRealName(), left);
+                note(fmt::format("crystals done ({}), now the dragon (health {:.0f}); it heals from those left", left, dragon.health));
                 mPhase = Phase::Dragon;
             } else {
                 Vec3 aim = crystalAim(next->pos);
@@ -425,6 +427,7 @@ private:
         r.facts.emplace_back("arrows", std::to_string(mArrowsUsed));
         r.facts.emplace_back("dragon_health", fmt::format("{:.0f}", mDragonHealth));
         r.facts.emplace_back("crystals_skipped", std::to_string(mSkipped.size()));
+        r.facts.emplace_back("crystals_caged", std::to_string(mCaged.size()));
         r.facts.emplace_back("hits", std::to_string(mHits));
         return r;
     }
@@ -477,7 +480,7 @@ private:
 
     Phase                   mPhase{Phase::Crystals};
     std::unique_ptr<Job>    mInner;
-    std::set<int64_t>       mSkipped, mWiden;
+    std::set<int64_t>       mSkipped, mCaged, mWiden;
     std::set<size_t>        mUnplaceable;
     std::map<size_t, int>   mPlaceTries;
     std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
