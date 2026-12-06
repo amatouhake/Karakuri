@@ -5,7 +5,7 @@
 #                                [--setup-only | --check-only] [--no-crystals]
 #
 # The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
-# (the job sees the dragon gone) and an enter_portal job ended done in the Overworld (data:
+# with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in the Overworld (data:
 # dimension overworld): printed as PASS or FAIL at the end, with the minutes of game time it took. The
 # score is read from the decision log (mods/Karakuri/data/decisions.jsonl), not from the agent's
 # words.
@@ -43,7 +43,7 @@ def check():
         return print("FAIL: nothing from the bot after the setup")
     deaths = sum(l["kind"] == "died" for l in mine)
     finished = [l for l in mine if l["kind"] == "job_finished"]
-    killed = next((l for l in finished if l.get("state") == "done" and "dragon is dead" in l.get("detail", "")), None)
+    killed = next((l for l in finished if l.get("state") == "done" and l.get("data", {}).get("dragon_health") == "0"), None)
     home = next((l for l in finished if l.get("state") == "done" and l.get("data", {}).get("dimension") == "overworld"
                  and (killed is None or l["tick"] >= killed["tick"])), None)
     fights = sum(l["kind"] == "job_started" and "dragon" in l.get("detail", "") for l in mine)
