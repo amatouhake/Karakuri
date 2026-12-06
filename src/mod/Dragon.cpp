@@ -107,7 +107,11 @@ public:
             // The open ones first: a cage is climbed to, which is better done once the dragon has
             // fewer crystals to heal from and the bot knows the island.
             std::optional<Seen> next, caged;
-            for (auto const& c : entitiesOf(sp, "minecraft:ender_crystal")) {
+            auto                crystals = entitiesOf(sp, "minecraft:ender_crystal");
+            if (mCrystalsSeen >= 0 && (int)crystals.size() < mCrystalsSeen)
+                note(fmt::format("{} down, {} left", mCrystalsSeen - (int)crystals.size() == 1 ? "a crystal is" : "crystals are", crystals.size()));
+            mCrystalsSeen = (int)crystals.size();
+            for (auto const& c : crystals) {
                 if (mSkipped.contains(c.id.rawID)) continue;
                 auto cage = cageOf(sp, c.pos, mWiden.contains(c.id.rawID));
                 if (cage && !cage->bars.empty()) {
@@ -125,6 +129,7 @@ public:
             if (!next) next = caged;
             if (!next) {
                 logger().info("{} dragon fight: crystals done ({} left that cannot be hit from the ground)", sp.getRealName(), mSkipped.size());
+                note(fmt::format("crystals done ({} left in cages), now the dragon (health {:.0f})", mSkipped.size(), dragon.health));
                 mPhase = Phase::Dragon;
             } else {
                 Vec3 aim = crystalAim(next->pos);
@@ -210,6 +215,7 @@ public:
         }
         if (mSitting) {
             logger().info("{} dragon fight: it flew off after {} hits (health {:.0f})", sp.getRealName(), mHitsThisSit, dragon.health);
+            note(fmt::format("it flew off after {} hits (health {:.0f})", mHitsThisSit, dragon.health));
             mSitting = false;
         }
         if (!perched && dist < 28) {
@@ -280,6 +286,7 @@ private:
             auto box     = [](AABB const* b) {
                 return b ? fmt::format("({:.1f},{:.1f},{:.1f})-({:.1f},{:.1f},{:.1f})", b->min.x, b->min.y, b->min.z, b->max.x, b->max.y, b->max.z) : std::string("-");
             };
+            note(fmt::format("it sits on the portal (health {:.0f}), to the sword", (float)d.getHealth()));
             logger().info("{} dragon fight: it sits (health {:.0f}), to the sword; head {}, body {}", sp.getRealName(), (float)d.getHealth(),
                           box(dr.mHead), box(dr.mBody));
         }
@@ -455,7 +462,7 @@ private:
     std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
     std::optional<BlockPos> mStage;
     int                     mStageFailures{0};
-    int                     mTicks{0}, mArrows{0};
+    int                     mTicks{0}, mArrows{0}, mCrystalsSeen{-1};
     bool                    mOpenCages;
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0};

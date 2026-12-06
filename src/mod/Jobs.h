@@ -13,6 +13,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 class SimulatedPlayer;
 
@@ -42,9 +44,16 @@ public:
     virtual void pause(SimulatedPlayer& sp);
     virtual void cancel(SimulatedPlayer& sp) { pause(sp); }
 
+    // Milestones of a long job since the last call ("a crystal is down, 7 left"): sent to agents as
+    // job_note events, so a wait for events sees the job move on before it ends.
+    std::vector<std::string> takeNotes() { return std::exchange(mNotes, {}); }
+
 protected:
-    bool mStarted{false};
-    int  mTicks{0};
+    void note(std::string text) { mNotes.push_back(std::move(text)); }
+
+    bool                     mStarted{false};
+    int                      mTicks{0};
+    std::vector<std::string> mNotes;
 };
 
 // Pathfinder movement (src/core/Pathfinder.h): walks, digs, bridges and pillars as needed. It places

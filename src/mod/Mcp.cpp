@@ -714,6 +714,7 @@ std::vector<Tool> const& tools() {
          "placed theirs, left_behind the drops a gather could not pick up; a job that broke or placed blocks adds blocks_broken (path_broke of them "
          "on its way), level (blocks above or below the height it started at) and way_out: none when the bot cannot walk back to "
          "that height without breaking or placing a block, as in a pit it dug), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
+         "job_note (a milestone of a long job, such as fight_dragon's crystals going down and the dragon sitting and flying off), "
          "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "

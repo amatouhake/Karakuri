@@ -875,6 +875,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             if (bot.walkedFrom) bot.walked += at.distanceTo(*bot.walkedFrom);
             bot.walkedFrom = at;
             auto r = bot.job->step(sp);
+            for (auto& n : bot.job->takeNotes()) emit(bot, "job_note", bot.job->describe() + ": " + n, bot.jobId);
             if (r.finished()) {
                 finishJob(bot, bot.job, r, "job");
                 bot.heldBy = Reflex::None;
