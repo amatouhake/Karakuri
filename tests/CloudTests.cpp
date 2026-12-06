@@ -20,8 +20,8 @@ void cloudTests() {
     o.clouds[0].x = 1;
     o.clouds[0].y = 70;
     check(!inCloud(o), "cloud: one on a ledge above does not");
-    o.clouds[0].y = 66.5f;
-    check(inCloud(o), "cloud: one at head height does");
+    o.clouds[0].y = 67.5f;
+    check(inCloud(o), "cloud: one a block and a half over the head does");
 
     o.clouds[0].y = 64;
     ReflexArbiter r;
