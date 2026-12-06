@@ -310,4 +310,10 @@ path::Cell BlockWorld::cell(path::Pos p) const {
     return c;
 }
 
+bool interactive(std::string const& n) {
+    for (auto const* k : {"bed", "chest", "crafting_table", "furnace", "door", "barrel", "lever", "button", "anvil", "smoker", "hopper", "trapdoor", "gate"})
+        if (n.find(k) != std::string::npos) return true;
+    return false;
+}
+
 } // namespace karakuri

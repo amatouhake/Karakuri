@@ -66,6 +66,10 @@ std::vector<BlockHit> findBlocksAround(
     Player& p, BlockPos center, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr
 );
 
+// Whether clicking a block of this name uses it instead of placing a block against it (a player
+// sneaks to place against one).
+bool interactive(std::string const& name);
+
 // Hotbar slot holding a plain building block for bridging and pillaring, or -1.
 int  scaffoldSlot(Player const& p);
 // Like scaffoldSlot, but the cheapest block first (dirt, then stone kinds, planks last).

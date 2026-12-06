@@ -67,10 +67,12 @@ public:
         if (!mStarted) { // first step, or resuming after a pause
             mStarted  = true;
             mNeedPlan = true;
+            unsneak(sp);
         }
         Pos feet = feetCell(sp);
         if ((sp.isOnGround() || sp.isInWater()) && path::goalReached(feet, mGoal)) {
             sp.simulateStopMoving();
+            unsneak(sp);
             return JobStep::done(fmt::format("{} replans", mReplans));
         }
         if (mNeedPlan) {
@@ -84,6 +86,7 @@ public:
 private:
     JobStep startPlan(SimulatedPlayer& sp, Pos feet) {
         mNeedPlan = false;
+        unsneak(sp);
         float d   = path::distanceToGoal(feet, mGoal);
         if (d < mBestDist - 0.5f) {
             mBestDist   = d;
@@ -184,6 +187,11 @@ private:
         mBlocked    = 0;
     }
 
+    void unsneak(SimulatedPlayer& sp) {
+        if (mSneaked) sp.simulateStopSneaking();
+        mSneaked = false;
+    }
+
     JobStep nextStep() {
         ++mIdx;
         resetStep();
@@ -192,6 +200,7 @@ private:
 
     JobStep execute(SimulatedPlayer& sp, Pos feet, path::Step const& s) {
         auto& region = sp.getDimensionBlockSource();
+        if (mStepTicks == 0) unsneak(sp);
         if (mStepTicks++ == 0 && !(feet == s.from)) return replan(sp, feet, "not where the step starts");
 
         if (mPhase == Phase::Break) {
@@ -271,8 +280,16 @@ private:
                         return JobStep::running();
                     }
                 }
-                if (++mPlaceTries > 4) return replan(sp, feet, "placing failed");
                 Pos support = s.move == Move::Pillar ? target.down() : s.from.down();
+                // Against a furnace or a table a click uses it (seen: a pillar off the furnace the
+                // bot stood on failed four times running, 14 blocks under its table). A player
+                // sneaks; the sneak counts from the next tick.
+                if (interactive(blockName(region, toBlock(support))) && !sp.isSneaking()) {
+                    sp.simulateSneaking();
+                    mSneaked = true;
+                    return JobStep::running();
+                }
+                if (++mPlaceTries > 4) return replan(sp, feet, "placing failed");
                 Vec3 hit{
                     0.5f + (target.x - support.x) * 0.5f,
                     0.5f + (target.y - support.y) * 0.5f,
@@ -399,6 +416,7 @@ private:
     int    mBreakTicks{0};
     int    mStepTicks{0};
     int    mPlaceTries{0};
+    bool   mSneaked{false}; // sneaking to place against a block that a click would use
     bool   mJumped{false};
     bool   mMoving{false};
     int    mBlocked{0};
