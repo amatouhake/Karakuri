@@ -97,8 +97,15 @@ std::unique_ptr<Job> makeBuildPortal();
 // Steps into the nearest portal block within 16 and waits there for the other dimension.
 std::unique_ptr<Job> makeEnterPortal();
 // Shoots the bow at the nearest entity of `type` (any monster when empty) within `radius` until it
-// is gone, the arrows run out or two minutes pass.
-std::unique_ptr<Job> makeShoot(std::string type, float radius);
+// is gone, the arrows run out or two minutes pass. Only along a clear way: fails when the target
+// stays hidden for 3 s.
+struct ShootOptions {
+    std::optional<ActorUniqueID> target; // this one, not the nearest
+    int                          maxArrows{0}; // done after this many (0: no limit)
+};
+std::unique_ptr<Job> makeShoot(std::string type, float radius, ShootOptions opt = {});
+// The point an arrow is aimed at to hit an end crystal standing at `pos`: where it shows, a block up.
+inline Vec3 crystalAim(Vec3 const& pos) { return Vec3{pos.x, pos.y + 1.0f, pos.z}; }
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

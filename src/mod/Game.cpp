@@ -60,6 +60,11 @@ bool isSolid(BlockSource& region, BlockPos const& pos) {
     return !b.isAir() && b.getMaterial().mSolid;
 }
 
+bool stopsArrow(BlockSource& region, BlockPos const& pos) {
+    auto const& b = region.getBlock(pos);
+    return !b.isAir() && b.getMaterial().mBlocksMotion;
+}
+
 bool hostileTo(Actor const& a, Player const& p) {
     if (!a.hasCategory(ActorCategory::Monster)) return false;
     auto const& type = a.getTypeName();

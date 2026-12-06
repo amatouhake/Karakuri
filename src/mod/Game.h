@@ -30,6 +30,9 @@ bool  isFood(Player const& p, int slot);
 std::string blockName(BlockSource& region, BlockPos const& pos);
 bool        isAir(BlockSource& region, BlockPos const& pos);
 bool        isSolid(BlockSource& region, BlockPos const& pos);
+// Whether an arrow stops in this block: anything that collides, iron bars and panes included (the
+// cages round two of the End's crystals).
+bool        stopsArrow(BlockSource& region, BlockPos const& pos);
 
 // A monster that will attack the player: hostile ones always, neutral ones (endermen, zombie
 // pigmen) only once angry or after that player. A calm enderman is no threat and must not be hit.

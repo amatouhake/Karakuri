@@ -37,7 +37,66 @@ inline std::optional<float> arrowHeightAt(float dist, float pitch, ArrowModel m 
 
 // The lowest pitch (radians, up positive) at which the arrow passes through a point `dist` across
 // and `rise` up from the bow; nothing when no pitch up to 60 degrees reaches it.
-inline std::optional<float> aimPitch(float dist, float rise, ArrowModel m = {}) {
+inline std::optional<float> aimPitch(float dist, float rise, ArrowModel m = {});
+
+// The high arc to the same point: the arrow goes up steeply and comes down on it from above, over
+// whatever hides it from the low one (the top edge of a pillar under a crystal). Up to 89 degrees;
+// nothing when no arc reaches.
+inline std::optional<float> aimPitchHigh(float dist, float rise, ArrowModel m = {}) {
+    auto err = [&](float p) -> std::optional<float> {
+        auto h = arrowHeightAt(dist, p, m);
+        return h ? std::optional<float>(*h - rise) : std::nullopt;
+    };
+    // From steep down: steep arcs fall short, the first that reaches is on the high branch.
+    float prev = 1.55f;
+    for (float p = 1.55f; p > 0.2f; p -= 0.01f) {
+        auto e = err(p);
+        if (e && *e >= 0) {
+            float lo = p, hi = prev; // err(lo) >= 0, err(hi) < 0 or short
+            if (hi == lo) return p;
+            for (int i = 0; i < 30; ++i) {
+                float mid = (lo + hi) / 2;
+                auto  em  = err(mid);
+                if (em && *em >= 0) lo = mid;
+                else hi = mid;
+            }
+            return lo;
+        }
+        prev = p;
+    }
+    return std::nullopt;
+}
+
+// Whether an arrow shot from `from` toward `to` at `pitch` gets there without going through a block
+// (`solid(x, y, z)` on block coordinates). The arc is followed, not the straight line: a crystal on a
+// pillar is hidden by the pillar's top edge from close below (seen: 24 arrows in the pillar's side,
+// 2 blocks under the crystal). It ends at the target: within `margin` of it sideways and a block of
+// it up or down (whose own block may be solid). Not before: a high arc comes down on a caged crystal
+// through the cage's top (seen: every arrow stopped on it).
+template <class Solid>
+bool arrowPathClear(float fx, float fy, float fz, float tx, float ty, float tz, float pitch, Solid&& solid, float margin = 0.7f, ArrowModel m = {}) {
+    float dx = tx - fx, dz = tz - fz, dist = std::sqrt(dx * dx + dz * dz);
+    if (dist <= margin && std::abs(ty - fy) <= 1.0f) return true;
+    float ux = dist > 0.01f ? dx / dist : 0, uz = dist > 0.01f ? dz / dist : 0;
+    float rise = ty - fy;
+    float x = 0, y = 0, vx = m.speed * std::cos(pitch), vy = m.speed * std::sin(pitch);
+    for (int t = 0; t < 200; ++t) {
+        float nx = x + vx, ny = y + vy;
+        for (int k = 1; k <= 8; ++k) {
+            float sx = x + (nx - x) * k / 8, sy = y + (ny - y) * k / 8;
+            if (std::abs(sx - dist) <= margin && std::abs(sy - rise) <= 1.0f) return true;
+            if (sx > dist + margin) return false;
+            if (solid((int)std::floor(fx + ux * sx), (int)std::floor(fy + sy), (int)std::floor(fz + uz * sx))) return false;
+        }
+        x = nx;
+        y = ny;
+        vx *= m.drag;
+        vy = vy * m.drag - m.gravity;
+    }
+    return false;
+}
+
+inline std::optional<float> aimPitch(float dist, float rise, ArrowModel m) {
     if (dist < 0.5f) return std::atan2(rise, std::max(dist, 0.01f));
     float lo = -1.2f, hi = 1.05f; // about -69 to 60 degrees
     auto  err = [&](float p) -> std::optional<float> {
