@@ -75,6 +75,7 @@ LeviLamina exposes BDS's `SimulatedPlayer` (derived from `ServerPlayer`).
   - Some `simulate*` calls report success when nothing happened, so skills confirm results in the world.
   - `simulateNavigateToLocation` only walks, and finds no path to targets more than 16 blocks away (measured on flat ground). It does not dig, pillar up or bridge. Karakuri plans its own paths and moves with `simulateMoveToLocation` plus jumps.
 - Seen from a client (2026-11-29, [VALIDATION.md](VALIDATION.md)): a bot looks like a player (default skin, name tag, in the player list), its held item shows and follows `hold`, walking and mining animate, and it is visible again after dying. Placing a block shows no arm swing.
+- Confirmed in Spike 1 (2026-12-06, [SPIKE-1.md](SPIKE-1.md)): a simulated player goes through Nether and End portals, shoots a bow (`simulateUseItem` then `simulateStopUsingItem`), uses buckets, flint and steel and eyes of ender, and wears armor. Two flows that wait on a client are finished by the mod: the End's exit portal (the credits are marked seen on spawn, and a bot standing in an exit portal is moved to its respawn point in the Overworld) and a respawn into another dimension (`simulateRespawn` keeps the dimension the bot died in, so the mod moves it to its point's). The respawn point is pinned in the Overworld only.
 - No systematic list of behavioral differences from real players (achievements and so on) has been found.
 
 **Existing implementation worth studying**: [CoralFans-Dev/CFSP](https://github.com/CoralFans-Dev/CFSP) (AGPL-3.0, supports 26.60.*, maintained)
@@ -287,10 +288,27 @@ Three reasons:
 - Spike 0 showed the body mechanics these tasks need work. Crafting, furnaces and container transfer must be built in the mod (8.1).
 - The order of the first skills is decided by what these three tasks need.
 
+**The far goal: an agent kills the Ender Dragon, reliably** (decided 2026-12-06). It holds nearly everything a player is asked for (diamonds, obsidian, the Nether, blazes, endermen, a long trip, ranged combat), and it is one plain measure of "can play the game". Netherite lies on the same way (diamonds, obsidian, the Nether), so it is a waypoint, not another branch. Sponges are another branch (ocean monuments, fighting under water) on the body's weakest ground (water), and wait.
+
+The way there is a ladder of tasks after A, each scored from the decision log like A to C, each one a step past the last:
+
+| # | Task | New for the bot | Pass condition |
+|---|---|---|---|
+| D | A diamond pickaxe from a fresh world | Finding what is not around (`obtain` fails when nothing is in reach), going deep, lava, caves | Obtained within a time limit, no death |
+| E | Into the Nether and back | Obsidian (or a cast portal with buckets), lighting it, the Nether's ground, fire and lava | Back in the Overworld with an item from the Nether |
+| F | Blaze rods (and netherite on the side) | A fortress, monsters that fly and shoot, armor | The rods in the inventory |
+| G | Eyes of ender | Ender pearls from endermen | The eyes in the inventory |
+| H | Into the End | Following eyes to a stronghold far away, the portal room | The bot in the End |
+| I | The dragon | Bow, crystals if there are any, beds, the dragon's breath, the exit portal | The dragon dead, the bot back in the Overworld |
+
+- Each task gets a prepared start besides the fresh world: a world template and the items an earlier task would leave, set up by the admin commands of 8.1, the way `tools/scenario.py` sets up arenas. A run from nothing to the dragon takes hours, so it is the final check, not how each step is tuned.
+- Spike 1 ([SPIKE-1.md](SPIKE-1.md)) checked that the body allows the way: portals both ways, the bow, buckets, flint and steel, eyes of ender, an eye into a frame, armor, a bed exploding in the End, and the dragon attacking a bot. The exit portal and a respawn into another dimension wait on a client, and the mod finishes them (4.2).
+
 ## 9. Open questions
 
 - Whether `run_script` is needed, and if so its embedded language and sandbox (Luau, JS, Lua, ...).
 - How an agent hands the mod a standing order ("dig in at dusk", "never leave the base") instead of reacting to events seconds late. The yield rule (5.5) and the scaffold policy (6) are two cases, each built by hand; the general form is the `Goal` contract of 5.5.
+- Why the two Ends seen so far had no end crystals on their pillars, and whether a world a real player made has them (the dragon task needs to know whether a bow is for crystals too).
 - Whether the reflex thresholds should come from a table per monster (speed, damage, reach) instead of rules found one fight at a time; the scenarios can now tell whether a change helps.
 - Which other jobs the `resume` order (7) should take up again, and on what besides daylight: only `obtain` starts over today, by the clock; a `clear`, `fill` or `farm` could, and a witch or a cave does not go away at daybreak.
 - Which goals of chapter 3 get a representative task of their own (8.3 has none for terraforming, farming or going along with a player; the scenarios measure the jobs, not an agent using them).

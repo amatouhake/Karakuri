@@ -10,6 +10,8 @@ agents. This file is the working manual for coding agents.
   questions. Read it before proposing structure.
 - [docs/SPIKE-0.md](docs/SPIKE-0.md): what `SimulatedPlayer` was seen to do
   on a live server.
+- [docs/SPIKE-1.md](docs/SPIKE-1.md): the same for the way to the Ender Dragon
+  (portals, the End, bow, buckets, eyes of ender, beds).
 - [docs/VALIDATION.md](docs/VALIDATION.md): what the mod was seen to do, per
   build. A server result goes there with the DLL hash.
 - `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation

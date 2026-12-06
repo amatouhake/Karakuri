@@ -12,6 +12,19 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-06: portals, the End and the dragon (Spike 1)
+
+The checks and what was seen are in [SPIKE-1.md](SPIKE-1.md), with the DLL of each. In short: a bot
+went through Nether and End portals, shot a bow, used buckets, flint and steel and eyes of ender, put
+an eye into a frame, took half damage in iron armor, set off a bed in the End, and was attacked by
+the dragon. No end crystals were found in two fresh Ends. Three things went wrong and are handled by
+the mod since: the exit portal dropped a bot out of the level while the server waited for its client
+to end the credits; with the credits marked seen it left the bot in the End at its respawn point's
+coordinates; and a bot that died in the End respawned there, then (pinned in the Overworld only) at
+the Overworld point's coordinates inside the End's end stone. On `552afefe…` a bot through the exit
+portal and, on `2646ec18…`, a bot killed in the End were each back at their respawn point in the
+Overworld (once each).
+
 ## 2026-12-05: an obtain's gathers end where they are
 
 Nobody watched from a client: everything here is from the server log and the decision log.
