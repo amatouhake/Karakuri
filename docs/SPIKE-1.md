@@ -27,7 +27,7 @@ that way is made of. Only what was seen in the server log is written here.
 | Eye into a portal frame | Works | `end_portal_frame` set with `/setblock`, the eye used on its top face: `end_portal_eye_bit` was true and one eye was used up. |
 | Armor | Works | `/damage 8 entity_attack`: 8 health with no armor, 4 with a full iron set. |
 | The dragon | Present, and it attacks the bot | Seen in two Ends that had never been entered before. With the bot on the main island it hit the bot with its breath (`Magic by ender_dragon`, 3 a second), and the flee reflex started. |
-| End crystals | None found | In both fresh Ends the ten obsidian pillars stood (checked at y 70), but no `ender_crystal` entity was within 200 blocks of the centre, with a ticking area over the centre. Why is not known. A real player was never in those Ends. |
+| End crystals | None found here; found later | In both fresh Ends of this spike the ten obsidian pillars stood (checked at y 70), but no `ender_crystal` entity was within 200 blocks of the centre, with a ticking area over the centre. Every fresh End loaded on 2026-12-07 with a ticking area of 4 chunks' radius over the middle before a bot arrived had all ten, two of them caged (VALIDATION.md); what differed here was not recorded. |
 | Bed in the End | Explodes | Placed with `simulateUseItemInSlotOnBlock`, then used with `simulateInteract(pos, Up)`: it exploded and took the bot from 20 to 4 health 5 blocks away, with a diamond chestplate on. The sleep job refuses ("beds only work at night"), and using the block with an empty hand through `simulateUseItemInSlotOnBlock` did nothing. |
 | Exit portal | Broken, now handled by the mod | After `/kill` of the dragon the exit portal and the egg appeared. Walking in, the bot first dropped out of the level for good: the server waits for the client to end the credits, `/kr status` said "not in world", and `/list` still counted it. With `Player::mHasSeenCredits` set on spawn it was not dropped, but it stayed in the End at its respawn point's coordinates (in the bedrock under the portal, suffocating, or over the void). The mod now moves a bot that stands in an `end_portal` block in the End to its respawn point in the Overworld: seen once, it arrived there. |
 | Respawn after death outside the Overworld | Broken, now handled by the mod | The mod pinned the respawn point wherever the bot first stood, the End's platform included, and the bot respawned there. Pinned only in the Overworld, `simulateRespawn` brought it back at the Overworld point's coordinates but still in the End, inside end stone, and it died again. The mod now moves a bot that comes back in another dimension than its point's to that point: seen once, it was back in the Overworld. |
@@ -38,7 +38,7 @@ that way is made of. Only what was seen in the server log is written here.
   eyes of ender, beds and armor all work for a simulated player.
 - Two vanilla flows wait on a client (the credits, a respawn into another dimension). The mod has to
   finish them, and any other flow that ends in a client message will need the same.
-- Not seen yet: a bot killing the dragon, the dragon perching, bed damage to the dragon, crystals in a
-  world a real player made, chunk loading on a trip of thousands of blocks (the stronghold here is
+- Not seen yet: bed damage to the dragon, crystals in a world a real player made (a bot killing the
+  dragon and the dragon perching were seen on 2026-12-07, VALIDATION.md), chunk loading on a trip of thousands of blocks (the stronghold here is
   3079 blocks out, 385 in the Nether), blazes and ghasts against the bot, lava, and respawning when
   the Overworld point is far from where the bot died.

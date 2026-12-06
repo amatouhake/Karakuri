@@ -12,12 +12,115 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-07: the dragon killed from its prepared start (task I)
+
+Nobody watched from a client: everything here is from the server log and the decision log. Each
+trial: the world reset to the template (an End never entered), a ticking area of 4 chunks' radius
+over the End's middle (`tickingarea add circle 0 64 0 4`), a bot given diamond armor, a diamond
+sword, a bow, 192 arrows, an iron pickaxe, 32 cooked beef and 64 cobblestone and put on the island
+30 blocks east of the middle; then `kr dragon` and, once it was done, `kr enter` from the console,
+or an agent with `tools/dragon_run.py`. This is the prepared start only: the bot is already in the
+End in diamond gear.
+
+**The End.** Every fresh End loaded this way had a crystal on each of its ten pillars (Spike 1's
+two had none; see SPIKE-1.md). Two are in cages: the crystal on bedrock on the pillar's top, iron
+bars two blocks out on every side for three blocks up and a full layer over that. The dragon sat on
+the portal in the middle for 5 to 50 s at a time, every 20 to 50 s. Its breath leaves clouds
+that hurt 3 a hit through diamond armor, twice a second where two overlap, up to about 3.5 blocks
+above and below a cloud.
+
+**Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
+2.96 to 3.02 blocks a tick at launch).
+- Low arcs hit: crystals 20 to 45 blocks off went down with 1 to 4 arrows.
+- Misses: of the eight open crystals, 1 to 5 per fight were given up on after two volleys of six.
+  Of those followed, some went where the model said and hit the pillar's side 2.3 blocks under the
+  crystal, because the modelled arc passed only a tenth of a block over the pillar's edge (in one
+  case the arrow reached the crystal's height at its distance to 0.1 block), and a second volley
+  from the same place went where the first did. Others left at pitches matching a point about two
+  blocks over the crystal (41.4 degrees for 39.0, 47.1 for 43.7). Both are changed since
+  (`97f7201`, `aa57eeb`), not yet seen.
+- On high arcs, at 71 degrees arrows came down 8 to 12 blocks beyond the crystal and at 80 two
+  blocks short on the pillar's top; at 46 degrees, with the release allowing the head 3.6 degrees
+  off the aim (now 1), four passed 4.5 blocks from it. Low arcs are preferred.
+- Caged crystals: every arrow of a high arc stopped on the cage's top.
+- The sitting dragon: ten arrows passed within 0.8 of the middle of its head's box and fell beside
+  it, its health at 200 throughout (`a0557f9c…`). Arrows into the flying dragon hurt it (200 to
+  195).
+
+**The sword.** On the sitting dragon a diamond sword mostly took 3 a hit, on the head, the neck,
+the body or the tail alike; now and then much more (in one sit, 52 in four hits; why is not
+known). Standing under its head, a bot lost 15 health to the breath in 2.5 s and died
+(`393b29ee…`); from behind it the breath mostly did not reach it, but a walk to a place beside it
+went straight through two clouds by its head and took a bot from 18 to 3 in 2 s (`4f8b9649…`;
+places in or through a cloud are skipped since `6674d00`, not yet seen).
+
+**Cages.** With the bars facing the middle broken from a column of cobblestone beside the pillar,
+the crystal was shot through the hole from the ground. Up on the column, the dragon flying past
+knocked a bot off twice (17 blocks down, dead; `7764bc06…`, `beef650b…`) and its breath lying on
+the cage's top killed one (`beef650b…`). Since `53dba6e0…` cages are left unless asked; the walls
+round the column built when one is opened have not been tried.
+
+**Endermen.** Angry endermen were counted as threats whoever they were after: in one fight the
+bot fled from 3 to 8 of them through whole sits (the dragon at 199 after 25 min, `3a9acab5…`). On
+`4f8b9649…` the fight logged how many there were: 1 to 4 angry within 32 blocks, none after the
+bot, in almost every count; those after the bot are the only ones counted now. Some still came
+after it (hits of about 2 through diamond armor, down to 7 health once while it fought two).
+
+**The dragon as a monster.** It was counted as one: hit by it, the fight reflex chased it until it
+got away, 13 times in one fight (`53dba6e0…`). The reflexes leave it to the fight since `a54e1c2`.
+
+**The exit portal.** It formed some seconds after the dragon died. Twice the bot was 20 blocks off
+and found no portal within 16, once it looked before the portal formed (`53dba6e0…`,
+`3a9acab5…`); with the walk to the middle and the wait (`be6c71c`) it went through at once in the
+three runs of `4f8b9649…` and two of `1ef970a3…`. For the first agent (`5d8d92bf…`) a cloud left on
+the portal's rim sent the bot running each time it stepped up, and `enter_portal` failed twice
+until the agent walked it to the far side; the place beside the portal now has to be clear of
+clouds, or the job waits (`6459420`, not yet seen).
+
+**A flee stuck in a hole.** In one agent run (`1ef970a3…`) a cloud-only flee dug in beside the
+breath, the dig failed, and the bot stood in the hole under a cloud's edge for 150 s, unhurt,
+while the dragon healed from 46 to 173: with no straight way out of the cloud the escape cancelled
+the flee's path every tick. Fixed by `ad303df` and `237fc8c` (no dig-in with only clouds to run
+from), not yet seen; on `4f8b9649…` a cloud-only flee had dug in twice in one fight.
+
+**Runs without an agent** (wall-clock minutes from `kr dragon`; "missed": open crystals left
+standing besides the two caged):
+
+| DLL | result | arrows | lowest health | missed |
+|---|---|---|---|---|
+| `029f9e88…` | crystals killed by command first: the dragon dead in 3.1 min | 10 | | |
+| `952feda6…` | 6 of 10 crystals, then stopped by a dig-in after 6.4 min, the dragon at 200 | | | |
+| `283b0e9d…` | the dragon dead in 12.7 min (a cage opened) | 45 | | |
+| `7764bc06…` | died: knocked off a cage's column | | | |
+| `beef650b…` | timed out with 4 crystals left; twice died at a cage | | | |
+| `53dba6e0…` | the dragon dead in 21.4 min, exit portal not found | 71 | 3 | 1 |
+| `53dba6e0…` | died at 23.4 min, the dragon at 21 (breath to 1, then a fall) | | 0 | 1 |
+| `3a9acab5…` | the dragon dead in 5.9 min, exit portal not formed yet | 38 | 14 | 1 |
+| `3a9acab5…` | stopped after 25 min, the dragon at 199 (fleeing from endermen) | | | 0 |
+| `4f8b9649…` | the dragon dead in 6.9 min, through the exit portal | 72 | 3 | 3 |
+| `4f8b9649…` | the dragon dead in 7.7 min, through the exit portal | 57 | 7 | 2 |
+| `4f8b9649…` | the dragon dead in 14.2 min, through the exit portal | 91 | 7 | 5 |
+
+**Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
+spawn to the kill):
+
+| DLL | score | the agent's calls | lowest health | missed |
+|---|---|---|---|---|
+| `5d8d92bf…` | PASS: dead after 5.0 min, back in the Overworld, no death | about 25 (15 of them for the portal, see above) | 14 | 0 |
+| `1ef970a3…` | PASS: dead after 10.2 min, back, no death | about 33, two jobs | 8 | 4 |
+| `1ef970a3…` | PASS: dead after 11.2 min, back, no death (the 150 s in a hole) | about 32, two jobs | 4 | 3 |
+
+What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
+counts what left the inventory), caged and missed crystals were reported as one number (now
+apart), five waits for events got nothing during a five-minute fight (it now sends `job_note`
+events), and the bot comes out at night in the Overworld with nothing said about it.
+
 ## 2026-12-06: portals, the End and the dragon (Spike 1)
 
 The checks and what was seen are in [SPIKE-1.md](SPIKE-1.md), with the DLL of each. In short: a bot
 went through Nether and End portals, shot a bow, used buckets, flint and steel and eyes of ender, put
 an eye into a frame, took half damage in iron armor, set off a bed in the End, and was attacked by
-the dragon. No end crystals were found in two fresh Ends. Three things went wrong and are handled by
+the dragon. No end crystals were found in two fresh Ends (later Ends had all ten: see 2026-12-07). Three things went wrong and are handled by
 the mod since: the exit portal dropped a bot out of the level while the server waited for its client
 to end the credits; with the credits marked seen it left the bot in the End at its respawn point's
 coordinates; and a bot that died in the End respawned there, then (pinned in the Overworld only) at
