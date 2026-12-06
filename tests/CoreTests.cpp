@@ -469,6 +469,17 @@ void observation() {
     check(!bodyState(o).deadly, "in diamond armor an angry enderman is not deadly");
     o.armor = 0;
 
+    {
+        auto dragon  = at("ender_dragon", 3, 0, 0);
+        dragon.after = true;
+        o.monsters   = {dragon};
+        auto b       = bodyState(o);
+        check(b.threats == 0 && !b.pursued && !b.deadly, "the dragon is left to its own job: no threat to the reflexes");
+        check(fleeView(o).threats.empty(), "and nothing to flee from");
+        o.monsters = {dragon, at("zombie", 2, 0, 0), at("zombie", -2, 0, 0)};
+        check(bodyState(o).threats == 2, "it does not make the bot outnumbered");
+    }
+
     o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
     o.enclosed = true;
     auto shut  = bodyState(o);

@@ -25,6 +25,9 @@ struct ThreatProfile {
     bool explodes{false}; // kept away from, never fought, never counted among the threats (a creeper)
     bool keepsUp{false};  // runs as fast as a sprinting bot: fleeing only trades hits for nothing
     bool deadly{false};   // kills from full health in three hits once it is after the bot (an enderman)
+    // Left to the job made for it: neither run from nor fought by the reflexes (the dragon flies,
+    // so running opens no gap, and the fight reflex chased it until it got away, 13 times in a fight).
+    bool ownJob{false};
 };
 
 // `type` is the entity type without the minecraft: namespace.
@@ -36,6 +39,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.explodes = type == "creeper";
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
+    p.ownJob   = type == "ender_dragon";
     return p;
 }
 
@@ -182,6 +186,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     float nearest = 1e30f;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
+        if (p.ownJob) continue;
         if (p.explodes) {
             float d = detail::dist(o.feetX, o.feetY, o.feetZ, m);
             if (m.sees && d <= s.creeper && d <= b.creeper) {
@@ -204,7 +209,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     }
     b.threatNear = b.threats > 0;
     for (auto const& m : o.monsters)
-        if (m.coming() && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
+        if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
 }
 
@@ -220,6 +225,7 @@ inline FleeView fleeView(Observation const& o) {
     FleeView v;
     for (auto const& m : o.monsters) {
         if (std::abs(m.x - o.eyeX) > 16 || std::abs(m.y - o.eyeY) > 8 || std::abs(m.z - o.eyeZ) > 16) continue;
+        if (profileOf(m.type).ownJob) continue;
         bool isCreeper = profileOf(m.type).explodes;
         v.threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
         float flat = std::hypot(o.eyeX - m.x, o.eyeZ - m.z);

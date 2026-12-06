@@ -96,6 +96,8 @@ Actor* nearestMonster(Player& p, float radius, bool creepers) {
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
         if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
         if (!creepers && a->getTypeName() == "minecraft:creeper") continue;
+        std::string_view type = a->getTypeName();
+        if (profileOf(type.substr(type.starts_with("minecraft:") ? 10 : 0)).ownJob) continue;
         float d2 = a->getPosition().distanceToSqr(center);
         if (d2 <= bestD2) {
             bestD2 = d2;
