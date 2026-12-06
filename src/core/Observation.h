@@ -140,9 +140,9 @@ inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeO
 // `margin` more: near enough that a flee out of it is not over yet.
 inline bool inCloud(Observation const& o, float margin = 0) {
     for (auto const& c : o.clouds)
-        // Over the head too: one 3.5 blocks over the feet hurt (seen: a bot on a column under one
-        // that lay on a crystal's cage).
-        if (std::hypot(o.feetX - c.x, o.feetZ - c.z) <= c.radius + 1.0f + margin && o.feetY >= c.y - 4.0f && o.feetY <= c.y + 3.0f)
+        // Well over and under it too: one 3.5 blocks over the feet hurt (a bot on a column under one
+        // that lay on a crystal's cage), and one 3.5 under them (a bot bridging over one).
+        if (std::hypot(o.feetX - c.x, o.feetZ - c.z) <= c.radius + 1.0f + margin && o.feetY >= c.y - 4.0f && o.feetY <= c.y + 4.0f)
             return true;
     return false;
 }
