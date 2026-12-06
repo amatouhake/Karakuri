@@ -180,6 +180,9 @@ std::string BotManager::spawn(std::string const& name, Vec3 pos, int dimension) 
     SimulatedPlayer* sp = SimulatedPlayer::create(name, pos, dimension, {0, 0}).as_ptr();
     if (!sp) return "the engine refused to create the bot";
     sp->setPlayerGameType(GameType::Survival);
+    // The End's exit portal shows a player the credits and keeps them out of the level until the
+    // client says they are over; a simulated player has no client, and was left out for good.
+    sp->mHasSeenCredits = true;
 
     auto& bot = mBots[name];
     bot.name  = name;
@@ -487,7 +490,7 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     bot->lastHurtTick = -100000; // do not respawn straight into a fight with the killer
     // A bot that dies before ever standing still (spawned in mid-air, killed by the landing)
     // gets its respawn point where it landed, if that spot is solid ground and open air.
-    if (!bot->respawnPointSet) {
+    if (!bot->respawnPointSet && (int)sp.getDimensionId() == 0) {
         BlockPos feet{sp.getFeetPos()};
         auto&    region = sp.getDimensionBlockSource();
         if (isAir(region, feet) && isSolid(region, {feet.x, feet.y - 1, feet.z})) {
@@ -662,6 +665,25 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         }
         return;
     }
+    // The End's exit portal takes a player to their respawn point through the client's respawn; a
+    // simulated player was left in the End at the point's coordinates (inside the bedrock under the
+    // portal, or over the void), so the mod finishes the trip.
+    if ((int)sp.getDimensionId() == 2 && mTick - bot.movedHomeAt > 100) {
+        BlockPos feet{sp.getFeetPos()};
+        auto&    region = sp.getDimensionBlockSource();
+        bool     inPortal = blockName(region, feet) == "minecraft:end_portal" || blockName(region, {feet.x, feet.y - 1, feet.z}) == "minecraft:end_portal";
+        if (sp.mRespawningFromTheEnd || inPortal) {
+            auto at = sp.getExpectedSpawnPosition();
+            auto home = sp.getExpectedSpawnDimensionId();
+            if ((int)home == 2) home = DimensionType(0);
+            logger().info("{} left the End (exit portal: {}, respawning flag: {}); moving it to ({},{},{}) in {}", bot.name, inPortal,
+                          (bool)sp.mRespawningFromTheEnd, at.x, at.y, at.z, (int)home);
+            bot.movedHomeAt = mTick;
+            sp.mRespawningFromTheEnd = false;
+            sp.teleport(Vec3{at.x + 0.5f, (float)at.y, at.z + 0.5f}, home);
+            return;
+        }
+    }
     // Keep the head above water. Jumping does not lift a simulated player in deep water (it bobs
     // and sinks); moving straight up does (seen with /kr debug rise*). Also while a job or a reflex
     // has the body: one that does not move it (breaking a block, a path step that digs first) let
@@ -681,6 +703,21 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         sp.simulateStopMoving();
     }
     if (bot.respawnAt >= 0) {
+        // simulateRespawn brings the bot back at its respawn point's coordinates but in the
+        // dimension it died in (seen: dead in the End, back inside its end stone at the Overworld
+        // point's place, and dead again). A player's respawn goes to the point's dimension.
+        auto home = sp.getExpectedSpawnDimensionId();
+        if (sp.getDimensionId() != home && mTick - bot.movedHomeAt <= 100) return; // on its way
+        if (sp.getDimensionId() != home && mTick - bot.movedHomeAt > 100) {
+            auto at = sp.getExpectedSpawnPosition();
+            if (at.y > -1000) {
+                bot.movedHomeAt = mTick;
+                logger().info("{} respawned in dimension {}; moving it to its respawn point in {}", bot.name,
+                              (int)sp.getDimensionId(), (int)home);
+                sp.teleport(Vec3{at.x + 0.5f, (float)at.y, at.z + 0.5f}, home);
+                return;
+            }
+        }
         bot.respawnAt = -1;
         // The respawn point does not move (same rules: only a bed moves it), so it may be where the bot
         // just died: say what waits there.
@@ -692,8 +729,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
 
     // The respawn point defaults to the spawn position, so a bot spawned in mid-air would fall to
     // its death on every respawn (docs/SPIKE-0.md). Pin it the first time the bot stands on solid
-    // ground; the terrain may not be loaded yet when the bot is created.
-    if (!bot.respawnPointSet && sp.isOnGround()) {
+    // ground; the terrain may not be loaded yet when the bot is created. Only in the Overworld: a
+    // player who dies in the Nether or the End comes back at the Overworld spawn, and a point
+    // pinned there brought the bot back in the End.
+    if (!bot.respawnPointSet && sp.isOnGround() && (int)sp.getDimensionId() == 0) {
         BlockPos feet{sp.getFeetPos()};
         sp.setRespawnPosition(feet, sp.getDimensionId());
         bot.respawnPointSet = true;
