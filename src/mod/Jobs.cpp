@@ -805,10 +805,7 @@ private:
             mEscapeBlocked.clear();
             return false;
         }
-        if (mWalk) {
-            mWalk->cancel(sp);
-            mWalk.reset();
-        }
+        if (!mEscape && mTicks < mEscapeAt) return false; // no straight way out a moment ago: the path below runs
         if (!mEscape || mTicks >= mEscapeAt) {
             auto  f  = sp.getFeetPos();
             int   fy = (int)std::floor(f.y + 0.5f);
@@ -848,8 +845,15 @@ private:
             auto pick = cloudEscape(seen, options);
             mEscapeAt = mTicks + 20;
             if (!pick) {
+                // No straight way out (in a hole, among walls): a path out is left to run. Cancelling
+                // it here before finding none undid it every tick, and a bot stood 150 s in a hole
+                // under the edge of a cloud while the dragon healed.
                 mEscape.reset();
                 return false;
+            }
+            if (mWalk) {
+                mWalk->cancel(sp);
+                mWalk.reset();
             }
             mEscape     = Vec3{options[*pick].x, (float)heights[*pick], options[*pick].z};
             mEscapeFrom = f;
