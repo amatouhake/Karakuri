@@ -43,6 +43,16 @@ struct BridgeParams {
     SoftEnum<BotName> bot;
     Dir               dir;
 };
+// `use`: look at a point and hold the selected item's use for some ticks (bow, ender eye, bucket in
+// the air); `useon`: use it on the top face of a block (bucket, flint and steel, bed); `interact`:
+// use the block itself (a bed outside the Overworld).
+enum class UseOp : int { use, useon, interact };
+struct UseParams {
+    UseOp                op;
+    SoftEnum<BotName>    bot;
+    CommandPositionFloat pos;
+    int                  ticks;
+};
 struct TraceParams {
     SoftEnum<BotName> bot;
     int               every;
@@ -301,6 +311,59 @@ private:
     BlockPos mFeet, mTarget;
 };
 
+// What the use of an item did: the inventory before and after, the blocks at and over the target,
+// and every projectile-like entity near the bot for three seconds after the release.
+class UseProbe final : public Job {
+public:
+    UseProbe(Vec3 at, int ticks, bool onBlock, bool interact = false)
+    : mAt(at), mHold(ticks), mOnBlock(onBlock || interact), mInteract(interact) {}
+    std::string describe() const override { return "debug use"; }
+    JobTraits   traits() const override { return {.rawGaze = true}; }
+    JobStep     step(SimulatedPlayer& sp) override {
+        BlockPos b{(int)std::floor(mAt.x), (int)std::floor(mAt.y), (int)std::floor(mAt.z)};
+        auto&    region = sp.getDimensionBlockSource();
+        sp.simulateLookAt(mOnBlock ? Vec3{b.x + 0.5f, b.y + 1.0f, b.z + 0.5f} : mAt, sim::LookDuration::Instant);
+        if (mTicks == 1) {
+            logger().info("[probe] use before inv={} at={} over={} {}", inventorySummary(sp), blockName(region, b),
+                          blockName(region, {b.x, b.y + 1, b.z}), karakuri::describe(sp));
+            bool ok = mInteract ? sp.simulateInteract(b, ScriptModuleMinecraft::ScriptFacing::Up)
+                    : mOnBlock  ? sp.simulateUseItemInSlotOnBlock(sp.getSelectedItemSlot(), b, ScriptModuleMinecraft::ScriptFacing::Up, {0.5f, 1.0f, 0.5f})
+                               : sp.simulateUseItem();
+            logger().info("[probe] use started ok={} useDuration={}", ok, sp.getItemUseDuration());
+        }
+        if (!mOnBlock && mTicks == 1 + mHold) {
+            sp.simulateStopUsingItem();
+            logger().info("[probe] use released after {} ticks", mHold);
+        }
+        if (mTicks > 1 + mHold && (mTicks - mHold) % 10 == 0) {
+            auto        c = sp.getPosition();
+            AABB        box{c - Vec3{64, 64, 64}, c + Vec3{64, 64, 64}};
+            std::string seen;
+            for (auto* a : region.getEntities(box, 0.0f)) {
+                if (!a || a == &sp) continue;
+                auto t = a->getTypeName();
+                if (t.find("arrow") == std::string::npos && t.find("eye") == std::string::npos && t.find("pearl") == std::string::npos
+                    && t.find("fireball") == std::string::npos && t.find("snowball") == std::string::npos)
+                    continue;
+                auto q = a->getPosition();
+                seen += fmt::format(" {}@({:.1f},{:.1f},{:.1f})", t, q.x, q.y, q.z);
+            }
+            logger().info("[probe] use t={} entities:{}", mTicks - 1 - mHold, seen.empty() ? " none" : seen);
+        }
+        if (++mTicks > mHold + 62) {
+            logger().info("[probe] use after inv={} at={} over={} {}", inventorySummary(sp), blockName(region, b),
+                          blockName(region, {b.x, b.y + 1, b.z}), karakuri::describe(sp));
+            return JobStep::done();
+        }
+        return JobStep::running();
+    }
+
+private:
+    Vec3 mAt;
+    int  mHold, mTicks{1};
+    bool mOnBlock, mInteract;
+};
+
 } // namespace
 
 void registerDebugCommands(ll::command::CommandHandle& cmd) {
@@ -362,6 +425,13 @@ void registerDebugCommands(ll::command::CommandHandle& cmd) {
     cmd.overload<BridgeParams>().text("debug").text("bridge").required("bot").required("dir").execute(
         [&bots](CommandOrigin const&, CommandOutput& out, BridgeParams const& p) {
             out.success(bots.assign(p.bot, std::make_unique<BridgeProbe>(p.dir)).empty() ? "ok" : "failed");
+        }
+    );
+    cmd.overload<UseParams>().text("debug").required("op").required("bot").required("pos").required("ticks").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, UseParams const& p, Command const& c) {
+            if (!bots.player(p.bot)) return out.error("no such bot in the world");
+            auto pos = origin.getExecutePosition(c.mVersion, p.pos);
+            out.success(bots.assign(p.bot, std::make_unique<UseProbe>(pos, std::max(p.ticks, 0), p.op == UseOp::useon, p.op == UseOp::interact)).empty() ? "ok" : "failed");
         }
     );
     cmd.overload<TraceParams>().text("debug").text("trace").required("bot").required("every").execute(
