@@ -760,7 +760,23 @@ public:
             mLast  = fmt::format("craft {} {}", next.count, shortName(next.item));
             mInner = makeCraft(next.item, next.count, true);
             break;
+        case ObtainStep::Kind::Fill:
+            mLast  = fmt::format("fill {}", shortName(next.toward));
+            mInner = makeFill(next.item);
+            break;
         case ObtainStep::Kind::Gather:
+            // No obsidian in sight: made out of lava with the bucket's water, and the lava looked
+            // for where it lies (task E).
+            if (next.toward == "minecraft:obsidian" && findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty()) {
+                if (castableLavaInSight(sp)) {
+                    mLast  = "cast obsidian";
+                    mInner = makeCast();
+                } else {
+                    mLast  = "prospect obsidian,lava";
+                    mInner = makeProspect("obsidian,lava", kProspectLegs);
+                }
+                break;
+            }
             // An ore that is not in sight is looked for first, at the height it is common at
             // (task D: no diamond is within reach of the surface).
             if (prospectDepth(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {

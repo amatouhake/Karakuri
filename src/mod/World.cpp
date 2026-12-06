@@ -30,6 +30,8 @@ constexpr std::array kDanger{
     "minecraft:fire",          "minecraft:soul_fire",   "minecraft:magma",          "minecraft:cactus",
     "minecraft:sweet_berry_bush", "minecraft:powder_snow", "minecraft:wither_rose",   "minecraft:campfire",
     "minecraft:soul_campfire", "minecraft:web",         "minecraft:pointed_dripstone",
+    // Not harmful, but a step in sends the bot to another dimension: only on purpose (enter_portal).
+    "minecraft:portal",        "minecraft:end_portal",  "minecraft:end_gateway",
 };
 
 // Plain full blocks used for bridging and pillaring.

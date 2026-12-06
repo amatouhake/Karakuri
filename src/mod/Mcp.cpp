@@ -501,13 +501,17 @@ std::vector<Tool> const& tools() {
          }},
         {"obtain",
          "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
-         "stone_pickaxe, iron_pickaxe, furnace, torch, cobblestone, iron_ingot. It runs gather, "
-         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way, "
+         "stone_pickaxe, iron_pickaxe, diamond_pickaxe, furnace, torch, cobblestone, iron_ingot, bucket, water_bucket, "
+         "flint_and_steel, obsidian. It runs gather, craft, smelt and fill one after another as needed, making the tools, "
+         "the crafting table and the furnace on the way, "
          "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
-         "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
-         "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
-         "(it goes on from the inventory). Its paths do not place what it is gathering for the crafts (they place "
+         "the craft). An ore that is not in sight is looked for first (prospect: down to the height it is common at, "
+         "diamonds at y -53, then a spiral there); obsidian not in sight is made by pouring the water bucket over lava "
+         "(cast); logs not within 48 blocks are looked for along a spiral on the ground, and from deep down it climbs "
+         "back up to its start height for them first. Other materials it only takes where gather finds them (within 48 "
+         "blocks): when one is not around it fails saying which, and you move the bot and call it again (it goes on from "
+         "the inventory). Its paths do not place what it is gathering for the crafts (they place "
          "something else or dig), and it walks back up to the height it started at when the work left it in a hole "
          "(data: climbed_out). Done with the steps it ran (data: item, count, steps); failed, with the "
          "same, when a step failed twice or nothing is known to give the item. Replaces the current job.",
@@ -526,6 +530,27 @@ std::vector<Tool> const& tools() {
          "next. Blocks with no known height (logs) are looked for on the ground along the same spiral.",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "block"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeProspect(str(a, "block"), 8); }); }},
+        {"fill",
+         "Fill an empty bucket from the nearest source of a liquid in sight (\"water\" or \"lava\").",
+         obj({{"bot", kBot}, {"liquid", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "liquid"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeFill(str(a, "liquid")); }); }},
+        {"cast",
+         "Make obsidian: pour the water bucket into the cell over the nearest lava source in sight, wait for it to set, "
+         "and take the water back. Mine the obsidian next with a diamond pickaxe (gather obsidian).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeCast(); }); }},
+        {"build_portal",
+         "Build a Nether portal frame two blocks in front of the bot (along the x axis) and light it: 10 obsidian, "
+         "4 other blocks for the corners (cobblestone, dirt, ...) and flint_and_steel in the inventory. Clears what is "
+         "in the way and puts ground under the bottom row. Done with the lit portal's place (data: portal).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeBuildPortal(); }); }},
+        {"enter_portal",
+         "Walk into the nearest portal block within 16 and stay until the bot is in the other dimension (a few "
+         "seconds). Paths never go through a portal otherwise. A bot that just came through steps out and back in. "
+         "Done with the dimension it is in now (data: dimension).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeEnterPortal(); }); }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "

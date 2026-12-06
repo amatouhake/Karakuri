@@ -84,6 +84,18 @@ std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std:
 // at (core/Prospect.h), then up to `legs` legs of 32 blocks in a square spiral there. Ends where the
 // first one comes in sight.
 std::unique_ptr<Job> makeProspect(std::string pattern, int legs);
+// Fills an empty bucket from the nearest source of `liquid` ("water", "lava") in sight.
+std::unique_ptr<Job> makeFill(std::string liquid);
+// Pours the water bucket over the nearest lava source in sight with air over it, waits for the
+// obsidian, and takes the water back.
+std::unique_ptr<Job> makeCast();
+// Whether a lava source with air over it is in sight (what makeCast works on).
+bool castableLavaInSight(SimulatedPlayer& sp);
+// Builds a Nether portal frame two blocks in front of the bot (10 obsidian, 4 other blocks for the
+// corners) and lights it with flint and steel.
+std::unique_ptr<Job> makeBuildPortal();
+// Steps into the nearest portal block within 16 and waits there for the other dimension.
+std::unique_ptr<Job> makeEnterPortal();
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

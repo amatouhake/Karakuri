@@ -1,0 +1,207 @@
+// Nether portals (docs/DESIGN.md 8.3, task E): building and lighting a frame, and going through one.
+
+#include "mod/Jobs.h"
+
+#include "core/Portal.h"
+#include "mod/Game.h"
+#include "mod/Mod.h"
+#include "mod/World.h"
+
+#include "mc/server/SimulatedPlayer.h"
+#include "mc/world/level/BlockSource.h"
+#include "mc/world/level/block/Block.h"
+
+#include <cmath>
+
+namespace karakuri {
+
+namespace {
+
+constexpr char const* kCornerBlocks[] = {
+    "minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:dirt", "minecraft:netherrack", "minecraft:stone", "minecraft:deepslate",
+};
+
+std::string cornerItem(Player const& p) {
+    for (auto const* c : kCornerBlocks)
+        if (hasItem(p, c)) return c;
+    return {};
+}
+
+bool liquid(BlockSource& region, BlockPos const& p) {
+    auto n = blockName(region, p);
+    return n.find("water") != std::string::npos || n.find("lava") != std::string::npos;
+}
+
+// Builds a frame two blocks in front of the bot (its plane across the x axis), clears what stands in
+// it, puts ground under its bottom row where there is none, and lights it with flint and steel.
+class BuildPortalJob final : public Job {
+public:
+    std::string describe() const override { return "build a portal"; }
+    std::string doing() const override { return mStage; }
+    void        pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (++mTicks > 20 * 600) return JobStep::fail("timed out at " + mStage);
+        auto& region = sp.getDimensionBlockSource();
+        if (!mOrigin) {
+            BlockPos f{sp.getFeetPos()};
+            mOrigin = BlockPos{f.x - 1, f.y, f.z + 2};
+            int need = 0;
+            for (auto const& c : portalFrame())
+                if (c.obsidian && blockName(region, at(c.dx, c.dy)) != "minecraft:obsidian") ++need;
+            if (inventoryCounts(sp)["minecraft:obsidian"] < need)
+                return JobStep::fail(fmt::format("{} obsidian needed, {} in the inventory", need, inventoryCounts(sp)["minecraft:obsidian"]));
+            if (!hasItem(sp, "minecraft:flint_and_steel")) return JobStep::fail("no flint and steel");
+            if (cornerItem(sp).empty()) return JobStep::fail("no block for the corners (cobblestone, dirt, ...)");
+        }
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (r.state == JobState::Failed) return JobStep::fail(fmt::format("{}: {}", mStage, r.reason));
+        }
+        // Clear the frame's cells and the inside.
+        for (int dy = 0; dy <= 4; ++dy)
+            for (int dx = 0; dx <= 3; ++dx) {
+                auto p = at(dx, dy);
+                if (isAir(region, p) || blockName(region, p) == "minecraft:obsidian") continue;
+                if (liquid(region, p)) return JobStep::fail(fmt::format("liquid where the portal goes, at ({},{},{})", p.x, p.y, p.z));
+                mStage = fmt::format("clearing ({},{},{})", p.x, p.y, p.z);
+                if (++mBreaks > 40) return JobStep::fail("could not clear the portal's place");
+                mInner = makeMine(p, false);
+                return JobStep::running();
+            }
+        // Ground under the bottom row.
+        for (int dx = 0; dx <= 3; ++dx) {
+            auto p = at(dx, -1);
+            if (isSolid(region, p)) continue;
+            if (liquid(region, p)) return JobStep::fail("liquid under the portal's place");
+            auto item = cornerItem(sp);
+            if (item.empty()) return JobStep::fail("out of blocks for the ground");
+            mStage = fmt::format("ground at ({},{},{})", p.x, p.y, p.z);
+            mInner = makePlace(p, item);
+            return JobStep::running();
+        }
+        for (auto const& c : portalFrame()) {
+            auto p = at(c.dx, c.dy);
+            if (c.obsidian ? blockName(region, p) == "minecraft:obsidian" : isSolid(region, p)) continue;
+            auto item = c.obsidian ? std::string("minecraft:obsidian") : cornerItem(sp);
+            if (item.empty()) return JobStep::fail("out of blocks for the corners");
+            mStage = fmt::format("frame at ({},{},{})", p.x, p.y, p.z);
+            mInner = makePlace(p, item);
+            return JobStep::running();
+        }
+        auto inside = at(1, 1);
+        if (blockName(region, inside) == "minecraft:portal") {
+            auto r = JobStep::done(fmt::format("portal lit at ({},{},{})", inside.x, inside.y, inside.z));
+            r.facts.emplace_back("portal", fmt::format("{},{},{}", inside.x, inside.y, inside.z));
+            return r;
+        }
+        if (mLit > 0 && ++mWait < 20) return JobStep::running();
+        if (mLit++ >= 3) return JobStep::fail("the frame did not light");
+        mStage   = "lighting";
+        mWait    = 0;
+        int slot = bringToHotbar(sp, "minecraft:flint_and_steel");
+        if (slot < 0) return JobStep::fail("no flint and steel");
+        auto base = at(1, 0);
+        if (!withinReach(sp, Vec3{base.x + 0.5f, base.y + 1.0f, base.z + 0.5f})) {
+            mInner = makeApproach(base, kReach - 1.0f);
+            return JobStep::running();
+        }
+        sp.setSelectedSlot(slot);
+        sp.simulateLookAt(Vec3{base.x + 0.5f, base.y + 1.0f, base.z + 0.5f}, sim::LookDuration::Instant);
+        sp.simulateUseItemInSlotOnBlock(slot, base, ScriptModuleMinecraft::ScriptFacing::Up, {0.5f, 1.0f, 0.5f});
+        return JobStep::running();
+    }
+
+private:
+    BlockPos at(int dx, int dy) const { return {mOrigin->x + dx, mOrigin->y + dy, mOrigin->z}; }
+
+    std::optional<BlockPos> mOrigin;
+    std::unique_ptr<Job>    mInner;
+    std::string             mStage{"starting"};
+    int                     mTicks{0}, mBreaks{0}, mLit{0}, mWait{0};
+};
+
+// Walks to a cell beside the nearest portal block, steps in and stays until the bot is in the other
+// dimension. A bot that has just come through stands in a portal that does not send it back: it
+// steps out first. Paths never enter a portal (mod/World.cpp), so this is the only way in.
+class EnterPortalJob final : public Job {
+public:
+    std::string describe() const override { return "enter a portal"; }
+    void        pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mWalk) mWalk->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        auto& region = sp.getDimensionBlockSource();
+        int   dim    = (int)sp.getDimensionId();
+        if (!mFrom) mFrom = dim;
+        if (dim != *mFrom) {
+            sp.simulateStopMoving();
+            auto f = sp.getFeetPos();
+            auto r = JobStep::done(fmt::format("through to the {} at ({:.0f},{:.0f},{:.0f})", dimName(dim), f.x, f.y, f.z));
+            r.facts.emplace_back("dimension", dimName(dim));
+            return r;
+        }
+        if (++mTicks > 20 * 90) return JobStep::fail("timed out");
+        if (mWalk) {
+            auto r = mWalk->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mWalk.reset();
+            if (r.state == JobState::Failed) return JobStep::fail("could not get beside the portal: " + r.reason);
+            mBeside = true;
+        }
+        if (!mPortal) {
+            auto hits = findBlocks(sp, BlockPattern("portal"), 16, 1);
+            if (hits.empty()) return JobStep::fail("no portal within 16 blocks");
+            mPortal = hits.front().pos;
+            // Of the cells beside it, one the bot can stand in, nearest to the bot first.
+            std::optional<BlockPos> best;
+            float                   bestD = 1e9f;
+            static constexpr int    d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (auto const& o : d) {
+                BlockPos s{mPortal->x + o[0], mPortal->y, mPortal->z + o[1]};
+                if (!isAir(region, s) || !isAir(region, {s.x, s.y + 1, s.z}) || !isSolid(region, {s.x, s.y - 1, s.z})) continue;
+                float dd = sp.getFeetPos().distanceTo(Vec3{s.x + 0.5f, (float)s.y, s.z + 0.5f});
+                if (dd < bestD) {
+                    bestD = dd;
+                    best  = s;
+                }
+            }
+            if (!best) return JobStep::fail(fmt::format("no room to stand beside the portal at ({},{},{})", mPortal->x, mPortal->y, mPortal->z));
+            mWalk = makePathGoto(*best, 0);
+            return JobStep::running();
+        }
+        if (!mBeside) return JobStep::running();
+        BlockPos feet{sp.getFeetPos()};
+        Vec3     inside{mPortal->x + 0.5f, (float)mPortal->y, mPortal->z + 0.5f};
+        if (feet == *mPortal) {
+            sp.simulateStopMoving();
+            return JobStep::running(); // the game takes a few seconds to send a player through
+        }
+        sp.simulateMoveToLocation(inside, 1.0f, true);
+        if (sp.getFeetPos().y < mPortal->y - 0.01f || (++mPush % 10 == 0)) sp.simulateJump();
+        return JobStep::running();
+    }
+
+private:
+    static std::string dimName(int d) { return d == 1 ? "nether" : d == 2 ? "end" : "overworld"; }
+
+    std::optional<int>      mFrom;
+    std::optional<BlockPos> mPortal;
+    std::unique_ptr<Job>    mWalk;
+    bool                    mBeside{false};
+    int                     mTicks{0}, mPush{0};
+};
+
+} // namespace
+
+std::unique_ptr<Job> makeBuildPortal() { return std::make_unique<BuildPortalJob>(); }
+std::unique_ptr<Job> makeEnterPortal() { return std::make_unique<EnterPortalJob>(); }
+
+} // namespace karakuri

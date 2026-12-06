@@ -22,6 +22,7 @@ void obtainTests();
 void menuTests();
 void nicheTests();
 void prospectTests();
+void portalTests();
 
 namespace {
 int gFailures = 0;
@@ -792,6 +793,7 @@ int main() {
     menuTests();
     nicheTests();
     prospectTests();
+    portalTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }
