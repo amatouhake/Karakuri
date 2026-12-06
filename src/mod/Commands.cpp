@@ -316,6 +316,11 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeDragonFight()), "dragon fight started");
         }
     );
+    cmd.overload<OneBot>().text("dragon").required("bot").text("cages").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeDragonFight(true)), "dragon fight started (cages opened)");
+        }
+    );
     cmd.overload<OneBot>().text("cast").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeCast()), "cast started");

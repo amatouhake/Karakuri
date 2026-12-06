@@ -50,6 +50,7 @@ std::vector<Seen> entitiesOf(SimulatedPlayer& sp, std::string const& type) {
 
 class DragonFightJob final : public Job {
 public:
+    explicit DragonFightJob(bool openCages) : mOpenCages(openCages) {}
     std::string describe() const override { return "fight the dragon"; }
     JobTraits   traits() const override { return {.outlastsDigIn = true}; }
     std::string doing() const override {
@@ -61,7 +62,7 @@ public:
     }
 
     JobStep step(SimulatedPlayer& sp) override {
-        if (++mTicks > 20 * 60 * 20) return end(JobStep::fail("not dead after 20 minutes"));
+        if (++mTicks > 20 * 60 * 40) return end(JobStep::fail("not dead after 40 minutes"));
         if ((int)sp.getDimensionId() != 2) return end(JobStep::fail("not in the End"));
         if (mInner) {
             auto r = mInner->step(sp);
@@ -94,6 +95,11 @@ public:
                 if (mSkipped.contains(c.id.rawID)) continue;
                 auto cage = cageOf(sp, c.pos, mWiden.contains(c.id.rawID));
                 if (cage && !cage->bars.empty()) {
+                    if (!mOpenCages) {
+                        logger().info("{} dragon fight: the crystal at ({:.0f},{:.0f},{:.0f}) is left in its cage", sp.getRealName(), c.pos.x, c.pos.y, c.pos.z);
+                        mSkipped.insert(c.id.rawID);
+                        continue;
+                    }
                     if (!caged) caged = c;
                     continue;
                 }
@@ -116,6 +122,21 @@ public:
                         return JobStep::running();
                     }
                     if (withinReach(sp, Vec3{cage->bars.front().x + 0.5f, cage->bars.front().y + 0.5f, cage->bars.front().z + 0.5f})) {
+                        // Walled in up there first, on the sides and behind: the dragon flying by
+                        // knocked a bot off its column twice (17 blocks down, dead both times); a hit
+                        // takes only 2 or 3 in diamond armor when it stays on.
+                        auto& region = sp.getDimensionBlockSource();
+                        for (auto const& w : cage->walls) {
+                            if (isSolid(region, w) || mUnplaceable.contains(w.hash())) continue;
+                            auto item = wallBlock(sp);
+                            if (item.empty()) break;
+                            if (++mPlaceTries[w.hash()] > 2) {
+                                mUnplaceable.insert(w.hash());
+                                continue;
+                            }
+                            mInner = makePlace(w, item);
+                            return JobStep::running();
+                        }
                         mInner = makeMine(cage->bars.front(), false);
                         return JobStep::running();
                     }
@@ -321,7 +342,7 @@ private:
     // side for three blocks up, and a layer of bars over that.
     struct Cage {
         BlockPos              stand;
-        std::vector<BlockPos> bars;
+        std::vector<BlockPos> bars, walls;
     };
     std::optional<Cage> cageOf(SimulatedPlayer& sp, Vec3 const& crystal, bool wide) {
         auto&    region = sp.getDimensionBlockSource();
@@ -332,12 +353,29 @@ private:
         bool alongX = std::abs(c.x) > std::abs(c.z);
         int  sx = alongX ? (c.x > 0 ? -1 : 1) : 0, sz = alongX ? 0 : (c.z > 0 ? -1 : 1);
         cage.stand = {c.x + sx * 3, c.y, c.z + sz * 3};
+        // The cells round the stand but the cage's side, at the feet and the head, each on a block
+        // under it (placed first, against the column).
+        int px = sz != 0 ? 1 : 0, pz = sx != 0 ? 1 : 0; // across the wall
+        BlockPos const& t = cage.stand;
+        for (BlockPos off : {BlockPos{sx, 0, sz}, BlockPos{px, 0, pz}, BlockPos{-px, 0, -pz}}) {
+            BlockPos at{t.x + off.x, t.y, t.z + off.z};
+            cage.walls.push_back({at.x, at.y - 1, at.z});
+            cage.walls.push_back(at);
+            cage.walls.push_back({at.x, at.y + 1, at.z});
+        }
         for (int dy = 0; dy <= 2; ++dy)
             for (int k = wide ? -1 : 0; k <= (wide ? 1 : 0); ++k) {
                 BlockPos p{c.x + sx * 2 + (alongX ? 0 : k), c.y + dy, c.z + sz * 2 + (alongX ? k : 0)};
                 if (bars(p)) cage.bars.push_back(p);
             }
         return cage;
+    }
+
+    static std::string wallBlock(SimulatedPlayer& sp) {
+        auto inv = inventoryCounts(sp);
+        for (char const* b : {"minecraft:cobblestone", "minecraft:end_stone", "minecraft:cobbled_deepslate", "minecraft:dirt"})
+            if (inv[b] > 0) return b;
+        return {};
     }
 
     JobStep end(JobStep r) {
@@ -391,10 +429,13 @@ private:
     Phase                   mPhase{Phase::Crystals};
     std::unique_ptr<Job>    mInner;
     std::set<int64_t>       mSkipped, mWiden;
+    std::set<size_t>        mUnplaceable;
+    std::map<size_t, int>   mPlaceTries;
     std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
     std::optional<BlockPos> mStage;
     int                     mStageFailures{0};
     int                     mTicks{0}, mArrows{0};
+    bool                    mOpenCages;
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0};
     Vec3                    mMoveFrom;
@@ -407,6 +448,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Job> makeDragonFight() { return std::make_unique<DragonFightJob>(); }
+std::unique_ptr<Job> makeDragonFight(bool openCages) { return std::make_unique<DragonFightJob>(openCages); }
 
 } // namespace karakuri
