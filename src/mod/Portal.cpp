@@ -157,22 +157,24 @@ public:
             mBeside = true;
         }
         if (!mPortal) {
-            auto hits = findBlocks(sp, BlockPattern("portal"), 16, 1);
+            // A Nether portal, or the End's exit portal (a floor of end_portal in a bedrock rim).
+            auto hits = findBlocks(sp, BlockPattern("portal,end_portal"), 16, 1);
             if (hits.empty()) return JobStep::fail("no portal within 16 blocks");
             mPortal = hits.front().pos;
             // Of the cells beside it, one the bot can stand in, nearest to the bot first.
             std::optional<BlockPos> best;
             float                   bestD = 1e9f;
             static constexpr int    d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (auto const& o : d) {
-                BlockPos s{mPortal->x + o[0], mPortal->y, mPortal->z + o[1]};
-                if (!isAir(region, s) || !isAir(region, {s.x, s.y + 1, s.z}) || !isSolid(region, {s.x, s.y - 1, s.z})) continue;
-                float dd = sp.getFeetPos().distanceTo(Vec3{s.x + 0.5f, (float)s.y, s.z + 0.5f});
-                if (dd < bestD) {
-                    bestD = dd;
-                    best  = s;
+            for (auto const& o : d)
+                for (int dy = 0; dy <= 1; ++dy) {
+                    BlockPos s{mPortal->x + o[0], mPortal->y + dy, mPortal->z + o[1]};
+                    if (!isAir(region, s) || !isAir(region, {s.x, s.y + 1, s.z}) || !isSolid(region, {s.x, s.y - 1, s.z})) continue;
+                    float dd = sp.getFeetPos().distanceTo(Vec3{s.x + 0.5f, (float)s.y, s.z + 0.5f});
+                    if (dd < bestD) {
+                        bestD = dd;
+                        best  = s;
+                    }
                 }
-            }
             if (!best) return JobStep::fail(fmt::format("no room to stand beside the portal at ({},{},{})", mPortal->x, mPortal->y, mPortal->z));
             mWalk = makePathGoto(*best, 0);
             return JobStep::running();
