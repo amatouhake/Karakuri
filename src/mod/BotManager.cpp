@@ -791,7 +791,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 }
                 if (bot.job) bot.job->pause(sp);
                 bot.reflex = makeReflexJob(acting);
-            } else if (was == Reflex::Flee && !bot.yielded && bot.job && !protective && enclosed(sp)) {
+            } else if (was == Reflex::Flee && !bot.yielded && bot.job && !protective && !bot.job->traits().outlastsDigIn && enclosed(sp)) {
                 // The flee ended in a hole: resuming the job would walk the bot back out to whatever
                 // chased it in. The agent decides when it is safe.
                 bot.job->cancel(sp);

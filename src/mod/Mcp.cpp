@@ -546,6 +546,16 @@ std::vector<Tool> const& tools() {
          "(data: arrows).",
          obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeShoot(a.contains("type") ? str(a, "type") : std::string(), 48); }); }},
+        {"fight_dragon",
+         "In the End: fight the Ender Dragon until it is dead. First the end crystals on the pillars, each shot from a "
+         "place on the ground the arrows clear the pillar from (a caged one is opened first: the bot builds a column "
+         "beside it and breaks a hole in the bars), then the dragon: hit with the sword from behind while it sits on "
+         "the portal in the middle (arrows glance off it then), shot when it flies near. Needs a bow and arrows (about "
+         "100), a sword, a pickaxe and blocks; armor (all iron or better) and food help. Its breath and fireballs are "
+         "run from by the flee reflex. Afterwards walk into the exit portal with enter_portal. Data: arrows, hits, "
+         "dragon_health, crystals_skipped.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(); }); }},
         {"build_portal",
          "Build a Nether portal frame two blocks in front of the bot (along the x axis) and light it: 10 obsidian, "
          "4 other blocks for the corners (cobblestone, dirt, ...) and flint_and_steel in the inventory. Clears what is "

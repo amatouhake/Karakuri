@@ -47,6 +47,9 @@ struct JobTraits {
     bool protective{false}; // takes the bot out of danger itself (dig in, shelter, sleep): a flee lets it run
     bool rawMotion{false};  // a debug probe that measures the body's own motion: no surfacing
     bool rawGaze{false};    // a debug probe that looks where it is told: no gaze guard
+    // Its danger is the place itself (the dragon fight): a hole the flee dug is no safer to wait in,
+    // so the job goes on from it rather than being stopped for the agent.
+    bool outlastsDigIn{false};
 };
 
 // A job the flee stopped because the bot dug in can be taken up again by the mod (the bot's

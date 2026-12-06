@@ -1,0 +1,412 @@
+// Fighting the Ender Dragon (docs/DESIGN.md 8.3, task I). Seen on the server: a fresh End has a
+// crystal on each of its ten pillars, and the dragon sits on the portal in the middle for about
+// 6 s every 20 s (docs/VALIDATION.md). So: the crystals first, each from a place on the ground the
+// arrow's arc clears the pillar from, then the dragon: with the sword while it sits (arrows glance
+// off it then: seen, ten through its head's box and no damage), with arrows when it flies near.
+// Its breath is the flee reflex's business (a cloud that hurts, or a fireball's landing, is run from).
+
+#include "mod/Jobs.h"
+
+#include "core/Ballistics.h"
+#include "mod/Game.h"
+#include "mod/Mod.h"
+#include "mod/World.h"
+
+#include "mc/server/SimulatedPlayer.h"
+#include "mc/world/actor/monster/EnderDragon.h"
+#include "mc/world/level/Level.h"
+#include "mc/world/level/BlockSource.h"
+#include "mc/world/phys/AABB.h"
+
+#include <ll/api/service/Bedrock.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <set>
+
+namespace karakuri {
+
+namespace {
+
+constexpr float kSight = 160; // what the fight looks over: the pillars stand 42 blocks from the middle
+
+struct Seen {
+    ActorUniqueID id;
+    Vec3          pos;
+    float         health{0};
+};
+
+std::vector<Seen> entitiesOf(SimulatedPlayer& sp, std::string const& type) {
+    auto              c = sp.getPosition();
+    AABB              box{c - Vec3{kSight, kSight, kSight}, c + Vec3{kSight, kSight, kSight}};
+    std::vector<Seen> r;
+    for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
+        if (a && a->isAlive() && a->getTypeName() == type) r.push_back({a->getOrCreateUniqueID(), a->getPosition(), (float)a->getHealth()});
+    std::sort(r.begin(), r.end(), [&](Seen const& a, Seen const& b) { return a.pos.distanceToSqr(c) < b.pos.distanceToSqr(c); });
+    return r;
+}
+
+class DragonFightJob final : public Job {
+public:
+    std::string describe() const override { return "fight the dragon"; }
+    JobTraits   traits() const override { return {.outlastsDigIn = true}; }
+    std::string doing() const override {
+        return fmt::format("{}, {} arrows, dragon at {:.0f}", mPhase == Phase::Crystals ? "crystals" : "dragon", mArrows, mDragonHealth);
+    }
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (++mTicks > 20 * 60 * 20) return end(JobStep::fail("not dead after 20 minutes"));
+        if ((int)sp.getDimensionId() != 2) return end(JobStep::fail("not in the End"));
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            onInner(sp, r);
+            if (mNoBow) return end(JobStep::fail("out of arrows, or no bow"));
+        }
+        auto dragons = entitiesOf(sp, "minecraft:ender_dragon");
+        if (dragons.empty()) {
+            if (mSawDragon) return end(JobStep::done(fmt::format("the dragon is dead ({} arrows)", mArrows)));
+            return end(JobStep::fail(fmt::format("no dragon within {:.0f} blocks", kSight)));
+        }
+        auto const& dragon = dragons.front();
+        mSawDragon         = true;
+        mDragonHealth      = dragon.health;
+
+        // Health only comes back with hunger at 18 or more, and the eat reflex waits for 6: a bot
+        // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it.
+        if (hunger(sp) <= 17 && sp.getHealth() < 20 && findFoodSlot(sp) >= 0) {
+            mInner = makeEat();
+            return JobStep::running();
+        }
+
+        if (mPhase == Phase::Crystals) {
+            // The open ones first: a cage is climbed to, which is better done once the dragon has
+            // fewer crystals to heal from and the bot knows the island.
+            std::optional<Seen> next, caged;
+            for (auto const& c : entitiesOf(sp, "minecraft:ender_crystal")) {
+                if (mSkipped.contains(c.id.rawID)) continue;
+                auto cage = cageOf(sp, c.pos, mWiden.contains(c.id.rawID));
+                if (cage && !cage->bars.empty()) {
+                    if (!caged) caged = c;
+                    continue;
+                }
+                next = c;
+                break;
+            }
+            if (!next) next = caged;
+            if (!next) {
+                logger().info("{} dragon fight: crystals done ({} left that cannot be hit from the ground)", sp.getRealName(), mSkipped.size());
+                mPhase = Phase::Dragon;
+            } else {
+                Vec3 aim = crystalAim(next->pos);
+                // In a cage of iron bars (two of the ten): opened on the side that looks at the
+                // middle of the island, from a column of blocks built beside it, then shot through
+                // the hole from the ground like the rest.
+                if (auto cage = cageOf(sp, next->pos, mWiden.contains(next->id.rawID)); cage && !cage->bars.empty()) {
+                    if (++mCageSteps[next->id.rawID] > 24) {
+                        logger().info("{} dragon fight: could not open the cage at ({:.0f},{:.0f},{:.0f})", sp.getRealName(), aim.x, aim.y, aim.z);
+                        mSkipped.insert(next->id.rawID);
+                        return JobStep::running();
+                    }
+                    if (withinReach(sp, Vec3{cage->bars.front().x + 0.5f, cage->bars.front().y + 0.5f, cage->bars.front().z + 0.5f})) {
+                        mInner = makeMine(cage->bars.front(), false);
+                        return JobStep::running();
+                    }
+                    // Up there the dragon flying by knocks the bot off (seen: 17 blocks down, dead at
+                    // 13 health), and the fall takes about 14: only at nearly full health, and not
+                    // with the dragon on its way round the pillars near it.
+                    auto  f        = sp.getFeetPos();
+                    bool  started  = f.y > cage->stand.y - 12;
+                    float dragonAt = std::hypot(dragon.pos.x - cage->stand.x, dragon.pos.z - cage->stand.z);
+                    if (!started && (sp.getHealth() < 18 || (dragonAt < 40 && ++mCageWait[next->id.rawID] < 20 * 60))) {
+                        --mCageSteps[next->id.rawID];
+                        sp.simulateLookAt(dragon.pos, sim::LookDuration::Instant);
+                        return JobStep::running();
+                    }
+                    mInner = makePathGoto(cage->stand, 0.0f);
+                    return JobStep::running();
+                }
+                if (mTries[next->id.rawID] >= 2) {
+                    mSkipped.insert(next->id.rawID);
+                    return JobStep::running();
+                }
+                auto spot = shotSpot(sp, aim, 24, 56);
+                if (!spot && cageOf(sp, next->pos, false) && !mWiden.contains(next->id.rawID)) {
+                    // The hole in its cage is too narrow to shoot through from anywhere: wider.
+                    mWiden.insert(next->id.rawID);
+                    return JobStep::running();
+                }
+                if (!spot) {
+                    logger().info("{} dragon fight: no place to shoot the crystal at ({:.0f},{:.0f},{:.0f}) from", sp.getRealName(), aim.x, aim.y, aim.z);
+                    mSkipped.insert(next->id.rawID);
+                    return JobStep::running();
+                }
+                if (at(sp, *spot)) {
+                    ++mTries[next->id.rawID];
+                    mInner = makeShoot("ender_crystal", 128, {next->id, 6});
+                } else {
+                    mInner = makePathGoto(*spot, 1.0f);
+                }
+                return JobStep::running();
+            }
+        }
+
+        // The dragon: sitting on the portal (in the middle, low), or flying near enough to hit.
+        float flat    = std::hypot(dragon.pos.x, dragon.pos.z);
+        bool  perched = flat < 6 && dragon.pos.y < 75;
+        float dist    = dragon.pos.distanceTo(sp.getPosition());
+        // Low on health it keeps off: the breath takes 3 a hit, twice a second, through any armor.
+        if (perched && dist < 36 && sp.getHealth() >= 12) {
+            auto  level = ll::service::getLevel();
+            auto* a     = level ? level->fetchEntity(dragon.id, false) : nullptr;
+            if (a) {
+                melee(sp, *a);
+                return JobStep::running();
+            }
+        }
+        if (mSitting) {
+            logger().info("{} dragon fight: it flew off after {} hits (health {:.0f})", sp.getRealName(), mHitsThisSit, dragon.health);
+            mSitting = false;
+        }
+        if (!perched && dist < 28) {
+            mInner = makeShoot("ender_dragon", 64, {dragon.id, 2});
+            return JobStep::running();
+        }
+        if (!mStage || mStageFailures >= 2) {
+            mStage         = shotSpot(sp, Vec3{0, 70, 0}, 14, 22);
+            mStageFailures = 0;
+            if (!mStage) return end(JobStep::fail("no place on the ground to shoot at the portal from"));
+        }
+        if (!at(sp, *mStage)) {
+            mInner = makePathGoto(*mStage, 1.0f);
+            return JobStep::running();
+        }
+        sp.simulateLookAt(dragon.pos, sim::LookDuration::Instant);
+        return JobStep::running();
+    }
+
+private:
+    enum class Phase { Crystals, Dragon };
+
+    void onInner(SimulatedPlayer& sp, JobStep const& r) {
+        std::string health;
+        int         shot = 0;
+        for (auto const& [k, v] : r.facts) {
+            if (k == "arrows") shot = std::atoi(v.c_str());
+            if (k == "target_health") health = v;
+        }
+        mArrows += shot;
+        if (shot > 0)
+            logger().info("{} dragon fight: {} arrows at the {} ({}): {}", sp.getRealName(), shot, mPhase == Phase::Crystals ? "crystal" : "dragon",
+                          health.empty() ? "?" : "health " + health, r.reason);
+        if (r.state == JobState::Failed) {
+            logger().info("{} dragon fight: {}", sp.getRealName(), r.reason);
+            if (r.reason.find("no clear shot") != std::string::npos) ++mStageFailures;
+            if (r.reason.find("out of arrows") != std::string::npos || r.reason.find("no bow") != std::string::npos) mNoBow = true;
+            if (r.reason.rfind("no progress", 0) == 0 || r.reason.find("no path") != std::string::npos) ++mStageFailures;
+        }
+    }
+
+    // Behind it, hitting whatever part of it is in reach: every part took 3 a hit from a diamond
+    // sword (seen, head and neck alike), and the one in front of its head is where it breathes (seen:
+    // under the head, the breath took 15 health in 2.5 s). A player's reach: 3 blocks from the eyes.
+    static float reachOf(Vec3 const& eye, AABB const* const* parts, int n, Vec3* point = nullptr, int* which = nullptr) {
+        float best = 1e9f;
+        for (int i = 0; i < n; ++i) {
+            auto const* p = parts[i];
+            if (!p || p->max.y <= p->min.y) continue;
+            Vec3  q{std::clamp(eye.x, p->min.x, p->max.x), std::clamp(eye.y, p->min.y, p->max.y), std::clamp(eye.z, p->min.z, p->max.z)};
+            float dd = q.distanceTo(eye);
+            if (dd < best) {
+                best = dd;
+                if (point) *point = q;
+                if (which) *which = i;
+            }
+        }
+        return best;
+    }
+
+    void melee(SimulatedPlayer& sp, Actor& d) {
+        auto&       dr      = static_cast<EnderDragon&>(d);
+        AABB const* parts[] = {dr.mHead, dr.mNeck, dr.mBody, dr.mWing1, dr.mWing2, dr.mTail1, dr.mTail2};
+        if (!mSitting) {
+            mSitting     = true;
+            mHitsThisSit = 0;
+            mSpotAt      = 0;
+            auto box     = [](AABB const* b) {
+                return b ? fmt::format("({:.1f},{:.1f},{:.1f})-({:.1f},{:.1f},{:.1f})", b->min.x, b->min.y, b->min.z, b->max.x, b->max.y, b->max.z) : std::string("-");
+            };
+            logger().info("{} dragon fight: it sits (health {:.0f}), to the sword; head {}, body {}", sp.getRealName(), (float)d.getHealth(),
+                          box(dr.mHead), box(dr.mBody));
+        }
+        auto eye = sp.getEyePos();
+        Vec3 point;
+        int  part = -1;
+        mStrike.tick();
+        if (reachOf(eye, parts, 7, &point, &part) <= kReach) {
+            sp.setSelectedSlot(bestWeaponSlot(sp));
+            sp.simulateLookAt(point, sim::LookDuration::Instant);
+            if (mStrike.ready() && sp.simulateAttack(&d)) {
+                mStrike.trigger();
+                ++mHitsThisSit;
+                ++mHits;
+                if (mHitsThisSit % 4 == 1)
+                    logger().info("{} dragon fight: hit {} on the {} (health {:.0f})", sp.getRealName(), mHitsThisSit,
+                                  std::array{"head", "neck", "body", "wing", "wing", "tail", "tail"}[part], (float)d.getHealth());
+            }
+        }
+        // Where to stand: on the ground behind it (away from where the head points), in reach of a
+        // part. It turns to face the bot, so this is looked for again every half second.
+        if (!mSpot || mTicks >= mSpotAt) {
+            mSpotAt = mTicks + 10;
+            mSpot   = behind(sp, dr, parts);
+        }
+        auto f = sp.getFeetPos();
+        if (!mSpot || std::hypot(f.x - mSpot->x, f.z - mSpot->z) < 0.4f) return;
+        sp.setSprinting(hunger(sp) > 6);
+        sp.simulateMoveToLocation(*mSpot, 1.0f, false);
+        if (++mMoveTicks % 10 == 0) {
+            if (std::hypot(f.x - mMoveFrom.x, f.z - mMoveFrom.z) < 0.5f) sp.simulateJump();
+            mMoveFrom = f;
+        }
+    }
+
+    std::optional<Vec3> behind(SimulatedPlayer& sp, EnderDragon& dr, AABB const* const* parts) {
+        AABB const* body = dr.mBody ? dr.mBody : dr.mNeck;
+        AABB const* head = dr.mHead;
+        if (!body || !head) return std::nullopt;
+        Vec3  b  = (body->min + body->max) * 0.5f, h = (head->min + head->max) * 0.5f;
+        float dx = h.x - b.x, dz = h.z - b.z, len = std::hypot(dx, dz);
+        if (len < 0.1f) return std::nullopt;
+        dx /= len;
+        dz /= len;
+        auto& region = sp.getDimensionBlockSource();
+        auto  me     = sp.getFeetPos();
+        std::optional<Vec3> best;
+        float               bestScore = 1e9f;
+        for (float r = 2.0f; r <= 7.0f; r += 1.0f) {
+            for (int k = 0; k < 16; ++k) {
+                float a = 6.2831853f * k / 16;
+                float ux = std::cos(a), uz = std::sin(a);
+                float facing = ux * dx + uz * dz; // 1: in front of the head, -1: behind
+                if (facing > 0.3f) continue;
+                float x = b.x + ux * r, z = b.z + uz * r;
+                int   bx = (int)std::floor(x), bz = (int)std::floor(z);
+                int   y  = region.getAboveTopSolidBlock(bx, bz, false, false);
+                if (y < 55 || y > 72 || !isSolid(region, {bx, y - 1, bz}) || !isAir(region, {bx, y, bz}) || !isAir(region, {bx, y + 1, bz})) continue;
+                Vec3 spot{bx + 0.5f, (float)y, bz + 0.5f};
+                if (reachOf(Vec3{spot.x, spot.y + 1.62f, spot.z}, parts, 7) > kReach - 0.3f) continue;
+                // Behind first, then near the bot.
+                float score = facing * 10 + std::hypot(spot.x - me.x, spot.z - me.z) * 0.5f;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best      = spot;
+                }
+            }
+        }
+        return best;
+    }
+
+    // The cage round a crystal, if it has one: the bars of a window in the wall that faces the middle
+    // of the island (one wide and three high, or three wide when `wide`), and the cell beside it to
+    // break them from. Seen in a
+    // fresh End: the crystal on bedrock on the pillar's top, bars round it two blocks out on every
+    // side for three blocks up, and a layer of bars over that.
+    struct Cage {
+        BlockPos              stand;
+        std::vector<BlockPos> bars;
+    };
+    std::optional<Cage> cageOf(SimulatedPlayer& sp, Vec3 const& crystal, bool wide) {
+        auto&    region = sp.getDimensionBlockSource();
+        BlockPos c{(int)std::floor(crystal.x), (int)std::floor(crystal.y), (int)std::floor(crystal.z)};
+        auto     bars = [&](BlockPos const& p) { return blockName(region, p) == "minecraft:iron_bars"; };
+        if (!bars({c.x, c.y + 3, c.z}) && !bars({c.x, c.y + 2, c.z})) return std::nullopt;
+        Cage cage;
+        bool alongX = std::abs(c.x) > std::abs(c.z);
+        int  sx = alongX ? (c.x > 0 ? -1 : 1) : 0, sz = alongX ? 0 : (c.z > 0 ? -1 : 1);
+        cage.stand = {c.x + sx * 3, c.y, c.z + sz * 3};
+        for (int dy = 0; dy <= 2; ++dy)
+            for (int k = wide ? -1 : 0; k <= (wide ? 1 : 0); ++k) {
+                BlockPos p{c.x + sx * 2 + (alongX ? 0 : k), c.y + dy, c.z + sz * 2 + (alongX ? k : 0)};
+                if (bars(p)) cage.bars.push_back(p);
+            }
+        return cage;
+    }
+
+    JobStep end(JobStep r) {
+        r.facts.emplace_back("arrows", std::to_string(mArrows));
+        r.facts.emplace_back("dragon_health", fmt::format("{:.0f}", mDragonHealth));
+        r.facts.emplace_back("crystals_skipped", std::to_string(mSkipped.size()));
+        r.facts.emplace_back("hits", std::to_string(mHits));
+        return r;
+    }
+
+    bool at(SimulatedPlayer& sp, BlockPos const& p) {
+        auto f = sp.getFeetPos();
+        return std::hypot(f.x - (p.x + 0.5f), f.z - (p.z + 0.5f)) < 1.5f && std::abs(f.y - p.y) < 1.5f;
+    }
+
+    // A cell on the ground from which an arrow reaches `target` along a clear way, `rMin` to `rMax`
+    // blocks from it sideways, the nearest to the bot. Ground only (y 50 to 80): not a pillar top.
+    // The low arc where there is one: a high arc goes about 5 blocks long or short for each degree
+    // its pitch is off (seen: 8 to 12 blocks over a crystal at 71 degrees).
+    std::optional<BlockPos> shotSpot(SimulatedPlayer& sp, Vec3 const& target, float rMin, float rMax) {
+        auto&                   region = sp.getDimensionBlockSource();
+        auto                    me     = sp.getFeetPos();
+        std::optional<BlockPos> best;
+        float                   bestD = 1e9f;
+        for (float r = rMin; r <= rMax; r += 4) {
+            for (int i = 0; i < 32; ++i) {
+                float a = 6.2831853f * i / 32;
+                int   x = (int)std::floor(target.x + std::cos(a) * r), z = (int)std::floor(target.z + std::sin(a) * r);
+                int   y = region.getAboveTopSolidBlock(x, z, false, false);
+                if (y < 50 || y > 80) continue;
+                if (!isSolid(region, {x, y - 1, z}) || !isAir(region, {x, y, z}) || !isAir(region, {x, y + 1, z})) continue;
+                Vec3  eye{x + 0.5f, y + 1.62f, z + 0.5f};
+                float dist  = std::hypot(target.x - eye.x, target.z - eye.z);
+                auto  clearAt = [&](std::optional<float> p) {
+                    return p && arrowPathClear(eye.x, eye.y, eye.z, target.x, target.y, target.z, *p, [&](int bx, int by, int bz) {
+                        return stopsArrow(region, BlockPos{bx, by, bz});
+                    });
+                };
+                bool low = clearAt(aimPitch(dist, target.y - eye.y));
+                if (!low && !clearAt(aimPitchHigh(dist, target.y - eye.y))) continue;
+                float d = std::hypot(me.x - eye.x, me.z - eye.z) + (low ? 0 : 1000);
+                if (d < bestD) {
+                    bestD = d;
+                    best  = BlockPos{x, y, z};
+                }
+            }
+        }
+        return best;
+    }
+
+    Phase                   mPhase{Phase::Crystals};
+    std::unique_ptr<Job>    mInner;
+    std::set<int64_t>       mSkipped, mWiden;
+    std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
+    std::optional<BlockPos> mStage;
+    int                     mStageFailures{0};
+    int                     mTicks{0}, mArrows{0};
+    bool                    mSawDragon{false}, mNoBow{false}, mSitting{false};
+    int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0};
+    Vec3                    mMoveFrom;
+    std::optional<Vec3>     mSpot;
+    int                     mSpotAt{0};
+    Cooldown                mStrike{10};
+    static constexpr float  kReach = 3.0f;
+    float                   mDragonHealth{0};
+};
+
+} // namespace
+
+std::unique_ptr<Job> makeDragonFight() { return std::make_unique<DragonFightJob>(); }
+
+} // namespace karakuri

@@ -106,6 +106,10 @@ struct ShootOptions {
 std::unique_ptr<Job> makeShoot(std::string type, float radius, ShootOptions opt = {});
 // The point an arrow is aimed at to hit an end crystal standing at `pos`: where it shows, a block up.
 inline Vec3 crystalAim(Vec3 const& pos) { return Vec3{pos.x, pos.y + 1.0f, pos.z}; }
+// Fights the Ender Dragon from the island: shoots the crystals (opening a cage of bars first from a
+// column of blocks), then hits the dragon with the sword while it sits on the portal and shoots it
+// when it flies near, until it is dead. Needs a bow, arrows, a sword, blocks and a pickaxe.
+std::unique_ptr<Job> makeDragonFight();
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);
