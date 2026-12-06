@@ -2,13 +2,14 @@
 # equipped bot on the End's main island has to kill the Ender Dragon and come back through the exit
 # portal, against a server started with bds_driver.py.
 # Usage: python -I dragon_run.py <workdir> <report.txt> <decisions.jsonl> [--bot drake]
-#                                [--setup-only | --check-only] [--no-crystals]
+#                                [--setup-only | --check-only | --no-agent] [--no-crystals]
 #
 # The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
-# with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in the Overworld (data:
-# dimension overworld): printed as PASS or FAIL at the end, with the minutes of game time it took. The
-# score is read from the decision log (mods/Karakuri/data/decisions.jsonl), not from the agent's
-# words.
+# with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in
+# the Overworld (data: dimension overworld): printed as PASS or FAIL at the end, with the minutes of
+# game time it took and the lowest health. The score is read from the decision log
+# (mods/Karakuri/data/decisions.jsonl), not from the agent's words. With --no-agent the same start
+# is driven by `kr dragon` and then `kr enter` from the console: the skills alone.
 #
 # Start from a reset world (tools/world_reset.py): its End has never been entered, so the dragon
 # and all ten crystals are there. A ticking area over the End's middle keeps the fight loaded (the
@@ -48,10 +49,11 @@ def check():
                  and (killed is None or l["tick"] >= killed["tick"])), None)
     fights = sum(l["kind"] == "job_started" and "dragon" in l.get("detail", "") for l in mine)
     jobs = sum(l["kind"] == "job_started" for l in mine)
+    hps = [int(l["detail"].split()[1]) for l in mine if l["kind"] == "hurt" and l.get("detail", "").startswith("hp ")]
     ok = killed is not None and home is not None and deaths == 0
     took = f"dead after {(killed['tick'] - mine[0]['tick']) / 1200:.1f} min" if killed else "alive"
     print(f"{'PASS' if ok else 'FAIL'}: dragon {took}, back in the Overworld {'yes' if home else 'no'}, deaths {deaths}, "
-          f"fights started {fights}, jobs started {jobs}")
+          f"fights started {fights}, jobs started {jobs}, lowest health {min(hps) if hps else 20}")
 
 if "--check-only" in sys.argv:
     check()
@@ -77,6 +79,34 @@ for slot, item in [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggin
     send(f"replaceitem entity {bot} slot.armor.{slot} 0 diamond_{item}", wait=0.3)
 send(f"execute in the_end run tp {bot} 30.5 64 0.5", wait=4)
 if "--setup-only" in sys.argv:
+    sys.exit(0)
+
+def wait_job(name, seconds):
+    size = os.path.getsize(decisions)
+    end = time.time() + seconds
+    while time.time() < end:
+        time.sleep(5)
+        with open(decisions, encoding="utf-8", errors="replace") as f:
+            f.seek(size)
+            for raw in f:
+                try:
+                    l = json.loads(raw)
+                except ValueError:
+                    continue
+                if l.get("bot") == bot and l.get("kind") == "job_finished" and l.get("detail", "").startswith(name):
+                    return l
+    return None
+
+if "--no-agent" in sys.argv:
+    with open(report, "w", encoding="utf-8") as out:
+        send(f"kr dragon {bot}")
+        fight = wait_job("fight the dragon", 45 * 60)
+        out.write(f"fight: {fight['state'] + ': ' + fight['detail'] if fight else 'still going after 45 min'}\n")
+        if fight and fight.get("state") == "done":
+            send(f"kr enter {bot}")
+            portal = wait_job("enter a portal", 180)
+            out.write(f"portal: {portal['state'] + ': ' + portal['detail'] if portal else 'still going after 3 min'}\n")
+    check()
     sys.exit(0)
 
 prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip().replace("{bot}", bot)
