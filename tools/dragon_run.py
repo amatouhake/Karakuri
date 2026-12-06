@@ -1,0 +1,91 @@
+# Sets up and runs one agent run of task I (docs/DESIGN.md 8.3) from the prepared start: an
+# equipped bot on the End's main island has to kill the Ender Dragon and come back through the exit
+# portal, against a server started with bds_driver.py.
+# Usage: python -I dragon_run.py <workdir> <report.txt> <decisions.jsonl> [--bot drake]
+#                                [--setup-only | --check-only] [--no-crystals]
+#
+# The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
+# (the job sees the dragon gone) and an enter_portal job ended done in the Overworld (data:
+# dimension overworld): printed as PASS or FAIL at the end, with the minutes of game time it took. The
+# score is read from the decision log (mods/Karakuri/data/decisions.jsonl), not from the agent's
+# words.
+#
+# Start from a reset world (tools/world_reset.py): its End has never been entered, so the dragon
+# and all ten crystals are there. A ticking area over the End's middle keeps the fight loaded (the
+# bot alone is not a player the game loads the dragon's chunks for in every case).
+import json, os, shutil, subprocess, sys, time
+
+work, report, decisions = sys.argv[1], sys.argv[2], sys.argv[3]
+bot = sys.argv[sys.argv.index("--bot") + 1] if "--bot" in sys.argv else "drake"
+here = os.path.dirname(os.path.abspath(__file__))
+cmd_path = os.path.join(work, "cmd.txt")
+MARK = "dragon_run:setup"
+GEAR = ["diamond_sword", "bow", "iron_pickaxe", "arrow 64", "arrow 64", "arrow 64", "cooked_beef 32", "cobblestone 64"]
+
+def send(*lines, wait=0.5):
+    with open(cmd_path, "a", encoding="utf-8") as f:
+        for line in lines:
+            f.write(line + "\n")
+    time.sleep(wait)
+
+def check():
+    lines = []
+    for raw in open(decisions, encoding="utf-8", errors="replace"):
+        try:
+            lines.append(json.loads(raw))
+        except ValueError:
+            pass
+    setup = max((i for i, l in enumerate(lines) if l.get("kind") == "mark" and l.get("detail") == MARK), default=None)
+    if setup is None:
+        return print("FAIL: no setup mark in the decision log")
+    mine = [l for l in lines[setup + 1:] if l.get("bot") == bot]
+    if not mine:
+        return print("FAIL: nothing from the bot after the setup")
+    deaths = sum(l["kind"] == "died" for l in mine)
+    finished = [l for l in mine if l["kind"] == "job_finished"]
+    killed = next((l for l in finished if l.get("state") == "done" and "dragon is dead" in l.get("detail", "")), None)
+    home = next((l for l in finished if l.get("state") == "done" and l.get("data", {}).get("dimension") == "overworld"
+                 and (killed is None or l["tick"] >= killed["tick"])), None)
+    fights = sum(l["kind"] == "job_started" and "dragon" in l.get("detail", "") for l in mine)
+    jobs = sum(l["kind"] == "job_started" for l in mine)
+    ok = killed is not None and home is not None and deaths == 0
+    took = f"dead after {(killed['tick'] - mine[0]['tick']) / 1200:.1f} min" if killed else "alive"
+    print(f"{'PASS' if ok else 'FAIL'}: dragon {took}, back in the Overworld {'yes' if home else 'no'}, deaths {deaths}, "
+          f"fights started {fights}, jobs started {jobs}")
+
+if "--check-only" in sys.argv:
+    check()
+    sys.exit(0)
+
+send("gamerule doweathercycle false", "weather clear", "difficulty normal")
+send("execute in the_end run tickingarea add circle 0 64 0 4 kr_end true", wait=12)
+if "--no-crystals" in sys.argv:
+    send("kill @e[type=ender_crystal]", wait=2)
+size = os.path.getsize(decisions) if os.path.exists(decisions) else 0
+send(f"kr mark {MARK}", wait=1)
+for _ in range(60):
+    with open(decisions, encoding="utf-8", errors="replace") as f:
+        f.seek(size)
+        if MARK in f.read():
+            break
+    time.sleep(1)
+else:
+    sys.exit("the setup mark did not reach the decision log")
+send(f"kr spawn {bot} 0.5 64 0.5", wait=3)
+send(*[f"give {bot} {g}" for g in GEAR], wait=1)
+for slot, item in [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]:
+    send(f"replaceitem entity {bot} slot.armor.{slot} 0 diamond_{item}", wait=0.3)
+send(f"execute in the_end run tp {bot} 30.5 64 0.5", wait=4)
+if "--setup-only" in sys.argv:
+    sys.exit(0)
+
+prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip().replace("{bot}", bot)
+repo = os.path.dirname(here)
+with open(report, "w", encoding="utf-8") as out:
+    r = subprocess.run(
+        [shutil.which("claude") or "claude", "-p", prompt, "--mcp-config", ".mcp.json", "--strict-mcp-config", "--allowedTools", "mcp__karakuri",
+         "--max-turns", "200", "--output-format", "text"],
+        cwd=repo, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=3600,
+    )
+print("agent exited", r.returncode)
+check()
