@@ -14,6 +14,7 @@ struct BodyState {
     bool  hasFood{false};
     bool  threatNear{false};      // a hostile mob within fighting range
     int   threats{0};             // how many (creepers aside)
+    int   noOutrun{0};            // ...of them, ones no run shakes off and the armor holds against (an angry enderman, which teleports)
     int   ticksSinceHurt{100000}; // ticks since the bot last took damage from an entity
     bool  armed{true};            // holds or can switch to a weapon better than the hand
     float creeper{1e9f};          // distance to the nearest creeper that can reach the bot
@@ -141,10 +142,11 @@ public:
 
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
+    // Not counting those no run shakes off: running from them only trades hits for nothing.
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
-        return s.threats >= (s.armed ? mCfg.outnumberedArmed : mCfg.outnumberedUnarmed);
+        return s.threats - s.noOutrun >= (s.armed ? mCfg.outnumberedArmed : mCfg.outnumberedUnarmed);
     }
-    // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so
+    // Armed against one that keeps up (a spider, an enderman against armor): running from it only trades hits for nothing, so
     // keep fighting at low health. Not unarmed: there the fight was lost too (3 of 4 died).
     [[nodiscard]] bool standAndFight(BodyState const& s) const {
         return s.armed && s.keepsUp && !anyHealthDanger(s) && !mAnyHealth;
