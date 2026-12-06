@@ -197,7 +197,13 @@ public:
             sp.setSelectedSlot(slot);
             mHunger = hunger(sp);
             mCount  = sp.getSelectedItem().mCount;
-            if (!sp.simulateUseItem()) return JobStep::fail("engine refused to use the item");
+            // Refused the tick a bow is let go or the slot changes (seen in the dragon fight): again
+            // a few ticks on, with nothing else in use.
+            if (!sp.simulateUseItem()) {
+                sp.simulateStopUsingItem();
+                if (++mRefusals > 5) return JobStep::fail("engine refused to use the item");
+                return JobStep::running();
+            }
             mStarted = true;
             mTicks   = 0;
         }
@@ -215,7 +221,7 @@ public:
 
 private:
     float mHunger{0};
-    int   mCount{0};
+    int   mCount{0}, mRefusals{0};
 };
 
 class CollectJob final : public Job {
