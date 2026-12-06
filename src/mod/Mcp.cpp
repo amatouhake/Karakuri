@@ -554,7 +554,8 @@ std::vector<Tool> const& tools() {
          "Then the dragon: hit with the sword from behind while it sits on the portal in the middle (arrows glance off "
          "it then), shot when it flies near. Needs a bow and arrows (about 100), a sword and blocks (and a pickaxe for "
          "cages); armor (all iron or better) and food help. Its breath and fireballs are run from by the flee reflex. "
-         "Afterwards walk into the exit portal with enter_portal. Data: arrows, hits, dragon_health, crystals_skipped.",
+         "Sends job_note events as it goes. Afterwards walk into the exit portal with enter_portal. Data: arrows (used), hits, "
+         "dragon_health (0 once dead), crystals_skipped.",
          obj({{"bot", kBot}, {"open_cages", {{"type", "boolean"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeDragonFight(a.value("open_cages", false)); }); }},
         {"build_portal",

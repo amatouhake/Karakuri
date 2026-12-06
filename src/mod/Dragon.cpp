@@ -55,7 +55,7 @@ public:
     std::string describe() const override { return "fight the dragon"; }
     JobTraits   traits() const override { return {.outlastsDigIn = true}; }
     std::string doing() const override {
-        return fmt::format("{}, {} arrows, dragon at {:.0f}", mPhase == Phase::Crystals ? "crystals" : "dragon", mArrows, mDragonHealth);
+        return fmt::format("{}, {} arrows, dragon at {:.0f}", mPhase == Phase::Crystals ? "crystals" : "dragon", mArrowsUsed, mDragonHealth);
     }
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -65,6 +65,7 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         if (++mTicks > 20 * 60 * 40) return end(JobStep::fail("not dead after 40 minutes"));
         if ((int)sp.getDimensionId() != 2) return end(JobStep::fail("not in the End"));
+        if (mTicks % 10 == 1) arrowsUsed(sp);
         if (mTicks % 400 == 0) {
             auto [angry, after] = angryEndermen(sp, 32);
             if (angry > 0) logger().info("{} dragon fight: {} angry endermen within 32 blocks, {} after the bot", sp.getRealName(), angry, after);
@@ -95,7 +96,10 @@ public:
         }
         auto dragons = entitiesOf(sp, "minecraft:ender_dragon");
         if (dragons.empty()) {
-            if (mSawDragon) return end(JobStep::done(fmt::format("the dragon is dead ({} arrows)", mArrows)));
+            if (mSawDragon) {
+                mDragonHealth = 0;
+                return end(JobStep::done(fmt::format("the dragon is dead ({} arrows)", arrowsUsed(sp))));
+            }
             return end(JobStep::fail(fmt::format("no dragon within {:.0f} blocks", kSight)));
         }
         auto const& dragon = dragons.front();
@@ -245,7 +249,6 @@ private:
             if (k == "arrows") shot = std::atoi(v.c_str());
             if (k == "target_health") health = v;
         }
-        mArrows += shot;
         if (shot > 0)
             logger().info("{} dragon fight: {} arrows at the {} ({}): {}", sp.getRealName(), shot, mPhase == Phase::Crystals ? "crystal" : "dragon",
                           health.empty() ? "?" : "health " + health, r.reason);
@@ -406,8 +409,17 @@ private:
         return {};
     }
 
+    // Arrows used, from the inventory going down (arrows picked up are not taken off): the shoot
+    // jobs' own counts missed those of a shot stopped when the dragon sat down (30 counted, 33 gone).
+    int arrowsUsed(SimulatedPlayer& sp) {
+        int n = inventoryCounts(sp)["minecraft:arrow"];
+        if (mArrowsHeld >= 0 && n < mArrowsHeld) mArrowsUsed += mArrowsHeld - n;
+        mArrowsHeld = n;
+        return mArrowsUsed;
+    }
+
     JobStep end(JobStep r) {
-        r.facts.emplace_back("arrows", std::to_string(mArrows));
+        r.facts.emplace_back("arrows", std::to_string(mArrowsUsed));
         r.facts.emplace_back("dragon_health", fmt::format("{:.0f}", mDragonHealth));
         r.facts.emplace_back("crystals_skipped", std::to_string(mSkipped.size()));
         r.facts.emplace_back("hits", std::to_string(mHits));
@@ -462,7 +474,7 @@ private:
     std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
     std::optional<BlockPos> mStage;
     int                     mStageFailures{0};
-    int                     mTicks{0}, mArrows{0}, mCrystalsSeen{-1};
+    int                     mTicks{0}, mArrowsHeld{-1}, mArrowsUsed{0}, mCrystalsSeen{-1};
     bool                    mOpenCages;
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0};
