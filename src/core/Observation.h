@@ -233,6 +233,7 @@ struct FleeView {
     float               nearest{1e9f}; // horizontal distance to the nearest
     float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races
     float               creeper{1e9f}; // 3D distance from the feet to the nearest creeper
+    int                 monsters{0};   // of the threats, monsters (not clouds or a fireball's landing)
 };
 
 inline FleeView fleeView(Observation const& o) {
@@ -242,6 +243,7 @@ inline FleeView fleeView(Observation const& o) {
         if (profileOf(m.type).ownJob) continue;
         bool isCreeper = profileOf(m.type).explodes;
         v.threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
+        ++v.monsters;
         float flat = std::hypot(o.eyeX - m.x, o.eyeZ - m.z);
         v.nearest  = std::min(v.nearest, flat);
         // One that shoots does not have to arrive: running for room from it only gives it time

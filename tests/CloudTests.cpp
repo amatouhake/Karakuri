@@ -27,6 +27,7 @@ void cloudTests() {
     ReflexArbiter r;
     check(r.choose(bodyState(o)) == Reflex::Flee, "cloud: run out at full health");
     check(!fleeView(o).threats.empty(), "cloud: the flee runs from it");
+    check(fleeView(o).monsters == 0, "cloud: but it is no monster (nothing to dig in from)");
     o.clouds.clear();
     check(r.choose(bodyState(o)) == Reflex::None, "cloud: out of it and healthy, the flee ends");
 

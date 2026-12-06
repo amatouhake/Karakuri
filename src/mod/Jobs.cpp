@@ -747,8 +747,10 @@ public:
         auto tryDigIn = [&](bool cornered) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
-            // Not in a cloud: the hole would be dug where it hurts.
-            if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen)) return false;
+            // Not near a cloud, nor with none but clouds to run from: the hole would be dug where it
+            // hurts, or for nothing (seen: a bot dug in twice beside the breath, then stood in a
+            // hole under a cloud's edge).
+            if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen, 3.0f) || (view.monsters == 0 && !noOutrunning)) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             // Room from the monsters that are coming (after the bot, or able to see it). One sealed in

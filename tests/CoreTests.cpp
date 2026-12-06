@@ -475,9 +475,10 @@ void observation() {
         o.monsters   = {dragon};
         auto b       = bodyState(o);
         check(b.threats == 0 && !b.pursued && !b.deadly, "the dragon is left to its own job: no threat to the reflexes");
-        check(fleeView(o).threats.empty(), "and nothing to flee from");
+        check(fleeView(o).threats.empty() && fleeView(o).monsters == 0, "and nothing to flee from");
         o.monsters = {dragon, at("zombie", 2, 0, 0), at("zombie", -2, 0, 0)};
         check(bodyState(o).threats == 2, "it does not make the bot outnumbered");
+        check(fleeView(o).monsters == 2, "the flee counts the zombies");
     }
 
     o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
