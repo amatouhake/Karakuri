@@ -7,6 +7,7 @@
 #include "core/Crafting.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "core/Prospect.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
@@ -760,6 +761,32 @@ public:
             mInner = makeCraft(next.item, next.count, true);
             break;
         case ObtainStep::Kind::Gather:
+            // An ore that is not in sight is looked for first, at the height it is common at
+            // (task D: no diamond is within reach of the surface).
+            if (prospectDepth(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
+                mLast  = fmt::format("prospect {}", next.item);
+                mInner = makeProspect(next.item, kProspectLegs);
+                break;
+            }
+            // What grows on the surface is not under it: from deep down, back up to the height the
+            // job started at first (seen: the diamonds dug at y -47, one log short for the sticks,
+            // and "no more logs" twice down there).
+            if (!prospectDepth(next.item) && mLevel && mLast.rfind("climb up", 0) != 0) {
+                BlockPos feet{sp.getFeetPos()};
+                if (feet.y < *mLevel - 8 && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
+                    mLast  = fmt::format("climb up for {}", next.item);
+                    mInner = makePathClimb(BlockPos{feet.x, *mLevel, feet.z}, 1.5f);
+                    break;
+                }
+            }
+            // Nothing of it around (seen: no tree left within 48 blocks of the spawn): looked for along
+            // a spiral on the ground, once per item.
+            if (!prospectDepth(next.item) && !mProspected.contains(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
+                mProspected.insert(next.item);
+                mLast  = fmt::format("prospect {}", next.item);
+                mInner = makeProspect(next.item, kProspectLegs);
+                break;
+            }
             mLast  = fmt::format("gather {} {}", next.count, next.item);
             mInner = makeGather(next.item, next.count, 48, next.toward, true);
             // What is gathered here is for the crafts ahead: the paths of this job, the walk out
@@ -779,7 +806,10 @@ public:
     }
 
 private:
-    static constexpr int kMaxSteps = 60;
+    static constexpr int kMaxSteps     = 60;
+    static constexpr int kProspectLegs = 8;
+
+    std::set<std::string> mProspected; // surface blocks already looked for (logs)
 
     // The last thing an obtain does, as a gather does: back to the height it started at when the
     // bot cannot walk there. Its gathers do not climb back themselves: the stone was dug, climbed

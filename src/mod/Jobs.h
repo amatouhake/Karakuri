@@ -80,6 +80,10 @@ std::unique_ptr<Job> makeObtain(std::string item, int count);
 // inventory has gained `count` of it (any log for a log).
 // `stay`: the gather ends where its work left the bot; whoever runs it sees to the way back up.
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {}, bool stay = false);
+// Looks for blocks matching `pattern` that are not in sight: down to the height their ore is common
+// at (core/Prospect.h), then up to `legs` legs of 32 blocks in a square spiral there. Ends where the
+// first one comes in sight.
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

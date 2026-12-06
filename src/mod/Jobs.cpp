@@ -3,6 +3,7 @@
 #include "core/Flee.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "core/Prospect.h"
 #include "core/Reflex.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
@@ -815,8 +816,90 @@ private:
     int                  mDigRetryAt{0};
 };
 
+// Looks for blocks that are not around (core/Prospect.h): goes to the height their ore is common at,
+// then along the legs of a square spiral there, and looks again at the end of every leg. Ends as
+// soon as one is in sight, where it is: the gather that follows takes it from there.
+class ProspectJob final : public Job {
+public:
+    ProspectJob(std::string pattern, int legs) : mText(GatherJob::blocksFor(pattern)), mPattern(mText), mLegs(legs) {}
+
+    std::string describe() const override { return fmt::format("prospect {}", mText); }
+    std::string doing() const override { return fmt::format("leg {} of {}", mLeg, mLegs); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (mPattern.empty()) return JobStep::fail("block is empty");
+        BlockPos feet{sp.getFeetPos()};
+        if (!mStart) {
+            mStart   = ColumnXZ{feet.x, feet.z};
+            auto d   = prospectDepth(mText);
+            mSurface = !d;
+            mDepth   = d.value_or(feet.y);
+        }
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (r.state == JobState::Failed) {
+                mWhy = r.reason;
+                if (++mFails >= 3) return end(JobStep::fail(fmt::format("three legs running failed: {}", mWhy)), sp);
+            } else {
+                mFails = 0;
+            }
+        }
+        auto hits = findBlocks(sp, mPattern, kLook, 1);
+        if (!hits.empty()) {
+            auto h = hits.front().pos;
+            auto r = JobStep::done(fmt::format("{} in sight at ({},{},{}) after {} leg{}", mText, h.x, h.y, h.z, mLeg, mLeg == 1 ? "" : "s"));
+            r.facts.emplace_back("found", fmt::format("{},{},{}", h.x, h.y, h.z));
+            return end(std::move(r), sp);
+        }
+        if (mLeg > mLegs)
+            return end(JobStep::fail(fmt::format("no {} in sight after {} legs of {} blocks at y {}", mText, mLegs, kLeg, mDepth)), sp);
+        auto c = spiralLeg(*mStart, mLeg, kLeg);
+        ++mLeg;
+        // Blocks with no ore height (logs) are looked for on the ground: a fixed height would put the
+        // end of a leg inside a hill or in the air over a valley.
+        int y = mDepth;
+        if (mSurface) {
+            int top = sp.getDimensionBlockSource().getAboveTopSolidBlock(c.x, c.z, false, false);
+            if (top > -64) y = top;
+        }
+        mInner = makePathGoto(BlockPos{c.x, y, c.z}, 2.0f);
+        return JobStep::running();
+    }
+
+private:
+    static constexpr int kLeg  = 32; // twice the distance the bot sees through the ground
+    static constexpr int kLook = 48; // what a gather that `obtain` runs looks over
+
+    JobStep end(JobStep r, SimulatedPlayer& sp) {
+        r.facts.emplace_back("legs", std::to_string(mLeg));
+        r.facts.emplace_back("depth", std::to_string(mDepth));
+        auto f = sp.getFeetPos();
+        r.facts.emplace_back("bot_at", fmt::format("{},{},{}", (int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)));
+        return r;
+    }
+
+    std::string             mText;
+    BlockPattern            mPattern;
+    int                     mLegs;
+    int                     mLeg{0};
+    int                     mDepth{0};
+    int                     mFails{0};
+    bool                    mSurface{false};
+    std::string             mWhy;
+    std::optional<ColumnXZ> mStart;
+    std::unique_ptr<Job>    mInner;
+};
+
 } // namespace
 
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs) { return std::make_unique<ProspectJob>(std::move(pattern), legs); }
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }

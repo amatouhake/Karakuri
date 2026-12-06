@@ -519,6 +519,13 @@ std::vector<Tool> const& tools() {
                  return makeObtain(str(a, "item"), count);
              });
          }},
+        {"prospect",
+         "Look for blocks that are not in sight: down to the height their ore is common at (diamond_ore y -53, "
+         "gold_ore -16, iron_ore 16, lava and obsidian -53), then up to 8 legs of 32 blocks in a square spiral there, "
+         "digging through what is in the way. Ends where the first comes in sight (data: found, bot_at), so gather it "
+         "next. Blocks with no known height (logs) are looked for on the ground along the same spiral.",
+         obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "block"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeProspect(str(a, "block"), 8); }); }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "

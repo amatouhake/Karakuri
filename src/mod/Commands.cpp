@@ -296,6 +296,11 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeShelter()), "shelter started");
         }
     );
+    cmd.overload<BotBlock>().text("prospect").required("bot").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBlock const& p) {
+            reply(out, start(origin, bots, p.bot, makeProspect(p.block, 8)), "prospect started");
+        }
+    );
     cmd.overload<OneBot>().text("digin").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeDigIn()), "dig in started");
