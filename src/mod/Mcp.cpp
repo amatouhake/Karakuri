@@ -548,17 +548,18 @@ std::vector<Tool> const& tools() {
          [](json const& a) { return startJob(a, [](json const& a) { return makeShoot(a.contains("type") ? str(a, "type") : std::string(), 48); }); }},
         {"fight_dragon",
          "In the End: fight the Ender Dragon until it is dead. First the end crystals on the pillars, each shot from a "
-         "place on the ground the arrows clear the pillar from. The two in cages of iron bars are left (the dragon heals "
-         "from them, so the fight takes longer) unless open_cages is true: then the bot builds a column beside each cage "
-         "and breaks a hole in the bars, which is risky (the dragon's breath and its flying past reach a bot up there). "
-         "Then the dragon: hit with the sword from behind while it sits on the portal in the middle (arrows glance off "
-         "it then), shot when it flies near. Needs a bow and arrows (about 100), a sword and blocks (and a pickaxe for "
-         "cages); armor (all iron or better) and food help. Its breath and fireballs are run from by the flee reflex. "
-         "Sends job_note events as it goes. Afterwards walk into the exit portal with enter_portal. Data: arrows (shot; ones "
-         "picked up again are not taken off), hits, dragon_health (0 once dead), crystals_skipped (left standing: caged, or "
-         "missed with three volleys from three places), crystals_caged.",
-         obj({{"bot", kBot}, {"open_cages", {{"type", "boolean"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
-         [](json const& a) { return startJob(a, [](json const& a) { return makeDragonFight(a.value("open_cages", false)); }); }},
+         "place on the ground the arrows clear the pillar from. The two in cages of iron bars, and any it misses three "
+         "times, are left: the dragon heals from them while it flies, so its health goes up between its sits and the "
+         "fight takes longer (5 to 21 minutes in the runs seen), but it still ends; that is not a stuck job, and climbing "
+         "to a cage killed bots in four of five tries, so it is not offered. Then the dragon: hit with the sword from "
+         "behind while it sits on the portal in the middle (arrows glance off it then), shot when it flies near. Needs a "
+         "bow and about 100 arrows, a sword, blocks; armor (all iron or better) and food help. Its breath and fireballs "
+         "are run from by the flee reflex, and it eats as it goes. Sends job_note events (crystals down, the dragon "
+         "sitting and flying off). Afterwards walk into the exit portal with enter_portal. Data: arrows (shot; ones "
+         "picked up again are not taken off), hits, dragon_health (0 once dead), crystals_skipped (left standing), "
+         "crystals_caged (of those, in cages).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(false); }); }},
         {"build_portal",
          "Build a Nether portal frame two blocks in front of the bot (along the x axis) and light it: 10 obsidian, "
          "4 other blocks for the corners (cobblestone, dirt, ...) and flint_and_steel in the inventory. Clears what is "
