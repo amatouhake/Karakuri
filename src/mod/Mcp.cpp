@@ -566,6 +566,8 @@ std::vector<Tool> const& tools() {
         {"enter_portal",
          "Walk into the nearest portal block within 16 and stay until the bot is in the other dimension (a few "
          "seconds). Paths never go through a portal otherwise. A bot that just came through steps out and back in. "
+         "In the End with no portal in sight it walks to the middle and waits up to 30 s for the exit portal (it forms "
+         "some seconds after the dragon dies). "
          "Done with the dimension it is in now (data: dimension).",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeEnterPortal(); }); }},
