@@ -96,6 +96,9 @@ bool castableLavaInSight(SimulatedPlayer& sp);
 std::unique_ptr<Job> makeBuildPortal();
 // Steps into the nearest portal block within 16 and waits there for the other dimension.
 std::unique_ptr<Job> makeEnterPortal();
+// Shoots the bow at the nearest entity of `type` (any monster when empty) within `radius` until it
+// is gone, the arrows run out or two minutes pass.
+std::unique_ptr<Job> makeShoot(std::string type, float radius);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

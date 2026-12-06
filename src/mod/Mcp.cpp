@@ -539,6 +539,13 @@ std::vector<Tool> const& tools() {
          "and take the water back. Mine the obsidian next with a diamond pickaxe (gather obsidian).",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeCast(); }); }},
+        {"shoot",
+         "Shoot the bow at the nearest entity of a type within 48 blocks (blaze, ghast, ender_crystal, ender_dragon, "
+         "skeleton, ...; omit type for the nearest monster) until it is gone, the arrows run out or two minutes pass. "
+         "Needs a bow and arrows in the inventory. The aim allows for the arrow's drop and leads a moving target "
+         "(data: arrows).",
+         obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeShoot(a.contains("type") ? str(a, "type") : std::string(), 48); }); }},
         {"build_portal",
          "Build a Nether portal frame two blocks in front of the bot (along the x axis) and light it: 10 obsidian, "
          "4 other blocks for the corners (cobblestone, dirt, ...) and flint_and_steel in the inventory. Clears what is "

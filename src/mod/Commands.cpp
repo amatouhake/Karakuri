@@ -306,6 +306,11 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeFill(p.block)), "fill started");
         }
     );
+    cmd.overload<BotBlock>().text("shoot").required("bot").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBlock const& p) {
+            reply(out, start(origin, bots, p.bot, makeShoot(p.block == "any" ? "" : p.block, 48)), "shoot started");
+        }
+    );
     cmd.overload<OneBot>().text("cast").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeCast()), "cast started");
