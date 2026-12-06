@@ -3,6 +3,7 @@
 #include "mod/Jobs.h"
 
 #include "core/Portal.h"
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -148,7 +149,7 @@ public:
             r.facts.emplace_back("dimension", dimName(dim));
             return r;
         }
-        if (++mTicks > 20 * 90) return JobStep::fail("timed out");
+        if (++mTicks > 20 * 90 + mCloudWait) return JobStep::fail("timed out");
         if (mWalk) {
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
@@ -162,7 +163,7 @@ public:
                 ++mWaited;
                 return JobStep::running();
             }
-            auto hits = findBlocks(sp, BlockPattern("portal,end_portal"), 16, 1);
+            auto hits = findBlocks(sp, BlockPattern("portal,end_portal"), 16, 32);
             // In the End the exit portal is in the middle of the island: walked to first from
             // wherever the dragon fight ended (seen: 20 blocks off, "no portal within 16"), and it
             // only forms after the dragon's death throes, about 10 s.
@@ -179,23 +180,42 @@ public:
                 if (++mWaited < 20 * 30) return JobStep::running();
             }
             if (hits.empty()) return JobStep::fail("no portal within 16 blocks");
-            mPortal = hits.front().pos;
-            // Of the cells beside it, one the bot can stand in, nearest to the bot first.
-            std::optional<BlockPos> best;
+            // Of the cells beside a portal block, one the bot can stand in, nearest to the bot first,
+            // with neither it nor the portal block under the dragon's breath: a cloud left on the exit
+            // portal's rim sent the bot running each time it stepped up, twice in a row.
+            auto const&             seen = BotManager::instance().observation(sp);
+            auto                    clear = [&](BlockPos const& c) { return cloudClearance(seen, c.x + 0.5f, c.z + 0.5f, c.x + 0.5f, c.z + 0.5f, (float)c.y) >= 0; };
+            std::optional<BlockPos> best, bestPortal;
             float                   bestD = 1e9f;
+            bool                    clouded = false;
             static constexpr int    d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (auto const& o : d)
-                for (int dy = 0; dy <= 1; ++dy) {
-                    BlockPos s{mPortal->x + o[0], mPortal->y + dy, mPortal->z + o[1]};
-                    if (!isAir(region, s) || !isAir(region, {s.x, s.y + 1, s.z}) || !isSolid(region, {s.x, s.y - 1, s.z})) continue;
-                    float dd = sp.getFeetPos().distanceTo(Vec3{s.x + 0.5f, (float)s.y, s.z + 0.5f});
-                    if (dd < bestD) {
-                        bestD = dd;
-                        best  = s;
+            for (auto const& h : hits)
+                for (auto const& o : d)
+                    for (int dy = 0; dy <= 1; ++dy) {
+                        BlockPos s{h.pos.x + o[0], h.pos.y + dy, h.pos.z + o[1]};
+                        if (!isAir(region, s) || !isAir(region, {s.x, s.y + 1, s.z}) || !isSolid(region, {s.x, s.y - 1, s.z})) continue;
+                        if (!clear(s) || !clear(h.pos)) {
+                            clouded = true;
+                            continue;
+                        }
+                        float dd = sp.getFeetPos().distanceTo(Vec3{s.x + 0.5f, (float)s.y, s.z + 0.5f});
+                        if (dd < bestD) {
+                            bestD      = dd;
+                            best       = s;
+                            bestPortal = h.pos;
+                        }
                     }
-                }
-            if (!best) return JobStep::fail(fmt::format("no room to stand beside the portal at ({},{},{})", mPortal->x, mPortal->y, mPortal->z));
-            mWalk = makePathGoto(*best, 0);
+            if (!best && clouded && mCloudWait < 20 * 60) {
+                // Wait where it is (the flee keeps it out of the cloud) until the breath is gone.
+                if (mCloudWait == 0) logger().info("{} enter a portal: the dragon's breath lies by the portal, waiting", sp.getRealName());
+                mCloudWait += 20;
+                mWaited = 1;
+                return JobStep::running();
+            }
+            auto const& first = hits.front().pos;
+            if (!best) return JobStep::fail(fmt::format("no room to stand beside the portal at ({},{},{})", first.x, first.y, first.z));
+            mPortal = bestPortal;
+            mWalk   = makePathGoto(*best, 0);
             return JobStep::running();
         }
         if (!mBeside) return JobStep::running();
@@ -217,7 +237,7 @@ private:
     std::optional<BlockPos> mPortal;
     std::unique_ptr<Job>    mWalk;
     bool                    mBeside{false}, mToMiddle{false};
-    int                     mTicks{0}, mPush{0}, mWaited{0};
+    int                     mTicks{0}, mPush{0}, mWaited{0}, mCloudWait{0};
 };
 
 } // namespace
