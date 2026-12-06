@@ -521,8 +521,14 @@ private:
         if (!withinReach(sp, center(*mPos))) return JobStep::fail("furnace out of reach");
         auto const& in = c->getItem(0);
         if (!in.isNull() && in.getTypeName() != mItem) return JobStep::fail(fmt::format("the furnace is busy with {}", shortName(in.getTypeName())));
+        // What a smelt before left in the output is taken out first, as a player would (seen: a flee
+        // cut a smelt short, and the obtain sent again failed twice on the ingots it had made).
+        if (auto const& left = c->getItem(2); !left.isNull()) {
+            moveItems(*c, 3, sp.getInventory(), sp.getInventory().getContainerSize(), left.getTypeName(), 64);
+            sp.sendInventory(false);
+        }
         auto const& out = c->getItem(2);
-        if (!out.isNull()) return JobStep::fail(fmt::format("the furnace output holds {}; take it first", shortName(out.getTypeName())));
+        if (!out.isNull()) return JobStep::fail(fmt::format("the furnace output holds {} and the inventory is full", shortName(out.getTypeName())));
 
         auto& inv     = sp.getInventory();
         int   invSize = inv.getContainerSize();
