@@ -37,6 +37,15 @@ void cloudTests() {
     o.health = 6;
     o.monsters.push_back({"zombie", 3, 64, 0, true, false, true});
     check(r.choose(bodyState(o)) == Reflex::Flee, "cloud: out of it, low and a zombie near, still fleeing");
+
+    Observation w;
+    w.feetY = 64;
+    check(cloudClearance(w, 0, 0, 10, 0, 64) > 1e8f, "clearance: no cloud, all clear");
+    w.clouds.push_back({5, 64, 0, 2});
+    check(cloudClearance(w, 0, 0, 10, 0, 64) < 0, "clearance: a way straight through a cloud crosses it");
+    check(std::abs(cloudClearance(w, 0, 6, 10, 6, 64) - 3) < 1e-3f, "clearance: a way 6 blocks past its middle keeps 3 from its edge");
+    check(std::abs(cloudClearance(w, 0, 0, 0, 0, 64) - 2) < 1e-3f, "clearance: a spot 5 from its middle keeps 2 from its edge");
+    check(cloudClearance(w, 0, 0, 10, 0, 75) > 1e8f, "clearance: one far under the way does not count");
 }
 
 void cloudHysteresisTests() {

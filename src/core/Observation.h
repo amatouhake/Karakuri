@@ -151,6 +151,20 @@ inline bool inCloud(Observation const& o, float margin = 0) {
     return false;
 }
 
+// How far a straight way on the ground from (fx,fz) to (tx,tz) at height y keeps from the edge of
+// every cloud that would hurt there (the margin inCloud gives it included): below 0 when the way
+// crosses one. A walk to a place beside the sitting dragon went straight through its breath.
+inline float cloudClearance(Observation const& o, float fx, float fz, float tx, float tz, float y) {
+    float clear = 1e9f;
+    float dx = tx - fx, dz = tz - fz, len2 = dx * dx + dz * dz;
+    for (auto const& c : o.clouds) {
+        if (y < c.y - 4.0f || y > c.y + 4.0f) continue;
+        float t = len2 > 1e-6f ? std::clamp(((c.x - fx) * dx + (c.z - fz) * dz) / len2, 0.0f, 1.0f) : 0.0f;
+        clear   = std::min(clear, std::hypot(fx + dx * t - c.x, fz + dz * t - c.z) - (c.radius + 1.0f));
+    }
+    return clear;
+}
+
 inline constexpr int kArmorAgainstDeadly = 15; // all iron
 
 struct Senses {

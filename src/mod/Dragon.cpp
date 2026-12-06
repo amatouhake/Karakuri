@@ -8,6 +8,7 @@
 #include "mod/Jobs.h"
 
 #include "core/Ballistics.h"
+#include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
 #include "mod/World.h"
@@ -325,6 +326,7 @@ private:
         dz /= len;
         auto& region = sp.getDimensionBlockSource();
         auto  me     = sp.getFeetPos();
+        auto const& seen = BotManager::instance().observation(sp);
         std::optional<Vec3> best;
         float               bestScore = 1e9f;
         for (float r = 2.0f; r <= 7.0f; r += 1.0f) {
@@ -339,8 +341,12 @@ private:
                 if (y < 55 || y > 72 || !isSolid(region, {bx, y - 1, bz}) || !isAir(region, {bx, y, bz}) || !isAir(region, {bx, y + 1, bz})) continue;
                 Vec3 spot{bx + 0.5f, (float)y, bz + 0.5f};
                 if (reachOf(Vec3{spot.x, spot.y + 1.62f, spot.z}, parts, 7) > kReach - 0.3f) continue;
+                // Out of its breath, and not walked to through it (the walk is straight, not a path):
+                // a bot that went for a place by its head lost 15 health in 2 s to two clouds there.
+                if (cloudClearance(seen, spot.x, spot.z, spot.x, spot.z, spot.y) < 1.0f) continue;
+                bool through = cloudClearance(seen, me.x, me.z, spot.x, spot.z, spot.y) < 0;
                 // Behind first, then near the bot.
-                float score = facing * 10 + std::hypot(spot.x - me.x, spot.z - me.z) * 0.5f;
+                float score = facing * 10 + std::hypot(spot.x - me.x, spot.z - me.z) * 0.5f + (through ? 20.0f : 0.0f);
                 if (score < bestScore) {
                     bestScore = score;
                     best      = spot;
