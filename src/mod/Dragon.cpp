@@ -79,9 +79,19 @@ public:
                 mInner->cancel(sp);
                 mInner.reset();
             }
+            mToSit  = false;
             mInner  = makeEat();
             mEating = true;
             return JobStep::running();
+        }
+        if (mInner && mToSit && mTicks % 10 == 0) {
+            // A path to the sitting dragon is dropped once it flies off.
+            auto d = entitiesOf(sp, "minecraft:ender_dragon");
+            if (d.empty() || std::hypot(d.front().pos.x, d.front().pos.z) >= 6 || d.front().pos.y >= 75) {
+                mInner->cancel(sp);
+                mInner.reset();
+                mToSit = false;
+            }
         }
         if (mInner) {
             auto r = mInner->step(sp);
@@ -89,6 +99,10 @@ public:
             mInner.reset();
             if (mEating) {
                 mEating = false;
+                return JobStep::running();
+            }
+            if (mToSit) {
+                mToSit = false;
                 return JobStep::running();
             }
             onInner(sp, r);
@@ -223,7 +237,14 @@ public:
             }
         }
         if (mSitting) {
-            logger().info("{} dragon fight: it flew off after {} hits (health {:.0f})", sp.getRealName(), mHitsThisSit, dragon.health);
+            // Where the bot was, when it never got a hit in: the reason to look for.
+            std::string why;
+            if (mHitsThisSit == 0) {
+                auto f = sp.getFeetPos();
+                why    = fmt::format("; the bot {:.1f} blocks from it at ({:.0f},{:.0f},{:.0f}), {}", std::hypot(f.x - dragon.pos.x, f.z - dragon.pos.z), f.x, f.y, f.z,
+                                     mSpot ? "a place behind it found" : "no place behind it out of its breath");
+            }
+            logger().info("{} dragon fight: it flew off after {} hits (health {:.0f}){}", sp.getRealName(), mHitsThisSit, dragon.health, why);
             note(fmt::format("it flew off after {} hits (health {:.0f})", mHitsThisSit, dragon.health));
             mSitting = false;
         }
@@ -322,10 +343,23 @@ private:
         }
         auto f = sp.getFeetPos();
         if (!mSpot || std::hypot(f.x - mSpot->x, f.z - mSpot->z) < 0.4f) return;
+        // From afar by a path: walked straight from up to 36 blocks off, a bot spent a whole sit of
+        // 50 s without a hit (pillars, the island's bumps and dips are in the way).
+        if (std::hypot(f.x - mSpot->x, f.z - mSpot->z) > 6 || mStuck >= 3) {
+            mStuck = 0;
+            mToSit = true;
+            mInner = makePathGoto(BlockPos{(int)std::floor(mSpot->x), (int)std::floor(mSpot->y), (int)std::floor(mSpot->z)}, 1.5f);
+            return;
+        }
         sp.setSprinting(hunger(sp) > 6);
         sp.simulateMoveToLocation(*mSpot, 1.0f, false);
         if (++mMoveTicks % 10 == 0) {
-            if (std::hypot(f.x - mMoveFrom.x, f.z - mMoveFrom.z) < 0.5f) sp.simulateJump();
+            if (std::hypot(f.x - mMoveFrom.x, f.z - mMoveFrom.z) < 0.5f) {
+                sp.simulateJump();
+                ++mStuck;
+            } else {
+                mStuck = 0;
+            }
             mMoveFrom = f;
         }
     }
@@ -490,7 +524,8 @@ private:
     int                     mTicks{0}, mArrowsHeld{-1}, mArrowsUsed{0}, mCrystalsSeen{-1};
     bool                    mOpenCages;
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
-    int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0};
+    int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0}, mStuck{0};
+    bool                    mToSit{false};
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
     int                     mSpotAt{0};
