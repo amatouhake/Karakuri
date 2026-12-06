@@ -24,8 +24,11 @@ void nicheTests();
 void prospectTests();
 void portalTests();
 void ballisticsTests();
+void cloudTests();
 void arrowPathTests();
 void highArcTests();
+void cloudHysteresisTests();
+void fireballTests();
 
 namespace {
 int gFailures = 0;
@@ -798,8 +801,11 @@ int main() {
     prospectTests();
     portalTests();
     ballisticsTests();
+    cloudTests();
     arrowPathTests();
     highArcTests();
+    cloudHysteresisTests();
+    fireballTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

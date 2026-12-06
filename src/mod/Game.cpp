@@ -5,6 +5,7 @@
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
+#include "mc/world/actor/AreaEffectCloud.h"
 #include "mc/world/actor/ActorDataIDs.h"
 #include "mc/world/actor/DataItem.h"
 #include "mc/world/actor/SynchedActorData.h"
@@ -128,7 +129,20 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     Senses senses;
     AABB   box{eye - Vec3{senses.deadly, senses.deadly, senses.deadly}, eye + Vec3{senses.deadly, senses.deadly, senses.deadly}};
     for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || a == &sp || !a->isAlive() || !hostileTo(*a, sp)) continue;
+        if (!a || a == &sp) continue;
+        if (a->getTypeName() == "minecraft:dragon_fireball") {
+            auto p = a->getPosition();
+            auto v = a->getPosDelta();
+            o.fireballs.push_back({p.x, p.y, p.z, v.x, v.y, v.z});
+            continue;
+        }
+        if (a->getTypeName() == "minecraft:area_effect_cloud") {
+            auto p = a->getPosition();
+            if (std::abs(p.x - feet.x) <= 16 && std::abs(p.y - feet.y) <= 8 && std::abs(p.z - feet.z) <= 16)
+                o.clouds.push_back({p.x, p.y, p.z, static_cast<AreaEffectCloud*>(a)->getEffectiveRadius()});
+            continue;
+        }
+        if (!a->isAlive() || !hostileTo(*a, sp)) continue;
         SeenMonster m;
         std::string const& type = a->getTypeName();
         m.type = type.starts_with("minecraft:") ? type.substr(10) : type;

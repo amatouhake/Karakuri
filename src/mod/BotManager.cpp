@@ -425,6 +425,16 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
         logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
+        // Breath that hurts where no cloud is seen: what was seen, to find out why.
+        if (cause.starts_with("Magic by ender_dragon")) {
+            auto const& o = observation(sp);
+            if (!inCloud(o)) {
+                std::string seen;
+                for (auto const& c : o.clouds) seen += fmt::format(" ({:.1f},{:.1f},{:.1f} r{:.1f})", c.x, c.y, c.z, c.radius);
+                logger().info("{} breath where no cloud is seen: feet ({:.1f},{:.1f},{:.1f}), clouds{}", bot->name, o.feetX, o.feetY, o.feetZ,
+                              seen.empty() ? " none" : seen);
+            }
+        }
         emit(*bot, "hurt", fmt::format("hp {} ({})", sp.getHealth(), cause));
     }
 }
@@ -831,7 +841,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.hunger,
                 s.threats,
                 std::min(s.creeper, 99.0f),
-                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : ""),
+                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : "") + (s.inCloud ? ", in a cloud" : ""),
                 s.ticksSinceHurt,
                 s.air
             );
