@@ -464,6 +464,10 @@ void observation() {
     check(bodyState(o).deadly && bodyState(o).threats == 0, "an angry enderman 50 blocks off is deadly but not in reach");
     o.monsters = {at("enderman", 70, 0, 0)};
     check(!bodyState(o).deadly, "past 64 blocks it is not");
+    o.monsters = {at("enderman", 10, 0, 0)};
+    o.armor    = 20;
+    check(!bodyState(o).deadly, "in diamond armor an angry enderman is not deadly");
+    o.armor = 0;
 
     o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
     o.enclosed = true;

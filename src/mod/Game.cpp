@@ -114,6 +114,7 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     o.hunger         = hunger(sp);
     o.hasFood        = findFoodSlot(sp) >= 0;
     o.armed          = hasWeapon(sp);
+    o.armor          = sp.getArmorValue();
     o.enclosed       = sp.isAlive() && enclosed(sp);
     o.ticksSinceHurt = ticksSinceHurt;
     auto eye = sp.getPosition(); // a player's position is its eyes

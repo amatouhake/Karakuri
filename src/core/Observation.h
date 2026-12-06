@@ -69,6 +69,7 @@ struct Observation {
     float hunger{20};
     bool  hasFood{false};
     bool  armed{false};
+    int   armor{0};                // armor points worn (20: all diamond, 15: all iron)
     bool  enclosed{false};         // closed in with no monster inside: nothing can reach the bot
     int   ticksSinceHurt{100000};  // by an entity
     float eyeX{0}, eyeY{0}, eyeZ{0};
@@ -145,6 +146,8 @@ inline bool inCloud(Observation const& o, float margin = 0) {
     return false;
 }
 
+inline constexpr int kArmorAgainstDeadly = 15; // all iron
+
 struct Senses {
     float melee{6};    // a monster this close can hurt the bot...
     float ranged{14};  // ...one that shoots, from here
@@ -187,7 +190,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
             continue;
         }
         float d = detail::dist(o.eyeX, o.eyeY, o.eyeZ, m);
-        if (p.deadly && d <= s.deadly) b.deadly = true;
+        // Deadly to a bot in little armor; all iron or better takes most of each hit (an enderman's 7
+        // comes down to about 2 in diamond), and in the End, where endermen are everywhere, running
+        // from every angry one left no time to fight.
+        if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
         if (d > (p.ranged ? s.ranged : s.melee)) continue;
         ++b.threats;
         if (d < nearest) {
