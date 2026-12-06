@@ -179,11 +179,11 @@ public:
                     mInner = makePathGoto(cage->stand, 0.0f);
                     return JobStep::running();
                 }
-                if (mTries[next->id.rawID] >= 2) {
+                if (mTries[next->id.rawID] >= 3) {
                     mSkipped.insert(next->id.rawID);
                     return JobStep::running();
                 }
-                auto spot = shotSpot(sp, aim, 24, 56);
+                auto spot = shotSpot(sp, aim, 24, 56, mUsedSpots[next->id.rawID]);
                 if (!spot && cageOf(sp, next->pos, false) && !mWiden.contains(next->id.rawID)) {
                     // The hole in its cage is too narrow to shoot through from anywhere: wider.
                     mWiden.insert(next->id.rawID);
@@ -195,7 +195,10 @@ public:
                     return JobStep::running();
                 }
                 if (at(sp, *spot)) {
+                    // Each volley from another place: from the same one the next six went where the
+                    // first six did (seen: all twelve into the same face of the pillar).
                     ++mTries[next->id.rawID];
+                    mUsedSpots[next->id.rawID].push_back(*spot);
                     mInner = makeShoot("ender_crystal", 128, {next->id, 6});
                 } else {
                     mInner = makePathGoto(*spot, 1.0f);
@@ -435,7 +438,10 @@ private:
     // blocks from it sideways, the nearest to the bot. Ground only (y 50 to 80): not a pillar top.
     // The low arc where there is one: a high arc goes about 5 blocks long or short for each degree
     // its pitch is off (seen: 8 to 12 blocks over a crystal at 71 degrees).
-    std::optional<BlockPos> shotSpot(SimulatedPlayer& sp, Vec3 const& target, float rMin, float rMax) {
+    // A place on the ground to shoot at `target` from, nearest to the bot: one whose low arc passes a
+    // block over every edge first, then one whose arc only just clears, then a high arc. None within
+    // 4 blocks of the places in `avoid`.
+    std::optional<BlockPos> shotSpot(SimulatedPlayer& sp, Vec3 const& target, float rMin, float rMax, std::vector<BlockPos> const& avoid = {}) {
         auto&                   region = sp.getDimensionBlockSource();
         auto                    me     = sp.getFeetPos();
         std::optional<BlockPos> best;
@@ -447,16 +453,19 @@ private:
                 int   y = region.getAboveTopSolidBlock(x, z, false, false);
                 if (y < 50 || y > 80) continue;
                 if (!isSolid(region, {x, y - 1, z}) || !isAir(region, {x, y, z}) || !isAir(region, {x, y + 1, z})) continue;
+                if (std::any_of(avoid.begin(), avoid.end(), [&](BlockPos const& a) { return std::hypot(float(a.x - x), float(a.z - z)) < 4; })) continue;
                 Vec3  eye{x + 0.5f, y + 1.62f, z + 0.5f};
                 float dist  = std::hypot(target.x - eye.x, target.z - eye.z);
-                auto  clearAt = [&](std::optional<float> p) {
+                auto  clearAt = [&](std::optional<float> p, float room) {
                     return p && arrowPathClear(eye.x, eye.y, eye.z, target.x, target.y, target.z, *p, [&](int bx, int by, int bz) {
                         return stopsArrow(region, BlockPos{bx, by, bz});
-                    });
+                    }, 0.7f, room);
                 };
-                bool low = clearAt(aimPitch(dist, target.y - eye.y));
-                if (!low && !clearAt(aimPitchHigh(dist, target.y - eye.y))) continue;
-                float d = std::hypot(me.x - eye.x, me.z - eye.z) + (low ? 0 : 1000);
+                auto lowPitch = aimPitch(dist, target.y - eye.y);
+                bool roomy    = clearAt(lowPitch, 1.0f);
+                bool low      = roomy || clearAt(lowPitch, 0.0f);
+                if (!low && !clearAt(aimPitchHigh(dist, target.y - eye.y), 0.0f)) continue;
+                float d = std::hypot(me.x - eye.x, me.z - eye.z) + (roomy ? 0 : low ? 300 : 1000);
                 if (d < bestD) {
                     bestD = d;
                     best  = BlockPos{x, y, z};
@@ -472,6 +481,7 @@ private:
     std::set<size_t>        mUnplaceable;
     std::map<size_t, int>   mPlaceTries;
     std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
+    std::map<int64_t, std::vector<BlockPos>> mUsedSpots;
     std::optional<BlockPos> mStage;
     int                     mStageFailures{0};
     int                     mTicks{0}, mArrowsHeld{-1}, mArrowsUsed{0}, mCrystalsSeen{-1};

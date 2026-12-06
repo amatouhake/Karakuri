@@ -72,9 +72,13 @@ inline std::optional<float> aimPitchHigh(float dist, float rise, ArrowModel m = 
 // pillar is hidden by the pillar's top edge from close below (seen: 24 arrows in the pillar's side,
 // 2 blocks under the crystal). It ends at the target: within `margin` of it sideways and a block of
 // it up or down (whose own block may be solid). Not before: a high arc comes down on a caged crystal
-// through the cage's top (seen: every arrow stopped on it).
+// through the cage's top (seen: every arrow stopped on it). With `room`, the arc must also pass that
+// far over every block more than 1.5 blocks short of the target (not the one the target stands on):
+// arrows whose modelled path went 0.1 over a pillar's edge hit its side (the arrow's own size, and a
+// launch 1% slow or a few tenths of a degree low).
 template <class Solid>
-bool arrowPathClear(float fx, float fy, float fz, float tx, float ty, float tz, float pitch, Solid&& solid, float margin = 0.7f, ArrowModel m = {}) {
+bool arrowPathClear(float fx, float fy, float fz, float tx, float ty, float tz, float pitch, Solid&& solid, float margin = 0.7f, float room = 0.0f,
+                    ArrowModel m = {}) {
     float dx = tx - fx, dz = tz - fz, dist = std::sqrt(dx * dx + dz * dz);
     if (dist <= margin && std::abs(ty - fy) <= 1.0f) return true;
     float ux = dist > 0.01f ? dx / dist : 0, uz = dist > 0.01f ? dz / dist : 0;
@@ -86,7 +90,9 @@ bool arrowPathClear(float fx, float fy, float fz, float tx, float ty, float tz, 
             float sx = x + (nx - x) * k / 8, sy = y + (ny - y) * k / 8;
             if (std::abs(sx - dist) <= margin && std::abs(sy - rise) <= 1.0f) return true;
             if (sx > dist + margin) return false;
-            if (solid((int)std::floor(fx + ux * sx), (int)std::floor(fy + sy), (int)std::floor(fz + uz * sx))) return false;
+            int bx = (int)std::floor(fx + ux * sx), bz = (int)std::floor(fz + uz * sx);
+            if (solid(bx, (int)std::floor(fy + sy), bz)) return false;
+            if (room > 0 && sx < dist - 1.5f && solid(bx, (int)std::floor(fy + sy - room), bz)) return false;
         }
         x = nx;
         y = ny;

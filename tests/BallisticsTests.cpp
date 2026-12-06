@@ -31,6 +31,23 @@ void arrowPathTests() {
     check(arrowPathClear(0, 64, 0, 20, 64, 0, 0.0f, [](int, int y, int) { return y < 60; }), "arrow path: open air is clear");
     check(!arrowPathClear(0, 64, 0, 20, 64, 0, 0.0f, [](int x, int, int) { return x == 10; }), "arrow path: a wall between is not");
     check(!arrowPathClear(0, 64, 0, 20, 70, 0, 0.0f, [](int, int y, int) { return y < 60; }), "arrow path: a flat shot under the target misses it");
+
+    // Room under the arc (the arrow's own size, and a launch a little slow or low): seen, arrows whose
+    // modelled path went 0.1 over the edge of a crystal's pillar hit its side. A pillar x 40..45 up to
+    // y 76, bedrock under the crystal at x 42 y 77, the crystal's middle at (42.5, 79).
+    auto top = [](int x, int y, int) { return (x >= 40 && x <= 45 && y <= 76) || (x == 42 && y == 77); };
+    int  tight = 0, roomy = 0;
+    for (int d = 12; d <= 56; ++d) {
+        auto p = aimPitch((float)d, 79 - 66.6f);
+        if (!p) continue;
+        bool bare = arrowPathClear(42.5f - d, 66.6f, 0, 42.5f, 79, 0, *p, top, 0.7f);
+        bool room = arrowPathClear(42.5f - d, 66.6f, 0, 42.5f, 79, 0, *p, top, 0.7f, 1.0f);
+        check(bare || !room, "arrow path: what is blocked without room is blocked with it");
+        if (bare && !room) ++tight;
+        if (room) ++roomy;
+    }
+    check(tight > 0, "arrow path: some low arcs clear the edge by less than a block");
+    check(roomy > 0, "arrow path: from farther off there is a block of room (the bedrock under the crystal does not count)");
 }
 
 void highArcTests() {
