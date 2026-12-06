@@ -477,10 +477,13 @@ private:
     // its pitch is off (seen: 8 to 12 blocks over a crystal at 71 degrees).
     // A place on the ground to shoot at `target` from, nearest to the bot: one whose low arc passes a
     // block over every edge first, then one whose arc only just clears, then a high arc. None within
-    // 4 blocks of the places in `avoid`.
+    // 4 blocks of the places in `avoid`, none in or beside a cloud of breath, and one by the portal
+    // only when nothing farther out will do: the dragon breathes there whenever it comes down, and
+    // bots sent to places beside it fled clouds every few seconds for minutes, two arrows shot.
     std::optional<BlockPos> shotSpot(SimulatedPlayer& sp, Vec3 const& target, float rMin, float rMax, std::vector<BlockPos> const& avoid = {}) {
         auto&                   region = sp.getDimensionBlockSource();
         auto                    me     = sp.getFeetPos();
+        auto const&             seen   = BotManager::instance().observation(sp);
         std::optional<BlockPos> best;
         float                   bestD = 1e9f;
         for (float r = rMin; r <= rMax; r += 4) {
@@ -491,6 +494,7 @@ private:
                 if (y < 50 || y > 80) continue;
                 if (!isSolid(region, {x, y - 1, z}) || !isAir(region, {x, y, z}) || !isAir(region, {x, y + 1, z})) continue;
                 if (std::any_of(avoid.begin(), avoid.end(), [&](BlockPos const& a) { return std::hypot(float(a.x - x), float(a.z - z)) < 4; })) continue;
+                if (cloudClearance(seen, x + 0.5f, z + 0.5f, x + 0.5f, z + 0.5f, (float)y) < 2.0f) continue;
                 Vec3  eye{x + 0.5f, y + 1.62f, z + 0.5f};
                 float dist  = std::hypot(target.x - eye.x, target.z - eye.z);
                 auto  clearAt = [&](std::optional<float> p, float room) {
@@ -502,7 +506,7 @@ private:
                 bool roomy    = clearAt(lowPitch, 1.0f);
                 bool low      = roomy || clearAt(lowPitch, 0.0f);
                 if (!low && !clearAt(aimPitchHigh(dist, target.y - eye.y), 0.0f)) continue;
-                float d = std::hypot(me.x - eye.x, me.z - eye.z) + (roomy ? 0 : low ? 300 : 1000);
+                float d = std::hypot(me.x - eye.x, me.z - eye.z) + (roomy ? 0 : low ? 300 : 1000) + (std::hypot(eye.x, eye.z) < 16 ? 150 : 0);
                 if (d < bestD) {
                     bestD = d;
                     best  = BlockPos{x, y, z};
