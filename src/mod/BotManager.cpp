@@ -827,6 +827,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             } else if (now == Reflex::Flee && s.deadly) {
                 why  = " (an angry enderman)";
                 rule = "deadly";
+            } else if (now == Reflex::Flee && s.inCloud) {
+                rule = "cloud"; // the dragon's breath, or where a fireball lands: "in a cloud" in the line
             }
             emit(
                 bot, "reflex", fmt::format("{} -> {}{}", toString(before), toString(now), why), 0, {}, {},
