@@ -219,7 +219,8 @@ private:
     // Where to look so that the arrow comes down on the target, and whether its way is clear.
     std::optional<Shot> aim(SimulatedPlayer& sp, Actor& t, Vec3 const& eye) {
         auto base = aimAt(t);
-        auto v    = t.getPosDelta();
+        // A crystal never moves (whatever its delta says): no lead.
+        auto v = t.getTypeName() == "minecraft:ender_crystal" ? Vec3{0, 0, 0} : t.getPosDelta();
         Vec3 mid  = base;
         for (int i = 0; i < 2; ++i) {
             float dist  = std::sqrt((mid.x - eye.x) * (mid.x - eye.x) + (mid.z - eye.z) * (mid.z - eye.z));
