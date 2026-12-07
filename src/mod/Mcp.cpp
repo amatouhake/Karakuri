@@ -599,6 +599,14 @@ std::vector<Tool> const& tools() {
          "Done with the dimension it is in now (data: dimension; night: true when it comes out in the Overworld at night).",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeEnterPortal(); }); }},
+        {"throw_eye",
+         "Throw one eye of ender (ender_eye from the inventory) and watch where it flies: toward the nearest "
+         "stronghold, within a few degrees. Picks it up again if it dropped (it shatters now and then). Done with "
+         "the line it gave (data: from_x, from_z, dir_x, dir_z as a unit vector, heading in degrees with 0 north "
+         "and 90 east, dy below -3 when it went down because the stronghold is near or under, eye_back). From far "
+         "away, two lines a few hundred blocks apart cross hundreds of blocks off: follow the line and throw again.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeThrowEye(); }); }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "
