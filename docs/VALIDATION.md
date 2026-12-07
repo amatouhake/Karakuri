@@ -71,9 +71,11 @@ than fled at any health; also not counting them toward being outnumbered and sta
 at low health (`3dcaa4d`, on `8192b106…`) did worse in a scenario of three angry endermen against a
 bot in diamond with a diamond sword (`endermen3_diamond`: 5 of 10 alive, against 10 of 10 running
 on `6c111833…`) and was reverted. Under a carved pumpkin (worn from the start by the run on
-`1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in 27 of 28 fights
-(`1169a537…`, `d519c817…`, `7789a6e3…`); in the other, one hit the bot twice from 1.3 s after the
-pumpkin went on, angered before the agent started the fight. Without one on `7789a6e3…`: 3 to 16
+`1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in 39 of 41 fights
+(`1169a537…`, `d519c817…`, `7789a6e3…`, `fd9babc5…`, `b596602c…`). In the other two, both with an
+agent, an enderman was angry before the agent started the fight: one hit the bot twice from 1.3 s
+after the pumpkin went on; the other (`b596602c…`) once 0.5 s before the fight began and once after
+the pumpkin, while the dragon hit it too, from 20 to 8 health in 7 s. Without one on `7789a6e3…`: 3 to 16
 enderman hits in each of 6 fights, and one bot died to them (14 hits). One agent on `d519c817…` saw the helmet back on after the
 kill; another cancelled the fight under the pumpkin, and the fight it started again did not put the
 helmet back (`26903d4`, not yet seen).
@@ -96,7 +98,12 @@ Six bots were also hurt with their feet 4.3 to 4.5 blocks under a cloud, where a
 to reach 4; one of the two deaths came that way. Since `22cdc7c` the bot runs 7 blocks from a
 fireball's landing and a cloud counts from 5 blocks over the feet; since `875c75c` it keeps away from
 the dragon at any distance, drops a way that took it less than 2 blocks in a second, and jumps a
-step as it comes to it. Not yet seen.
+step as it comes to it. On `b596602c…` (both) no bot died in 12 fights, but the breath did not hurt
+less: 45 breath hits in 12 fights (0 to 9 each), against 41 in the last 12 on `7789a6e3…` (0 to
+9). What changed is how long it lasted: the longest run of breath hits 25 ticks apart or less was 3
+in one fight and 2 or fewer in the rest, against 5 and 4 (the two deaths) on `7789a6e3…`; the
+slowest second of a flee from a cloud was under 1.6 blocks in 5 fights, against 7 of 12.
+Twelve fights cannot tell this from luck.
 
 **Crystals, to and fro.** On `1169a537…` and `d519c817…` the first crystal went down in about 15 s
 and the second 3 to 27 minutes later in all 13 fights; the rest followed within 2 minutes. The bot
@@ -149,6 +156,7 @@ standing besides the two caged):
 | `d519c817…` | 6 of 6: the dragon dead in 16.3, 15.3, 20.1, 23.3, 6.3 and 23.2 min, through the portal | 34 to 51 | 5 to 14 | 0 |
 | `7789a6e3…` | 6 of 6: the dragon dead in 5.6, 7.8, 4.8, 7.9, 9.3 and 7.5 min, through the portal | 35 to 47 | 7 to 15 | 0 |
 | `7789a6e3…`, no pumpkin | 5 of 6: the dragon dead in 7.3, 4.2, 13.9, 7.6 and 5.0 min, through the portal; one died to endermen (14 hits) | 23 to 72 | 10 to 15 | 0 |
+| `b596602c…` | 6 of 6: the dragon dead in 5.2, 4.6, 7.7, 13.8, 5.9 and 7.3 min, through the portal | 36 to 49 | 10 to 19 | 0 |
 
 **Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
 spawn to the kill):
@@ -169,6 +177,8 @@ spawn to the kill):
 | `7789a6e3…` | PASS three times: dead after 5.9, 6.1 and 5.1 min, back, no death | about 13, 15 and 25, 2 jobs each | 9, 13, 18 | 0 |
 | `7789a6e3…` | PASS four times: dead after 5.8, 6.1, 7.6 and 4.8 min, back, no death | about 32, 22, 16 and 21, 2 jobs each | 17, 11, 14, 16 | 0 |
 | `7789a6e3…` | FAIL twice: died in fireball clouds (see above), after 0.5 min and after 6 min | 7 and about 24, 1 job each | 0 | |
+| `fd9babc5…` (`22cdc7c` only) | PASS: dead after 7.5 min, back, no death | 2 jobs | 16 | 0 |
+| `b596602c…` | PASS six times: dead after 8.4, 6.7, 4.7, 8.0, 8.8 and 9.5 min, back, no death | about 20, 15, 12, 20, 17 and 30, 2 jobs each | 8, 9, 13, 8, 6, 8 | 0 |
 
 What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
 counts what left the inventory), caged and missed crystals were reported as one number (now apart),
@@ -180,7 +190,14 @@ the helmet was back on), and `wait_for_event` says nothing when its list is cut 
 is past the newest event. The next six asked for a note when health runs low during the fight
 (the deaths came between two notes), a failed fight to say the bot died and the dragon's health
 then, the dragon's state once the bot has left the End, waits longer than 45 s, and for the
-pumpkin to show as worn (armor is in `bot_status` since `0b2ccfe`, after that DLL).
+pumpkin to show as worn (armor is in `bot_status` since `0b2ccfe`, after that DLL). On
+`b596602c…` two agents saw the helmet back on in `bot_status`. The six asked again for waits longer
+than 45 s (6 to 13 waits a fight, most with nothing), for the bot's lowest health in the fight's
+result (one reported 14 where the log says 8: it saw only what `bot_status` showed when it looked),
+for a word that it is night where the exit portal lets out (all six came out at night), for the
+job's step in a wait that ran out with nothing, and for one arrival height (the portal's text, its
+`bot_at` and `bot_status` gave 65, 64 and 63). One read `paused_by: flee` with no threats as a stuck
+job (a flee from a cloud).
 
 **Reflex scenarios** (`tools/scenario.py`, 10 trials, `enderman_angry` 20) on the builds of these
 changes: `b138a86e…` (before `f25d2b9`), `6c111833…` (the cloud reflex and the path to the sit),
@@ -188,17 +205,20 @@ changes: `b138a86e…` (before `f25d2b9`), `6c111833…` (the cloud reflex and t
 (`3dcaa4d` reverted, no gaze guard under a pumpkin, no escape across the portal's basin, one
 crystal at a time):
 
-| Case | `b138a86e…` | `6c111833…` | `8192b106…` | `7789a6e3…` |
-|---|---|---|---|---|
-| `enderman_angry` | 6 of 20 alive | 9 of 20, then 6 of 20 | 7 of 20 | 4 of 20, then 8 of 20 |
-| `zombies3_unarmed` | 8 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
-| `camped` | 10 of 10 | 10 of 10 | 9 of 10 | 10 of 10 |
-| `endermen3_diamond` (since removed with `3dcaa4d`) | | 10 of 10 | 5 of 10 | |
-| `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `skeleton_unarmed`, `pack_unarmed`, `skeleton_close`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 in each | the same | the same | the same |
+| Case | `b138a86e…` | `6c111833…` | `8192b106…` | `7789a6e3…` | `b596602c…` |
+|---|---|---|---|---|---|
+| `enderman_angry` | 6 of 20 alive | 9 of 20, then 6 of 20 | 7 of 20 | 4 of 20, then 8 of 20 | 5 of 20 |
+| `zombies3_unarmed` | 8 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| `camped` | 10 of 10 | 10 of 10 | 9 of 10 | 10 of 10 | 8 of 10 |
+| `endermen3_diamond` (since removed with `3dcaa4d`) | | 10 of 10 | 5 of 10 | | |
+| `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `skeleton_unarmed`, `pack_unarmed`, `skeleton_close`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 in each | the same | the same | the same | the same |
+| `obtain_carved_pumpkin` (5 trials) | | | | | 5 of 5 done in 6.9 to 7.9 s: shears made, a pumpkin gathered, carved |
 
 The second `enderman_angry` runs of `6c111833…` and `7789a6e3…` were on the same day, one after the
 other: 15 and 12 of 40 alive. On earlier builds this case went from 1 of 5 to 9 of 20 alive, so
-the two are not told apart.
+the two are not told apart. `camped` on `b596602c…` lost two trials of ten; the escape from clouds
+(the change in that build) does not run without a cloud, and this case lost 4 of 30 before
+(2026-11-30).
 
 ## 2026-12-06: portals, the End and the dragon (Spike 1)
 
