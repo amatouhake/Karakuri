@@ -77,6 +77,38 @@ On `d9a273e0…` (the fixes below; runs sc1, sc2, no agent):
 - sc2: **the whole way**. 4 throws, the room, 12 eyes in, through to the End, the dragon dead in 49
   arrows (17.7 minutes from the start), and back to the Overworld; lowest health 11, no death.
 
+**With an agent** (`1b843091…`: the fixes and `c0a67bd`; prompt `tools/dragon_prompt.txt`, 500 blocks
+short, normal difficulty; runs sd1, sd2): both passed. Each carved the pumpkin, called
+`find_stronghold` (4 throws, about 800 blocks) and was stopped by a dig-in in the halls on the way
+down.
+- sd1: three skeletons, a zombie and a zombie villager 8 to 10 blocks off, behind the halls' walls,
+  counted as four threats and the bot ran at full health, twice (`find_stronghold`, then
+  `fill_portal`). The agent turned the reflexes off, filled the portal, went through and turned them
+  on again in the End: the dragon dead in 53 arrows, 17.3 minutes from the start, back home, lowest
+  health 8. Its report: the flee kept the jobs from ever finishing among the monsters, the sword had
+  left the hotbar (eyes brought up in its place), the pickaxe broke unannounced, and the tool said
+  the frames come with eyes in (all 12 were empty).
+- sd2: in its own 1x1 shaft at y 33, a creeper 1 to 2 blocks off in the hall it had opened into; the
+  creeper's sight of the bot came and went, so the flee began and ended every 7 ticks for 13 s, until
+  the creeper blew: 20 health to 2 in diamond armor. The bot dug in; the agent fed it back to 20 and
+  sent `find_stronghold` again, which found the room at once (0 more throws). 12 eyes in, the End,
+  the dragon dead in 33 arrows, 15.3 minutes from the start, home at night; lowest health 2. Its
+  report asked for a warning when a job's bot is low (it learned of the 2 from `bot_status`).
+
+What followed, each a commit: a monster that shoots counts from farther than melee reach only when
+it sees the bot (`ce1d1df`); bringing an item to the hotbar never takes the weapon's slot
+(`aa7af4d`); a creeper within 2.5 blocks counts seen or not, and the flee hits it (`5fd99cb`); a
+`job_note` for any job when its bot is down to 8 health (`0ee1fb8`).
+
+| Case (10 trials) | `1b843091…` | `6d1162c9…` |
+|---|---|---|
+| `creeper_shaft` (a bot with a diamond sword, no armor, in a 1x1 shaft open to a hall beside its feet, a creeper in the hall) | dead 10/10 | survived 10/10, unhurt |
+| `creeper` | survived 10/10, unhurt, all dug in | the same |
+| `skeleton_unarmed` | survived 10/10, end health 18, all dug in | the same |
+| `skeleton_close` | survived 10/10, end health 18, all dug in | the same |
+| `pack_unarmed` | survived 10/10, dug in 8, unhurt 6 | survived 10/10, dug in 9, unhurt 9 |
+| `zombies3_iron` | survived 10/10, dug in 0, end health 14 to 20 | survived 10/10, dug in 1, end health 13 to 18 |
+
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
 
