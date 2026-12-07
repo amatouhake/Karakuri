@@ -36,8 +36,20 @@ area over the middle added then, all ten crystals and the dragon. With the ticki
 from the platform pillared out of it, shot crystals from the island and fought the dragon as from
 the prepared start (4 minutes watched, the dragon from 200 to 138). Without one, the fight failed at
 once: "no dragon within 160 blocks". The server's `tick-distance` is 4 chunks, so this is most
-likely the game loading only what is near a player. Since `fee3c6d` the fight walks toward the
-middle, up to 40 blocks a leg, before it gives up; not yet seen.
+likely the game loading only what is near a player.
+
+From there on with no ticking area (`dragon_run.py --overworld`: the bot starts beside the portal
+with a pumpkin and two iron ingots in place of the carved pumpkin):
+- `1a1faa3f…` (the fight walks toward the middle when no dragon is in sight): 8 of 8 passed, 4 from
+  the console (`kr obtain carved_pumpkin`, `kr enter`, `kr dragon`, `kr enter`) and 4 with an agent.
+  Every bot made shears from the ingots and carved the pumpkin, and bridged off the platform with 7
+  to 21 cobblestone. But each saw only the 4 crystals on its side, shot 3, called the crystals done
+  with one in a cage and fought a dragon that healed from the other six. One agent's fight got no hit
+  in its last three sits while the dragon went from 109 back to 155; the agent stopped it, and the
+  fight it started again, nearer the middle, saw 7 more crystals and shot 5.
+- `cf4dc514…` (before the crystals are done, a look from 12 blocks off the middle): 6 of 6 passed,
+  4 from the console and 2 with an agent. Every fight shot all eight open crystals and left only the
+  two caged ones. Two prepared starts on the same build passed as well.
 
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).
@@ -171,6 +183,9 @@ standing besides the two caged):
 | `7789a6e3…`, no pumpkin | 5 of 6: the dragon dead in 7.3, 4.2, 13.9, 7.6 and 5.0 min, through the portal; one died to endermen (14 hits) | 23 to 72 | 10 to 15 | 0 |
 | `b596602c…` | 6 of 6: the dragon dead in 5.2, 4.6, 7.7, 13.8, 5.9 and 7.3 min, through the portal | 36 to 49 | 10 to 19 | 0 |
 | `8ceb26e8…`, iron armor and sword, 64 arrows | 6 of 6: the dragon dead in 4.8, 8.5, 4.9, 8.1, 5.8 and 7.6 min, through the portal; 9 to 17 sits a fight (with diamond 3 to 10) | 30 to 56 | 3 to 14 | 0 |
+| `1a1faa3f…`, from the Overworld (no ticking area) | 4 of 4: the dragon dead in 3.8, 7.9, 15.6 and 16.9 min from the spawn, through the portal; 6 crystals never seen | 18, 41, 67, 87 | 14, 8, 3, 9 | 0 |
+| `cf4dc514…`, from the Overworld (no ticking area) | 4 of 4: the dragon dead in 10.7, 9.5, 7.6 and 14.0 min from the spawn, through the portal; all eight open crystals down | 53, 44, 44, 65 | 10, 14, 18, 8 | 0 |
+| `cf4dc514…` | 2 of 2: the dragon dead in 6.4 and 16.5 min, through the portal | 30, 80 | 14, 9 | 0 |
 
 **Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
 spawn to the kill):
@@ -193,6 +208,8 @@ spawn to the kill):
 | `7789a6e3…` | FAIL twice: died in clouds away from the portal (see above), after 0.5 min and after 6 min | 7 and about 24, 1 job each | 0 | |
 | `fd9babc5…` (`22cdc7c` only) | PASS: dead after 7.5 min, back, no death | 2 jobs | 16 | 0 |
 | `b596602c…` | PASS six times: dead after 8.4, 6.7, 4.7, 8.0, 8.8 and 9.5 min, back, no death | about 20, 15, 12, 20, 17 and 30, 2 jobs each | 8, 9, 13, 8, 6, 8 | 0 |
+| `1a1faa3f…`, from the Overworld | PASS four times: dead after 4.9, 4.0, 4.5 and 13.0 min, back, no death (the last: the fight stopped by the agent and started again, see above) | 16, 17, 18 and about 40; 4, 5, 4 and 6 jobs | 14, 14, 14, 14 | 0 |
+| `cf4dc514…`, from the Overworld | PASS twice: dead after 6.5 and 4.8 min, back, no death | 17 and about 23, 4 jobs each | 16, 14 | 0 |
 
 What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
 counts what left the inventory), caged and missed crystals were reported as one number (now apart),
