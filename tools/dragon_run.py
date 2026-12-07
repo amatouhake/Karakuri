@@ -2,7 +2,13 @@
 # equipped bot on the End's main island has to kill the Ender Dragon and come back through the exit
 # portal, against a server started with bds_driver.py.
 # Usage: python -I dragon_run.py <workdir> <report.txt> <decisions.jsonl> [--bot drake]
-#                                [--setup-only | --check-only | --no-agent] [--no-crystals] [--no-pumpkin] [--iron]
+#                                [--setup-only | --check-only | --no-agent] [--no-crystals] [--no-pumpkin] [--iron] [--overworld]
+#
+# --overworld: the bot starts in the Overworld beside an End portal (a 3x3 floor of end_portal set by
+# command, as a stronghold's would be once lit) with a pumpkin and two iron ingots in place of the
+# carved pumpkin: it has to make that itself and go through, arriving on the End's obsidian platform
+# about 100 blocks from the middle. No ticking area then: the game moves only what is within 4 chunks
+# of the bot, as for a player.
 #
 # The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
 # with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in
@@ -25,7 +31,12 @@ MARK = "dragon_run:setup"
 IRON = "--iron" in sys.argv
 METAL = "iron" if IRON else "diamond"
 GEAR = [f"{METAL}_sword", "bow", "iron_pickaxe", *(["arrow 64"] if IRON else ["arrow 64"] * 3), "cooked_beef 32", "cobblestone 64"]
-if "--no-pumpkin" not in sys.argv:
+OVERWORLD = "--overworld" in sys.argv
+if "--no-pumpkin" in sys.argv:
+    pass
+elif OVERWORLD:
+    GEAR += ["pumpkin", "iron_ingot 2"] # for shears: obtain carves the pumpkin
+else:
     GEAR.append("carved_pumpkin") # the fight wears it: endermen do not turn on a player who looks at them under one
 
 def send(*lines, wait=0.5):
@@ -65,7 +76,8 @@ if "--check-only" in sys.argv:
     sys.exit(0)
 
 send("gamerule doweathercycle false", "weather clear", "difficulty normal")
-send("execute in the_end run tickingarea add circle 0 64 0 4 kr_end true", wait=12)
+if not OVERWORLD: # coming through a portal, the End is loaded around the bot as for a player
+    send("execute in the_end run tickingarea add circle 0 64 0 4 kr_end true", wait=12)
 if "--no-crystals" in sys.argv:
     send("kill @e[type=ender_crystal]", wait=2)
 size = os.path.getsize(decisions) if os.path.exists(decisions) else 0
@@ -82,7 +94,10 @@ send(f"kr spawn {bot} 0.5 64 0.5", wait=3)
 send(*[f"give {bot} {g}" for g in GEAR], wait=1)
 for slot, item in [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]:
     send(f"replaceitem entity {bot} slot.armor.{slot} 0 {METAL}_{item}", wait=0.3)
-send(f"execute in the_end run tp {bot} 30.5 64 0.5", wait=4)
+if OVERWORLD:
+    send("fill 3 63 -1 5 63 1 end_portal", wait=1)
+else:
+    send(f"execute in the_end run tp {bot} 30.5 64 0.5", wait=4)
 if "--setup-only" in sys.argv:
     sys.exit(0)
 
@@ -104,6 +119,14 @@ def wait_job(name, seconds):
 
 if "--no-agent" in sys.argv:
     with open(report, "w", encoding="utf-8") as out:
+        if OVERWORLD:
+            if "--no-pumpkin" not in sys.argv:
+                send(f"kr obtain {bot} carved_pumpkin")
+                carve = wait_job("obtain", 180)
+                out.write(f"carve: {carve['state'] + ': ' + carve['detail'] if carve else 'still going after 3 min'}\n")
+            send(f"kr enter {bot}")
+            entered = wait_job("enter a portal", 120)
+            out.write(f"into the End: {entered['state'] + ': ' + entered['detail'] if entered else 'still going after 2 min'}\n")
         send(f"kr dragon {bot}")
         fight = wait_job("fight the dragon", 45 * 60)
         out.write(f"fight: {fight['state'] + ': ' + fight['detail'] if fight else 'still going after 45 min'}\n")
@@ -115,8 +138,12 @@ if "--no-agent" in sys.argv:
     sys.exit(0)
 
 kit = (f"{METAL} armor and holds {'an' if IRON else 'a'} {METAL} sword, a bow, {64 if IRON else 192} arrows, an iron pickaxe, "
-       f"32 cooked beef, 64 cobblestone" + ("" if "--no-pumpkin" in sys.argv else " and a carved pumpkin"))
-prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip().replace("{bot}", bot).replace("{kit}", kit)
+       f"32 cooked beef, 64 cobblestone" + ("" if "--no-pumpkin" in sys.argv else " and a pumpkin and 2 iron ingots" if OVERWORLD else " and a carved pumpkin"))
+where = ("in the Overworld beside an active End portal (a 3x3 floor of end_portal blocks 3 to 5 blocks east of it); the End "
+         "through it has never been entered" if OVERWORLD else
+         "on the End's main island, about 30 blocks east of the exit portal in the middle")
+prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip()
+prompt = prompt.replace("{bot}", bot).replace("{kit}", kit).replace("{where}", where)
 repo = os.path.dirname(here)
 with open(report, "w", encoding="utf-8") as out:
     r = subprocess.run(
