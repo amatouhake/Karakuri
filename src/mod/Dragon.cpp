@@ -104,8 +104,9 @@ public:
                 mInner->cancel(sp);
                 mInner.reset();
             }
-            mToSit  = false;
-            mInner  = makeEat();
+            mToSit    = false;
+            mApproach = false; // or the next inner job's result is taken for the walk's end
+            mInner    = makeEat();
             mEating = true;
             return JobStep::running();
         }
