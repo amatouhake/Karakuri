@@ -130,6 +130,10 @@ public:
                 mToSit = false;
                 return JobStep::running();
             }
+            if (mApproach) {
+                mApproach = false;
+                return JobStep::running();
+            }
             onInner(sp, r);
             if (mNoBow) return end(JobStep::fail("out of arrows, or no bow"));
         }
@@ -139,6 +143,22 @@ public:
                 mDragonHealth = 0;
                 takeOffPumpkin(sp, mHelmet);
                 return end(JobStep::done(fmt::format("the dragon is dead ({} arrows)", arrowsUsed(sp))));
+            }
+            // The game only moves things within 4 chunks of a player (tick-distance): from the End
+            // portal's platform, 100 blocks out, two crystals were seen and no dragon, so the fight
+            // walks toward the middle first, up to 40 blocks a leg, and looks again.
+            auto f = sp.getFeetPos();
+            if (float d = std::hypot(f.x, f.z); d > 30 && mApproaches < 6) {
+                ++mApproaches;
+                float to = std::max(25.0f, d - 40), k = to / d;
+                int   x = (int)std::floor(f.x * k), z = (int)std::floor(f.z * k);
+                int   y = sp.getDimensionBlockSource().getAboveTopSolidBlock(x, z, false, false);
+                if (y > 40) {
+                    logger().info("{} dragon fight: no dragon in sight {:.0f} blocks from the middle, toward ({},{},{})", sp.getRealName(), d, x, y, z);
+                    mInner    = makePathGoto(BlockPos{x, y, z}, 3.0f);
+                    mApproach = true;
+                    return JobStep::running();
+                }
             }
             return end(JobStep::fail(fmt::format("no dragon within {:.0f} blocks", kSight)));
         }
@@ -561,7 +581,8 @@ private:
     bool                    mOpenCages;
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0}, mStuck{0};
-    bool                    mToSit{false};
+    bool                    mToSit{false}, mApproach{false};
+    int                     mApproaches{0};
     std::string             mHelmet; // what the pumpkin replaced, put back after the fight
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
