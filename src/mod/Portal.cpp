@@ -231,7 +231,9 @@ public:
         if (!mBeside) return JobStep::running();
         BlockPos feet{sp.getFeetPos()};
         Vec3     inside{mPortal->x + 0.5f, (float)mPortal->y, mPortal->z + 0.5f};
-        if (feet == *mPortal) {
+        // In it, not over it: an End portal block is 0.75 high, and a bot on the rim of a stronghold's
+        // frame (0.81) with its middle over the portal's cell waited there 90 s and never went through.
+        if (feet == *mPortal && sp.getFeetPos().y < mPortal->y + 0.78f) {
             sp.simulateStopMoving();
             return JobStep::running(); // the game takes a few seconds to send a player through
         }
