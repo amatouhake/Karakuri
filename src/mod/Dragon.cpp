@@ -174,6 +174,8 @@ public:
             auto                crystals = entitiesOf(sp, "minecraft:ender_crystal");
             if (mCrystalsSeen >= 0 && (int)crystals.size() < mCrystalsSeen)
                 note(fmt::format("{} down, {} left in sight", mCrystalsSeen - (int)crystals.size() == 1 ? "a crystal is" : "crystals are", crystals.size()));
+            else if (mCrystalsSeen >= 0 && (int)crystals.size() > mCrystalsSeen) // an agent read the count going back up as the fight going backwards
+                note(fmt::format("{} more crystals in sight, {} standing", (int)crystals.size() - mCrystalsSeen, crystals.size()));
             mCrystalsSeen = (int)crystals.size();
             // The one it went for, until it is down or given up: nearest first anew each tick, a bot
             // between two went back and forth between their places for 3 to 19 minutes, no arrow shot.
@@ -311,14 +313,18 @@ public:
         }
         if (mSitting) {
             // Where the bot was, when it never got a hit in: the reason to look for.
-            std::string why;
+            std::string why, said;
             if (mHitsThisSit == 0) {
-                auto f = sp.getFeetPos();
-                why    = fmt::format("; the bot {:.1f} blocks from it at ({:.0f},{:.0f},{:.0f}), {}", std::hypot(f.x - dragon.pos.x, f.z - dragon.pos.z), f.x, f.y, f.z,
+                auto  f   = sp.getFeetPos();
+                float off = std::hypot(f.x - dragon.pos.x, f.z - dragon.pos.z);
+                // For the agent: whether to step in (it could not tell from "0 hits" alone).
+                said = mSpot ? fmt::format("; the bot was still on its way, {:.0f} blocks off", off)
+                             : fmt::format("; no place by it out of its breath, the bot kept off ({:.0f} blocks)", off);
+                why  = fmt::format("; the bot {:.1f} blocks from it at ({:.0f},{:.0f},{:.0f}), {}", std::hypot(f.x - dragon.pos.x, f.z - dragon.pos.z), f.x, f.y, f.z,
                                      mSpot ? "a place behind it found" : "no place behind it out of its breath");
             }
             logger().info("{} dragon fight: it flew off after {} hits (health {:.0f}){}", sp.getRealName(), mHitsThisSit, dragon.health, why);
-            note(fmt::format("it flew off after {} hits (health {:.0f})", mHitsThisSit, dragon.health));
+            note(fmt::format("it flew off after {} hits (health {:.0f}){}", mHitsThisSit, dragon.health, said));
             mSitting = false;
         }
         if (!perched && dist < 28) {
