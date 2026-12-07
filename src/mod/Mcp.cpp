@@ -619,7 +619,7 @@ std::vector<Tool> const& tools() {
          [](json const& a) { return startJob(a, [](json const& a) { return makeFindStronghold(std::clamp(optInt(a, "keep", 12), 0, 64)); }); }},
         {"fill_portal",
          "Put an eye of ender into every end_portal_frame within 48 blocks that has none, walking within reach of "
-         "each, until the End portal opens (the frames of a stronghold come with a few eyes already in). Done with "
+         "each, until the End portal opens (a stronghold's frames may hold a few eyes already, often none: count on 12). Done with "
          "where the portal is (data: portal_x, portal_y, portal_z, eyes_put); then enter_portal. Fails with how many "
          "frames are still empty when the eyes run out.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
