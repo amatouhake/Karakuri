@@ -58,6 +58,12 @@ with a pumpkin and two iron ingots in place of the carved pumpkin):
   agent in iron armor with an iron sword and 64 arrows. Of 32 sits, 6 got no hit: the notes gave the breath
   ("no place by it out of its breath") for 4 and the bot still on its way for 2. Agents still asked for one
   count of all ten crystals, and one asked for the bot to come in behind the dragon once the breath is gone.
+- `0edc48ab…`: 1 of 2 from the console. The other bot died in the crystal phase with the dragon at 200:
+  down to 10 to 12 health from the dragon's strikes and breath, it set off past the middle for its next
+  crystal's place while the dragon was there, and two breath hits took it from 8 to 0 at (10,64,-5).
+- `6cf95876…` (below 12 health in the crystal phase, the bot stops walking to the next crystal, goes out
+  to 32 blocks from the middle and waits for 16): 6 of 6 from the console. No bot got that low before
+  the crystals were done, so the wait was not seen; the lowest, 4, was from the breath while the dragon sat.
 
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).
@@ -194,6 +200,8 @@ standing besides the two caged):
 | `1a1faa3f…`, from the Overworld (no ticking area) | 4 of 4: the dragon dead in 3.8, 7.9, 15.6 and 16.9 min from the spawn, through the portal; 6 crystals never seen | 18, 41, 67, 87 | 14, 8, 3, 9 | 0 |
 | `cf4dc514…`, from the Overworld (no ticking area) | 4 of 4: the dragon dead in 10.7, 9.5, 7.6 and 14.0 min from the spawn, through the portal; all eight open crystals down | 53, 44, 44, 65 | 10, 14, 18, 8 | 0 |
 | `cf4dc514…` | 2 of 2: the dragon dead in 6.4 and 16.5 min, through the portal | 30, 80 | 14, 9 | 0 |
+| `0edc48ab…`, from the Overworld | 1 of 2: the dragon dead in 5.3 min, through the portal; one died in the crystal phase (see above) | 34 | 13, 0 | |
+| `6cf95876…`, from the Overworld | 6 of 6: the dragon dead in 5.8, 6.3, 15.0, 10.9, 5.9 and 7.8 min from the spawn, through the portal | 37 to 74 | 4 to 16 | 0 |
 
 **Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
 spawn to the kill):
