@@ -104,8 +104,9 @@ public:
                 mInner->cancel(sp);
                 mInner.reset();
             }
-            mToSit    = false;
-            mApproach = false; // or the next inner job's result is taken for the walk's end
+            mToSit       = false;
+            mCrystalWalk = false;
+            mApproach    = false; // or the next inner job's result is taken for the walk's end
             mInner    = makeEat();
             mEating = true;
             return JobStep::running();
@@ -119,10 +120,18 @@ public:
                 mToSit = false;
             }
         }
+        if (mInner && mCrystalWalk && mTicks % 10 == 0 && sp.getHealth() < 12) {
+            // Low, not on across the island to the next crystal: one at 10 walked past the middle
+            // with the dragon there and died in its breath, the dragon still at 200.
+            mInner->cancel(sp);
+            mInner.reset();
+            mCrystalWalk = false;
+        }
         if (mInner) {
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
+            mCrystalWalk = false;
             if (mEating) {
                 mEating = false;
                 return JobStep::running();
@@ -169,6 +178,31 @@ public:
 
 
         if (mPhase == Phase::Crystals) {
+            // Low on health it waits to get back to 16 before the next crystal, out from the middle
+            // where the dragon sits and breathes (health comes back with hunger at 18 or more, and
+            // the bot eats above when it is lower).
+            if (sp.getHealth() < 12 || (mLowWait && sp.getHealth() < 16)) {
+                auto f = sp.getFeetPos();
+                if (float d = std::hypot(f.x, f.z); d < 24 && d > 0.5f && mRetreats < 6) {
+                    ++mRetreats;
+                    float k = 32 / d;
+                    int   x = (int)std::floor(f.x * k), z = (int)std::floor(f.z * k);
+                    int   y = sp.getDimensionBlockSource().getAboveTopSolidBlock(x, z, false, false);
+                    if (y > 40) {
+                        logger().info("{} dragon fight: at {:.0f} health {:.0f} blocks from the middle, out to ({},{},{})", sp.getRealName(), (float)sp.getHealth(), d, x, y, z);
+                        mInner    = makePathGoto(BlockPos{x, y, z}, 3.0f);
+                        mApproach = true;
+                        return JobStep::running();
+                    }
+                }
+                if (!mLowWait) {
+                    mLowWait = true;
+                    note(fmt::format("the bot waits at {:.0f} health to get back to 16 before the next crystal", (float)sp.getHealth()));
+                }
+                sp.simulateLookAt(dragon.pos, sim::LookDuration::Instant);
+                return JobStep::running();
+            }
+            mLowWait = false;
             // The open ones first: a cage is climbed to, which is better done once the dragon has
             // fewer crystals to heal from and the bot knows the island.
             std::optional<Seen> next, caged;
@@ -293,7 +327,8 @@ public:
                     mUsedSpots[next->id.rawID].push_back(*spot);
                     mInner = makeShoot("ender_crystal", 128, {next->id, 6});
                 } else {
-                    mInner = makePathGoto(*spot, 1.0f);
+                    mInner       = makePathGoto(*spot, 1.0f);
+                    mCrystalWalk = true;
                 }
                 return JobStep::running();
             }
@@ -612,7 +647,8 @@ private:
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0}, mStuck{0};
     bool                    mToSit{false}, mApproach{false};
-    int                     mApproaches{0}, mMiddleLegs{0}, mMiddleTicks{0};
+    int                     mApproaches{0}, mMiddleLegs{0}, mMiddleTicks{0}, mRetreats{0};
+    bool                    mCrystalWalk{false}, mLowWait{false};
     std::string            mHelmet; // what the pumpkin replaced, put back after the fight
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
