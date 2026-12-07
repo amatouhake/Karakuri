@@ -116,8 +116,11 @@ else:
 if "--setup-only" in sys.argv:
     sys.exit(0)
 
-def wait_job(name, seconds):
+# Sends the command and waits for the job's end. The log's size is taken first: a job that fails at
+# once (the dragon outside the End) is written before send() comes back.
+def run_job(command, name, seconds, retry=True):
     size = os.path.getsize(decisions)
+    send(command)
     end = time.time() + seconds
     while time.time() < end:
         time.sleep(5)
@@ -129,6 +132,9 @@ def wait_job(name, seconds):
                 except ValueError:
                     continue
                 if l.get("bot") == bot and l.get("kind") == "job_finished" and l.get("detail", "").startswith(name):
+                    # A job a reflex stopped asks to be sent again, as an agent would (once).
+                    if retry and l.get("state") == "failed" and "send it again" in l.get("detail", ""):
+                        return run_job(command, name, max(60, end - time.time()), retry=False)
                     return l
     return None
 
@@ -136,24 +142,19 @@ if "--no-agent" in sys.argv:
     with open(report, "w", encoding="utf-8") as out:
         if STRONGHOLD:
             for job, name, minutes in [("stronghold", "find the stronghold", 60), ("fillportal", "fill the portal", 5)]:
-                send(f"kr {job} {bot}")
-                r = wait_job(name, minutes * 60)
+                r = run_job(f"kr {job} {bot}", name, minutes * 60)
                 left = f"still going after {minutes} min"
                 out.write(f"{name}: {r['state'] + ': ' + r['detail'] if r else left}\n")
         if OVERWORLD:
             if "--no-pumpkin" not in sys.argv:
-                send(f"kr obtain {bot} carved_pumpkin")
-                carve = wait_job("obtain", 180)
+                carve = run_job(f"kr obtain {bot} carved_pumpkin", "obtain", 180)
                 out.write(f"carve: {carve['state'] + ': ' + carve['detail'] if carve else 'still going after 3 min'}\n")
-            send(f"kr enter {bot}")
-            entered = wait_job("enter a portal", 120)
+            entered = run_job(f"kr enter {bot}", "enter a portal", 120)
             out.write(f"into the End: {entered['state'] + ': ' + entered['detail'] if entered else 'still going after 2 min'}\n")
-        send(f"kr dragon {bot}")
-        fight = wait_job("fight the dragon", 45 * 60)
+        fight = run_job(f"kr dragon {bot}", "fight the dragon", 45 * 60)
         out.write(f"fight: {fight['state'] + ': ' + fight['detail'] if fight else 'still going after 45 min'}\n")
         if fight and fight.get("state") == "done":
-            send(f"kr enter {bot}")
-            portal = wait_job("enter a portal", 180)
+            portal = run_job(f"kr enter {bot}", "enter a portal", 180)
             out.write(f"portal: {portal['state'] + ': ' + portal['detail'] if portal else 'still going after 3 min'}\n")
     check()
     sys.exit(0)
