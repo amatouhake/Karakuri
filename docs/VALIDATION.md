@@ -88,7 +88,9 @@ after the pumpkin went on; the other (`b596602c…`) once 1.6 s before the fight
 the pumpkin, while the dragon hit it too, from 20 to 8 health in 7 s. Without one on `7789a6e3…`: 3 to 16
 enderman hits in each of 6 fights, and one bot died to them (14 hits). One agent on `d519c817…` saw the helmet back on after the
 kill; another cancelled the fight under the pumpkin, and the fight it started again did not put the
-helmet back (`26903d4`, not yet seen).
+helmet back. Since `26903d4` it puts any helmet back: on `8ceb26e8…` a fight stopped from the console
+40 s in, under the pumpkin, and started again ended with the helmet on and the pumpkin in the
+inventory (once).
 
 **The breath, run from the wrong way.** On `6c111833…` and before, a bot fleeing a cloud took the
 way with the least cloud, often toward the dragon or across the portal; the breath lies away from
@@ -168,6 +170,7 @@ standing besides the two caged):
 | `7789a6e3…` | 6 of 6: the dragon dead in 5.6, 7.8, 4.8, 7.9, 9.3 and 7.5 min, through the portal | 35 to 47 | 7 to 15 | 0 |
 | `7789a6e3…`, no pumpkin | 5 of 6: the dragon dead in 7.3, 4.2, 13.9, 7.6 and 5.0 min, through the portal; one died to endermen (14 hits) | 23 to 72 | 10 to 15 | 0 |
 | `b596602c…` | 6 of 6: the dragon dead in 5.2, 4.6, 7.7, 13.8, 5.9 and 7.3 min, through the portal | 36 to 49 | 10 to 19 | 0 |
+| `8ceb26e8…`, iron armor and sword, 64 arrows | 6 of 6: the dragon dead in 4.8, 8.5, 4.9, 8.1, 5.8 and 7.6 min, through the portal; 9 to 17 sits a fight (with diamond 3 to 10) | 30 to 56 | 3 to 14 | 0 |
 
 **Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
 spawn to the kill):
