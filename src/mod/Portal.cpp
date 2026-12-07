@@ -145,8 +145,18 @@ public:
         if (dim != *mFrom) {
             sp.simulateStopMoving();
             auto f = sp.getFeetPos();
-            auto r = JobStep::done(fmt::format("through to the {} at ({:.0f},{:.0f},{:.0f})", dimName(dim), f.x, f.y, f.z));
+            // All six agents' bots came out of the End at night with nothing said about it.
+            bool night = dim == 0 && BotManager::instance().isNight();
+            auto r     = JobStep::done(fmt::format(
+                "through to the {} at ({:.0f},{:.0f},{:.0f}){}",
+                dimName(dim),
+                f.x,
+                std::floor(f.y),
+                f.z,
+                night ? "; it is night here, monsters are out" : ""
+            ));
             r.facts.emplace_back("dimension", dimName(dim));
+            if (night) r.facts.emplace_back("night", "true");
             return r;
         }
         if (++mTicks > 20 * 90 + mCloudWait) return JobStep::fail("timed out");

@@ -55,7 +55,14 @@ public:
     std::string describe() const override { return "fight the dragon"; }
     JobTraits   traits() const override { return {.outlastsDigIn = true}; }
     std::string doing() const override {
-        return fmt::format("{}, {} arrows, dragon at {:.0f}", mPhase == Phase::Crystals ? "crystals" : "dragon", mArrowsUsed, mDragonHealth);
+        return fmt::format(
+            "{}, {} arrows, dragon at {:.0f} of 200, bot at {:.0f} (lowest {:.0f})",
+            mPhase == Phase::Crystals ? "crystals" : "dragon",
+            mArrowsUsed,
+            mDragonHealth,
+            mHealth,
+            mLowest
+        );
     }
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -75,6 +82,15 @@ public:
             }
         }
         if (mTicks % 10 == 1) arrowsUsed(sp);
+        // Agents saw the bot's health only when they polled, and the deaths came between two notes.
+        mHealth = (float)sp.getHealth();
+        mLowest = std::min(mLowest, mHealth);
+        if (mHealth <= 8 && !mLowNoted) {
+            mLowNoted = true;
+            note(fmt::format("the bot is down to {:.0f} health", mHealth));
+        } else if (mHealth >= 14) {
+            mLowNoted = false;
+        }
         if (mTicks % 400 == 0) {
             auto [angry, after] = angryEndermen(sp, 32);
             if (angry > 0) logger().info("{} dragon fight: {} angry endermen within 32 blocks, {} after the bot", sp.getRealName(), angry, after);
@@ -477,6 +493,7 @@ private:
         r.facts.emplace_back("crystals_skipped", std::to_string(mSkipped.size()));
         r.facts.emplace_back("crystals_caged", std::to_string(mCaged.size()));
         r.facts.emplace_back("hits", std::to_string(mHits));
+        r.facts.emplace_back("lowest_health", fmt::format("{:.0f}", mLowest));
         return r;
     }
 
@@ -551,7 +568,8 @@ private:
     int                     mSpotAt{0};
     Cooldown                mStrike{10};
     static constexpr float  kReach = 3.0f;
-    float                   mDragonHealth{0};
+    float                   mDragonHealth{0}, mHealth{20}, mLowest{20};
+    bool                    mLowNoted{false};
 };
 
 } // namespace

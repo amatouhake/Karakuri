@@ -162,6 +162,8 @@ json botStatus(std::string const& name) {
     auto const& seen     = BotManager::instance().observation(*sp);
     out["enclosed"]      = seen.enclosed; // walled or dug in: monsters cannot reach it
     out["threats"]       = bodyState(seen).threats; // monsters close enough to hurt it, as the reflexes count them
+    // A flee from the dragon's breath counts no threat: an agent read paused_by flee with threats 0 as stuck.
+    if (bodyState(seen).inCloud) out["in_cloud"] = true;
     out["in_water"]      = seen.inWater;
     if (seen.air < 300) out["air_seconds"] = round1(std::max(0, seen.air) / 20.0); // under water: drowning starts at 0
     if (auto level = ll::service::getLevel()) out["time_of_day"] = level->getTime() % 24000;
@@ -569,9 +571,10 @@ std::vector<Tool> const& tools() {
          "no longer turn on the bot when it looks at them (without one they hit it 3 to 51 times a fight). Its breath and fireballs "
          "are run from by the flee reflex, and it eats as it goes. A bot that dies in the End leaves everything it "
          "carried there and comes back in the Overworld with nothing. Sends job_note events (crystals down, the dragon "
-         "sitting and flying off). Afterwards walk into the exit portal with enter_portal. Data: arrows (shot; ones "
-         "picked up again are not taken off), hits, dragon_health (0 once dead), crystals_skipped (left standing), "
-         "crystals_caged (of those, in cages).",
+         "sitting and flying off, the bot down to 8 health or less). Afterwards walk into the exit portal with enter_portal. "
+         "Data: arrows (shot; ones picked up again are not taken off, so the inventory may show fewer gone), hits, "
+         "dragon_health (of 200; 0 once dead), crystals_skipped (left standing), crystals_caged (of those, in cages), "
+         "lowest_health (the bot's). If the bot dies, the failed result says where the fight was.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(false); }); }},
         {"build_portal",
@@ -585,7 +588,7 @@ std::vector<Tool> const& tools() {
          "seconds). Paths never go through a portal otherwise. A bot that just came through steps out and back in. "
          "In the End with no portal in sight it walks to the middle and waits up to 30 s for the exit portal (it forms "
          "some seconds after the dragon dies). "
-         "Done with the dimension it is in now (data: dimension).",
+         "Done with the dimension it is in now (data: dimension; night: true when it comes out in the Overworld at night).",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeEnterPortal(); }); }},
         {"smelt",
@@ -736,7 +739,8 @@ std::vector<Tool> const& tools() {
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "
          "before night), night and day. "
-         "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list. `missed` in the "
+         "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list; with a bot given, an "
+         "empty result adds `now`: that bot's job, its step, the reflex holding it and its health. `missed` in the "
          "result counts events between `after` and the oldest one still kept, when the reader fell that far behind.",
          obj({{"after", kInt}, {"bot", kBot}, {"kinds", {{"type", "array"}, {"items", {{"type", "string"}}}}},
               {"timeout_seconds", {{"type", "number"}}}},
@@ -764,6 +768,23 @@ std::vector<Tool> const& tools() {
              json     out{{"events", list}, {"cursor", cursor}};
              // The log keeps the last 2048 events: say so when the reader fell behind that.
              if (auto missed = BotManager::instance().events().missedSince(after)) out["missed"] = missed;
+             // Agents following a long job filter to its end and get empty waits for minutes; the
+             // job's step then was what they polled bot_status for.
+             if (evs.empty() && !botName.empty()) {
+                 auto now = onGame([=]() -> json {
+                     auto i = BotManager::instance().info(botName);
+                     if (!i) return json::object();
+                     json n{{"job", i->job.empty() ? json(nullptr) : json(i->job)}, {"reflex", i->reflex}};
+                     if (!i->jobStep.empty()) n["step"] = i->jobStep;
+                     if (!i->pausedBy.empty()) n["paused_by"] = i->pausedBy;
+                     if (auto* sp = i->player) {
+                         n["health"]    = sp->getHealth();
+                         n["dimension"] = (int)sp->getDimensionId();
+                     }
+                     return n;
+                 });
+                 if (!now.empty() && !now.contains("error")) out["now"] = now;
+             }
              return out;
          }},
     };

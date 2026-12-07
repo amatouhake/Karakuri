@@ -486,9 +486,12 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     } leave{mInListener};
     if (bot->job) {
         bot->job->cancel(sp);
-        bot->lastResult = fmt::format("{}: failed (died)", bot->job->describe());
-        logger().info("{} job {} failed: died", bot->name, bot->job->describe());
-        emit(*bot, "job_finished", bot->job->describe() + ": died", bot->jobId, "failed");
+        // Where the job was when the bot died: agents asked for the dragon's health then.
+        auto doing      = bot->job->doing();
+        auto died       = doing.empty() ? std::string("died") : "died (" + doing + ")";
+        bot->lastResult = fmt::format("{}: failed ({})", bot->job->describe(), died);
+        logger().info("{} job {} failed: {}", bot->name, bot->job->describe(), died);
+        emit(*bot, "job_finished", bot->job->describe() + ": " + died, bot->jobId, "failed");
     }
     dropQueue(*bot, "the bot died");
     bot->job.reset();
