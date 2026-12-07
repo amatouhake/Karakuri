@@ -348,10 +348,12 @@ std::optional<std::string> putOnPumpkin(Player& p) {
 }
 
 void takeOffPumpkin(Player& p, std::string const& helmet) {
-    if (!wearsPumpkin(p) || helmet.empty()) return;
+    if (!wearsPumpkin(p)) return;
     auto& inv = p.getInventory();
     for (int i = 0; i < inv.getContainerSize(); ++i) {
-        if (inv.getItem(i).isNull() || inv.getItem(i).getTypeName() != helmet) continue;
+        if (inv.getItem(i).isNull()) continue;
+        auto name = std::string(inv.getItem(i).getTypeName());
+        if (helmet.empty() ? !name.ends_with("_helmet") : name != helmet) continue;
         ItemStack h = inv.getItem(i), pk = p.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
         inv.setItem(i, pk);
         p.setArmor(SharedTypes::Legacy::ArmorSlot::Head, h);

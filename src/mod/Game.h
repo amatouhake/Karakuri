@@ -83,7 +83,8 @@ bool wearsPumpkin(Actor const& a);
 // Puts one from the inventory on, the helmet into its slot; returns the helmet's name ("" for none)
 // or nullopt when there is no pumpkin to put on, one is on already, or no slot for the helmet.
 std::optional<std::string> putOnPumpkin(Player& p);
-// Back to the helmet `helmet` names if it is in the inventory, the pumpkin into its slot.
+// Back to the helmet `helmet` names if it is in the inventory, the pumpkin into its slot; with ""
+// any helmet there (a fight started again under the pumpkin does not know which one it was).
 void takeOffPumpkin(Player& p, std::string const& helmet);
 
 } // namespace karakuri
