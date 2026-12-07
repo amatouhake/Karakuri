@@ -236,7 +236,9 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         // comes down to about 2 in diamond), and in the End, where endermen are everywhere, running
         // from every angry one left no time to fight.
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
-        if (d > (p.ranged ? s.ranged : s.melee)) continue;
+        // One that shoots, from farther than a hand reaches only if it sees the bot: three skeletons
+        // in the stronghold's next halls, behind stone, made a bot in diamond armor run at full health.
+        if (d > (p.ranged && m.sees ? s.ranged : s.melee)) continue;
         b.threatNear = true;
         if (p.weak) continue;
         ++b.threats;

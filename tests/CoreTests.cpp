@@ -445,7 +445,12 @@ void observation() {
     o.monsters[0].after = true;
     check(!bodyState(o).pursued, "one 17 blocks off is not");
     o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
+    for (auto& m : o.monsters) m.sees = true;
     check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
+    for (auto& m : o.monsters) m.sees = false;
+    check(bodyState(o).threats == 0, "...only those that see the bot: one in the next hall cannot shoot through the wall");
+    o.monsters = {at("skeleton", 5, 0, 0)};
+    check(bodyState(o).threats == 1, "one within melee reach counts, seen or not");
     o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};
     check(bodyState(o).keepsUp, "the nearest threat is a spider: it keeps up");
     o.monsters = {at("zombie", 2, 0, 0), at("cave_spider", 3, 0, 0)};
