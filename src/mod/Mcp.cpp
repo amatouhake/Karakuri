@@ -268,7 +268,8 @@ json const kQueue = {{"type", "boolean"},
 json const kWait = {{"type", "number"},
                     {"description",
                      "Seconds to wait for the job to finish before returning (0 = return at once, max 45; longer jobs "
-                     "keep running: follow them with wait_for_event and the returned event_cursor)"}};
+                     "keep running: follow them with wait_for_event and the returned event_cursor; the job's job_note events from "
+                     "the wait come back in `notes`)"}};
 
 using decisions::eventJson;
 
@@ -276,6 +277,9 @@ using decisions::eventJson;
 json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> make) {
     auto name   = a.value("bot", "");
     bool queued = a.value("queue", false);
+    // The job's notes during the wait come back with the result: the cursor returned is past them, and
+    // agents never saw a fight's crystals go down, which all came in its first 45 s.
+    uint64_t before = BotManager::instance().events().lastId();
     auto start  = onGame([=]() -> json {
         need(!name.empty(), "missing string argument: bot");
         bot(name);
@@ -325,6 +329,10 @@ json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> ma
         } else {
             held();
         }
+        json notes = json::array();
+        for (auto const& e : BotManager::instance().events().since(before, [id](Event const& e) { return e.kind == "job_note" && e.jobId == id; }, 20))
+            notes.push_back(e.detail);
+        if (!notes.empty()) out["notes"] = notes;
     }
     out["event_cursor"] = BotManager::instance().events().lastId();
     return out;
@@ -733,7 +741,8 @@ std::vector<Tool> const& tools() {
          "the result as fields; bot_at is where the job left the bot and walked how many blocks it moved it, table and furnace where craft and smelt found or "
          "placed theirs, left_behind the drops a gather could not pick up; a job that broke or placed blocks adds blocks_broken (path_broke of them "
          "on its way), level (blocks above or below the height it started at) and way_out: none when the bot cannot walk back to "
-         "that height without breaking or placing a block, as in a pit it dug), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
+         "that height without breaking or placing a block, as in a pit it dug; walk when it can; unsettled when no ground at that "
+         "height was found within the few blocks looked at, which says nothing either way, as after a long walk or in the End), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "job_note (a milestone of a long job, such as fight_dragon's crystals going down and the dragon sitting and flying off), "
          "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
