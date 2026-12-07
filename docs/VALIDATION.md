@@ -210,16 +210,15 @@ crystal at a time):
 |---|---|---|---|---|---|
 | `enderman_angry` | 6 of 20 alive | 9 of 20, then 6 of 20 | 7 of 20 | 4 of 20, then 8 of 20 | 5 of 20 |
 | `zombies3_unarmed` | 8 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
-| `camped` | 10 of 10 | 10 of 10 | 9 of 10 | 10 of 10 | 8 of 10 |
+| `camped` | 10 of 10 | 10 of 10 | 9 of 10 | 10 of 10, then 28 of 30 | 8 of 10, then 30 of 30 |
 | `endermen3_diamond` (since removed with `3dcaa4d`) | | 10 of 10 | 5 of 10 | | |
 | `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `skeleton_unarmed`, `pack_unarmed`, `skeleton_close`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 in each | the same | the same | the same | the same |
 | `obtain_carved_pumpkin` (5 trials) | | | | | 5 of 5 done in 6.9 to 7.9 s: shears made, a pumpkin gathered, carved |
 
 The second `enderman_angry` runs of `6c111833…` and `7789a6e3…` were on the same day, one after the
 other: 15 and 12 of 40 alive. On earlier builds this case went from 1 of 5 to 9 of 20 alive, so
-the two are not told apart. `camped` on `b596602c…` lost two trials of ten; the escape from clouds
-(the change in that build) does not run without a cloud, but since 2026-11-30 this case had lost at
-most one trial a sweep.
+the two are not told apart. `camped` on `b596602c…` lost two trials of ten. Run again back to back, 30
+trials each: 28 of 30 alive on `7789a6e3…` and 30 of 30 on `b596602c…`, so not a regression.
 
 ## 2026-12-06: portals, the End and the dragon (Spike 1)
 
