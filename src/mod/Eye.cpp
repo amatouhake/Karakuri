@@ -70,8 +70,8 @@ public:
             if (hasEye(region, mFrame)) ++mPut;
             else if (++mTries[mFrame.hash()] >= 3) mSkip.insert(mFrame.hash());
         }
-        auto frames = findBlocks(sp, BlockPattern("end_portal_frame"), 32, 12);
-        if (frames.empty()) return JobStep::fail("no end_portal_frame within 32");
+        auto frames = findBlocks(sp, BlockPattern("end_portal_frame"), 48, 12);
+        if (frames.empty()) return JobStep::fail("no end_portal_frame within 48");
         int empty = 0;
         std::optional<BlockPos> next;
         for (auto const& h : frames) {
@@ -79,7 +79,7 @@ public:
             ++empty;
             if (!next && !mSkip.contains(h.pos.hash())) next = h.pos;
         }
-        auto portal = findBlocks(sp, BlockPattern("end_portal"), 32, 1);
+        auto portal = findBlocks(sp, BlockPattern("end_portal"), 48, 1);
         if (empty == 0) {
             if (!portal.empty())
                 return JobStep::done(fmt::format("the portal is open: {} eyes put in, {} frames", mPut, frames.size()))
@@ -226,6 +226,14 @@ public:
                 auto f = sp.getFeetPos();
                 auto d = std::hypot(f.x - mRoom->x, f.z - mRoom->z);
                 if (r.state != JobState::Done) note(fmt::format("the walk to the frames stopped {:.0f} blocks off: {}", d, r.reason));
+                // Again from where it stopped: a creeper in the halls turned a walk back three times
+                // in a row, and the bot ended 31 blocks off, out of fill_portal's search.
+                if (d > 8 && ++mRoomWalks < 4) {
+                    mInner = makeApproach(mRoomFrame, 4.0f);
+                    return JobStep::running();
+                }
+                mFound = std::move(mFound).with("room_off", fmt::format("{:.0f}", d));
+                if (d > 8) mFound.reason += fmt::format("; the bot stopped {:.0f} blocks from it", d);
                 return std::move(mFound);
             }
             if (mThrowing) {
@@ -324,7 +332,8 @@ private:
             note(fmt::format("{} portal frames in sight, walking to them", hits.size()));
             // There, not where it saw them from (seen: 22 blocks off, through the stronghold's walls).
             mRoom  = Vec3{x / n, y / n, z / n};
-            mInner = makeApproach(hits.front().pos, 4.0f);
+            mRoomFrame = hits.front().pos;
+            mInner     = makeApproach(mRoomFrame, 4.0f);
             mFound = JobStep::done(fmt::format("found the portal room: {} frames round ({:.0f},{:.0f},{:.0f}) after {} throws", hits.size(), x / n, y / n, z / n, mSights.size()))
                 .with("frames", std::to_string(hits.size()))
                 .with("room_x", fmt::format("{:.0f}", x / n))
@@ -353,6 +362,8 @@ private:
     bool                 mThrowing{false}, mDown{false};
     int                  mFails{0}, mLegs{0}, mDigs{0};
     std::optional<Vec3>  mRoom;
+    BlockPos             mRoomFrame;
+    int                  mRoomWalks{0};
     JobStep              mFound;
     std::unique_ptr<Job> mInner;
 };
