@@ -89,13 +89,18 @@ struct Observation {
     std::vector<SeenFireball> fireballs; // within 64 blocks
 };
 
+// How far a fireball's cloud reaches from where it lands: its radius (6 in all 34 seen) and the
+// margin inCloud gives a cloud. A bot that ran only 4 blocks from the landing was in the cloud once
+// it lay there, and had to run out through it (seen: dead in 4 s from 14 health).
+inline constexpr float kFireballCloud = 7.0f;
+
 // Where a fireball passes closest to the feet within `ticks`, when that is within `reach`: the cloud
 // it leaves lands there. Run from before it lands: inside one, each hit knocks the bot back into it
 // (seen: a block forward and a block back every second, and dead in 4 s through diamond armor).
 struct Incoming {
     float x{0}, z{0};
 };
-inline std::optional<Incoming> incomingFireball(Observation const& o, float reach = 4.0f, int ticks = 60) {
+inline std::optional<Incoming> incomingFireball(Observation const& o, float reach = kFireballCloud, int ticks = 60) {
     std::optional<Incoming> best;
     float                   bestD = reach;
     for (auto const& f : o.fireballs) {
@@ -125,7 +130,7 @@ inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeO
     };
     std::vector<Area> areas;
     for (auto const& c : o.clouds) areas.push_back({c.x, c.z, c.radius + 1.0f});
-    if (auto f = incomingFireball(o)) areas.push_back({f->x, f->z, 4.0f});
+    if (auto f = incomingFireball(o)) areas.push_back({f->x, f->z, kFireballCloud});
     if (areas.empty()) return std::nullopt;
     SeenMonster const* dragon = nullptr;
     for (auto const& m : o.monsters)
@@ -145,16 +150,18 @@ inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeO
     return best;
 }
 
+// Whether a cloud hurts feet at height `y`: well over and under it too. One 4.5 blocks over the
+// feet hurt (five bots in a dip under one, one of them killed), and one 3.5 under them (a bot
+// bridging over one).
+inline bool cloudReaches(SeenCloud const& c, float y) { return y >= c.y - 5.0f && y <= c.y + 4.0f; }
+
 // Whether the feet are in a cloud, or at its edge: it reaches a little farther than its radius
 // (the body is 0.6 wide), and the bot was hurt standing still beside a dragon's breath it did not
 // see (seen: full diamond armor gone in 24 s).
 // `margin` more: near enough that a flee out of it is not over yet.
 inline bool inCloud(Observation const& o, float margin = 0) {
     for (auto const& c : o.clouds)
-        // Well over and under it too: one 3.5 blocks over the feet hurt (a bot on a column under one
-        // that lay on a crystal's cage), and one 3.5 under them (a bot bridging over one).
-        if (std::hypot(o.feetX - c.x, o.feetZ - c.z) <= c.radius + 1.0f + margin && o.feetY >= c.y - 4.0f && o.feetY <= c.y + 4.0f)
-            return true;
+        if (std::hypot(o.feetX - c.x, o.feetZ - c.z) <= c.radius + 1.0f + margin && cloudReaches(c, o.feetY)) return true;
     return false;
 }
 
@@ -165,7 +172,7 @@ inline float cloudClearance(Observation const& o, float fx, float fz, float tx, 
     float clear = 1e9f;
     float dx = tx - fx, dz = tz - fz, len2 = dx * dx + dz * dz;
     for (auto const& c : o.clouds) {
-        if (y < c.y - 4.0f || y > c.y + 4.0f) continue;
+        if (!cloudReaches(c, y)) continue;
         float t = len2 > 1e-6f ? std::clamp(((c.x - fx) * dx + (c.z - fz) * dz) / len2, 0.0f, 1.0f) : 0.0f;
         clear   = std::min(clear, std::hypot(fx + dx * t - c.x, fz + dz * t - c.z) - (c.radius + 1.0f));
     }

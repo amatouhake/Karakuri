@@ -22,6 +22,8 @@ void cloudTests() {
     check(!inCloud(o), "cloud: one on a ledge above does not");
     o.clouds[0].y = 67.5f;
     check(inCloud(o), "cloud: one a block and a half over the head does");
+    o.clouds[0].y = 68.5f;
+    check(inCloud(o), "cloud: one 4.5 blocks over the feet does (seen: bots hurt there, five times)");
 
     o.clouds[0].y = 64;
     ReflexArbiter r;
@@ -47,6 +49,7 @@ void cloudTests() {
     check(std::abs(cloudClearance(w, 0, 6, 10, 6, 64) - 3) < 1e-3f, "clearance: a way 6 blocks past its middle keeps 3 from its edge");
     check(std::abs(cloudClearance(w, 0, 0, 0, 0, 64) - 2) < 1e-3f, "clearance: a spot 5 from its middle keeps 2 from its edge");
     check(cloudClearance(w, 0, 0, 10, 0, 75) > 1e8f, "clearance: one far under the way does not count");
+    check(cloudClearance(w, 0, 0, 10, 0, 59.5f) < 0, "clearance: one 4.5 over the way does");
 }
 
 void cloudHysteresisTests() {
@@ -78,6 +81,14 @@ void fireballTests() {
     check(!incomingFireball(o), "fireball: one flying away is not");
     o.fireballs[0] = {20, 80, 20, -1, -0.8f, 0}; // passes 20 blocks to the side
     check(!incomingFireball(o), "fireball: one passing far to the side is not");
+    // Its cloud is 6 blocks across the middle (all 34 seen): one landing 6 off still covers the bot.
+    o.fireballs[0] = {20, 80, 6, -1, -0.8f, 0};
+    check(incomingFireball(o).has_value(), "fireball: one landing 6 blocks off is run from");
+    auto ring = fleeRing(0, 0, 10, 16);
+    auto out  = cloudEscape(o, ring);
+    auto land = incomingFireball(o);
+    check(out && land && std::hypot(ring[*out].x - land->x, ring[*out].z - land->z) > kFireballCloud,
+          "fireball: run to past where its cloud reaches");
 
     o.fireballs.clear();
     o.clouds.push_back({1, 64, 0, 3}); // the bot is in it, a little west of the middle
