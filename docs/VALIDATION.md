@@ -12,6 +12,44 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: following eyes of ender into the End (task H)
+
+Nobody watched; from the server log and the decision log, in the template world (`karakuri-spike`).
+`locate structure stronghold` was the oracle only: "1714, (y?), -2558 (3079 blocks away)".
+
+**The stronghold.** A bot taken there with resistance (`tp`, then down through the ground) and
+`find_blocks` at each height found stone bricks from y 44 down to y -2. The twelve
+`end_portal_frame` blocks of the portal room were at y 13, round (1710, -2540), 17 blocks from
+`locate`'s point. From y 30 up they were out of the search's reach; from y 15 and y 0 all twelve were
+in sight.
+
+**The eye.** `throw_eye` (`429e3db`, `6d00f880…`): thrown at the spawn, the eye flew 12 blocks toward
+heading 34 (dir 0.556, -0.831), the same from 8 blocks on and from 300 blocks along the line; the
+bearing to `locate`'s point is 33.8 from all three. One of three throws came back as an item and was
+picked up, two shattered. The first throw's pick-up was a collect of every item around, and it walked
+off and dug 12 blocks down after stone and dirt (`db35bf7` picks up only what lies under where the eye
+stopped).
+
+**A long walk.** A `goto` 300 blocks along the line took 262 s and 21 replans, most of it swimming
+(the line crosses water near the spawn); the chunks ahead loaded as it went. It failed at the very end
+only because its goal was a cell in the air.
+
+**Into the End.** `find_stronghold`, `fill_portal` and `enter_portal` from the console, the bot put
+down 500 blocks short of the stronghold on the line from the spawn with 20 eyes, iron armor and tools,
+in peaceful with the time held at day:
+- `763b5916…`: the first eye flew toward heading 34; the lines crossed at (1712, -2557) after the
+  second throw, 279 blocks off, and at (1712, -2556) after the third and fourth, 145 and 55 blocks
+  off. At the crossing it dug down and saw the 12 frames from y 26; 4.8 minutes, 790 blocks walked,
+  3 eyes lost. `fill_portal` then failed: the frames were 22 blocks off and it looked only 16 around.
+- `1462d60b…` (the job walks to the frames): the same crossing, the bot by the frames. `fill_portal`
+  approached one and stopped: its reach check (4 blocks to the top of the frame) and the approach's
+  disagreed, and it counted 40 walks in 2 s.
+- `a3358c63…` (the reach measured as other jobs do): 4 eyes went in, then 24 uses 2 ticks apart did
+  nothing, and all 8 frames left were given up on within 3 s.
+- `a9f80597…` (8 ticks between uses, a frame that did not take tried again from beside it): all 12
+  eyes in (no frame had one), "the portal is open", and `enter_portal` took the bot to the End's
+  platform at (100, 50, 0).
+
 ## 2026-12-07: the dragon killed from its prepared start (task I)
 
 Nobody watched from a client: everything here is from the server log and the decision log. Each
