@@ -2,7 +2,10 @@
 
 #include "mod/Jobs.h"
 
+#include "core/BlockMatch.h"
+#include "core/Stronghold.h"
 #include "mod/Game.h"
+#include "mod/World.h"
 #include "mod/Mod.h"
 
 #include "mc/server/SimulatedPlayer.h"
@@ -10,8 +13,13 @@
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/block/Block.h"
+#include "mc/world/level/block/BlockType.h"
+#include "mc/world/level/block/states/BlockState.h"
+#include "mc/world/level/block/states/BlockStateInstance.h"
 
 #include <cmath>
+#include <map>
 #include <set>
 
 namespace karakuri {
@@ -28,6 +36,81 @@ int countItem(Player const& p, std::string const& name) {
         if (auto const& it = inv.getItem(i); !it.isNull() && it.getTypeName() == name) n += it.mCount;
     return n;
 }
+
+
+// A block state read by its name (the game's accessor for the eye bit is not in the SDK).
+std::optional<int> stateNamed(Block const& b, std::string_view name) {
+    for (auto const& [id, inst] : *b.getBlockType().mStates)
+        if (inst.mState->mName->getString() == name) return inst.get<int>(b.getData());
+    return std::nullopt;
+}
+
+bool hasEye(BlockSource& region, BlockPos const& p) { return stateNamed(region.getBlock(p), "end_portal_eye_bit").value_or(0) != 0; }
+
+// Puts an eye of ender into every frame within 16 that has none, from where the bot can reach it,
+// until the portal opens. Done when end_portal blocks are there.
+class FillPortalJob final : public Job {
+public:
+    std::string describe() const override { return "fill the portal"; }
+    std::string doing() const override { return fmt::format("{} eyes put in", mPut); }
+    JobStep     step(SimulatedPlayer& sp) override {
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+        }
+        auto& region = sp.getDimensionBlockSource();
+        if (mUsed) { // the tick after a use: did it take?
+            mUsed = false;
+            if (hasEye(region, mFrame)) ++mPut;
+            else if (++mTries[mFrame.hash()] >= 3) mSkip.insert(mFrame.hash());
+        }
+        auto frames = findBlocks(sp, BlockPattern("end_portal_frame"), 16, 12);
+        if (frames.empty()) return JobStep::fail("no end_portal_frame within 16");
+        int empty = 0;
+        std::optional<BlockPos> next;
+        for (auto const& h : frames) {
+            if (hasEye(region, h.pos)) continue;
+            ++empty;
+            if (!next && !mSkip.contains(h.pos.hash())) next = h.pos;
+        }
+        auto portal = findBlocks(sp, BlockPattern("end_portal"), 16, 1);
+        if (empty == 0) {
+            if (!portal.empty())
+                return JobStep::done(fmt::format("the portal is open: {} eyes put in, {} frames", mPut, frames.size()))
+                    .with("portal_x", std::to_string(portal[0].pos.x))
+                    .with("portal_y", std::to_string(portal[0].pos.y))
+                    .with("portal_z", std::to_string(portal[0].pos.z))
+                    .with("eyes_put", std::to_string(mPut));
+            if (++mWait > 40) return JobStep::fail(fmt::format("all {} frames have eyes and no portal opened (12 make a ring)", frames.size()));
+            return JobStep::running();
+        }
+        if (!next) return JobStep::fail(fmt::format("{} frames still without an eye, none of them took one", empty));
+        if (countItem(sp, kEye) <= 0) return JobStep::fail(fmt::format("out of ender_eye with {} frames still empty", empty)).with("frames_empty", std::to_string(empty));
+        Vec3 top{next->x + 0.5f, next->y + 0.9f, next->z + 0.5f};
+        if (sp.getEyePos().distanceTo(top) > 4.0f) {
+            if (++mWalks > 40) return JobStep::fail("could not get within reach of the frames");
+            mInner = makeApproach(*next, 4.0f);
+            return JobStep::running();
+        }
+        int slot = bringToHotbar(sp, kEye);
+        if (slot < 0) return JobStep::fail("could not bring an ender_eye to the hotbar");
+        sp.setSelectedSlot(slot);
+        sp.simulateLookAt(top, sim::LookDuration::Instant);
+        sp.simulateUseItemInSlotOnBlock(slot, *next, ScriptModuleMinecraft::ScriptFacing::Up, {0.5f, 1.0f, 0.5f});
+        mFrame = *next;
+        mUsed  = true;
+        return JobStep::running();
+    }
+
+private:
+    int                  mPut{0}, mWait{0}, mWalks{0};
+    bool                 mUsed{false};
+    BlockPos             mFrame;
+    std::map<size_t, int> mTries;
+    std::set<size_t>     mSkip;
+    std::unique_ptr<Job> mInner;
+};
 
 // Throws one eye, follows it until it is gone (about 4 s: it drops as an item or shatters) and picks
 // it up when it dropped. Done with the way it flew from where it was thrown: a line toward the
@@ -109,8 +192,153 @@ private:
     std::unique_ptr<Job> mInner;
 };
 
+
+// Follows eyes of ender to a stronghold and digs down to its portal room. A thrown eye flies straight
+// at the stronghold (seen: heading 34 from three places 300 blocks apart, `locate` 33.8), so the
+// trip walks a line beside the first eye's, 48 blocks a leg, throws again on the way and heads for
+// where the lines cross; there it digs down 15 blocks at a time, looking for the portal's frames
+// (seen in the lab world: 12 frames at y 13, 17 blocks from where `locate` points, under bricks from
+// y 44). It keeps `keep` eyes for the frames and throws only what it has over that.
+class FindStrongholdJob final : public Job {
+public:
+    explicit FindStrongholdJob(int keep) : mKeep(keep) {}
+    std::string describe() const override { return "find the stronghold"; }
+    std::string doing() const override {
+        if (mDown) return fmt::format("digging down at ({:.0f},{:.0f}), {} throws", mTarget.x, mTarget.y, mSights.size());
+        return fmt::format("{} throws, {:.0f} blocks to {}", mSights.size(), mLeft, mGuess ? "where the lines cross" : "go along the line");
+    }
+    JobStep step(SimulatedPlayer& sp) override {
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mThrowing) {
+                mThrowing = false;
+                onThrow(sp, r);
+            } else if (r.state != JobState::Done && !mDown) {
+                ++mFails;
+            } else {
+                mFails = 0;
+            }
+            if (mDown) return looked(sp);
+        }
+        if (mFails >= 8) return JobStep::fail(fmt::format("8 legs in a row went nowhere ({} throws)", mSights.size()));
+        auto f = sp.getFeetPos();
+        if (mDown) return dig(sp);
+        bool canThrow = countItem(sp, kEye) > mKeep;
+        if (mSights.empty()) {
+            if (!canThrow) return JobStep::fail(fmt::format("needs more than {} ender_eye: those are kept for the frames", mKeep));
+            return throwEye(sp);
+        }
+        // Where to walk: where the lines cross, or along a line 60 blocks beside the first (lines
+        // from on the first would be the same line).
+        auto const& first = mSights.front();
+        float       ux = first.dx, uz = first.dz;
+        if (mGuess) {
+            mTarget = {mGuess->x, mGuess->z};
+        } else {
+            float along = (f.x - first.x) * ux + (f.z - first.z) * uz + 400;
+            mTarget     = {first.x + ux * along - uz * 60, first.z + uz * along + ux * 60};
+        }
+        float dx = mTarget.x - f.x, dz = mTarget.y - f.z;
+        mLeft = std::hypot(dx, dz);
+        float since = std::hypot(f.x - mLastThrow.x, f.z - mLastThrow.y);
+        // Again on the way: every 200 blocks until the lines cross, then as the place gets nearer.
+        if (canThrow && ((!mGuess && since >= 200) || (mGuess && since >= std::max(48.0f, mLeft / 2) && mLeft > 12))) return throwEye(sp);
+        if (mGuess && mLeft < 8) {
+            mDown = true;
+            note(fmt::format("at the crossing ({:.0f},{:.0f}) after {} throws, digging down", mTarget.x, mTarget.y, mSights.size()));
+            return looked(sp);
+        }
+        if (++mLegs > 400) return JobStep::fail("400 legs without getting there");
+        float step = std::min(48.0f, mLeft);
+        float ax = dx / mLeft, az = dz / mLeft;
+        if (mFails > 0) { // round what stopped the last leg: off to one side, then the other
+            float turn = (mFails % 2 ? 1.0f : -1.0f) * 0.9f;
+            float c = std::cos(turn), s = std::sin(turn);
+            float rx = ax * c - az * s, rz = ax * s + az * c;
+            ax = rx, az = rz, step = 24;
+        }
+        int x = (int)std::floor(f.x + ax * step), z = (int)std::floor(f.z + az * step);
+        auto& region = sp.getDimensionBlockSource();
+        int   y      = region.getChunkAt(BlockPos{x, 64, z}) ? region.getAboveTopSolidBlock(x, z, false, false) : (int)f.y;
+        if (y < -60 || y > 300) y = (int)f.y;
+        // Over the sea, its top and not its floor (water is not solid).
+        for (int i = 0; i < 64 && blockName(region, {x, y, z}).find("water") != std::string::npos; ++i) ++y;
+        mInner = makePathGoto(BlockPos{x, y, z}, 4.0f);
+        return JobStep::running();
+    }
+
+private:
+    JobStep throwEye(SimulatedPlayer& sp) {
+        auto f     = sp.getFeetPos();
+        mLastThrow = {f.x, f.z};
+        mThrowing  = true;
+        mInner     = makeThrowEye();
+        return JobStep::running();
+    }
+    void onThrow(SimulatedPlayer& sp, JobStep const& r) {
+        if (r.state != JobState::Done) {
+            note("a throw failed: " + r.reason);
+            return;
+        }
+        auto get = [&](char const* k) {
+            for (auto const& [key, v] : r.facts)
+                if (key == k) return std::stof(v);
+            return 0.0f;
+        };
+        mSights.push_back({get("from_x"), get("from_z"), get("dir_x"), get("dir_z")});
+        auto g = strongholdGuess(mSights, 1.0f);
+        if (g && g->spread < 16) {
+            bool first = !mGuess;
+            mGuess     = g;
+            auto f     = sp.getFeetPos();
+            note(fmt::format("the lines cross at ({:.0f},{:.0f}), {:.0f} blocks off{}", g->x, g->z, std::hypot(g->x - f.x, g->z - f.z), first ? "" : " (again, nearer)"));
+        } else if (mSights.size() == 1) {
+            note(fmt::format("the eye flew toward heading {:.0f}", std::fmod(std::atan2(mSights[0].dx, -mSights[0].dz) * 57.29578f + 360.0f, 360.0f)));
+        }
+    }
+    // Down 15 at a time where the lines cross, looking for the frames each time.
+    JobStep looked(SimulatedPlayer& sp) {
+        auto hits = findBlocks(sp, BlockPattern("end_portal_frame"), 48, 12);
+        if (!hits.empty()) {
+            float x = 0, y = 0, z = 0;
+            for (auto const& h : hits) x += h.pos.x, y += h.pos.y, z += h.pos.z;
+            float n = (float)hits.size();
+            note(fmt::format("{} portal frames in sight", hits.size()));
+            return JobStep::done(fmt::format("found the portal room: {} frames round ({:.0f},{:.0f},{:.0f}) after {} throws", hits.size(), x / n, y / n, z / n, mSights.size()))
+                .with("frames", std::to_string(hits.size()))
+                .with("room_x", fmt::format("{:.0f}", x / n))
+                .with("room_y", fmt::format("{:.0f}", y / n))
+                .with("room_z", fmt::format("{:.0f}", z / n))
+                .with("throws", std::to_string(mSights.size()));
+        }
+        return JobStep::running();
+    }
+    JobStep dig(SimulatedPlayer& sp) {
+        auto f = sp.getFeetPos();
+        if (f.y < -40 || ++mDigs > 10) return JobStep::fail(fmt::format("no portal frames down to y {:.0f} at ({:.0f},{:.0f})", f.y, mTarget.x, mTarget.y));
+        mInner = makePathGoto(BlockPos{(int)std::floor(mTarget.x), (int)std::floor(f.y) - 15, (int)std::floor(mTarget.y)}, 2.0f);
+        return JobStep::running();
+    }
+
+    int                            mKeep;
+    std::vector<EyeSight>          mSights;
+    std::optional<StrongholdGuess> mGuess;
+    struct XZ {
+        float x{0}, y{0};
+    };
+    XZ                   mTarget, mLastThrow;
+    float                mLeft{0};
+    bool                 mThrowing{false}, mDown{false};
+    int                  mFails{0}, mLegs{0}, mDigs{0};
+    std::unique_ptr<Job> mInner;
+};
+
 } // namespace
 
 std::unique_ptr<Job> makeThrowEye() { return std::make_unique<ThrowEyeJob>(); }
+std::unique_ptr<Job> makeFindStronghold(int keep) { return std::make_unique<FindStrongholdJob>(keep); }
+std::unique_ptr<Job> makeFillPortal() { return std::make_unique<FillPortalJob>(); }
 
 } // namespace karakuri
