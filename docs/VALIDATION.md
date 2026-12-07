@@ -60,19 +60,20 @@ knocked a bot off twice (17 blocks down, dead; `7764bc06…`, `beef650b…`) and
 the cage's top killed one (`beef650b…`). Since `53dba6e0…` cages are left unless asked; the walls
 round the column built when one is opened have not been tried.
 
-**Endermen.** Angry endermen were counted as threats whoever they were after: in one fight the
-bot fled from 3 to 8 of them through whole sits (the dragon at 199 after 25 min, `3a9acab5…`). On
+**Endermen.** Angry endermen were counted as threats whoever they were after: in one fight the bot
+fled from 3 to 8 of them through whole sits (the dragon at 199 after 25 min, `3a9acab5…`). On
 `4f8b9649…` the fight logged how many there were: 1 to 4 angry within 32 blocks, none after the
 bot, in almost every count; those after the bot are the only ones counted now. Some still came
-after it (hits of about 2 through diamond armor, down to 7 health once while it fought two).
-From `1ef970a3…` to `8192b106…` they were the main damage: 4 to 51 enderman hits in each of 19
-fights, and two bots died mostly to them. Fighting them instead of running in iron armor or
-better (`3dcaa4d`, on `8192b106…`) did worse in a scenario of three angry endermen against a bot
-in diamond with a diamond sword (`endermen3_diamond`: 5 of 10 alive, against 10 of 10 running on
-`6c111833…`) and was reverted. Under a carved pumpkin (worn from the start by the run on
-`1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in any of 13 fights
-(`1169a537…`, `d519c817…`). One agent on `d519c817…` saw the helmet back on after the kill;
-another cancelled the fight under the pumpkin, and the fight it started again did not put the
+after it (hits of about 2 through diamond armor, down to 7 health once while it fought two). From
+`1ef970a3…` to `8192b106…` they were the main damage: 4 to 51 enderman hits in each of 19 fights,
+and two bots died mostly to them. In iron armor or better an angry one is already fought rather
+than fled at any health; also not counting them toward being outnumbered and standing to fight them
+at low health (`3dcaa4d`, on `8192b106…`) did worse in a scenario of three angry endermen against a
+bot in diamond with a diamond sword (`endermen3_diamond`: 5 of 10 alive, against 10 of 10 running
+on `6c111833…`) and was reverted. Under a carved pumpkin (worn from the start by the run on
+`1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in any of 22 fights
+(`1169a537…`, `d519c817…`, `7789a6e3…`). One agent on `d519c817…` saw the helmet back on after the
+kill; another cancelled the fight under the pumpkin, and the fight it started again did not put the
 helmet back (`26903d4`, not yet seen).
 
 **The breath, run from the wrong way.** On `6c111833…` and before, a bot fleeing a cloud took the
@@ -162,15 +163,21 @@ is past the newest event.
 
 **Reflex scenarios** (`tools/scenario.py`, 10 trials, `enderman_angry` 20) on the builds of these
 changes: `b138a86e…` (before `f25d2b9`), `6c111833…` (the cloud reflex and the path to the sit),
-`8192b106…` (the escape away from the dragon, the shot places, and `3dcaa4d`):
+`8192b106…` (the escape away from the dragon, the shot places, and `3dcaa4d`) and `7789a6e3…`
+(`3dcaa4d` reverted, no gaze guard under a pumpkin, no escape across the portal's basin, one
+crystal at a time):
 
-| Case | `b138a86e…` | `6c111833…` | `8192b106…` |
-|---|---|---|---|
-| `enderman_angry` | 6 of 20 alive | 9 of 20 | 7 of 20 |
-| `zombies3_unarmed` | 8 of 10 | 10 of 10 | 10 of 10 |
-| `camped` | 10 of 10 | 10 of 10 | 9 of 10 |
-| `endermen3_diamond` (since removed with `3dcaa4d`) | | 10 of 10 | 5 of 10 |
-| `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `skeleton_unarmed`, `pack_unarmed`, `skeleton_close`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 in each | the same | the same |
+| Case | `b138a86e…` | `6c111833…` | `8192b106…` | `7789a6e3…` |
+|---|---|---|---|---|
+| `enderman_angry` | 6 of 20 alive | 9 of 20, then 6 of 20 | 7 of 20 | 4 of 20, then 8 of 20 |
+| `zombies3_unarmed` | 8 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| `camped` | 10 of 10 | 10 of 10 | 9 of 10 | 10 of 10 |
+| `endermen3_diamond` (since removed with `3dcaa4d`) | | 10 of 10 | 5 of 10 | |
+| `spider_armed`, `spider_unarmed`, `zombie_unarmed`, `skeleton_unarmed`, `pack_unarmed`, `skeleton_close`, `creeper`, `zombie_cave`, `digin_zombie_3` / `_6` / `_9` | 10 of 10 in each | the same | the same | the same |
+
+The second `enderman_angry` runs of `6c111833…` and `7789a6e3…` were on the same day, one after the
+other: 15 and 12 of 40 alive. On earlier builds this case went from 1 of 5 to 9 of 20 alive, so
+the two are not told apart.
 
 ## 2026-12-06: portals, the End and the dragon (Spike 1)
 
