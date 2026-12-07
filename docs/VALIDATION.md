@@ -50,6 +50,42 @@ in peaceful with the time held at day:
   eyes in (no frame had one), "the portal is open", and `enter_portal` took the bot to the End's
   platform at (100, 50, 0).
 
+**In normal difficulty** (`dragon_run.py --no-agent --stronghold 500`, `a9f80597…`, run sn1): the
+lines crossed at (1714, -2559), (1713, -2558) twice; at the crossing after 4 throws it dug down, and
+at y 29, in the stronghold's halls, eight zombies and a skeleton were within 25 blocks, three zombies
+after it within 12. In diamond armor with a diamond sword it ran from the three (`outnumbered`), dug
+in, and the job stopped. `fill_portal` from the hole put all 12 eyes in. `enter_portal` set off from
+beside the frames; silverfish from the room's spawner hurt it, and with three in reach it ran
+(`outnumbered`), dug in and stopped, and the bot never got to the End. (The driver then waited 45
+minutes for a dragon job that had failed before it began to read the log: fixed in `24b654d`.)
+
+On `95f896e4…` (armored bots flee from six, `aaf0c40`; runs sm1, sm2, no agent), both found the room
+after 4 throws:
+- sm1: a creeper in the halls, kept from the bot and never reaching it, turned the creeper reflex on
+  13 times in 2 minutes, the walk to the frames turning back each time (`after`, not `sees`, so the
+  flee let go at once). The walk gave up 31.5 blocks off, `find_stronghold` still said done, and
+  `fill_portal` found no frame within 32.
+- sm2: `fill_portal` put 12 eyes in. `enter_portal` walked onto the frame's rim (y 13.8) with its
+  middle over the portal's cell, took that for being in it, and waited until it timed out at 90 s:
+  the portal block is 0.75 high, and the bot never touched it.
+
+**Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
+bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
+
+| Case | `a9f80597…` | `95f896e4…` (flee from six) | `d9a273e0…` (flee from four; paths 4 blocks from creepers) |
+|---|---|---|---|
+| `zombies3_iron` | survived 10/10, dug in 8 | survived 10/10, dug in 0, end health 14 to 20 | survived 10/10, dug in 1, end health 9 to 18 |
+| `zombies4_iron` | | | survived 10/10, dug in 10, 9 unhurt |
+| `zombies5_iron` | survived 10/10, dug in 8 | survived 10/10, dug in 8, end health 9 to 13 | |
+| `silverfish_iron` | | | (on `5f1d7d69…`, the same rule for them) survived 10/10, dug in 0, end health 20 |
+| `creeper_corridor` | | | goal reached 10/10 in 5.5 to 5.8 s, unhurt |
+
+On `5f1d7d69…`, `zombies4_iron` and `zombies5_iron` (flee from six) ended in a hole 17 times of 20
+after fighting down to 10 to 14 health: fighting four or five only spends health before the dig-in,
+so an armored bot now fights three and runs from four. `creeper_corridor` on `5f1d7d69…`, where a
+creeper within 5.5 blocks of the bot when the path was planned was left out of it (the bot starts
+5.1 off), still had all 10 gotos running at 90 s, the creeper reflex on and off as in sm1.
+
 ## 2026-12-07: the dragon killed from its prepared start (task I)
 
 Nobody watched from a client: everything here is from the server log and the decision log. Each
