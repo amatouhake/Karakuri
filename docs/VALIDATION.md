@@ -64,6 +64,12 @@ with a pumpkin and two iron ingots in place of the carved pumpkin):
 - `6cf95876…` (below 12 health in the crystal phase, the bot stops walking to the next crystal, goes out
   to 32 blocks from the middle and waits for 16): 6 of 6 from the console. No bot got that low before
   the crystals were done, so the wait was not seen; the lowest, 4, was from the breath while the dragon sat.
+- `eaef5aee…` (the wait given up after a minute), forced from the console: at the first crystal down, the
+  chestplate and leggings taken off for `damage <bot> 11` and put back. With food, the bot waited at 10
+  health ("the bot waits at 10 health to get back to 16 before the next crystal"), took up the crystals 23 s
+  later, and killed the dragon. With its food cleared and its hunger drained to 0 first, it waited at 9 while
+  starving down to 1, gave up after the minute ("health did not come back in a minute (1, hunger 0), on with
+  the crystals"), shot 5 more and died to the dragon at 1 health.
 
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).
