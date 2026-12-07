@@ -88,7 +88,7 @@ public:
         if (!next) return JobStep::fail(fmt::format("{} frames still without an eye, none of them took one", empty));
         if (countItem(sp, kEye) <= 0) return JobStep::fail(fmt::format("out of ender_eye with {} frames still empty", empty)).with("frames_empty", std::to_string(empty));
         Vec3 top{next->x + 0.5f, next->y + 0.9f, next->z + 0.5f};
-        if (sp.getEyePos().distanceTo(top) > 4.0f) {
+        if (!withinReach(sp, top)) {
             if (++mWalks > 40) return JobStep::fail("could not get within reach of the frames");
             mInner = makeApproach(*next, 4.0f);
             return JobStep::running();
