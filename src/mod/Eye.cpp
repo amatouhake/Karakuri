@@ -72,8 +72,9 @@ public:
             return mTicks > 200 ? finish(sp) : JobStep::running();
         }
         if (!mSeen) return mTicks > 40 ? JobStep::fail("no eye seen in the air after the throw") : JobStep::running();
-        // Gone: dropped as an item where it stopped, or shattered.
-        mInner = makeCollect(16.0f);
+        // Gone: dropped as an item where it stopped, or shattered. Only what lies under where it
+        // stopped: a collect of every item around walked off after stone and dirt and dug 12 down.
+        mInner = makeCollect(16.0f, {}, {BlockPos{(int)std::floor(mLast.x), (int)std::floor(mLast.y) - 2, (int)std::floor(mLast.z)}});
         return JobStep::running();
     }
 
