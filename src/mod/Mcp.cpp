@@ -610,7 +610,7 @@ std::vector<Tool> const& tools() {
         {"find_stronghold",
          "Follow eyes of ender to the nearest stronghold and dig down to its portal room: throws an eye, walks "
          "beside the line it flew, throws again on the way (every 200 blocks until two lines cross, then nearer), "
-         "and at the crossing digs down 15 blocks at a time until the end_portal_frame blocks are in sight. Keeps "
+         "and at the crossing digs down 15 blocks at a time until the end_portal_frame blocks are in sight, and walks to them. Keeps "
          "`keep` eyes (default 12) for the frames and throws only those over it; an eye that drops is picked up "
          "again. A trip of hundreds or thousands of blocks: follow it with wait_for_event (job_note: the first "
          "heading, where the lines cross, the dig). Done with the room's middle (data: room_x, room_y, room_z, frames, "
@@ -618,7 +618,7 @@ std::vector<Tool> const& tools() {
          obj({{"bot", kBot}, {"keep", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeFindStronghold(std::clamp(optInt(a, "keep", 12), 0, 64)); }); }},
         {"fill_portal",
-         "Put an eye of ender into every end_portal_frame within 16 blocks that has none, walking within reach of "
+         "Put an eye of ender into every end_portal_frame within 32 blocks that has none, walking within reach of "
          "each, until the End portal opens (the frames of a stronghold come with a few eyes already in). Done with "
          "where the portal is (data: portal_x, portal_y, portal_z, eyes_put); then enter_portal. Fails with how many "
          "frames are still empty when the eyes run out.",
