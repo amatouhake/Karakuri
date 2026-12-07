@@ -29,6 +29,16 @@ the portal in the middle for 5 to 50 s at a time, every 20 to 50 s. Its breath l
 that hurt 3 a hit through diamond armor, twice a second where two overlap, up to about 3.5 blocks
 above and below a cloud.
 
+**Through a portal.** On `8ceb26e8…`, twice from a reset world, a bot walked into a 3x3 floor of
+`end_portal` set by command in the Overworld and came out on the End's obsidian platform at
+(100,50,0). From there `testfor` found two crystals and no dragon, again 20 s later; with a ticking
+area over the middle added then, all ten crystals and the dragon. With the ticking area, `kr dragon`
+from the platform pillared out of it, shot crystals from the island and fought the dragon as from
+the prepared start (4 minutes watched, the dragon from 200 to 138). Without one, the fight failed at
+once: "no dragon within 160 blocks". The server's `tick-distance` is 4 chunks, so this is most
+likely the game loading only what is near a player. Since `fee3c6d` the fight walks toward the
+middle, up to 40 blocks a leg, before it gives up; not yet seen.
+
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).
 - Low arcs hit: crystals 20 to 45 blocks off went down with 1 to 4 arrows.
