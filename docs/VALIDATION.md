@@ -54,6 +54,10 @@ with a pumpkin and two iron ingots in place of the carved pumpkin):
   agents followed the crystals going down; three read "1 left in sight" followed by "6 left in sight" as the
   fight going backwards (since `86c46e1` a note says when more come into sight). One used the `now` of an
   empty wait to see the flee reflex holding the bot.
+- `c15bdc66…` (a sit with no hit says why; a note when more crystals come into sight): 4 of 4 with an
+  agent in iron armor with an iron sword and 64 arrows. Of 9 sits with no hit, the notes gave the breath
+  ("no place by it out of its breath") for 5 and the bot still on its way for 2. Agents still asked for one
+  count of all ten crystals, and one asked for the bot to come in behind the dragon once the breath is gone.
 
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).
@@ -215,6 +219,7 @@ spawn to the kill):
 | `1a1faa3f…`, from the Overworld | PASS four times: dead after 4.9, 4.0, 4.5 and 13.0 min, back, no death (the last: the fight stopped by the agent and started again, see above) | 16, 17, 18 and about 40; 4, 5, 4 and 6 jobs | 14, 14, 14, 14 | 0 |
 | `cf4dc514…`, from the Overworld | PASS twice: dead after 6.5 and 4.8 min, back, no death | 17 and about 23, 4 jobs each | 16, 14 | 0 |
 | `4087ca75…`, from the Overworld | PASS four times: dead after 15.5, 7.4, 5.7 and 6.3 min, back, no death | about 49, 21, 27 and 26, 4 jobs each | 10, 13, 15, 15 | 0 |
+| `c15bdc66…`, from the Overworld, iron armor and sword, 64 arrows | PASS four times: dead after 4.7, 9.0, 13.2 and 8.7 min, back, no death | about 22, 30, 38 and 15, 4 jobs each | 9, 13, 9, 4 | 0 |
 
 What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
 counts what left the inventory), caged and missed crystals were reported as one number (now apart),
