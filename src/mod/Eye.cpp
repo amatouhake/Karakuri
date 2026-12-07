@@ -250,6 +250,13 @@ public:
         auto f = sp.getFeetPos();
         if (mDown) return dig(sp);
         bool canThrow = countItem(sp, kEye) > mKeep;
+        // Sent again after a reflex stopped it at the room's door: an eye thrown underground there and
+        // walks along its line went nowhere (8 legs), with the frames 20 blocks off.
+        if (!mLookedFirst) {
+            mLookedFirst = true;
+            auto r       = looked(sp);
+            if (mRoom) return r;
+        }
         if (mSights.empty()) {
             if (!canThrow) return JobStep::fail(fmt::format("needs more than {} ender_eye: those are kept for the frames", mKeep));
             return throwEye(sp);
@@ -364,6 +371,7 @@ private:
     std::optional<Vec3>  mRoom;
     BlockPos             mRoomFrame;
     int                  mRoomWalks{0};
+    bool                 mLookedFirst{false};
     JobStep              mFound;
     std::unique_ptr<Job> mInner;
 };
