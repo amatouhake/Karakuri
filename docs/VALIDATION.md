@@ -74,7 +74,7 @@ on `6c111833…`) and was reverted. Under a carved pumpkin (worn from the start 
 `1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in 39 of 41 fights
 (`1169a537…`, `d519c817…`, `7789a6e3…`, `fd9babc5…`, `b596602c…`). In the other two, both with an
 agent, an enderman was angry before the agent started the fight: one hit the bot twice from 1.3 s
-after the pumpkin went on; the other (`b596602c…`) once 0.5 s before the fight began and once after
+after the pumpkin went on; the other (`b596602c…`) once 1.6 s before the fight began and once after
 the pumpkin, while the dragon hit it too, from 20 to 8 health in 7 s. Without one on `7789a6e3…`: 3 to 16
 enderman hits in each of 6 fights, and one bot died to them (14 hits). One agent on `d519c817…` saw the helmet back on after the
 kill; another cancelled the fight under the pumpkin, and the fight it started again did not put the
@@ -102,8 +102,9 @@ step as it comes to it. On `b596602c…` (both) no bot died in 12 fights, but th
 less: 45 breath hits in 12 fights (0 to 9 each), against 41 in the last 12 on `7789a6e3…` (0 to
 9). What changed is how long it lasted: the longest run of breath hits 25 ticks apart or less was 3
 in one fight and 2 or fewer in the rest, against 5 and 4 (the two deaths) on `7789a6e3…`; the
-slowest second of a flee from a cloud was under 1.6 blocks in 5 fights, against 7 of 12.
-Twelve fights cannot tell this from luck.
+slowest second of a flee from a cloud was 1.6 blocks or less in 6 fights, against 7 of 12, and
+the slowest of all was 0.2 (against 0.6): the stalls in a cloud are not seen to be fewer. Twelve
+fights cannot tell either from luck.
 
 **Crystals, to and fro.** On `1169a537…` and `d519c817…` the first crystal went down in about 15 s
 and the second 3 to 27 minutes later in all 13 fights; the rest followed within 2 minutes. The bot
@@ -176,7 +177,7 @@ spawn to the kill):
 | `d519c817…` | PASS: dead after 13.8 min, back, no death (the fight stalled; crystals shot by hand) | about 50, 8 jobs | 5 | 0 |
 | `7789a6e3…` | PASS three times: dead after 5.9, 6.1 and 5.1 min, back, no death | about 13, 15 and 25, 2 jobs each | 9, 13, 18 | 0 |
 | `7789a6e3…` | PASS four times: dead after 5.8, 6.1, 7.6 and 4.8 min, back, no death | about 32, 22, 16 and 21, 2 jobs each | 17, 11, 14, 16 | 0 |
-| `7789a6e3…` | FAIL twice: died in fireball clouds (see above), after 0.5 min and after 6 min | 7 and about 24, 1 job each | 0 | |
+| `7789a6e3…` | FAIL twice: died in clouds away from the portal (see above), after 0.5 min and after 6 min | 7 and about 24, 1 job each | 0 | |
 | `fd9babc5…` (`22cdc7c` only) | PASS: dead after 7.5 min, back, no death | 2 jobs | 16 | 0 |
 | `b596602c…` | PASS six times: dead after 8.4, 6.7, 4.7, 8.0, 8.8 and 9.5 min, back, no death | about 20, 15, 12, 20, 17 and 30, 2 jobs each | 8, 9, 13, 8, 6, 8 | 0 |
 
@@ -217,8 +218,8 @@ crystal at a time):
 The second `enderman_angry` runs of `6c111833…` and `7789a6e3…` were on the same day, one after the
 other: 15 and 12 of 40 alive. On earlier builds this case went from 1 of 5 to 9 of 20 alive, so
 the two are not told apart. `camped` on `b596602c…` lost two trials of ten; the escape from clouds
-(the change in that build) does not run without a cloud, and this case lost 4 of 30 before
-(2026-11-30).
+(the change in that build) does not run without a cloud, but since 2026-11-30 this case had lost at
+most one trial a sweep.
 
 ## 2026-12-06: portals, the End and the dragon (Spike 1)
 
