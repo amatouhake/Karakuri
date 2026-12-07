@@ -842,7 +842,7 @@ private:
                     ok = step;
                 }
                 heights[i] = y;
-                options[i].usable = ok && !mEscapeBlocked.contains(i);
+                options[i].usable = ok && !mEscapeBlocked.contains(i) && !acrossPortal(sp, f, options[i]);
             }
             auto pick = cloudEscape(seen, options);
             mEscapeAt = mTicks + 20;
@@ -871,6 +871,18 @@ private:
             mEscapeLast = f;
         }
         return true;
+    }
+
+    // In the End, a way out that runs over the exit portal's basin and past its pillar: walked
+    // straight, it looked open a block at a time, but a bot that ran into it was stuck against the
+    // rim and the pillar and died in the breath there. Out of the basin is still fine.
+    static bool acrossPortal(SimulatedPlayer& sp, Vec3 const& from, FleeOption const& to) {
+        if ((int)sp.getDimensionId() != 2) return false;
+        float dx = to.x - from.x, dz = to.z - from.z, len2 = dx * dx + dz * dz;
+        float t  = len2 > 0 ? std::clamp(((0.5f - from.x) * dx + (0.5f - from.z) * dz) / len2, 0.0f, 1.0f) : 0.0f;
+        float closest = std::hypot(from.x + dx * t - 0.5f, from.z + dz * t - 0.5f);
+        float now     = std::hypot(from.x - 0.5f, from.z - 0.5f);
+        return closest < 4.0f && closest < now - 0.5f;
     }
 
     // Hits a monster that has caught up, without stopping: a player running from a pack hits back at
