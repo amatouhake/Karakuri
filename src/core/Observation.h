@@ -187,6 +187,7 @@ inline float cloudClearance(Observation const& o, float fx, float fz, float tx, 
 }
 
 inline constexpr int kArmorAgainstDeadly = 15; // all iron
+inline constexpr float kCreeperBeside = 2.5f;   // a creeper this near counts, seen or not
 
 struct Senses {
     float melee{6};    // a monster this close can hurt the bot...
@@ -225,7 +226,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (p.ownJob) continue;
         if (p.explodes) {
             float d = detail::dist(o.feetX, o.feetY, o.feetZ, m);
-            if (m.sees && d <= s.creeper && d <= b.creeper) {
+            // One right beside the bot whether it sees it or not: in a shaft its sight came and went
+            // every 7 ticks, the flee stopped each time, and after 13 s it blew (20 health to 2 in
+            // diamond armor).
+            if ((m.sees || d <= kCreeperBeside) && d <= s.creeper && d <= b.creeper) {
                 b.creeper       = d;
                 b.creeperFusing = m.fusing;
             }

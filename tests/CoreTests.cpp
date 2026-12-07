@@ -468,6 +468,8 @@ void observation() {
     auto creeper = at("creeper", 3, 0, 0);
     o.monsters   = {creeper};
     check(bodyState(o).threats == 0 && bodyState(o).creeper > 1e8f, "a creeper that does not see the bot is ignored, and never a threat to fight");
+    o.monsters = {at("creeper", 2, 0, 0)};
+    check(bodyState(o).creeper < 2.1f, "...unless it is within 2.5 blocks: its sight of a bot in a shaft comes and goes");
     creeper.sees = true;
     creeper.y    = -4; // in a cave below: measured from the feet in 3D
     o.monsters   = {creeper};

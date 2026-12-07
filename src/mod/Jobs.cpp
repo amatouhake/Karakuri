@@ -904,6 +904,9 @@ private:
         mStrike.tick();
         if (mDigging || !mStrike.ready()) return;
         auto* m = nearestMonster(sp, kStrikeReach, false);
+        // A creeper this close is about to blow whatever the bot does: a hit knocks it back, and a
+        // bot cornered in its shaft by one did nothing for 13 s before it blew.
+        if (!m) m = nearestMonster(sp, kCreeperBeside, true);
         if (!m) return;
         sp.setSelectedSlot(bestWeaponSlot(sp));
         sp.simulateLookAt(*m, sim::LookDuration::Instant);

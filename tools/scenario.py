@@ -54,6 +54,12 @@ SCENARIOS = {
                                     "fill {x+4} 98 {z} {x+6} 100 {z+2} stone", "fill {x+5} 99 {z+1} {x+5} 102 {z+1} air",
                                     "summon creeper {x+5} 99 {z+1}"],
                              monsters=[], seconds=90, after=[(2.0, "kr goto {bot} {x+14} {y} {z}")], job=True),
+    # A bot down its own 1x1 shaft that has opened into a hall beside its feet, a creeper in the hall:
+    # its sight of the bot came and went, the flee stopped every 7 ticks, and it blew after 13 s.
+    "creeper_shaft":   dict(setup=["give {bot} diamond_sword", "fill {x-2} 97 {z-2} {x+4} 100 {z+2} stone",
+                                   "fill {x} 98 {z} {x} 100 {z} air", "fill {x+1} 98 {z} {x+4} 99 {z} air",
+                                   "tp {bot} {x} 98 {z}", "summon creeper {x+3} 98 {z}"],
+                            monsters=[], seconds=45),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     # A night's pack as an obtain met it in the generated world: one that shoots and two that walk
     # up, the bot unarmed and at full health. The flee ran for room to dig until the arrows killed it.
