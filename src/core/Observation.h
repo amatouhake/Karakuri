@@ -222,14 +222,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         // from every angry one left no time to fight.
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
         if (d > (p.ranged ? s.ranged : s.melee)) continue;
-        // In that armor it is fought like a spider: it teleports to its target, so no run shakes it
-        // off, and a bot in diamond that ran from three was hit 2 at a time until dead.
-        bool fought = p.deadly && o.armor >= kArmorAgainstDeadly;
         ++b.threats;
-        if (fought) ++b.noOutrun;
         if (d < nearest) {
             nearest   = d;
-            b.keepsUp = p.keepsUp || fought;
+            b.keepsUp = p.keepsUp;
         }
     }
     b.threatNear = b.threats > 0;

@@ -467,24 +467,6 @@ void observation() {
     o.monsters = {at("enderman", 10, 0, 0)};
     o.armor    = 20;
     check(!bodyState(o).deadly, "in diamond armor an angry enderman is not deadly");
-    {
-        // It cannot be run from either (it teleports to its target): in the End a bot in diamond ran
-        // from three, outnumbered, and was hit 2 at a time until dead.
-        o.monsters = {at("enderman", 2, 0, 0), at("enderman", -2, 0, 0), at("enderman", 0, 0, 2)};
-        auto b     = bodyState(o);
-        check(b.threats == 3 && b.noOutrun == 3 && b.keepsUp, "angry endermen near a bot in diamond: kept up with, not run from");
-        b.armed          = true;
-        b.health         = 5;
-        b.ticksSinceHurt = 2;
-        ReflexArbiter a;
-        check(a.choose(b) == Reflex::Fight, "three of them at low health: fought, not fled");
-        o.monsters.push_back(at("zombie", 3, 0, 0));
-        o.monsters.push_back(at("zombie", -3, 0, 0));
-        o.monsters.push_back(at("zombie", 0, 0, -3));
-        b = bodyState(o);
-        b.armed = true;
-        check(ReflexArbiter{}.choose(b) == Reflex::Flee, "three zombies besides still outnumber it");
-    }
     o.armor = 0;
 
     {
