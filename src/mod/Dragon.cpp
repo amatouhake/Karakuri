@@ -139,6 +139,9 @@ public:
             if (mCrystalsSeen >= 0 && (int)crystals.size() < mCrystalsSeen)
                 note(fmt::format("{} down, {} left", mCrystalsSeen - (int)crystals.size() == 1 ? "a crystal is" : "crystals are", crystals.size()));
             mCrystalsSeen = (int)crystals.size();
+            // The one it went for, until it is down or given up: nearest first anew each tick, a bot
+            // between two went back and forth between their places for 3 to 19 minutes, no arrow shot.
+            std::stable_partition(crystals.begin(), crystals.end(), [&](Seen const& c) { return c.id.rawID == mTarget; });
             for (auto const& c : crystals) {
                 if (mSkipped.contains(c.id.rawID)) continue;
                 auto cage = cageOf(sp, c.pos, mWiden.contains(c.id.rawID));
@@ -162,6 +165,7 @@ public:
                 note(fmt::format("crystals done ({}), now the dragon (health {:.0f}); it heals from those left", left, dragon.health));
                 mPhase = Phase::Dragon;
             } else {
+                mTarget  = next->id.rawID;
                 Vec3 aim = crystalAim(next->pos);
                 // In a cage of iron bars (two of the ten): opened on the side that looks at the
                 // middle of the island, from a column of blocks built beside it, then shot through
@@ -532,6 +536,7 @@ private:
     std::set<size_t>        mUnplaceable;
     std::map<size_t, int>   mPlaceTries;
     std::map<int64_t, int>  mTries, mCageSteps, mCageWait;
+    int64_t                 mTarget{-1};
     std::map<int64_t, std::vector<BlockPos>> mUsedSpots;
     std::optional<BlockPos> mStage;
     int                     mStageFailures{0};
