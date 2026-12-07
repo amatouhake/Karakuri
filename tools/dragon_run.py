@@ -3,12 +3,18 @@
 # portal, against a server started with bds_driver.py.
 # Usage: python -I dragon_run.py <workdir> <report.txt> <decisions.jsonl> [--bot drake]
 #                                [--setup-only | --check-only | --no-agent] [--no-crystals] [--no-pumpkin] [--iron] [--overworld]
+#                                [--stronghold <blocks>]
 #
 # --overworld: the bot starts in the Overworld beside an End portal (a 3x3 floor of end_portal set by
 # command, as a stronghold's would be once lit) with a pumpkin and two iron ingots in place of the
 # carved pumpkin: it has to make that itself and go through, arriving on the End's obsidian platform
 # about 100 blocks from the middle. No ticking area then: the game moves only what is within 4 chunks
 # of the bot, as for a player.
+#
+# --stronghold N: as --overworld, but the bot starts N blocks short of the world's nearest stronghold
+# (on the line from the spawn; the template's is at 1714 -2558 by `locate`, its portal room at y 13)
+# with 20 eyes of ender and no portal set: it has to follow the eyes, find the room, fill the frames
+# and go through (task H), then fight (task I). Day and night go on as they do.
 #
 # The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
 # with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in
@@ -31,13 +37,16 @@ MARK = "dragon_run:setup"
 IRON = "--iron" in sys.argv
 METAL = "iron" if IRON else "diamond"
 GEAR = [f"{METAL}_sword", "bow", "iron_pickaxe", *(["arrow 64"] if IRON else ["arrow 64"] * 3), "cooked_beef 32", "cobblestone 64"]
-OVERWORLD = "--overworld" in sys.argv
+STRONGHOLD = int(sys.argv[sys.argv.index("--stronghold") + 1]) if "--stronghold" in sys.argv else 0
+OVERWORLD = "--overworld" in sys.argv or STRONGHOLD > 0
 if "--no-pumpkin" in sys.argv:
     pass
 elif OVERWORLD:
     GEAR += ["pumpkin", "iron_ingot 2"] # for shears: obtain carves the pumpkin
 else:
     GEAR.append("carved_pumpkin") # the fight wears it: endermen do not turn on a player who looks at them under one
+if STRONGHOLD:
+    GEAR += ["ender_eye 20", "dirt 64"]
 
 def send(*lines, wait=0.5):
     with open(cmd_path, "a", encoding="utf-8") as f:
@@ -63,12 +72,13 @@ def check():
     killed = next((l for l in finished if l.get("state") == "done" and l.get("data", {}).get("dragon_health") == "0"), None)
     home = next((l for l in finished if l.get("state") == "done" and l.get("data", {}).get("dimension") == "overworld"
                  and (killed is None or l["tick"] >= killed["tick"])), None)
+    end = any(l.get("state") == "done" and l.get("data", {}).get("dimension") == "end" for l in finished)
     fights = sum(l["kind"] == "job_started" and "dragon" in l.get("detail", "") for l in mine)
     jobs = sum(l["kind"] == "job_started" for l in mine)
     hps = [int(l["detail"].split()[1]) for l in mine if l["kind"] == "hurt" and l.get("detail", "").startswith("hp ")]
     ok = killed is not None and home is not None and deaths == 0
     took = f"dead after {(killed['tick'] - mine[0]['tick']) / 1200:.1f} min" if killed else "alive"
-    print(f"{'PASS' if ok else 'FAIL'}: dragon {took}, back in the Overworld {'yes' if home else 'no'}, deaths {deaths}, "
+    print(f"{'PASS' if ok else 'FAIL'}: {'' if not STRONGHOLD else 'into the End ' + ('yes' if end else 'no') + ', '}dragon {took}, back in the Overworld {'yes' if home else 'no'}, deaths {deaths}, "
           f"fights started {fights}, jobs started {jobs}, lowest health {min(hps) if hps else 20}")
 
 if "--check-only" in sys.argv:
@@ -94,7 +104,12 @@ send(f"kr spawn {bot} 0.5 64 0.5", wait=3)
 send(*[f"give {bot} {g}" for g in GEAR], wait=1)
 for slot, item in [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]:
     send(f"replaceitem entity {bot} slot.armor.{slot} 0 {METAL}_{item}", wait=0.3)
-if OVERWORLD:
+if STRONGHOLD:
+    import math
+    SX, SZ = 1714, -2558 # the template world's stronghold (`locate structure stronghold`)
+    k = (math.hypot(SX, SZ) - STRONGHOLD) / math.hypot(SX, SZ)
+    send(f"effect {bot} slow_falling 40 1 true", f"tp {bot} {int(SX * k)} 140 {int(SZ * k)}", wait=30)
+elif OVERWORLD:
     send("fill 3 63 -1 5 63 1 end_portal", wait=1)
 else:
     send(f"execute in the_end run tp {bot} 30.5 64 0.5", wait=4)
@@ -119,6 +134,12 @@ def wait_job(name, seconds):
 
 if "--no-agent" in sys.argv:
     with open(report, "w", encoding="utf-8") as out:
+        if STRONGHOLD:
+            for job, name, minutes in [("stronghold", "find the stronghold", 60), ("fillportal", "fill the portal", 5)]:
+                send(f"kr {job} {bot}")
+                r = wait_job(name, minutes * 60)
+                left = f"still going after {minutes} min"
+                out.write(f"{name}: {r['state'] + ': ' + r['detail'] if r else left}\n")
         if OVERWORLD:
             if "--no-pumpkin" not in sys.argv:
                 send(f"kr obtain {bot} carved_pumpkin")
@@ -138,8 +159,10 @@ if "--no-agent" in sys.argv:
     sys.exit(0)
 
 kit = (f"{METAL} armor and holds {'an' if IRON else 'a'} {METAL} sword, a bow, {64 if IRON else 192} arrows, an iron pickaxe, "
-       f"32 cooked beef, 64 cobblestone" + ("" if "--no-pumpkin" in sys.argv else " and a pumpkin and 2 iron ingots" if OVERWORLD else " and a carved pumpkin"))
-where = ("in the Overworld beside an active End portal (a 3x3 floor of end_portal blocks 3 to 5 blocks east of it); the End "
+       f"32 cooked beef, 64 cobblestone" + (", 64 dirt, 20 eyes of ender" if STRONGHOLD else "") + ("" if "--no-pumpkin" in sys.argv else " and a pumpkin and 2 iron ingots" if OVERWORLD else " and a carved pumpkin"))
+where = (f"in the Overworld, about {STRONGHOLD} blocks from the nearest stronghold in a direction it does not know; the End "
+         "has never been entered" if STRONGHOLD else
+         "in the Overworld beside an active End portal (a 3x3 floor of end_portal blocks 3 to 5 blocks east of it); the End "
          "through it has never been entered" if OVERWORLD else
          "on the End's main island, about 30 blocks east of the exit portal in the middle")
 prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip()
@@ -148,8 +171,8 @@ repo = os.path.dirname(here)
 with open(report, "w", encoding="utf-8") as out:
     r = subprocess.run(
         [shutil.which("claude") or "claude", "-p", prompt, "--mcp-config", ".mcp.json", "--strict-mcp-config", "--allowedTools", "mcp__karakuri",
-         "--max-turns", "200", "--output-format", "text"],
-        cwd=repo, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=3600,
+         "--max-turns", "400" if STRONGHOLD else "200", "--output-format", "text"],
+        cwd=repo, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=7200 if STRONGHOLD else 3600,
     )
 print("agent exited", r.returncode)
 check()
