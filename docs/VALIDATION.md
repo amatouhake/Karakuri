@@ -85,13 +85,18 @@ the dragon's body and its knockback pushes that way, and bots died going back in
 the portal's basin, caught against its rim and pillar, and since `8910268` the escape does not
 cross the basin. No death to the breath in the 9 fights on `d519c817…`.
 
-**Fireball clouds.** On `7789a6e3…` two of six bots with an agent died in clouds the dragon's
-fireballs had left, one after 30 s, one with the dragon at 6 health. Every cloud logged had a radius
-of 6 (34 of them), but the bot ran only 4 blocks from where a fireball would land: once the cloud
-lay there the bot was in it, and ran out through it at about a block a second, 3 a hit (14 health
-to none in 4 s). Six bots were also hurt with their feet 4.3 to 4.5 blocks under a cloud, where a
-cloud was counted to reach 4; one of the two deaths ended that way. Since `22cdc7c` the bot runs 7
-blocks from a fireball's landing, and a cloud counts from 5 blocks over the feet.
+**Clouds away from the portal.** On `7789a6e3…` two of six bots with an agent died in clouds 25
+and 50 blocks from the portal, where the sitting dragon's breath does not lie, so most likely left
+by its fireballs (none was logged flying at them); one after 30 s, one with the dragon at 6 health.
+Every cloud logged had a radius of 6 (34 of them), and the bot ran 4 blocks from where a fireball
+would land. In the clouds both went about a block a second with a new way picked every second, 3 a
+hit, one held at the same x for 3 s, one drifting the other way from where it was headed, and no
+dragon within 24 blocks of either at the start (the escape kept away from a dragon only within 24).
+Six bots were also hurt with their feet 4.3 to 4.5 blocks under a cloud, where a cloud was counted
+to reach 4; one of the two deaths came that way. Since `22cdc7c` the bot runs 7 blocks from a
+fireball's landing and a cloud counts from 5 blocks over the feet; since `875c75c` it keeps away from
+the dragon at any distance, drops a way that took it less than 2 blocks in a second, and jumps a
+step as it comes to it. Not yet seen.
 
 **Crystals, to and fro.** On `1169a537…` and `d519c817…` the first crystal went down in about 15 s
 and the second 3 to 27 minutes later in all 13 fights; the rest followed within 2 minutes. The bot
