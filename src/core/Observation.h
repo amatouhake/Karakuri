@@ -120,10 +120,12 @@ inline std::optional<Incoming> incomingFireball(Observation const& o, float reac
 
 // Which way out of the clouds, and away from where a fireball is about to land: the usable option
 // farthest clear of all of them, past their edge. Walked straight at, not pathed: every hit knocks
-// the bot about, and a path whose next step is no longer under it is thrown away. Never toward a
-// dragon within 24 blocks while another way is open: the sitting one breathes away from its body,
-// so the nearest edge is often across the portal under it, and each hit knocks the bot back out
-// into the cloud (seen: four bots held in place there until dead, 3 a hit).
+// the bot about, and a path whose next step is no longer under it is thrown away. Never toward the
+// dragon while another way is open: each hit knocks the bot away from it, back into the cloud. The
+// sitting one breathes away from its body, so the nearest edge is often across the portal under it
+// (seen: four bots held in place there until dead, 3 a hit); and a bot running from a fireball's
+// cloud toward one 24 blocks off and more went a block a second, its way picked anew every second,
+// and died.
 inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeOption> const& options) {
     struct Area {
         float x, z, r;
@@ -134,7 +136,7 @@ inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeO
     if (areas.empty()) return std::nullopt;
     SeenMonster const* dragon = nullptr;
     for (auto const& m : o.monsters)
-        if (profileOf(m.type).ownJob && std::hypot(m.x - o.feetX, m.z - o.feetZ) < 24.0f) dragon = &m;
+        if (profileOf(m.type).ownJob) dragon = &m;
     std::optional<size_t> best;
     float                 bestClear = -1e9f;
     for (size_t i = 0; i < options.size(); ++i) {

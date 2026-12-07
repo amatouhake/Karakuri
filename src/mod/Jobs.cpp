@@ -811,13 +811,15 @@ private:
         if (!mEscape || mTicks >= mEscapeAt) {
             auto  f  = sp.getFeetPos();
             int   fy = (int)std::floor(f.y + 0.5f);
-            float r  = 4;
+            // Past where a fireball's cloud will reach, or a cloud's edge.
+            float r  = incomingFireball(seen) ? kFireballCloud + 2 : 4;
             for (auto const& c : seen.clouds) r = std::max(r, c.radius + 3);
             BlockWorld w(sp.getDimensionBlockSource(), sp);
             auto       options = fleeRing(f.x, f.z, std::min(r, 10.0f));
-            // A way that got the bot nowhere in the last second (the portal's bedrock, a pillar)
-            // is not tried again while it is in this cloud.
-            if (mEscape && std::hypot(f.x - mEscapeFrom.x, f.z - mEscapeFrom.z) < 1.0f) mEscapeBlocked.insert(mEscapePick);
+            // A way that got the bot little way in the last second (the portal's bedrock, a pillar,
+            // each hit knocking it back) is not tried again while it is in this cloud: a sprint
+            // goes 5 blocks a second, and two bots that went 1 to 1.5 kept to their ways and died.
+            if (mEscape && std::hypot(f.x - mEscapeFrom.x, f.z - mEscapeFrom.z) < 2.0f) mEscapeBlocked.insert(mEscapePick);
             // Walked straight, so the way there is checked a block at a time: ground that goes up or
             // down at most a block a step, and room for the body (not the portal's pillar).
             auto open = [](path::Cell c) {
@@ -864,8 +866,17 @@ private:
         }
         sp.setSprinting(hunger(sp) > 6);
         sp.simulateMoveToLocation(*mEscape, 1.0f, true);
-        // A block up on the way is jumped: walked at, it stops the bot dead.
+        // A block up on the way is jumped as the bot comes to it: walked at, it stops the bot dead,
+        // and waiting to see it stopped cost a hit at a step (seen: a block in 25 ticks).
         auto f = sp.getFeetPos();
+        if (float dx = mEscape->x - f.x, dz = mEscape->z - f.z, len = std::hypot(dx, dz); len > 0.5f && sp.isOnGround()) {
+            BlockWorld w(sp.getDimensionBlockSource(), sp);
+            int        fy    = (int)std::floor(f.y + 0.5f);
+            int        ax    = (int)std::floor(f.x + dx / len * 0.9f), az = (int)std::floor(f.z + dz / len * 0.9f);
+            auto       open  = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable || c.kind == path::CellKind::Danger; };
+            bool       step  = path::canStandOn(w.cell({ax, fy, az})) && open(w.cell({ax, fy + 1, az})) && open(w.cell({ax, fy + 2, az}));
+            if (step) sp.simulateJump();
+        }
         if (++mEscapeTicks % 5 == 0) {
             if (std::hypot(f.x - mEscapeLast.x, f.z - mEscapeLast.z) < 0.3f) sp.simulateJump();
             mEscapeLast = f;

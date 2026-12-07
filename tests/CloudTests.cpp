@@ -111,6 +111,12 @@ void fireballTests() {
         if (op.x < 0) op.usable = false;
     auto toward = cloudEscape(o, options);
     check(toward && options[*toward].x > 0, "escape: toward the dragon when nothing else is open");
+    // Each hit's knockback pushes away from the dragon wherever it is: a bot running from a
+    // fireball's cloud toward one 30 blocks off went a block a second, and died.
+    o.monsters[0].x = 40;
+    options         = fleeRing(0, 0, 6, 16);
+    auto far        = cloudEscape(o, options);
+    check(far && options[*far].x < 0, "escape: away from a dragon far off too");
     o.monsters.clear();
     o.clouds.clear();
     check(!cloudEscape(o, options), "escape: nothing to escape");
