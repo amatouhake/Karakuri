@@ -279,10 +279,9 @@ void reflexOutnumbered() {
 
     ReflexArbiter c(cfg);
     t.armored = true;
-    t.threats = 5;
-    check(c.choose(t) == Reflex::Fight, "armed and in iron or better against five: fight");
-    t.threats = 6;
-    check(c.choose(t) == Reflex::Flee, "...against six: flee");
+    check(c.choose(t) == Reflex::Fight, "armed and in iron or better against three: fight");
+    t.threats = 4;
+    check(c.choose(t) == Reflex::Flee, "...against four: flee");
     c.reset();
     t.armed   = false;
     t.threats = 2;

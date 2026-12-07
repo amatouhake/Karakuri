@@ -59,7 +59,9 @@ struct ReflexConfig {
     int   outnumberedUnarmed{2}; // ...or this many without a weapon (each zombie hits for 3)
     // ...or this many armed and armored. A stronghold's dark halls held eight zombies round a bot in
     // diamond armor, three of them in reach: running from three made it dig in, and its job stopped.
-    int   outnumberedArmored{6};
+    // In iron with an iron sword it beat three standing (10 of 10, 14 health left or more); against
+    // four or five it fought down to 10 to 14 and dug in all the same (17 of 20).
+    int   outnumberedArmored{4};
     float creeperStart{4};      // step away from a creeper this close (its fuse lights at about 3), at any
     float creeperStop{16};      // ...health; keep away until it is this far (a walking bot pulls away faster from there)
     // Swim up once this little air is left with the eyes under water. A full supply is 300 ticks and

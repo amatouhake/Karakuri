@@ -39,9 +39,21 @@ SCENARIOS = {
     # iron armor with an iron sword, already after it. Does it fight them or dig in?
     "zombies3_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4)], seconds=45,
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
+    "zombies4_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4), ("zombie", 4, 3)], seconds=60,
+                            after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
+    # The portal room's spawner: silverfish hit for 1 and come four at a time.
+    "silverfish_iron": dict(setup=[*IRON_KIT], monsters=[("silverfish", 2, 0), ("silverfish", -2, 1), ("silverfish", 0, -2), ("silverfish", 1, 2)], seconds=45,
+                            after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "zombies5_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4),
                                                          ("zombie", 4, 3), ("zombie", -2, -4)], seconds=60,
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
+    # A creeper that cannot get out, beside the way: one in a stronghold's halls turned the creeper
+    # reflex on 13 times in 2 minutes while the job walked back toward it each time. A corridor
+    # through a block of stone with the creeper in a pit 2 deep beside it, and a goto past the block.
+    "creeper_corridor": dict(setup=["fill {x+1} 101 {z-3} {x+12} 103 {z+3} stone", "fill {x+1} 101 {z} {x+12} 102 {z} air",
+                                    "fill {x+4} 98 {z} {x+6} 100 {z+2} stone", "fill {x+5} 99 {z+1} {x+5} 102 {z+1} air",
+                                    "summon creeper {x+5} 99 {z+1}"],
+                             monsters=[], seconds=90, after=[(2.0, "kr goto {bot} {x+14} {y} {z}")], job=True),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     # A night's pack as an obtain met it in the generated world: one that shoots and two that walk
     # up, the bot unarmed and at full health. The flee ran for room to dig until the arrows killed it.
