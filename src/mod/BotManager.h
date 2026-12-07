@@ -59,6 +59,7 @@ struct Bot {
     std::string          lastResult{"-"};
     int64_t              lastHurtTick{-100000};
     int64_t              lastHurtEventTick{-100000};
+    bool                 lowNoted{false}; // a job_note said the bot is down to 8 health or less
     int64_t              lastAvertLogTick{-100000};
     int64_t              respawnAt{-1};
     int64_t              movedHomeAt{-100000}; // tick the bot was last sent to its respawn point's dimension

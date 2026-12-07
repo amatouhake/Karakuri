@@ -82,15 +82,9 @@ public:
             }
         }
         if (mTicks % 10 == 1) arrowsUsed(sp);
-        // Agents saw the bot's health only when they polled, and the deaths came between two notes.
+        // The lowest health goes into the result; the note at 8 or less comes from BotManager::onHurt.
         mHealth = (float)sp.getHealth();
         mLowest = std::min(mLowest, mHealth);
-        if (mHealth <= 8 && !mLowNoted) {
-            mLowNoted = true;
-            note(fmt::format("the bot is down to {:.0f} health", mHealth));
-        } else if (mHealth >= 14) {
-            mLowNoted = false;
-        }
         if (mTicks % 400 == 0) {
             auto [angry, after] = angryEndermen(sp, 32);
             if (angry > 0) logger().info("{} dragon fight: {} angry endermen within 32 blocks, {} after the bot", sp.getRealName(), angry, after);
@@ -664,7 +658,6 @@ private:
     Cooldown                mStrike{10};
     static constexpr float  kReach = 3.0f;
     float                   mDragonHealth{0}, mHealth{20}, mLowest{20};
-    bool                    mLowNoted{false};
 };
 
 } // namespace
