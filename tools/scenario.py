@@ -14,6 +14,8 @@ import argparse, hashlib, json, os, re, sys, time
 ARENA_Y = 100          # the grass layer; bots stand at y 101
 ARENA_R = 32
 LANE_X0, LANE_Z, LANE_STEP = 1000, 1000, 200
+IRON_KIT = [f"replaceitem entity {{bot}} slot.armor.{slot} 0 iron_{item}"
+            for slot, item in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))] + ["give {bot} iron_sword"]
 
 # setup: commands before the monsters; monsters: (type, dx, dz); after: (delay s, command).
 # In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height; {x+3}
@@ -32,6 +34,13 @@ SCENARIOS = {
     "camped":          dict(setup=[], monsters=[("zombie", 2, 0), ("zombie", -2, 1), ("zombie", 0, -2), ("zombie", 1, 2),
                                                 ("zombie", -1, -2), ("spider", 2, -2), ("spider", -2, 2)], seconds=60,
                             # Already after the bot, as they were there: a summoned zombie takes about a second to pick a target.
+                            after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
+    # A stronghold's halls as the bot on its way into the End met them: zombies all round a bot in
+    # iron armor with an iron sword, already after it. Does it fight them or dig in?
+    "zombies3_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4)], seconds=45,
+                            after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
+    "zombies5_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4),
+                                                         ("zombie", 4, 3), ("zombie", -2, -4)], seconds=60,
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     # A night's pack as an obtain met it in the generated world: one that shoots and two that walk

@@ -276,6 +276,17 @@ void reflexOutnumbered() {
     check(b.choose(t) == Reflex::Fight, "armed against two: fight");
     t.threats = 3;
     check(b.choose(t) == Reflex::Flee, "armed against three: flee, even mid-fight");
+
+    ReflexArbiter c(cfg);
+    t.armored = true;
+    t.threats = 5;
+    check(c.choose(t) == Reflex::Fight, "armed and in iron or better against five: fight");
+    t.threats = 6;
+    check(c.choose(t) == Reflex::Flee, "...against six: flee");
+    c.reset();
+    t.armed   = false;
+    t.threats = 2;
+    check(c.choose(t) == Reflex::Flee, "armor without a weapon: outnumbered by two as before");
 }
 
 void reflexKeepsUp() {
@@ -468,6 +479,9 @@ void observation() {
     o.monsters = {at("enderman", 10, 0, 0)};
     o.armor    = 20;
     check(!bodyState(o).deadly, "in diamond armor an angry enderman is not deadly");
+    check(bodyState(o).armored, "diamond armor is armored");
+    o.armor = 14;
+    check(!bodyState(o).armored, "less than all iron is not");
     o.armor = 0;
 
     {

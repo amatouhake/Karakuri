@@ -16,6 +16,7 @@ struct BodyState {
     int   threats{0};             // how many (creepers aside)
     int   ticksSinceHurt{100000}; // ticks since the bot last took damage from an entity
     bool  armed{true};            // holds or can switch to a weapon better than the hand
+    bool  armored{false};         // wears all iron or better: a zombie's 3 comes down to about 1
     float creeper{1e9f};          // distance to the nearest creeper that can reach the bot
     bool  creeperFusing{false};   // ...and that creeper is about to explode
     bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
@@ -56,6 +57,9 @@ struct ReflexConfig {
     int   fleeCalmTicks{100};   // ...no threat has been near for this long
     int   outnumberedArmed{3};   // run from this many monsters at once, at any health...
     int   outnumberedUnarmed{2}; // ...or this many without a weapon (each zombie hits for 3)
+    // ...or this many armed and armored. A stronghold's dark halls held eight zombies round a bot in
+    // diamond armor, three of them in reach: running from three made it dig in, and its job stopped.
+    int   outnumberedArmored{6};
     float creeperStart{4};      // step away from a creeper this close (its fuse lights at about 3), at any
     float creeperStop{16};      // ...health; keep away until it is this far (a walking bot pulls away faster from there)
     // Swim up once this little air is left with the eyes under water. A full supply is 300 ticks and
@@ -142,7 +146,7 @@ public:
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
-        return s.threats >= (s.armed ? mCfg.outnumberedArmed : mCfg.outnumberedUnarmed);
+        return s.threats >= (!s.armed ? mCfg.outnumberedUnarmed : s.armored ? mCfg.outnumberedArmored : mCfg.outnumberedArmed);
     }
     // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so
     // keep fighting at low health. Not unarmed: there the fight was lost too (3 of 4 died).

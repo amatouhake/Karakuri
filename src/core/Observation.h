@@ -205,6 +205,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.hunger         = o.hunger;
     b.hasFood        = o.hasFood;
     b.armed          = o.armed;
+    b.armored        = o.armor >= kArmorAgainstDeadly;
     b.ticksSinceHurt = o.ticksSinceHurt;
     b.submerged      = o.submerged;
     b.air            = o.air;
