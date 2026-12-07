@@ -50,6 +50,10 @@ with a pumpkin and two iron ingots in place of the carved pumpkin):
 - `cf4dc514…` (before the crystals are done, a look from 12 blocks off the middle): 6 of 6 passed,
   4 from the console and 2 with an agent. Every fight shot all eight open crystals and left only the
   two caged ones. Two prepared starts on the same build passed as well.
+- `4087ca75…` (the job's notes from a start's own wait come back with it): 4 of 4 with an agent. All four
+  agents followed the crystals going down; three read "1 left in sight" followed by "6 left in sight" as the
+  fight going backwards (since `86c46e1` a note says when more come into sight). One used the `now` of an
+  empty wait to see the flee reflex holding the bot.
 
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).
@@ -210,6 +214,7 @@ spawn to the kill):
 | `b596602c…` | PASS six times: dead after 8.4, 6.7, 4.7, 8.0, 8.8 and 9.5 min, back, no death | about 20, 15, 12, 20, 17 and 30, 2 jobs each | 8, 9, 13, 8, 6, 8 | 0 |
 | `1a1faa3f…`, from the Overworld | PASS four times: dead after 4.9, 4.0, 4.5 and 13.0 min, back, no death (the last: the fight stopped by the agent and started again, see above) | 16, 17, 18 and about 40; 4, 5, 4 and 6 jobs | 14, 14, 14, 14 | 0 |
 | `cf4dc514…`, from the Overworld | PASS twice: dead after 6.5 and 4.8 min, back, no death | 17 and about 23, 4 jobs each | 16, 14 | 0 |
+| `4087ca75…`, from the Overworld | PASS four times: dead after 15.5, 7.4, 5.7 and 6.3 min, back, no death | about 49, 21, 27 and 26, 4 jobs each | 10, 13, 15, 15 | 0 |
 
 What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
 counts what left the inventory), caged and missed crystals were reported as one number (now apart),
