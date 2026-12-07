@@ -88,7 +88,8 @@ walked between two shooting places, (6,63,-16) and (22,64,-5), every 7.5 s: the 
 picked anew each tick, and walking to one's place brought the other nearer. Meanwhile the bot fled
 clouds every few seconds, and the fights took 6 to 35 minutes, most of it this walk. Three agents
 saw the fight stall; two shot crystals by hand to get it going. Since `ce1d07c` it keeps one
-crystal until it is down or given up.
+crystal until it is down or given up: on `7789a6e3…` no gap between two crystals was over 0.5 min
+in 9 fights, and the dragon died in 4.8 to 9.3 minutes.
 
 **The dragon as a monster.** It was counted as one: hit by it, the fight reflex chased it until it
 got away, 13 times in one fight (`53dba6e0…`). The reflexes leave it to the fight since `a54e1c2`.
@@ -130,6 +131,7 @@ standing besides the two caged):
 | `1169a537…`, pumpkin | the dragon dead in 22.2, 34.9 and 22.2 min, through the portal | 48, 42, 63 | 4, 7, 6 | 0 |
 | `1169a537…`, pumpkin | died in the portal's basin (breath) | | 0 | |
 | `d519c817…` | 6 of 6: the dragon dead in 16.3, 15.3, 20.1, 23.3, 6.3 and 23.2 min, through the portal | 34 to 51 | 5 to 14 | 0 |
+| `7789a6e3…` | 6 of 6: the dragon dead in 5.6, 7.8, 4.8, 7.9, 9.3 and 7.5 min, through the portal | 35 to 47 | 7 to 15 | 0 |
 
 **Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
 spawn to the kill):
@@ -147,13 +149,16 @@ spawn to the kill):
 | `d519c817…` | PASS: dead after 16.7 min, back, no death (the fight stalled; restarted, crystals shot by hand) | about 55, 9 jobs | 12 | 0 |
 | `d519c817…` | PASS: dead after 13.2 min, back, no death | about 37, 2 jobs | 11 | 0 |
 | `d519c817…` | PASS: dead after 13.8 min, back, no death (the fight stalled; crystals shot by hand) | about 50, 8 jobs | 5 | 0 |
+| `7789a6e3…` | PASS three times: dead after 5.9, 6.1 and 5.1 min, back, no death | about 13, 15 and 25, 2 jobs each | 9, 13, 18 | 0 |
 
 What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
-counts what left the inventory), caged and missed crystals were reported as one number (now
-apart), five waits for events got nothing during a five-minute fight (it now sends `job_note`
-events), and the bot comes out at night in the Overworld with nothing said about it. On
-`d519c817…` they also asked why a sit ended with no hit (the log says, the note does not), and
-for a note when the crystals make no progress.
+counts what left the inventory), caged and missed crystals were reported as one number (now apart),
+five waits for events got nothing during a five-minute fight (it now sends `job_note` events), and
+the bot comes out at night in the Overworld with nothing said about it. On `d519c817…` they also
+asked why a sit ended with no hit (the log says, the note does not), and for a note when the
+crystals make no progress. On `7789a6e3…`: worn armor is not in `bot_status` (so none could tell
+the helmet was back on), and `wait_for_event` says nothing when its list is cut short or its cursor
+is past the newest event.
 
 **Reflex scenarios** (`tools/scenario.py`, 10 trials, `enderman_angry` 20) on the builds of these
 changes: `b138a86e…` (before `f25d2b9`), `6c111833…` (the cloud reflex and the path to the sit),
