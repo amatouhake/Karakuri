@@ -71,8 +71,10 @@ than fled at any health; also not counting them toward being outnumbered and sta
 at low health (`3dcaa4d`, on `8192b106…`) did worse in a scenario of three angry endermen against a
 bot in diamond with a diamond sword (`endermen3_diamond`: 5 of 10 alive, against 10 of 10 running
 on `6c111833…`) and was reverted. Under a carved pumpkin (worn from the start by the run on
-`1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in any of 22 fights
-(`1169a537…`, `d519c817…`, `7789a6e3…`). One agent on `d519c817…` saw the helmet back on after the
+`1169a537…`, put on by the fight itself since `de2ce91`): no enderman hit in 27 of 28 fights
+(`1169a537…`, `d519c817…`, `7789a6e3…`); in the other, one hit the bot twice from 1.3 s after the
+pumpkin went on, angered before the agent started the fight. Without one on `7789a6e3…`: 3 to 16
+enderman hits in each of 6 fights, and one bot died to them (14 hits). One agent on `d519c817…` saw the helmet back on after the
 kill; another cancelled the fight under the pumpkin, and the fight it started again did not put the
 helmet back (`26903d4`, not yet seen).
 
@@ -82,6 +84,14 @@ the dragon's body and its knockback pushes that way, and bots died going back in
 `c232b6a` the escape runs away from a dragon within 24 blocks; on `1169a537…` one bot still died in
 the portal's basin, caught against its rim and pillar, and since `8910268` the escape does not
 cross the basin. No death to the breath in the 9 fights on `d519c817…`.
+
+**Fireball clouds.** On `7789a6e3…` two of six bots with an agent died in clouds the dragon's
+fireballs had left, one after 30 s, one with the dragon at 6 health. Every cloud logged had a radius
+of 6 (34 of them), but the bot ran only 4 blocks from where a fireball would land: once the cloud
+lay there the bot was in it, and ran out through it at about a block a second, 3 a hit (14 health
+to none in 4 s). Six bots were also hurt with their feet 4.3 to 4.5 blocks under a cloud, where a
+cloud was counted to reach 4; one of the two deaths ended that way. Since `22cdc7c` the bot runs 7
+blocks from a fireball's landing, and a cloud counts from 5 blocks over the feet.
 
 **Crystals, to and fro.** On `1169a537…` and `d519c817…` the first crystal went down in about 15 s
 and the second 3 to 27 minutes later in all 13 fights; the rest followed within 2 minutes. The bot
@@ -133,6 +143,7 @@ standing besides the two caged):
 | `1169a537…`, pumpkin | died in the portal's basin (breath) | | 0 | |
 | `d519c817…` | 6 of 6: the dragon dead in 16.3, 15.3, 20.1, 23.3, 6.3 and 23.2 min, through the portal | 34 to 51 | 5 to 14 | 0 |
 | `7789a6e3…` | 6 of 6: the dragon dead in 5.6, 7.8, 4.8, 7.9, 9.3 and 7.5 min, through the portal | 35 to 47 | 7 to 15 | 0 |
+| `7789a6e3…`, no pumpkin | 5 of 6: the dragon dead in 7.3, 4.2, 13.9, 7.6 and 5.0 min, through the portal; one died to endermen (14 hits) | 23 to 72 | 10 to 15 | 0 |
 
 **Runs with an agent** (`tools/dragon_run.py`, Claude through the MCP tools; game minutes from the
 spawn to the kill):
@@ -151,6 +162,8 @@ spawn to the kill):
 | `d519c817…` | PASS: dead after 13.2 min, back, no death | about 37, 2 jobs | 11 | 0 |
 | `d519c817…` | PASS: dead after 13.8 min, back, no death (the fight stalled; crystals shot by hand) | about 50, 8 jobs | 5 | 0 |
 | `7789a6e3…` | PASS three times: dead after 5.9, 6.1 and 5.1 min, back, no death | about 13, 15 and 25, 2 jobs each | 9, 13, 18 | 0 |
+| `7789a6e3…` | PASS four times: dead after 5.8, 6.1, 7.6 and 4.8 min, back, no death | about 32, 22, 16 and 21, 2 jobs each | 17, 11, 14, 16 | 0 |
+| `7789a6e3…` | FAIL twice: died in fireball clouds (see above), after 0.5 min and after 6 min | 7 and about 24, 1 job each | 0 | |
 
 What the agents asked for besides: the fight's arrow count was off from the inventory's (it now
 counts what left the inventory), caged and missed crystals were reported as one number (now apart),
@@ -159,7 +172,10 @@ the bot comes out at night in the Overworld with nothing said about it. On `d519
 asked why a sit ended with no hit (the log says, the note does not), and for a note when the
 crystals make no progress. On `7789a6e3…`: worn armor is not in `bot_status` (so none could tell
 the helmet was back on), and `wait_for_event` says nothing when its list is cut short or its cursor
-is past the newest event.
+is past the newest event. The next six asked for a note when health runs low during the fight
+(the deaths came between two notes), a failed fight to say the bot died and the dragon's health
+then, the dragon's state once the bot has left the End, waits longer than 45 s, and for the
+pumpkin to show as worn (armor is in `bot_status` since `0b2ccfe`, after that DLL).
 
 **Reflex scenarios** (`tools/scenario.py`, 10 trials, `enderman_angry` 20) on the builds of these
 changes: `b138a86e…` (before `f25d2b9`), `6c111833…` (the cloud reflex and the path to the sit),
