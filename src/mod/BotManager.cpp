@@ -574,7 +574,8 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
                     path::Pos  feet = standingCell(*sp, world);
                     auto t0 = std::chrono::steady_clock::now();
                     facts.emplace_back("level", std::to_string(feet.y - bot.levelAtJobStart));
-                    facts.emplace_back("way_out", toString(wayOut(world, feet, bot.levelAtJobStart)));
+                    // Unsettled says nothing either way, and agents read it as a warning after every fight.
+                    if (auto w = wayOut(world, feet, bot.levelAtJobStart); w != WayOut::Unsettled) facts.emplace_back("way_out", toString(w));
                     // On the server thread, once a job: said when it is more than a fifth of a tick.
                     if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
                         logger().warn("{}: looking for the way out took {:.1f} ms", bot.name, ms);
@@ -880,7 +881,11 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         if (bot.job) {
             // How far the job walks the bot: the measure of a job that goes back and forth.
             auto at = sp.getFeetPos();
-            if (bot.walkedFrom) bot.walked += at.distanceTo(*bot.walkedFrom);
+            // Not a portal's or a pearl's jump: an agent read 103 blocks walked for 3 into the portal.
+            if (bot.walkedFrom) {
+                float d = at.distanceTo(*bot.walkedFrom);
+                if (d < 4.0f) bot.walked += d;
+            }
             bot.walkedFrom = at;
             auto r = bot.job->step(sp);
             for (auto& n : bot.job->takeNotes()) emit(bot, "job_note", bot.job->describe() + ": " + n, bot.jobId);

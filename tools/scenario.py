@@ -416,7 +416,7 @@ def work_of(e):
         return None
     return dict(broke=int(d["blocks_broken"]), path=int(d["path_broke"]),
                 placed=sum(int(v) for k, v in d.items() if k.startswith("placed:")),
-                level=int(d["level"]), out=d["way_out"], walked=int(d.get("walked", 0)))
+                level=int(d["level"]), out=d.get("way_out", "unsettled"), walked=int(d.get("walked", 0)))
 
 def span(v):
     return "-" if not v else str(min(v)) if min(v) == max(v) else f"{min(v)} to {max(v)}"

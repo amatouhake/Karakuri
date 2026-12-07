@@ -173,7 +173,7 @@ public:
             std::optional<Seen> next, caged;
             auto                crystals = entitiesOf(sp, "minecraft:ender_crystal");
             if (mCrystalsSeen >= 0 && (int)crystals.size() < mCrystalsSeen)
-                note(fmt::format("{} down, {} left", mCrystalsSeen - (int)crystals.size() == 1 ? "a crystal is" : "crystals are", crystals.size()));
+                note(fmt::format("{} down, {} left in sight", mCrystalsSeen - (int)crystals.size() == 1 ? "a crystal is" : "crystals are", crystals.size()));
             mCrystalsSeen = (int)crystals.size();
             // The one it went for, until it is down or given up: nearest first anew each tick, a bot
             // between two went back and forth between their places for 3 to 19 minutes, no arrow shot.
