@@ -305,6 +305,9 @@ int bringToHotbar(Player& p, std::string const& name) {
         if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) from = i;
     if (from < 0) return -1;
     int to = p.getSelectedItemSlot();
+    // Never the weapon: eyes of ender brought up in its place left a bot in a stronghold's halls
+    // without a sword in the hotbar, where the fight reflex and `armed` look for one.
+    if (int weapon = bestWeaponSlot(p); to == weapon && hasWeapon(p)) to = weapon == 0 ? 1 : 0;
     for (int i = 0; i < 9; ++i)
         if (inv.getItem(i).isNull()) to = i; // prefer an empty hotbar slot
     ItemStack a = inv.getItem(from), b = inv.getItem(to);
