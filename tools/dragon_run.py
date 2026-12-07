@@ -2,7 +2,7 @@
 # equipped bot on the End's main island has to kill the Ender Dragon and come back through the exit
 # portal, against a server started with bds_driver.py.
 # Usage: python -I dragon_run.py <workdir> <report.txt> <decisions.jsonl> [--bot drake]
-#                                [--setup-only | --check-only | --no-agent] [--no-crystals] [--no-pumpkin]
+#                                [--setup-only | --check-only | --no-agent] [--no-crystals] [--no-pumpkin] [--iron]
 #
 # The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
 # with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in
@@ -21,7 +21,10 @@ bot = sys.argv[sys.argv.index("--bot") + 1] if "--bot" in sys.argv else "drake"
 here = os.path.dirname(os.path.abspath(__file__))
 cmd_path = os.path.join(work, "cmd.txt")
 MARK = "dragon_run:setup"
-GEAR = ["diamond_sword", "bow", "iron_pickaxe", "arrow 64", "arrow 64", "arrow 64", "cooked_beef 32", "cobblestone 64"]
+# --iron: the kit a bot is more likely to bring on its own way there (iron armor and sword, one stack of arrows).
+IRON = "--iron" in sys.argv
+METAL = "iron" if IRON else "diamond"
+GEAR = [f"{METAL}_sword", "bow", "iron_pickaxe", *(["arrow 64"] if IRON else ["arrow 64"] * 3), "cooked_beef 32", "cobblestone 64"]
 if "--no-pumpkin" not in sys.argv:
     GEAR.append("carved_pumpkin") # the fight wears it: endermen do not turn on a player who looks at them under one
 
@@ -78,7 +81,7 @@ else:
 send(f"kr spawn {bot} 0.5 64 0.5", wait=3)
 send(*[f"give {bot} {g}" for g in GEAR], wait=1)
 for slot, item in [("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")]:
-    send(f"replaceitem entity {bot} slot.armor.{slot} 0 diamond_{item}", wait=0.3)
+    send(f"replaceitem entity {bot} slot.armor.{slot} 0 {METAL}_{item}", wait=0.3)
 send(f"execute in the_end run tp {bot} 30.5 64 0.5", wait=4)
 if "--setup-only" in sys.argv:
     sys.exit(0)
@@ -111,7 +114,9 @@ if "--no-agent" in sys.argv:
     check()
     sys.exit(0)
 
-prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip().replace("{bot}", bot)
+kit = (f"{METAL} armor and holds {'an' if IRON else 'a'} {METAL} sword, a bow, {64 if IRON else 192} arrows, an iron pickaxe, "
+       f"32 cooked beef, 64 cobblestone" + ("" if "--no-pumpkin" in sys.argv else " and a carved pumpkin"))
+prompt = open(os.path.join(here, "dragon_prompt.txt"), encoding="utf-8").read().strip().replace("{bot}", bot).replace("{kit}", kit)
 repo = os.path.dirname(here)
 with open(report, "w", encoding="utf-8") as out:
     r = subprocess.run(
