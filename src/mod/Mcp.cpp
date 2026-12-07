@@ -11,6 +11,7 @@
 
 #include "ll/api/service/Bedrock.h"
 #include "ll/api/thread/ServerThreadExecutor.h"
+#include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
@@ -172,6 +173,15 @@ json botStatus(std::string const& name) {
         inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
     }
     out["inventory"] = inv;
+    // Worn, apart from the inventory: a fight swaps the helmet for a carved pumpkin and back, and agents
+    // could not tell which was on.
+    json armor = json::object();
+    using SharedTypes::Legacy::ArmorSlot;
+    for (auto [slot, name] : {std::pair{ArmorSlot::Head, "head"}, {ArmorSlot::Torso, "chest"}, {ArmorSlot::Legs, "legs"}, {ArmorSlot::Feet, "feet"}}) {
+        auto const& it = sp->getArmor(slot);
+        if (!it.isNull()) armor[name] = it.getTypeName();
+    }
+    out["armor"] = armor;
     // Blocks a path may place right now: without what the running job is getting for its own sake.
     out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold, BotManager::instance().reserved(*sp)).count;
     return out;
@@ -348,7 +358,7 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"bot_status",
-         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state and inventory; in_water, and "
+         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state, inventory and worn `armor` (by slot); in_water, and "
          "air_seconds while its air is not full (drowning starts at 0).",
          obj({{"bot", kBot}}, {"bot"}),
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},
