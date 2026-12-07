@@ -185,6 +185,9 @@ SCENARIOS = {
     "obtain_iron_pickaxe":  dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # Shears out of two ingots, a pumpkin from the ground, placed, carved and picked up again.
+    "obtain_carved_pumpkin": dict(setup=["give {bot} iron_ingot 2", "setblock {x+5} {y} {z+1} pumpkin"],
+                                  monsters=[], seconds=90, after=[(0.0, "kr obtain {bot} carved_pumpkin")], job=True),
     # The same with birch for the tree: nothing on the way may ask for oak by name.
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],

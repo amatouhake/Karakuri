@@ -697,6 +697,92 @@ private:
 
 // "Have `count` of `item`", from whatever the bot has (docs/DESIGN.md 5.2, L3): asks
 // core/Obtain.h for the next skill, runs it, and asks again with the inventory as it is then.
+// Shears on a pumpkin: the game carves only a placed one. Each is put down beside the bot, carved
+// on the side that faces it, broken and picked up; the result is read from the world each time
+// (the block, then the inventory), not from the clicks.
+class CarveJob final : public Job {
+public:
+    explicit CarveJob(int count) : mCount(std::max(1, count)) {}
+
+    std::string describe() const override { return fmt::format("carve {} pumpkin", mCount); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<CarveJob>(mCount); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        std::string const carved = "minecraft:carved_pumpkin", pumpkin = "minecraft:pumpkin";
+        int               have   = inventoryCounts(sp)[carved];
+        if (!mStart) mStart = have;
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (r.state == JobState::Failed && !mCollecting) return JobStep::fail(fmt::format("carved {} of {}: {}", have - *mStart, mCount, r.reason));
+            mCollecting = false;
+        }
+        if (have - *mStart >= mCount) return JobStep::done(fmt::format("carved {} pumpkin", mCount));
+        if (++mRounds > mCount * 6) return JobStep::fail(fmt::format("carved {} of {}", have - *mStart, mCount));
+
+        auto& region = sp.getDimensionBlockSource();
+        if (mSpot) {
+            auto const& name = region.getBlock(*mSpot).getTypeName();
+            if (name == pumpkin) {
+                // Item use has a cooldown: a click right after another does nothing.
+                if (++mClicks > 40) return JobStep::fail("the shears on the pumpkin changed nothing");
+                int slot = bringToHotbar(sp, "minecraft:shears");
+                if (slot < 0) return JobStep::fail("no shears in the inventory");
+                sp.setSelectedSlot(slot);
+                auto f  = sp.getFeetPos();
+                auto dx = f.x - (mSpot->x + 0.5f), dz = f.z - (mSpot->z + 0.5f);
+                using F = ScriptModuleMinecraft::ScriptFacing;
+                F    face;
+                Vec3 hit;
+                if (std::abs(dx) >= std::abs(dz)) {
+                    face = dx > 0 ? F::East : F::West;
+                    hit  = {dx > 0 ? 1.0f : 0.0f, 0.5f, 0.5f};
+                } else {
+                    face = dz > 0 ? F::South : F::North;
+                    hit  = {0.5f, 0.5f, dz > 0 ? 1.0f : 0.0f};
+                }
+                sp.simulateLookAt(center(*mSpot), sim::LookDuration::Instant);
+                sp.simulateUseItemInSlotOnBlock(slot, *mSpot, face, hit);
+                return JobStep::running();
+            }
+            if (name == carved) {
+                mClicks = 0;
+                mInner  = makeMine(*mSpot, false);
+                return JobStep::running();
+            }
+            // Broken (or gone): its drop is picked up, then the next one.
+            mInner      = makeCollect(4.0f, {}, {*mSpot});
+            mCollecting = true;
+            mSpot.reset();
+            return JobStep::running();
+        }
+        int slot = bringToHotbar(sp, pumpkin);
+        if (slot < 0) return JobStep::fail(fmt::format("carved {} of {}: no pumpkin left to carve", have - *mStart, mCount));
+        if (!hasItem(sp, "minecraft:shears")) return JobStep::fail("no shears in the inventory");
+        auto spot = spotNextTo(sp);
+        if (!spot) return JobStep::fail("no free spot beside the bot to put the pumpkin on");
+        sp.setSelectedSlot(slot);
+        mSpot  = *spot;
+        mInner = makePlace(*spot);
+        return JobStep::running();
+    }
+
+private:
+    int                     mCount;
+    std::optional<int>      mStart;
+    std::optional<BlockPos> mSpot;
+    std::unique_ptr<Job>    mInner;
+    bool                    mCollecting{false};
+    int                     mClicks{0};
+    int                     mRounds{0};
+};
+
 // Gather, craft and smelt do the work; this only strings them together.
 // The game's recipes with what has a source first (core/Obtain.h), worked out once for the server's
 // run and not once a job: the recipes do not change while it runs, and the first answer of every
@@ -819,6 +905,10 @@ public:
         case ObtainStep::Kind::Smelt:
             mLast  = fmt::format("smelt {} {}", next.count, shortName(next.item));
             mInner = makeSmelt(next.item, next.count);
+            break;
+        case ObtainStep::Kind::Carve:
+            mLast  = fmt::format("carve {} {}", next.count, shortName(next.item));
+            mInner = std::make_unique<CarveJob>(next.count);
             break;
         }
         if ((int)mSteps.size() >= kMaxSteps) return end(sp, fmt::format("not there after {} steps", kMaxSteps));

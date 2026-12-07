@@ -21,12 +21,12 @@ namespace karakuri {
 
 // Where a raw material comes from.
 struct Source {
-    enum class Kind { Gather, Smelt, Fill };
+    enum class Kind { Gather, Smelt, Fill, Carve };
     Kind             kind;
     std::string_view item;    // what it gives; with a leading *, every item whose name ends so
-    std::string_view from;    // Gather, Fill: a block pattern for find_blocks; Smelt: the item that goes in
+    std::string_view from;    // Gather, Fill: a block pattern for find_blocks; Smelt, Carve: the item that goes in
     int              tier{0}; // Gather: the pickaxe it takes (0 none, 1 wooden, 2 stone, 3 iron, 4 diamond)
-    std::string_view needs{}; // an item the inventory must hold first (Fill: what is filled)
+    std::string_view needs{}; // an item the inventory must hold first (Fill: what is filled; Carve: the tool)
 };
 
 inline constexpr Source kSources[] = {
@@ -48,6 +48,10 @@ inline constexpr Source kSources[] = {
     // Gravel drops flint one time in ten: a gather that comes back short breaks more, and the next
     // answer asks again.
     {Source::Kind::Gather, "minecraft:flint", "gravel", 0},
+    {Source::Kind::Gather, "minecraft:pumpkin", "pumpkin", 0},
+    // Shears on a placed pumpkin: no recipe makes one. Worn, endermen do not turn on whoever looks at
+    // them (the dragon's fight wears it).
+    {Source::Kind::Carve, "minecraft:carved_pumpkin", "minecraft:pumpkin", 0, "minecraft:shears"},
     // Obsidian in sight is mined; where there is none, the mod makes it out of lava with the water
     // the bucket holds (task E). Either way it takes a diamond pickaxe.
     {Source::Kind::Gather, "minecraft:obsidian", "obsidian", 4, "minecraft:water_bucket"},
@@ -138,6 +142,7 @@ struct ObtainStep {
         Gather, // gather `count` blocks matching `item` (a pattern)
         Smelt,  // smelt `count` of `item`
         Fill,   // fill a bucket from a block matching `item` (a pattern), `count` times
+        Carve,  // carve `count` of `item` (a pumpkin) with shears
         Stuck,  // no way known: `why`
     };
     Kind        kind{Kind::Stuck};
@@ -174,6 +179,11 @@ struct Obtainer {
             if (s->kind == Source::Kind::Fill) {
                 if (have(std::string(s->needs)) == 0) return need(std::string(s->needs), 1, depth + 1);
                 return {ObtainStep::Kind::Fill, std::string(s->from), 1, {}, item};
+            }
+            if (s->kind == Source::Kind::Carve) {
+                if (have(std::string(s->needs)) == 0) return need(std::string(s->needs), 1, depth + 1);
+                if (have(std::string(s->from)) < more) return need(std::string(s->from), more, depth + 1);
+                return {ObtainStep::Kind::Carve, std::string(s->from), more, {}, item};
             }
             if (s->kind == Source::Kind::Gather) {
                 // With stone for it in hand the pickaxe to make is a stone one: when there is none, and
@@ -346,6 +356,10 @@ inline bool pretend(ObtainStep const& s, ItemCounts& inv, Nearby& near, RecipeLo
         inv[s.toward] += 1;
         return true;
     }
+    case ObtainStep::Kind::Carve:
+        if ((inv[s.item] -= s.count) < 0) return false;
+        inv[s.toward] += s.count;
+        return true;
     case ObtainStep::Kind::Smelt: {
         if (!near.furnace) {
             if (--inv["minecraft:furnace"] < 0) return false;
