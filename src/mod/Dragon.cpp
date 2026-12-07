@@ -65,6 +65,15 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         if (++mTicks > 20 * 60 * 40) return end(JobStep::fail("not dead after 40 minutes"));
         if ((int)sp.getDimensionId() != 2) return end(JobStep::fail("not in the End"));
+        if (mTicks == 1) {
+            // Endermen turn on a player who looks at them, and in the End they are everywhere: under
+            // a carved pumpkin none did in four fights, against 9 to 51 hits from them in each fight
+            // without one. Worn for the fight, the helmet back once the dragon is dead.
+            if (auto helmet = putOnPumpkin(sp)) {
+                mHelmet = *helmet;
+                logger().info("{} dragon fight: a carved pumpkin on, for the endermen", sp.getRealName());
+            }
+        }
         if (mTicks % 10 == 1) arrowsUsed(sp);
         if (mTicks % 400 == 0) {
             auto [angry, after] = angryEndermen(sp, 32);
@@ -112,6 +121,7 @@ public:
         if (dragons.empty()) {
             if (mSawDragon) {
                 mDragonHealth = 0;
+                takeOffPumpkin(sp, mHelmet);
                 return end(JobStep::done(fmt::format("the dragon is dead ({} arrows)", arrowsUsed(sp))));
             }
             return end(JobStep::fail(fmt::format("no dragon within {:.0f} blocks", kSight)));
@@ -530,6 +540,7 @@ private:
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0}, mStuck{0};
     bool                    mToSit{false};
+    std::string             mHelmet; // what the pumpkin replaced, put back after the fight
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
     int                     mSpotAt{0};

@@ -12,6 +12,7 @@
 #include "core/Pocket.h"
 
 #include <string>
+#include <optional>
 #include <utility>
 
 class Actor;
@@ -76,5 +77,13 @@ int hotbarSlotOf(Player const& p, std::string const& name);
 bool hasItem(Player const& p, std::string const& name);
 // Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
 int bringToHotbar(Player& p, std::string const& name);
+
+// A carved pumpkin on the head: endermen do not turn on a player who looks at them wearing one.
+bool wearsPumpkin(Actor const& a);
+// Puts one from the inventory on, the helmet into its slot; returns the helmet's name ("" for none)
+// or nullopt when there is no pumpkin to put on, one is on already, or no slot for the helmet.
+std::optional<std::string> putOnPumpkin(Player& p);
+// Back to the helmet `helmet` names if it is in the inventory, the pumpkin into its slot.
+void takeOffPumpkin(Player& p, std::string const& helmet);
 
 } // namespace karakuri

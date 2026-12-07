@@ -2,7 +2,7 @@
 # equipped bot on the End's main island has to kill the Ender Dragon and come back through the exit
 # portal, against a server started with bds_driver.py.
 # Usage: python -I dragon_run.py <workdir> <report.txt> <decisions.jsonl> [--bot drake]
-#                                [--setup-only | --check-only | --no-agent] [--no-crystals]
+#                                [--setup-only | --check-only | --no-agent] [--no-crystals] [--no-pumpkin]
 #
 # The run passes when, from the run's setup on, the bot never died, its fight_dragon job ended done
 # with the dragon's health 0 (the job sees the dragon gone) and an enter_portal job ended done in
@@ -22,6 +22,8 @@ here = os.path.dirname(os.path.abspath(__file__))
 cmd_path = os.path.join(work, "cmd.txt")
 MARK = "dragon_run:setup"
 GEAR = ["diamond_sword", "bow", "iron_pickaxe", "arrow 64", "arrow 64", "arrow 64", "cooked_beef 32", "cobblestone 64"]
+if "--no-pumpkin" not in sys.argv:
+    GEAR.append("carved_pumpkin") # the fight wears it: endermen do not turn on a player who looks at them under one
 
 def send(*lines, wait=0.5):
     with open(cmd_path, "a", encoding="utf-8") as f:

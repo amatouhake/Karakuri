@@ -17,6 +17,7 @@
 #include "mc/world/attribute/AttributeInstanceConstRef.h"
 #include "mc/world/item/Item.h"
 #include "mc/world/item/ItemStack.h"
+#include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/ShapeType.h"
 #include "mc/world/level/block/Block.h"
@@ -311,6 +312,52 @@ int bringToHotbar(Player& p, std::string const& name) {
     inv.setItem(from, b);
     p.sendInventory(false);
     return to;
+}
+
+bool wearsPumpkin(Actor const& a) {
+    auto const& head = a.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
+    return !head.isNull() && head.getTypeName() == "minecraft:carved_pumpkin";
+}
+
+std::optional<std::string> putOnPumpkin(Player& p) {
+    if (wearsPumpkin(p)) return std::nullopt;
+    auto& inv = p.getInventory();
+    int   from = -1, empty = -1;
+    for (int i = 0; i < inv.getContainerSize(); ++i) {
+        auto const& it = inv.getItem(i);
+        if (it.isNull()) empty = empty < 0 ? i : empty;
+        else if (it.getTypeName() == "minecraft:carved_pumpkin") from = i;
+    }
+    if (from < 0) return std::nullopt;
+    ItemStack helmet = p.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
+    ItemStack stack  = inv.getItem(from), one = stack;
+    int       left   = stack.mCount - 1;
+    int       put    = left == 0 ? from : empty;
+    if (!helmet.isNull() && put < 0) return std::nullopt;
+    one.set(1);
+    if (left > 0) stack.set(left);
+    std::string name = helmet.isNull() ? "" : std::string(helmet.getTypeName());
+    if (left == 0) inv.setItem(from, helmet.isNull() ? ItemStack::EMPTY_ITEM() : helmet);
+    else {
+        inv.setItem(from, stack);
+        if (!helmet.isNull()) inv.setItem(put, helmet);
+    }
+    p.setArmor(SharedTypes::Legacy::ArmorSlot::Head, one);
+    p.sendInventory(false);
+    return name;
+}
+
+void takeOffPumpkin(Player& p, std::string const& helmet) {
+    if (!wearsPumpkin(p) || helmet.empty()) return;
+    auto& inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); ++i) {
+        if (inv.getItem(i).isNull() || inv.getItem(i).getTypeName() != helmet) continue;
+        ItemStack h = inv.getItem(i), pk = p.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
+        inv.setItem(i, pk);
+        p.setArmor(SharedTypes::Legacy::ArmorSlot::Head, h);
+        p.sendInventory(false);
+        return;
+    }
 }
 
 } // namespace karakuri
