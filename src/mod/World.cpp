@@ -27,6 +27,9 @@ bool endsWith(std::string_view s, std::string_view suffix) {
     return s.size() >= suffix.size() && s.substr(s.size() - suffix.size()) == suffix;
 }
 
+// How far round a creeper a path keeps: its fuse lights at about 3, and the reflex steps away at 4.
+constexpr float kCreeperBerth = 4.0f;
+
 // Blocks that hurt or trap: never entered, never stood on.
 constexpr std::array kDanger{
     "minecraft:fire",          "minecraft:soul_fire",   "minecraft:magma",          "minecraft:cactus",
@@ -305,7 +308,15 @@ PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::ve
 BlockWorld::BlockWorld(BlockSource& region, Player& player) : mRegion(region), mPlayer(player), mFeet(player.getFeetPos()) {
     auto c = player.getPosition();
     AABB box{c - Vec3{48, 16, 48}, c + Vec3{48, 16, 48}};
-    for (auto* a : region.getEntities(box, 0.0f))
+    for (auto* a : region.getEntities(box, 0.0f)) {
+        // A path does not lead past a creeper: one in a stronghold's hall turned the creeper reflex on
+        // 13 times in 2 minutes, the job walking back toward it each time it lost sight of the bot.
+        // Not one the bot is already beside: the way away from it starts there (the reflex runs it).
+        if (a && a->getTypeName() == "minecraft:creeper" && a->isAlive()) {
+            auto p = a->getPosition();
+            if (std::hypot(mFeet.x - p.x, mFeet.z - p.z) > kCreeperBerth + 0.5f) mCreepers.push_back({p.x, p.y, p.z, kCreeperBerth});
+            continue;
+        }
         if (a && a->getTypeName() == "minecraft:area_effect_cloud") {
             auto p = a->getPosition();
             float r = static_cast<AreaEffectCloud*>(a)->getEffectiveRadius();
@@ -316,6 +327,7 @@ BlockWorld::BlockWorld(BlockSource& region, Player& player) : mRegion(region), m
             }
             mClouds.push_back({p.x, p.y, p.z, r});
         }
+    }
 }
 
 path::Cell BlockWorld::cell(path::Pos p) const {
@@ -327,6 +339,14 @@ path::Cell BlockWorld::cell(path::Pos p) const {
     c.falls = b.getBlockType().mFalling && c.kind == path::CellKind::Solid;
     if (c.kind == path::CellKind::Solid || c.kind == path::CellKind::Partial || c.kind == path::CellKind::Obstacle)
         c.breakTicks = breakTicks(mPlayer, b);
+    if ((c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable) && !mCreepers.empty()) {
+        float cx = p.x + 0.5f, cz = p.z + 0.5f;
+        for (auto const& k : mCreepers)
+            if (std::hypot(cx - k.x, cz - k.z) <= k.radius && p.y >= k.y - 2.0f && p.y <= k.y + 2.0f) {
+                c.kind = path::CellKind::Danger;
+                return c;
+            }
+    }
     // A cloud that hurts fills the cells it lies on, but not the bot's own: the way out starts there.
     if ((c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable) && !mClouds.empty()) {
         float cx = p.x + 0.5f, cz = p.z + 0.5f;

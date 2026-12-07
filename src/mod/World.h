@@ -31,6 +31,7 @@ private:
     BlockSource&       mRegion;
     Player&            mPlayer;
     std::vector<Cloud> mClouds; // that hurt (the dragon's breath): their cells are never entered
+    std::vector<Cloud> mCreepers; // ...and the cells round a creeper, kept out of its blast
     Vec3               mFeet;
 };
 
