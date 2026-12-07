@@ -60,7 +60,12 @@ public:
             mInner.reset();
         }
         auto& region = sp.getDimensionBlockSource();
-        if (mUsed) { // the tick after a use: did it take?
+        // Uses 2 ticks apart: 4 took and the next 24 did nothing (all in 3 s). A player's are slower.
+        if (mCool > 0) {
+            --mCool;
+            return JobStep::running();
+        }
+        if (mUsed) { // after a use: did it take?
             mUsed = false;
             if (hasEye(region, mFrame)) ++mPut;
             else if (++mTries[mFrame.hash()] >= 3) mSkip.insert(mFrame.hash());
@@ -88,9 +93,13 @@ public:
         if (!next) return JobStep::fail(fmt::format("{} frames still without an eye, none of them took one", empty));
         if (countItem(sp, kEye) <= 0) return JobStep::fail(fmt::format("out of ender_eye with {} frames still empty", empty)).with("frames_empty", std::to_string(empty));
         Vec3 top{next->x + 0.5f, next->y + 0.9f, next->z + 0.5f};
-        if (!withinReach(sp, top)) {
-            if (++mWalks > 40) return JobStep::fail("could not get within reach of the frames");
-            mInner = makeApproach(*next, 4.0f);
+        // A frame that did not take an eye from 5 blocks is tried again from beside it (seen: 4 of 12
+        // took one from where the bot stood, 8 across the portal's pit did not).
+        bool  again = mTries[next->hash()] > 0;
+        float reach = again ? 2.5f : kReach;
+        if (!withinReach(sp, top, reach)) {
+            if (++mWalks > 60) return JobStep::fail("could not get within reach of the frames");
+            mInner = makeApproach(*next, again ? 1.5f : 4.0f);
             return JobStep::running();
         }
         int slot = bringToHotbar(sp, kEye);
@@ -100,11 +109,12 @@ public:
         sp.simulateUseItemInSlotOnBlock(slot, *next, ScriptModuleMinecraft::ScriptFacing::Up, {0.5f, 1.0f, 0.5f});
         mFrame = *next;
         mUsed  = true;
+        mCool  = 8;
         return JobStep::running();
     }
 
 private:
-    int                  mPut{0}, mWait{0}, mWalks{0};
+    int                  mPut{0}, mWait{0}, mWalks{0}, mCool{0};
     bool                 mUsed{false};
     BlockPos             mFrame;
     std::map<size_t, int> mTries;
