@@ -69,6 +69,14 @@ after 4 throws:
   middle over the portal's cell, took that for being in it, and waited until it timed out at 90 s:
   the portal block is 0.75 high, and the bot never touched it.
 
+On `d9a273e0…` (the fixes below; runs sc1, sc2, no agent):
+- sc1: digging down at the crossing at night, at y 32 in the halls among a creeper, zombies and
+  skeletons, it fled, came down to 10 health and dug in; the job stopped. Sent again, it threw an eye
+  underground beside the room and walked 8 legs along its line to nowhere (`c0a67bd` now looks for
+  the frames before the first throw); `fill_portal` found none within 48. Never in the End.
+- sc2: **the whole way**. 4 throws, the room, 12 eyes in, through to the End, the dragon dead in 49
+  arrows (17.7 minutes from the start), and back to the Overworld; lowest health 11, no death.
+
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
 
