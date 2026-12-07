@@ -724,7 +724,6 @@ public:
             mCollecting = false;
         }
         if (have - *mStart >= mCount) return JobStep::done(fmt::format("carved {} pumpkin", mCount));
-        if (++mRounds > mCount * 6) return JobStep::fail(fmt::format("carved {} of {}", have - *mStart, mCount));
 
         auto& region = sp.getDimensionBlockSource();
         if (mSpot) {
@@ -765,6 +764,8 @@ public:
         int slot = bringToHotbar(sp, pumpkin);
         if (slot < 0) return JobStep::fail(fmt::format("carved {} of {}: no pumpkin left to carve", have - *mStart, mCount));
         if (!hasItem(sp, "minecraft:shears")) return JobStep::fail("no shears in the inventory");
+        // A pumpkin placed for each one wanted, and a few more: one whose drop was not found again.
+        if (++mPlaced > mCount + 2) return JobStep::fail(fmt::format("carved {} of {} after placing {} pumpkins", have - *mStart, mCount, mPlaced - 1));
         auto spot = spotNextTo(sp);
         if (!spot) return JobStep::fail("no free spot beside the bot to put the pumpkin on");
         sp.setSelectedSlot(slot);
@@ -780,7 +781,7 @@ private:
     std::unique_ptr<Job>    mInner;
     bool                    mCollecting{false};
     int                     mClicks{0};
-    int                     mRounds{0};
+    int                     mPlaced{0};
 };
 
 // Gather, craft and smelt do the work; this only strings them together.
