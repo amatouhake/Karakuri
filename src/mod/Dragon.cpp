@@ -195,6 +195,29 @@ public:
                 break;
             }
             if (!next) next = caged;
+            if (!next && mMiddleTicks < 40) {
+                // Only crystals within 4 chunks of the bot are seen: come through the portal and
+                // with no ticking area, a bot shot the 3 on its side, called the crystals done and
+                // fought a dragon that healed from the other 6. Near the middle every pillar is in
+                // range, so it looks once from there (2 s for them to show) before it is done.
+                auto f = sp.getFeetPos();
+                if (float d = std::hypot(f.x, f.z); d <= 20) {
+                    ++mMiddleTicks;
+                    return JobStep::running();
+                } else if (mMiddleLegs < 3) {
+                    ++mMiddleLegs;
+                    float k = 12 / d;
+                    int   x = (int)std::floor(f.x * k), z = (int)std::floor(f.z * k);
+                    int   y = sp.getDimensionBlockSource().getAboveTopSolidBlock(x, z, false, false);
+                    if (y > 40) {
+                        logger().info("{} dragon fight: no crystal in sight {:.0f} blocks from the middle, a look from ({},{},{})", sp.getRealName(), d, x, y, z);
+                        mInner    = makePathGoto(BlockPos{x, y, z}, 3.0f);
+                        mApproach = true;
+                        return JobStep::running();
+                    }
+                }
+                mMiddleTicks = 40;
+            }
             if (!next) {
                 auto left = fmt::format("{} left standing: {} in cages, {} missed", mSkipped.size(), mCaged.size(), mSkipped.size() - mCaged.size());
                 logger().info("{} dragon fight: crystals done ({})", sp.getRealName(), left);
@@ -582,8 +605,8 @@ private:
     bool                    mSawDragon{false}, mNoBow{false}, mSitting{false}, mEating{false};
     int                     mHits{0}, mHitsThisSit{0}, mMoveTicks{0}, mStuck{0};
     bool                    mToSit{false}, mApproach{false};
-    int                     mApproaches{0};
-    std::string             mHelmet; // what the pumpkin replaced, put back after the fight
+    int                     mApproaches{0}, mMiddleLegs{0}, mMiddleTicks{0};
+    std::string            mHelmet; // what the pumpkin replaced, put back after the fight
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
     int                     mSpotAt{0};
