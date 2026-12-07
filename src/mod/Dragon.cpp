@@ -120,7 +120,7 @@ public:
                 mToSit = false;
             }
         }
-        if (mInner && mCrystalWalk && mTicks % 10 == 0 && sp.getHealth() < 12) {
+        if (mInner && mCrystalWalk && mTicks % 10 == 0 && sp.getHealth() < 12 && mTicks >= mNoWaitBefore) {
             // Low, not on across the island to the next crystal: one at 10 walked past the middle
             // with the dragon there and died in its breath, the dragon still at 200.
             mInner->cancel(sp);
@@ -181,7 +181,13 @@ public:
             // Low on health it waits to get back to 16 before the next crystal, out from the middle
             // where the dragon sits and breathes (health comes back with hunger at 18 or more, and
             // the bot eats above when it is lower).
-            if (sp.getHealth() < 12 || (mLowWait && sp.getHealth() < 16)) {
+            // Not for ever: with hunger under 18 and no food, health does not come back.
+            if (mLowWait && mTicks - mLowWaitFrom > 20 * 60) {
+                note(fmt::format("health did not come back in a minute ({:.0f}, hunger {}), on with the crystals", (float)sp.getHealth(), hunger(sp)));
+                mLowWait      = false;
+                mNoWaitBefore = mTicks + 20 * 60;
+            }
+            if (mTicks >= mNoWaitBefore && (sp.getHealth() < 12 || (mLowWait && sp.getHealth() < 16))) {
                 auto f = sp.getFeetPos();
                 if (float d = std::hypot(f.x, f.z); d < 24 && d > 0.5f && mRetreats < 6) {
                     ++mRetreats;
@@ -196,7 +202,8 @@ public:
                     }
                 }
                 if (!mLowWait) {
-                    mLowWait = true;
+                    mLowWait     = true;
+                    mLowWaitFrom = mTicks;
                     note(fmt::format("the bot waits at {:.0f} health to get back to 16 before the next crystal", (float)sp.getHealth()));
                 }
                 sp.simulateLookAt(dragon.pos, sim::LookDuration::Instant);
@@ -649,6 +656,7 @@ private:
     bool                    mToSit{false}, mApproach{false};
     int                     mApproaches{0}, mMiddleLegs{0}, mMiddleTicks{0}, mRetreats{0};
     bool                    mCrystalWalk{false}, mLowWait{false};
+    int                     mLowWaitFrom{0}, mNoWaitBefore{0};
     std::string            mHelmet; // what the pumpkin replaced, put back after the fight
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
