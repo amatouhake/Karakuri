@@ -23,6 +23,7 @@ void menuTests();
 void nicheTests();
 void prospectTests();
 void portalTests();
+void strongholdTests();
 void ballisticsTests();
 void cloudTests();
 void arrowPathTests();
@@ -816,6 +817,7 @@ int main() {
     nicheTests();
     prospectTests();
     portalTests();
+    strongholdTests();
     ballisticsTests();
     cloudTests();
     arrowPathTests();
