@@ -28,6 +28,10 @@ struct ThreatProfile {
     // Left to the job made for it: neither run from nor fought by the reflexes (the dragon flies,
     // so running opens no gap, and the fight reflex chased it until it got away, 13 times in a fight).
     bool ownJob{false};
+    // Hits for 1 and comes in swarms from a spawner or a block it hides in (a silverfish in the
+    // stronghold's portal room): fought when it hurts, never counted toward being outnumbered. Three
+    // of them sent a bot in diamond armor running from the portal it was walking into.
+    bool weak{false};
 };
 
 // `type` is the entity type without the minecraft: namespace.
@@ -40,6 +44,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
     p.ownJob   = type == "ender_dragon";
+    p.weak     = type == "silverfish" || type == "endermite";
     return p;
 }
 
@@ -232,13 +237,14 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         // from every angry one left no time to fight.
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
         if (d > (p.ranged ? s.ranged : s.melee)) continue;
+        b.threatNear = true;
+        if (p.weak) continue;
         ++b.threats;
         if (d < nearest) {
             nearest   = d;
             b.keepsUp = p.keepsUp;
         }
     }
-    b.threatNear = b.threats > 0;
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;

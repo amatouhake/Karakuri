@@ -484,6 +484,11 @@ void observation() {
     check(!bodyState(o).armored, "less than all iron is not");
     o.armor = 0;
 
+    o.monsters = {at("silverfish", 1, 0, 0), at("silverfish", 2, 0, 0), at("silverfish", 3, 0, 0), at("zombie", 3, 0, 0)};
+    check(bodyState(o).threatNear && bodyState(o).threats == 1, "silverfish are fought but never make the bot outnumbered");
+    o.monsters = {at("silverfish", 2, 0, 0)};
+    check(bodyState(o).threatNear && bodyState(o).threats == 0, "one silverfish alone is near, and counts for nothing");
+
     {
         auto dragon  = at("ender_dragon", 3, 0, 0);
         dragon.after = true;
