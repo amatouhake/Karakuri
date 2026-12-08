@@ -21,6 +21,10 @@ IRON_KIT = [f"replaceitem entity {{bot}} slot.armor.{slot} 0 iron_{item}"
 
 NETHER_KIT = [*IRON_KIT, "give {bot} shield", "give {bot} bow", "give {bot} arrow 64", "give {bot} cooked_beef 16", "give {bot} cauldron",
               "give {bot} water_bucket", "give {bot} diamond_pickaxe", "give {bot} cobblestone 64"]
+# A box of cobblestone round the bot, roofed, with a window at head height toward +x.
+PILLBOX = ["fill {x-1} {y} {z-1} {x+1} {y+1} {z-1} cobblestone", "fill {x-1} {y} {z+1} {x+1} {y+1} {z+1} cobblestone",
+           "fill {x-1} {y} {z} {x-1} {y+1} {z} cobblestone", "setblock {x+1} {y} {z} cobblestone",
+           "fill {x-1} {y+2} {z-1} {x+1} {y+2} {z+1} cobblestone"]
 NETHER_R = 20
 IN_NETHER = "execute in nether run "
 
@@ -29,7 +33,7 @@ IN_NETHER = "execute in nether run "
 # and the like are offsets from it. A case may build under the arena, down to y UNDER_Y within
 # UNDER_R blocks of the center: that is cleared with the arena. water: the case is about water, and
 # its lines say how the job ended, where the bot was and how often the surface reflex fired; job: the
-# same lines for a case about a job. nether: the case is in the Nether, in a closed hall of netherrack
+# same lines for a case about a job; count: an item counted in each bot's inventory at the end. nether: the case is in the Nether, in a closed hall of netherrack
 # (NETHER_R blocks round the center, 7 high) where fire on the floor never goes out; the bot spawns in
 # the overworld lane and is carried there, and its commands that place blocks or monsters run there.
 SCENARIOS = {
@@ -148,14 +152,25 @@ SCENARIOS = {
     # cauldron and a water bucket for burning, a pickaxe and cobblestone), and with two skeletons behind
     # it as well (arrows took 11 hits off one of them).
     "nether_blaze_hunt":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
-                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
     # With two water buckets more: the cauldron is packed up after a douse to be set down at the next fire.
     "nether_blaze_water": dict(setup=[*NETHER_KIT, "give {bot} water_bucket", "give {bot} water_bucket"],
                                monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
-                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
     "nether_blaze_skel":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0),
                                                            ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
-                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
+    # The same sent again every 30 s as an agent or a probe would after a dig-in (a hunt still running
+    # starts over), in the open and from a box of cobblestone with a window toward the blazes: does
+    # cover keep the skeletons behind out of sight, the hunt going, and bring rods?
+    "nether_skel_resend": dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0),
+                                                           ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
+    "nether_skel_box":    dict(setup=[*NETHER_KIT, *PILLBOX], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0),
+                                                                     ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
     # Four around it, as at a fortress's spawner: more than a shield faces, run from.
     "blaze_pack_shield":  dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 10, 0), ("blaze", 0, 10), ("blaze", -10, 0), ("blaze", 0, -10)], seconds=60),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
@@ -564,6 +579,7 @@ def run_batch(name, sc, batch, lanes):
             # blocks its paths placed, how far above or below where it started it ended, and whether
             # it can walk back to that height without breaking or placing anything.
             work=work_of(ends[-1]) if ends else None,
+            have=(snap.get("inventory") or {}).get(sc["count"], 0) if sc.get("count") else None,
         ))
     return out
 
@@ -617,6 +633,9 @@ try:
         print("   " + " ".join(
             ("D" if t["deaths"] else "a") + str(t["hp"] if not t["deaths"] else "") + ("e" if t["enclosed"] else "")
             + (f"[dig {t['dig'][0]} {t['dig'][1]}s]" if t["dig"] else "") for t in trials))
+        if sc.get("count"):
+            print(f"   {sc['count']} at the end: " + " ".join(str(t["have"]) for t in trials)
+                  + f" (in {sum(1 for t in trials if t['have'])} trials)")
         if sc.get("water") or sc.get("job"):
             states = {}
             for t in trials:

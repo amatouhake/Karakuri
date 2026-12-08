@@ -100,6 +100,14 @@ fire hit when stepping out) with two water buckets more in the kit, ef17 (second
 (first lab) did not die: each shot one blaze and got 1 rod (ef17 in 28 s; ef18 after a dig-in and a
 second send, at 2.4 min), and then the hunt failed twice with "no blaze within 48 blocks", which
 ended the obtain: no blaze had come from the spawner yet.
+ef19 (second lab) and ef20 (first lab), with the hunt waiting at a spawner within 24 blocks for up
+to 2 minutes when no blaze is in sight (`4bb05f34…`), never got to that wait: blazes were in sight
+all along. Both dug in once (at y 64, six blocks down), and the obtain sent again shot from inside
+the shut hole: "no clear shot" 25 times at blazes 1 to 3 blocks over it, each "walking nearer" ended
+at once (it was within the 5 blocks it walks to), and ef20's hunt gave up after 75 s with no rod
+("three blaze in a row got away"). ef19 got out, burned at 9 with its three buckets empty, walked 3
+blocks back to its cauldron under a skeleton's arrows, and was shot dead fleeing at 5. So ef17 to ef20
+are one sample of the same fighting: 2 rods and 1 death in 4.
 
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
@@ -194,6 +202,20 @@ cauldron (`578c937d…`) reported it not picked up, though the bot had it at the
 On `ff3f5f23…` the cauldron was packed up 8 times in the water case, and its item not picked up 3
 times. Neither death had to do with it: each fled at 8 or 6 health burning, with no water at hand,
 and burned to death.
+
+**Sent again, and from cover** (blazes in front and two skeletons behind, the hunt sent again every
+30 s as an agent or a probe would after a dig-in, rods counted in the inventory at the end;
+`4bb05f34…`, 10 trials each):
+
+| Case | Build | Alive | Rods at the end |
+|---|---|---|---|
+| `nether_skel_resend` (in the open) | `4bb05f34…` (main lab) | 9 | 2 0 1 1 2 0 0 0 0 0: in 4 trials |
+| `nether_skel_box` (from a roofed box of cobblestone with a window toward the blazes) | `4bb05f34…` (lab 2) | 6 | 3 0 2 0 1 0 0 2 0 0: in 4 trials |
+
+Sent again, the hunt got rods where the same case sent once got none in 20 trials. The box got no
+more and lost four bots: burning in it, the douse had no cell to set the cauldron down in but one it
+broke out of the wall, and the bots went back and forth between douse and flee while the skeletons
+and blazes shot them through the gap. Cover built round the bot is not worth a skill as it stands.
 
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
