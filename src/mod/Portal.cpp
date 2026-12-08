@@ -125,6 +125,14 @@ public:
                 mInner = makeMine(p, false);
                 return JobStep::running();
             }
+        // Out of the frame's plane before its blocks go in: clearing it walked a bot into it, and
+        // a block is not placed where the bot stands. The cells in front are cleared for it.
+        if (inPlane(sp)) {
+            if (++mStepOuts > 3) return JobStep::fail("could not step out of the portal's place");
+            mStage = "stepping out of the frame's place";
+            mInner = makePathGoto(front(1, 0), 0);
+            return JobStep::running();
+        }
         // Ground under the bottom row.
         for (int dx = 0; dx <= 3; ++dx) {
             auto p = at(dx, -1);
@@ -171,13 +179,24 @@ public:
 private:
     BlockPos at(int dx, int dy) const { return {mOrigin->x + dx, mOrigin->y + dy, mOrigin->z}; }
     BlockPos front(int dx, int dy) const { return {mOrigin->x + dx, mOrigin->y + dy, mOrigin->z + mFront}; }
+    // The bot's body in a cell of the frame's plane (it reaches 0.3 past its middle).
+    bool inPlane(SimulatedPlayer& sp) const {
+        auto f = sp.getFeetPos();
+        if (f.y < mOrigin->y - 1 || f.y > mOrigin->y + 5) return false;
+        for (float ox : {-0.3f, 0.3f})
+            for (float oz : {-0.3f, 0.3f}) {
+                int x = (int)std::floor(f.x + ox), z = (int)std::floor(f.z + oz);
+                if (z == mOrigin->z && x >= mOrigin->x && x <= mOrigin->x + 3) return true;
+            }
+        return false;
+    }
 
     std::optional<BlockPos> mOrigin;
     std::unique_ptr<Job>    mInner;
     std::string             mStage{"starting"};
     int                     mTicks{0}, mBreaks{0}, mLit{0}, mWait{0};
     bool                    mBoxCleared{false};
-    int                     mFront{1}, mFrontGround{0};
+    int                     mFront{1}, mFrontGround{0}, mStepOuts{0};
 };
 
 // Walks to a cell beside the nearest portal block, steps in and stays until the bot is in the other
