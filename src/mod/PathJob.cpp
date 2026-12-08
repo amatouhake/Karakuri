@@ -98,6 +98,9 @@ private:
         if (mReplans > 60) return JobStep::fail("too many replans");
         path::Options opt;
         opt.allowDig       = true;
+        // Blocks below the hotbar are no use to a path: an agent found its bot with 145 blocks and
+        // none it could place after shears, seeds and a bow had filled the hotbar.
+        if (auto up = scaffoldBelowHotbar(sp, reserved(sp)); !up.empty()) bringToHotbar(sp, up);
         auto scaffold      = pathScaffold(sp, policy(sp), reserved(sp));
         opt.scaffoldBlocks = scaffold.count;
         mScaffold          = scaffold.count;

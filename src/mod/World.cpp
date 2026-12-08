@@ -12,6 +12,7 @@
 #include "mc/world/phys/AABB.h"
 
 #include <algorithm>
+#include <map>
 #include <array>
 #include <cmath>
 #include <string_view>
@@ -276,6 +277,22 @@ std::vector<BlockHit> findBlocksAround(Player& p, BlockPos c, BlockPattern const
     if (found) *found = hits.size();
     if ((int)hits.size() > limit) hits.resize(limit);
     return hits;
+}
+
+std::string scaffoldBelowHotbar(Player const& p, std::vector<std::string> const& reserved) {
+    auto& inv   = p.getInventory();
+    auto  usable = [&](ItemStack const& it) {
+        return isPlainScaffold(it) && std::find(reserved.begin(), reserved.end(), std::string(it.getTypeName())) == reserved.end();
+    };
+    for (int i = 0; i < 9; ++i)
+        if (usable(inv.getItem(i))) return {};
+    std::map<std::string, int> below;
+    for (int i = 9; i < inv.getContainerSize(); ++i)
+        if (auto const& it = inv.getItem(i); usable(it)) below[std::string(it.getTypeName())] += it.mCount;
+    std::string best;
+    for (auto const& [name, n] : below)
+        if (best.empty() || n > below[best]) best = name;
+    return best;
 }
 
 PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::vector<std::string> const& reserved) {

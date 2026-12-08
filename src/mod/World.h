@@ -96,5 +96,8 @@ struct PathScaffold {
 };
 // `reserved`: item names the bot's job keeps for itself; they are held back like the policy's.
 PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::vector<std::string> const& reserved = {});
+// When the hotbar holds no plain block a path may place and the rest of the inventory does: the one
+// of those there is most of, to bring up (empty when there is nothing to do).
+std::string scaffoldBelowHotbar(Player const& p, std::vector<std::string> const& reserved);
 
 } // namespace karakuri
