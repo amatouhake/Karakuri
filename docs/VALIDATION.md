@@ -65,25 +65,25 @@ Four of the five deaths ended in FireTick after a fireball or a fire block. The 
 `locate structure fortress` (an oracle, the tests' only) from points of the lab world's Nether:
 387 to 612 blocks to the nearest, 559 from (0, 0); the nearest bastion 457.
 
-**What a straight search would see** (an oracle sweep, first lab, `25dbdb0d…`: a bot kept from harm
-by effects, reflexes off, teleported in 48-block steps from (0, 70, 0) in the Nether along +x, -x,
-+z and -z, `find_blocks nether_brick*` with its 64-block reach, 16 up and down, after 6 s for the
-chunks to load; at the probe's start beside a spawner the same call counted 83): none in sight at
-55 of the 56 stops; the first was the last stop along -z, 624 blocks out (254 bricks, the nearest
-60 blocks off at (-60, 26, -577)). A walk at one height along an axis from the middle sees a fortress
-only past 600 blocks, and on one of the four axes. (A first count of this sweep, committed as no
-brick at any stop, was read by a pattern that could not match.)
-
 **Where the fortresses are** (`locate structure` from every point of a 250-block grid over ±1500 in
 the lab world's Nether, an oracle map): 20 fortresses and 41 bastions, about one structure to each
 480-block square and one in three of them a fortress. Nearest to (0, 0): (208, 496), (-176, -608),
-(48, -720), (-288, 480). From the eight points 96, 128, 160 and 192 blocks out from two of them, the
-same `find_blocks` look saw bricks at 13 and 11 of 16 from 96 and 128 blocks, 5 of 16 from 160, 1 from
-192. Walked on that map as straight lines or spirals from 25 starts within 200 blocks of (0, 0), with
-bricks seen within 110 blocks of a fortress's point: the best heading (along -z) saw one from all 25
-after a median of 624 blocks, while three of the eight headings missed from more than half the starts
-within 3000; a square spiral of 192-block legs found one from all 25 after a median 2928 blocks (1632 to
-2656 with legs of 128 to 256 and a look of 175). The only crossing on record went 240 blocks in 4.7 min.
+(48, -720), (-288, 480).
+
+**How far a fortress shows** (second lab, `25dbdb0d…`: a bot kept from harm by effects, reflexes off,
+teleported to eight points 64, 96, 128, 160 and 192 blocks out from (208, 496) and (-288, 480), its
+place read back before `find_blocks nether_brick*` with the 64-block look, after 6 s for the chunks;
+where the point was open the bot fell, down to y 20 to 33, and looked from there). Seen from 15 and
+16 of 16 points at 64 blocks, 14 and 13 at 96, 10 and 11 at 128, 6 and 5 at 160, 2 and 1 at 192, from
+y 40 and from y 70 alike. An earlier sweep along the four axes from (0, 70, 0) did not read the bot's
+place back; its one hit, a brick 60 blocks off at (-60, 26, -577), puts the bot at y 26, so it does not
+stand for a walk at one height and is left out.
+
+**Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
+of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
+blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
+1352 blocks (1832 and 77% with 96); straight lines found one in 44 to 60%; spirals of 96 to 320-block
+legs and stars of 300 to 700-block arms did worse.
 
 **A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
 came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
@@ -95,6 +95,18 @@ oracle gives; no search). Five legs went 240 blocks in 4.7 min, nearly all of it
 netherrack (54 to 126 blocks broken a leg, about 0.9 blocks a second); one leg found no path in
 20 000 nodes. Then magma cubes, five at once, took it from 17 to 5, and a fire block it fled into
 burned it to death 301 blocks short.
+
+The same crossing toward (-176, ?, -608) (first lab, from (0, 70, 0) at y 70, iron, a shield, 64
+cobblestone): on `25dbdb0d…` en11 to en13 died after 3.5, 3.1 and 4.3 min, 55 to 190 blocks out, all
+three in the lava sea at y 31: a ghast's fireball blew en11 off a ledge at y 49 and en12 off a bridge
+at y 70, and en13 fell from a bridge at y 70; each burned from 16 to 20 health to dead in about 5 s,
+the fire reflex finding no ground within 2 blocks. Legs had bridged up to 41 blocks in the open over
+the sea, 31 cobblestone in one leg. With a bridge over a drop of 4 or more costing as much as four
+netherrack blocks dug (`60b1ee91…`, not kept): en14 bridged on over the sea until it had no block to
+place, stood 13 min where no path was found, and was blown off into the lava; en15 stepped from the
+end of its first leg into lava a block lower beside it and burned from 20 to dead in 5 s while its
+two paths out ended at the cell's edge and waited to land; en16 died to magma cubes and fire at
+y 78 after 1.4 min. Six deaths in about 700 blocks.
 
 **At a fortress with a cauldron** (`probe_f.py` as above with a cauldron and a water bucket as well,
 `89404a9a…`; ef9 and ef11 from (208, 70, 496), ef10 and ef12 from 50 blocks short): no rods in any.
