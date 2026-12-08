@@ -128,10 +128,25 @@ public:
         // Out of the frame's plane before its blocks go in: clearing it walked a bot into it, and
         // a block is not placed where the bot stands. The cells in front are cleared for it.
         if (inPlane(sp)) {
+            // A path ends with the bot in the cell, not in its middle: its body still reached into
+            // the frame's plane from the cell in front, three times over in a tunnel. Walked to the
+            // middle the rest of the way.
+            auto f = sp.getFeetPos();
+            auto c = front(1, 0);
+            if (BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)} == c && mCentering < 40) {
+                ++mCentering;
+                sp.simulateMoveToLocation(Vec3{c.x + 0.5f, (float)c.y, c.z + 0.5f}, 0.5f, true);
+                return JobStep::running();
+            }
             if (++mStepOuts > 3) return JobStep::fail("could not step out of the portal's place");
-            mStage = "stepping out of the frame's place";
-            mInner = makePathGoto(front(1, 0), 0);
+            mStage     = "stepping out of the frame's place";
+            mCentering = 0;
+            mInner     = makePathGoto(c, 0);
             return JobStep::running();
+        }
+        if (mCentering > 0) {
+            sp.simulateStopMoving();
+            mCentering = 0;
         }
         // Ground under the bottom row.
         for (int dx = 0; dx <= 3; ++dx) {
@@ -196,7 +211,7 @@ private:
     std::string             mStage{"starting"};
     int                     mTicks{0}, mBreaks{0}, mLit{0}, mWait{0};
     bool                    mBoxCleared{false};
-    int                     mFront{1}, mFrontGround{0}, mStepOuts{0};
+    int                     mFront{1}, mFrontGround{0}, mStepOuts{0}, mCentering{0};
 };
 
 // Walks to a cell beside the nearest portal block, steps in and stays until the bot is in the other
