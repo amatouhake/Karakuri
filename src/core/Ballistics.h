@@ -36,7 +36,7 @@ inline std::optional<float> arrowHeightAt(float dist, float pitch, ArrowModel m 
 }
 
 // The lowest pitch (radians, up positive) at which the arrow passes through a point `dist` across
-// and `rise` up from the bow; nothing when no pitch up to 60 degrees reaches it.
+// and `rise` up from the bow; nothing when no pitch up to 86 degrees reaches it.
 inline std::optional<float> aimPitch(float dist, float rise, ArrowModel m = {});
 
 // The high arc to the same point: the arrow goes up steeply and comes down on it from above, over
@@ -104,7 +104,8 @@ bool arrowPathClear(float fx, float fy, float fz, float tx, float ty, float tz, 
 
 inline std::optional<float> aimPitch(float dist, float rise, ArrowModel m) {
     if (dist < 0.5f) return std::atan2(rise, std::max(dist, 0.01f));
-    float lo = -1.2f, hi = 1.05f; // about -69 to 60 degrees
+    // Up to 86: a blaze above a bot 1 across and 3 up was "out of the bow's range" at 60.
+    float lo = -1.2f, hi = 1.5f; // about -69 to 86 degrees
     auto  err = [&](float p) -> std::optional<float> {
         auto h = arrowHeightAt(dist, p, m);
         return h ? std::optional<float>(*h - rise) : std::nullopt;
