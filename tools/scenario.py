@@ -195,6 +195,11 @@ SCENARIOS = {
     "nether_fire_pit": dict(setup=["give {bot} cauldron", "give {bot} water_bucket", "give {bot} diamond_pickaxe",
                                    "fill {x-2} {y-1} {z-2} {x+2} {y+2} {z+2} netherrack", "fill {x-1} {y} {z-1} {x+1} {y+2} {z+1} air",
                                    "damage {bot} 6", "fill {x-1} {y} {z-1} {x+1} {y} {z+1} fire"], monsters=[], seconds=25, nether=True),
+    # The same in the 1x1 hole of a dig-in through a fortress's nether brick, a sword in hand and the
+    # pickaxe in the pack: a wall is dug for the cauldron (a bot burned to death in such a hole with two).
+    "nether_fire_hole": dict(setup=["give {bot} iron_sword", "give {bot} cauldron", "give {bot} water_bucket", "give {bot} diamond_pickaxe",
+                                    "fill {x-2} {y-1} {z-2} {x+2} {y+3} {z+2} nether_brick", "fill {x} {y} {z} {x} {y+2} {z} air",
+                                    "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=25, nether=True),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.

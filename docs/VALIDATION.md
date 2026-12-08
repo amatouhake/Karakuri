@@ -188,6 +188,16 @@ rods, 11 died: the fight at a spawner wears the bot down whatever the douse does
 burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
 (`4392a4c9…`), all 5 set it down, put the fire out in it and ended at 19.
 
+**A fire hole** (`nether_fire_hole`: the 1x1 hole of a dig-in through nether brick, fire at the feet,
+a sword in hand and a diamond pickaxe, a cauldron and a water bucket in the pack; second lab, 5
+trials): on `4392a4c9…` all 5 looped on "it burns out", burned to 8 and ended at 13, as ef43 did. The
+break estimate left out that a block wanting its tool breaks at a third of the speed without one:
+nether brick came out at about 25 ticks held by a sword, past the 20 a douse digs a wall for. Counted
+(`806224cc…`), all 5 dug the wall, doused in the cauldron at 12 and ended at 18. The same 8 job cases
+(shaft goto and mine, gather cave and deep, obtain an iron pickaxe and a deep furnace, a dig-in, a
+portal through a tunnel; 3 trials each) ended alike on both builds, the same blocks broken, the iron
+pickaxe in 79 to 83 s against 81 to 85.
+
 **Hoglins** (`nether_hoglin`: two hoglins 8 blocks off in the hall, the Nether kit, 60 s, first lab, 10
 trials): on `c1e3a6d9…` 2 alive, the reflexes never seeing a threat; with any creature after the bot
 counted as hostile, monster or not (`797e3738…`), 9 alive, 9 of them dug in, median end health 18.
@@ -1305,9 +1315,10 @@ sweep, before and after: `obtain_iron_pickaxe` 89.5 to 96.2 s and 92.3 to 99.0 s
   game's own times.
 - The lean in the water cases above (ended in water 22 of 40 against 16 of 40) was not run
   further.
-- What the search charges for a break while the bot holds something that is not a tool (about 37
-  ticks against 11 with the pickaxe) was not looked into; a path still breaks by hand when the
-  tool is in the pack.
+- What the search charged for a break while the bot held something that is not a tool (about 37
+  ticks against 11 with the pickaxe) was the speed without the block's tool, a third of it, scaled
+  by the pickaxe's speed; the estimate counts the pickaxe in the pack since `806224cc…` (see the
+  fire hole). A path still breaks by hand when the tool is in the pack.
 - The generated world was run at one place, peaceful, by day. Nobody has watched these builds
   from a client.
 

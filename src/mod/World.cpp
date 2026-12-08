@@ -104,9 +104,16 @@ float breakTicks(Player& p, Block const& b) {
     float progress = p.getDestroyProgress(b); // per tick, with the held item
     if (progress <= 0) return -1;
     auto& inv   = p.getInventory();
+    auto const& bestItem = inv.getItem(bestToolSlot(p, b));
     float held  = toolSpeed(p.getSelectedItem(), b);
-    float best  = toolSpeed(inv.getItem(bestToolSlot(p, b)), b);
+    float best  = toolSpeed(bestItem, b);
     float ratio = (held > 0 && best > held) ? held / best : 1.0f;
+    // A block that wants its tool breaks at a third of the speed without one (1/100 a tick against
+    // 1/30 for each point of speed): held by a sword or a bow, nether brick came out at 25 ticks, not
+    // the 8 the pickaxe in the pack takes, and a douse in a dig-in's hole found no wall to dig for its
+    // cauldron (20 at most) and burned to death beside it.
+    auto harvests = [&](ItemStack const& it) { Item const* item = it.isNull() ? nullptr : it.mItem.get(); return item && item->canDestroySpecial(b); };
+    if (best > held && b.getBlockType().mRequiresCorrectToolForDrops && !harvests(p.getSelectedItem()) && harvests(bestItem)) ratio *= 30.0f / 100.0f;
     return ratio / progress;
 }
 
