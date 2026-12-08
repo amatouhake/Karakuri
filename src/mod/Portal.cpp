@@ -55,6 +55,7 @@ public:
             );
             if (!site) return JobStep::fail("no place near the bot without water or lava for the portal (move the bot and call it again)");
             mOrigin = BlockPos{site->x, site->y, site->z};
+            mFront  = site->front;
             logger().info("{} portal: frame from ({},{},{}), the bot at ({},{},{})", sp.getRealName(), site->x, site->y, site->z, f.x, f.y, f.z);
             int need = 0;
             for (auto const& c : portalFrame())
@@ -88,6 +89,27 @@ public:
                 mInner = makeClearArea(at(0, 0), at(3, 4));
                 return JobStep::running();
             }
+        }
+        // The cells in front of the inside, where the bot will stand to step in, and ground under
+        // them (a frame dug into a hill had nowhere to go in from).
+        for (int dy = 0; dy <= 2; ++dy)
+            for (int dx = 1; dx <= 2; ++dx) {
+                auto p = front(dx, dy);
+                if (isAir(region, p) || liquid(region, p)) continue;
+                mStage = fmt::format("clearing ({},{},{}) in front", p.x, p.y, p.z);
+                if (++mBreaks > 40) return JobStep::fail("could not clear the portal's place (last " + mStage + ")");
+                mInner = makeMine(p, false);
+                return JobStep::running();
+            }
+        for (int dx = 1; dx <= 2; ++dx) {
+            auto p = front(dx, -1);
+            if (isSolid(region, p) || liquid(region, p) || mFrontGround > 4) continue;
+            auto item = cornerItem(sp);
+            if (item.empty()) break;
+            ++mFrontGround;
+            mStage = fmt::format("ground at ({},{},{}) in front", p.x, p.y, p.z);
+            mInner = makePlace(p, item);
+            return JobStep::running();
         }
         for (int dy = 0; dy <= 4; ++dy)
             for (int dx = 0; dx <= 3; ++dx) {
@@ -148,12 +170,14 @@ public:
 
 private:
     BlockPos at(int dx, int dy) const { return {mOrigin->x + dx, mOrigin->y + dy, mOrigin->z}; }
+    BlockPos front(int dx, int dy) const { return {mOrigin->x + dx, mOrigin->y + dy, mOrigin->z + mFront}; }
 
     std::optional<BlockPos> mOrigin;
     std::unique_ptr<Job>    mInner;
     std::string             mStage{"starting"};
     int                     mTicks{0}, mBreaks{0}, mLit{0}, mWait{0};
     bool                    mBoxCleared{false};
+    int                     mFront{1}, mFrontGround{0};
 };
 
 // Walks to a cell beside the nearest portal block, steps in and stays until the bot is in the other

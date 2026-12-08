@@ -39,7 +39,8 @@ inline std::vector<FrameCell> portalInside() {
 }
 
 struct PortalSite {
-    int x, y, z; // the frame's lower left corner; the frame runs toward +x
+    int x, y, z;   // the frame's lower left corner; the frame runs toward +x
+    int front{1};  // the side (+1 or -1 in z) the bot steps in from: cleared, with ground under it
     bool operator==(PortalSite const&) const = default;
 };
 
@@ -83,9 +84,25 @@ std::optional<PortalSite> portalSite(int fx, int fy, int fz, Liquid&& liquid, So
                 // top cells put blocks in the bottom ones.
                 for (int dx = 0; dx <= 3; ++dx)
                     for (int dy = 0; dy <= 4; ++dy) cost += solid(ox + dx, oy + dy, oz) ? 1 : 0;
+                // And the cells in front of the inside, where the bot stands to step in (a frame
+                // dug into a hill had none, and the bot found nowhere to go in from): the side with
+                // fewer to dig, and ground under them.
+                int front = 1, frontCost = 1 << 20;
+                for (int side : {1, -1}) {
+                    int c = 0;
+                    for (int dx = 1; dx <= 2; ++dx) {
+                        for (int dy = 0; dy <= 2; ++dy) c += solid(ox + dx, oy + dy, oz + side) ? 1 : 0;
+                        c += solid(ox + dx, oy - 1, oz + side) ? 0 : 2;
+                    }
+                    if (c < frontCost) {
+                        front     = side;
+                        frontCost = c;
+                    }
+                }
+                cost += frontCost;
                 if (best && cost >= bestCost) continue;
                 if (!clear(ox, oy, oz)) continue;
-                best     = PortalSite{ox, oy, oz};
+                best     = PortalSite{ox, oy, oz, front};
                 bestCost = cost;
             }
     return best;

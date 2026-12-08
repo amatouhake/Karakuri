@@ -53,6 +53,10 @@ void portalTests() {
     auto hill   = [](int x, int y, int) { return y <= 9 || (x < 0 && y <= 20); };
     auto east   = portalSite(0, 10, 0, dry, hill);
     check(east && east->x >= 0, "portal site: on open ground, not dug into a hill");
+    // Rock on the +z side of every place (z >= 3 solid up to y 20): the bot steps in from -z.
+    auto wall  = [](int, int y, int z) { return y <= 9 || (z >= 3 && y <= 20); };
+    auto front = portalSite(0, 10, 0, dry, wall);
+    check(front && (front->z + front->front < 3), "portal site: the side to step in from is open");
     auto air    = [](int, int, int) { return false; };
     check(portalSite(0, 10, 0, dry, air).has_value(), "portal site: over air when there is no ground at all");
 }
