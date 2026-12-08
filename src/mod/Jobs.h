@@ -101,6 +101,8 @@ std::unique_ptr<Job> makeFill(std::string liquid);
 // obsidian, and takes the water back.
 std::unique_ptr<Job> makeCast();
 // Whether a lava source with air over it is in sight (what makeCast works on).
+// The douse reflex: the water bucket at the feet puts the fire out, and the water is taken back.
+std::unique_ptr<Job> makeDouse();
 bool castableLavaInSight(SimulatedPlayer& sp);
 // A lava source with air over it, which the water bucket turns to obsidian.
 bool castableLava(BlockSource& region, BlockPos const& p);

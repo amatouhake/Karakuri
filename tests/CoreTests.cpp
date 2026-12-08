@@ -362,6 +362,33 @@ void reflexKeepsUp() {
 }
 
 // Drowning: the air supply is the game's (300 ticks full, damage at 0).
+void reflexDouse() {
+    ReflexArbiter a;
+    BodyState     s;
+    s.burning = true;
+    check(a.choose(s) == Reflex::None, "douse: burning with no water bucket, out of the fire, nothing to do");
+    s.inFire = true;
+    check(a.choose(s) == Reflex::Douse, "douse: in the fire with no water bucket, step out");
+    s.inFire = false;
+    s.canDouse = true;
+    check(a.choose(s) == Reflex::Douse && a.current() == Reflex::Douse, "douse: burning with a water bucket, put it out");
+    s.threatNear = true;
+    s.threats    = 3;
+    s.armed      = false;
+    check(a.choose(s) == Reflex::Douse, "douse: before running from a pack");
+    s.burning = false;
+    check(a.choose(s) == Reflex::Flee, "douse: once out, the flee it was under");
+    s = {};
+    s.burning = s.canDouse = true;
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Flee, "douse: not with a creeper close");
+    a.reset();
+    s = {};
+    s.burning = s.canDouse = s.submerged = true;
+    s.air = 100;
+    check(a.choose(s) == Reflex::Surface, "douse: air first");
+}
+
 void reflexSurface() {
     ReflexConfig cfg;
     cfg.surfaceHoldTicks = 2;
@@ -901,6 +928,7 @@ int main() {
     reflexDeadly();
     reflexKeepsUp();
     reflexYield();
+    reflexDouse();
     reflexSurface();
     reflexPursued();
     observation();

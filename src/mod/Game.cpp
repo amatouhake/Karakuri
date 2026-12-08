@@ -384,6 +384,23 @@ void takeOffPumpkin(Player& p, std::string const& helmet) {
     }
 }
 
+BlockPos feetCell(Player const& p) {
+    auto f = p.getFeetPos();
+    return {(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+}
+
+bool touchesFire(Player& p) {
+    auto  f      = p.getFeetPos();
+    auto& region = p.getDimensionBlockSource();
+    for (float dx : {-0.3f, 0.3f})
+        for (float dz : {-0.3f, 0.3f})
+            for (float dy : {0.1f, 1.0f}) {
+                auto n = blockName(region, BlockPos{(int)std::floor(f.x + dx), (int)std::floor(f.y + dy), (int)std::floor(f.z + dz)});
+                if (n.find("fire") != std::string::npos || n.find("lava") != std::string::npos) return true;
+            }
+    return false;
+}
+
 std::vector<std::string> wearBetterArmor(Player& p) {
     std::vector<std::string> put;
     auto&                    inv = p.getInventory();

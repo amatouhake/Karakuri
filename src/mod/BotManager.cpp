@@ -42,6 +42,8 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeAttack(std::nullopt, kRangedRadius);
     case Reflex::Rest:
         return makeRest();
+    case Reflex::Douse:
+        return makeDouse();
     default:
         return makeEat();
     }
@@ -439,7 +441,7 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
     }
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
-        logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
+        logger().info("{} hurt: hp {} ({}{})", bot->name, sp.getHealth(), cause, sp.isOnFire() ? ", burning" : "");
         // Breath that hurts where no cloud is seen: what was seen, to find out why.
         if (cause.starts_with("Magic by ender_dragon")) {
             auto const& o = observation(sp);
@@ -791,6 +793,13 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.jobEats        = bot.job && bot.job->traits().eatsItself;
         // A job of its own to rest from: not one that already takes the bot out of danger, the
         // dragon fight (which waits out of the middle itself) or a debug probe.
+        // Water stays put where there is water to stay: not in the Nether, where it boils away.
+        s.burning = sp.isOnFire();
+        if (s.burning) {
+            auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
+            s.inFire   = touchesFire(sp);
+            s.canDouse = (int)sp.getDimensionId() != 1 && !s.submerged && hasItem(sp, "minecraft:water_bucket") && at.find("lava") == std::string::npos;
+        }
         if (bot.job) {
             auto t    = bot.job->traits();
             s.working = !t.protective && !t.outlastsDigIn && !t.rawMotion && !t.rawGaze;
@@ -850,7 +859,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";

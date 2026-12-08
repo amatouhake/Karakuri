@@ -80,6 +80,9 @@ SCENARIOS = {
     "hunt_enderman_iron": dict(setup=[*IRON_KIT, "give {bot} cooked_beef 8", "summon enderman {x+6} {y} {z}",
                                       "summon enderman {x-7} {y} {z+3}", "summon enderman {x+2} {y} {z-8}"],
                                monsters=[], seconds=150, after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")], job=True),
+    # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
+    "fire_douse":      dict(setup=["give {bot} water_bucket", "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
+    "fire_nobucket":   dict(setup=["damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.

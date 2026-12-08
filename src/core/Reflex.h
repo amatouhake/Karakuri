@@ -28,9 +28,12 @@ struct BodyState {
     bool  cloudNear{false};       // ...or within 3 blocks of one
     bool  jobEats{false};         // the job eats for itself: no eating for health from the reflexes
     bool  working{false};         // a job is running (or paused under a reflex): only then is there a reason to rest
+    bool  burning{false};         // on fire
+    bool  canDouse{false};        // ...with a water bucket, out of lava and water, where water stays (not the Nether)
+    bool  inFire{false};          // standing in fire or lava: a step out is the least to do
 };
 
-enum class Reflex { None, Surface, Flee, Fight, Eat, Rest };
+enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse };
 
 inline char const* toString(Reflex r) {
     switch (r) {
@@ -46,6 +49,8 @@ inline char const* toString(Reflex r) {
         return "eat";
     case Reflex::Rest:
         return "rest";
+    case Reflex::Douse:
+        return "douse";
     }
     return "?";
 }
@@ -99,10 +104,15 @@ public:
             mSurfacing = true;
             mAirTicks  = 0;
         }
-        return mSurfacing ? Reflex::Surface : onLand;
+        // Then fire: the water bucket at the feet puts it out in a moment, where burning on took 1 a
+        // second (seen: a bot set alight in a fight by a lava lake burned from 9 to 0). Not in a
+        // cloud or by a creeper: those are run from first.
+        // Without the water, out of the fire it stands in (seen: bots stood in a fire block until dead).
+        mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s);
+        return mSurfacing ? Reflex::Surface : mDousing ? Reflex::Douse : onLand;
     }
 
-    [[nodiscard]] Reflex current() const { return mSurfacing ? Reflex::Surface : mCurrent; }
+    [[nodiscard]] Reflex current() const { return mSurfacing ? Reflex::Surface : mDousing ? Reflex::Douse : mCurrent; }
 
     // Flee, fight or eat: what the bot does while it has air.
     Reflex chooseOnLand(BodyState const& s) {
@@ -183,6 +193,7 @@ public:
         mAnyHealth = false;
         mCloud     = false;
         mSurfacing = false;
+        mDousing   = false;
         mAirTicks  = 0;
     }
 
@@ -193,6 +204,7 @@ private:
     bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
     bool         mCloud{false};     // ...or because of a cloud that hurts
     bool         mSurfacing{false};
+    bool         mDousing{false};
     int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
 };
 

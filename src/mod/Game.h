@@ -77,6 +77,10 @@ ItemCounts  carriedCounts(Player const& p);
 int hotbarSlotOf(Player const& p, std::string const& name);
 // Whether the inventory (hotbar or not) holds the item.
 bool hasItem(Player const& p, std::string const& name);
+// The cell the feet are in (a bot standing on a block has its feet a hair under the next whole number).
+BlockPos feetCell(Player const& p);
+// Whether a cell the body stands in, by its corners, holds fire or lava (the body is 0.6 wide).
+bool touchesFire(Player& p);
 // Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
 int bringToHotbar(Player& p, std::string const& name);
 
