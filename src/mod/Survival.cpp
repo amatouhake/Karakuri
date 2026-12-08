@@ -447,7 +447,13 @@ public:
                 mWait  = 0;
                 return JobStep::running();
             }
-            if (++mWait > 40) return JobStep::fail("did not drop into the hole");
+            // Off the column once it is dug: back over it. A dig-in given up with "did not drop" was seen 7
+            // times in the hall and at a fortress, with monsters on the bot; why it stayed up was not seen.
+            auto p = sp.getFeetPos();
+            float off = std::hypot(p.x - (mTop.x + 0.5f), p.z - (mTop.z + 0.5f));
+            if (off > 3.0f) return JobStep::fail("knocked away from the hole");
+            if (off > 0.2f && mWait % 5 == 0) sp.simulateMoveToLocation(Vec3{mTop.x + 0.5f, p.y, mTop.z + 0.5f}, 1.0f, false);
+            if (++mWait > 40) return JobStep::fail(fmt::format("did not drop into the hole ({:.1f} off its middle, feet at y {:.1f}, hole to {})", off, p.y, mTop.y - 3));
             return JobStep::running();
         }
         case Phase::Close: {
