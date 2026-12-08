@@ -12,6 +12,24 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: a diamond pickaxe from nothing (task D), without an agent
+
+`kr obtain <bot> diamond_pickaxe` from an empty inventory at the lab world's spawn, normal difficulty,
+the day held, the world reset each time (a scratch probe that sends the obtain again when a reflex
+stopped it, as an agent would; from dd5 on after any reflex stop).
+
+| Run | Build | How it ended |
+|---|---|---|
+| dd1 | `1107a1a5…` | in 7.8 minutes an iron pickaxe and 3 diamonds, one stick short of the craft, when a dig-in among three monsters stopped it (the probe did not send it again yet) |
+| dd2 | `80afa4ff…` (a hunt waits for an enderman) | stopped once by a dig-in, sent again; then the only iron ore within 48 blocks lay beside water under the ground, the gather would not break it, and it failed twice |
+| dd3 | `2e0f284b…` (prospects past ore it would not break) | **done in 7.6 minutes, one call**: 15 steps, the diamonds found by prospecting at y -53, back up for logs at the end; no death |
+| dd4 | `2e0f284b…` | dead in 4.2 minutes, prospecting for diamonds at y -12 in no armor with a stone sword: a creeper's blast 20 to 8, a fall to 4, skeletons |
+| dd5 | `18cb53f6…` (iron armor before the deep ores, armor worn) | stopped in 2.6 minutes by the surface reflex (the log gather had taken it under water); the probe did not send it again |
+| dd6 | `18cb53f6…` | dead in 6.4 minutes gathering the 21 iron ore the armor and pickaxe take, at y 32 in a cave, still in no armor: three zombies and a creeper |
+
+The pumpkin and enderman fields of `fight_dragon`'s result on `1107a1a5…` (pk1, the prepared start
+without an agent): `pumpkin: worn`, `endermen_after_bot: 0`, the dragon dead in 40 arrows, home.
+
 ## 2026-12-08: hunting for drops (toward tasks F and G)
 
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
