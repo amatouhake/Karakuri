@@ -86,6 +86,15 @@ down and filled it mid-fight, but the log does not show the douse finishing: blo
 died at 7.4 min standing in a fire block at the bottom of a shaft it had dug, no cell beside it to
 step to, its cauldron used and left behind.
 
+The same probe on `fb9023b8…` (the shield faced, fire hit out, the flee digging in; ef13 and ef15 on
+the second lab, ef14 and ef16 on the first) got no rods either: all four died, at 0.9, 5.3, 6.4 and
+4.6 min. Burning did most of it: FireTick 16, 17, 32 and 14 hits, Fire (standing in it) 9, 3, 2 and
+0, against 1 to 6 blaze fireballs each. The rest came from what the scenarios do not have:
+skeleton arrows (11 hits on ef16, 3 on ef14), ghast fireballs (4 on ef15) and magma cubes (ef16).
+Each bot put its one cauldron down and filled it at the first burn (ef13 within a second of the
+first hit) and had no water left for the next; ef15 also dug in once and was sent again. ef14 took
+Fire damage for about 50 ticks in a douse that hit no fire block.
+
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
 7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
