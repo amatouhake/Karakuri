@@ -91,8 +91,9 @@ std::unique_ptr<Job> makeObtain(std::string item, int count);
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {}, bool stay = false);
 // Looks for blocks matching `pattern` that are not in sight: down to the height their ore is common
 // at (core/Prospect.h), then up to `legs` legs of 32 blocks in a square spiral there. Ends where the
-// first one comes in sight.
-std::unique_ptr<Job> makeProspect(std::string pattern, int legs);
+// first one comes in sight. `away`: the ones in sight when it starts do not count (a gather found
+// none of them it could break).
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs, bool away = false);
 // Fills an empty bucket from the nearest source of `liquid` ("water", "lava") in sight.
 std::unique_ptr<Job> makeFill(std::string liquid);
 // Pours the water bucket over the nearest lava source in sight with air over it, waits for the

@@ -830,6 +830,9 @@ public:
                 if (mLast == mFailed) return end(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
                 mFailed = mLast;
                 mWhy    = r.reason;
+                // An ore in sight that the gather would not break (beside water under the ground)
+                // is looked for elsewhere (seen: the only iron in reach beside water, and the order failed).
+                if (!mGathering.empty() && prospectDepth(mGathering) && ++mAwayTries[mGathering] <= 2) mAway.insert(mGathering);
             } else {
                 mFailed.clear();
             }
@@ -844,6 +847,7 @@ public:
         // thread, so said when it is more than a fifth of a tick.
         if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
             logger().warn("{} obtain {}: choosing the next step took {:.1f} ms", sp.getRealName(), shortName(mItem), ms);
+        mGathering.clear();
         switch (next.kind) {
         case ObtainStep::Kind::Have:
             return end(sp, "");
@@ -872,9 +876,10 @@ public:
             }
             // An ore that is not in sight is looked for first, at the height it is common at
             // (task D: no diamond is within reach of the surface).
-            if (prospectDepth(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
-                mLast  = fmt::format("prospect {}", next.item);
-                mInner = makeProspect(next.item, kProspectLegs);
+            if (prospectDepth(next.item) && (mAway.erase(next.item) > 0 || findBlocks(sp, BlockPattern(next.item), 48, 1).empty())) {
+                bool away = mLast == mFailed;
+                mLast     = fmt::format("prospect {}{}", next.item, away ? " elsewhere" : "");
+                mInner    = makeProspect(next.item, kProspectLegs, away);
                 break;
             }
             // What grows on the surface is not under it: from deep down, back up to the height the
@@ -896,8 +901,9 @@ public:
                 mInner = makeProspect(next.item, kProspectLegs);
                 break;
             }
-            mLast  = fmt::format("gather {} {}", next.count, next.item);
-            mInner = makeGather(next.item, next.count, 48, next.toward, true);
+            mLast      = fmt::format("gather {} {}", next.count, next.item);
+            mInner     = makeGather(next.item, next.count, 48, next.toward, true);
+            mGathering = next.item;
             // What is gathered here is for the crafts ahead: the paths of this job, the walk out
             // of the dig among them, place something else or nothing.
             BotManager::instance().reserve(sp, next.toward);
@@ -927,6 +933,9 @@ private:
     static constexpr int kProspectLegs = 8;
 
     std::set<std::string> mProspected; // surface blocks already looked for (logs)
+    std::set<std::string> mAway;       // ores whose gather failed: looked for past the ones in sight
+    std::string           mGathering;  // the pattern of the gather running, if the step is one
+    std::map<std::string, int> mAwayTries;
 
     // The last thing an obtain does, as a gather does: back to the height it started at when the
     // bot cannot walk there. Its gathers do not climb back themselves: the stone was dug, climbed

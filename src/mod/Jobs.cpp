@@ -940,7 +940,7 @@ private:
 // soon as one is in sight, where it is: the gather that follows takes it from there.
 class ProspectJob final : public Job {
 public:
-    ProspectJob(std::string pattern, int legs) : mText(GatherJob::blocksFor(pattern)), mPattern(mText), mLegs(legs) {}
+    ProspectJob(std::string pattern, int legs, bool away) : mText(GatherJob::blocksFor(pattern)), mPattern(mText), mLegs(legs), mAway(away) {}
 
     std::string describe() const override { return fmt::format("prospect {}", mText); }
     std::string doing() const override { return fmt::format("leg {} of {}", mLeg, mLegs); }
@@ -958,6 +958,8 @@ public:
             auto d   = prospectDepth(mText);
             mSurface = !d;
             mDepth   = d.value_or(feet.y);
+            if (mAway)
+                for (auto const& h : findBlocks(sp, mPattern, kLook, 64)) mPassed.insert({h.pos.x, h.pos.y, h.pos.z});
         }
         if (mInner) {
             auto r = mInner->step(sp);
@@ -970,7 +972,8 @@ public:
                 mFails = 0;
             }
         }
-        auto hits = findBlocks(sp, mPattern, kLook, 1);
+        auto hits = findBlocks(sp, mPattern, kLook, mPassed.empty() ? 1 : 64);
+        std::erase_if(hits, [&](auto const& h) { return mPassed.contains({h.pos.x, h.pos.y, h.pos.z}); });
         if (!hits.empty()) {
             auto h = hits.front().pos;
             auto r = JobStep::done(fmt::format("{} in sight at ({},{},{}) after {} leg{}", mText, h.x, h.y, h.z, mLeg, mLeg == 1 ? "" : "s"));
@@ -1010,7 +1013,8 @@ private:
     int                     mLeg{0};
     int                     mDepth{0};
     int                     mFails{0};
-    bool                    mSurface{false};
+    bool                    mSurface{false}, mAway;
+    std::set<std::tuple<int, int, int>> mPassed; // in sight at the start, with `away`
     std::string             mWhy;
     std::optional<ColumnXZ> mStart;
     std::unique_ptr<Job>    mInner;
@@ -1018,7 +1022,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<Job> makeProspect(std::string pattern, int legs) { return std::make_unique<ProspectJob>(std::move(pattern), legs); }
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs, bool away) { return std::make_unique<ProspectJob>(std::move(pattern), legs, away); }
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
