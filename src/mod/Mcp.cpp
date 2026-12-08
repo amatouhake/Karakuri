@@ -368,7 +368,7 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"bot_status",
-         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state, inventory and worn `armor` (by slot); in_water, and "
+         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state, inventory and worn `armor` (by slot: armor it carries is put on by itself when better than what is worn); in_water, and "
          "air_seconds while its air is not full (drowning starts at 0).",
          obj({{"bot", kBot}}, {"bot"}),
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},
@@ -525,7 +525,8 @@ std::vector<Tool> const& tools() {
          "flint_and_steel, obsidian, carved_pumpkin (shears on a pumpkin it places), and drops it hunts for: feather "
          "(chickens), string (spiders), ender_pearl (endermen), blaze_rod (blazes), beef, porkchop, mutton, leather and "
          "the cooked meats, so arrow, bow and ender_eye too. It runs gather, craft, smelt, fill, carve "
-         "and hunt one after another as needed, making the tools, "
+         "and hunt one after another as needed, making the tools, iron armor before the deep ores (diamond, gold, "
+         "redstone, obsidian) and before endermen or blazes, "
          "the crafting table and the furnace on the way, "
          "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "

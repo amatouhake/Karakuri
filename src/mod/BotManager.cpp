@@ -690,6 +690,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         }
         return;
     }
+    // Armor made or picked up is worn, as a player puts it on (an agent's craft as well as obtain's).
+    if (mTick % 20 == 7)
+        for (auto const& name : wearBetterArmor(sp)) logger().info("{} put on {}", bot.name, name);
     // The End's exit portal takes a player to their respawn point through the client's respawn; a
     // simulated player was left in the End at the point's coordinates (inside the bedrock under the
     // portal, or over the void), so the mod finishes the trip.

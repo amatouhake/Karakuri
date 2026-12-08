@@ -842,7 +842,8 @@ public:
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
         auto t0      = std::chrono::steady_clock::now();
-        auto next    = nextToObtainKnown(mItem, mCount, inventoryCounts(sp), mKnown, near);
+        wearBetterArmor(sp); // made on the way (iron armor before the deep ores): worn before the next step
+        auto next    = nextToObtainKnown(mItem, mCount, carriedCounts(sp), mKnown, near);
         // Looks ahead through every step to the goal when the next one is a gather: on the server
         // thread, so said when it is more than a fifth of a tick.
         if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
@@ -957,7 +958,7 @@ private:
     JobStep finish(SimulatedPlayer& sp, std::string why) {
         if (mInner) mInner->cancel(sp);
         mInner.reset();
-        int  have = inventoryCounts(sp)[mItem];
+        int  have = carriedCounts(sp)[mItem]; // armor it was asked for may be on already
         auto msg  = fmt::format("has {} {} after {} step{}", have, shortName(mItem), mSteps.size(), mSteps.size() == 1 ? "" : "s");
         if (!mSteps.empty()) {
             std::string list;

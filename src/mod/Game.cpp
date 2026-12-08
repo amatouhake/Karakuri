@@ -1,5 +1,7 @@
 #include "mod/Game.h"
 
+#include "core/Armor.h"
+
 #include "core/Reflex.h"
 #include "mod/World.h"
 
@@ -265,6 +267,15 @@ ItemCounts inventoryCounts(Player const& p) {
     return out;
 }
 
+ItemCounts carriedCounts(Player const& p) {
+    auto out = inventoryCounts(p);
+    for (int slot = 0; slot < 4; ++slot) {
+        auto const& it = p.getArmor((SharedTypes::Legacy::ArmorSlot)slot);
+        if (!it.isNull()) out[it.getTypeName()] += it.mCount;
+    }
+    return out;
+}
+
 std::string describe(SimulatedPlayer& sp) {
     auto pos = sp.getFeetPos();
     return fmt::format(
@@ -371,6 +382,38 @@ void takeOffPumpkin(Player& p, std::string const& helmet) {
         p.sendInventory(false);
         return;
     }
+}
+
+std::vector<std::string> wearBetterArmor(Player& p) {
+    std::vector<std::string> put;
+    auto&                    inv = p.getInventory();
+    for (int part = 0; part < 4; ++part) {
+        auto slot = (SharedTypes::Legacy::ArmorSlot)part;
+        if (slot == SharedTypes::Legacy::ArmorSlot::Head && wearsPumpkin(p)) continue; // the dragon fight's
+        ItemStack worn = p.getArmor(slot);
+        int       have = -1;
+        if (!worn.isNull()) {
+            auto w = armorPiece(worn.getTypeName());
+            if (!w) continue; // something else is worn there
+            have = w->points;
+        }
+        int best = -1, bestPoints = have;
+        for (int i = 0; i < inv.getContainerSize(); ++i) {
+            auto const& it = inv.getItem(i);
+            if (it.isNull()) continue;
+            if (auto a = armorPiece(it.getTypeName()); a && (int)a->part == part && a->points > bestPoints) {
+                best       = i;
+                bestPoints = a->points;
+            }
+        }
+        if (best < 0) continue;
+        ItemStack piece = inv.getItem(best);
+        inv.setItem(best, worn.isNull() ? ItemStack::EMPTY_ITEM() : worn);
+        p.setArmor(slot, piece);
+        put.emplace_back(piece.getTypeName());
+    }
+    if (!put.empty()) p.sendInventory(false);
+    return put;
 }
 
 } // namespace karakuri
