@@ -826,6 +826,7 @@ public:
             for (auto const& [key, value] : r.facts)
                 if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
             if (r.state == JobState::Failed) {
+                logger().info("{} obtain {}: {} failed: {}", sp.getRealName(), shortName(mItem), mLast, r.reason);
                 // The same step failing twice running will fail a third time: say what it was.
                 if (mLast == mFailed) return end(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
                 mFailed = mLast;
