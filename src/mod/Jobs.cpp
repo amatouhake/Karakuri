@@ -726,6 +726,27 @@ private:
     std::unique_ptr<Job> mDig;
 };
 
+// Where a straight walk from `f` toward (tx, tz) ends a block at a time (ground a block up or down
+// a step, two down at most, room for the body), or nothing where something is in the way.
+template <class Open>
+std::optional<int> straightWalk(BlockWorld& w, Vec3 const& f, int fy, float tx, float tz, Open open) {
+    float dx = tx - f.x, dz = tz - f.z, len = std::hypot(dx, dz);
+    int   y  = fy;
+    for (float s = 1.0f; s <= len + 0.01f; s += 1.0f) {
+        int  x = (int)std::floor(f.x + dx / len * s), z = (int)std::floor(f.z + dz / len * s);
+        bool step = false;
+        for (int ny : {y, y + 1, y - 1, y - 2}) {
+            if (open(w.cell({x, ny, z})) && open(w.cell({x, ny + 1, z})) && path::canStandOn(w.cell({x, ny - 1, z}))) {
+                y    = ny;
+                step = true;
+                break;
+            }
+        }
+        if (!step) return std::nullopt;
+    }
+    return y;
+}
+
 class FleeJob final : public Job {
 public:
     std::string describe() const override { return "flee"; }
@@ -814,6 +835,12 @@ public:
                 }
             }
             options[i].usable = ok;
+            auto open = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable; };
+            if (auto end = straightWalk(w, f, fy, options[i].x, options[i].z, open)) {
+                heights[i] = *end;
+            } else {
+                options[i].straight = false;
+            }
         }
         auto pick = threats.empty() ? std::nullopt : chooseFlee(c.x, c.z, options, threats);
         logger().info("{} flee: {} monsters, nearest {:.1f}, pick {}", sp.getRealName(), threats.size(), nearest, pick ? (int)*pick : -1);
@@ -862,23 +889,9 @@ private:
             };
             std::vector<int> heights(options.size(), fy);
             for (size_t i = 0; i < options.size(); ++i) {
-                float dx = options[i].x - f.x, dz = options[i].z - f.z, len = std::hypot(dx, dz);
-                int   y  = fy;
-                bool  ok = true;
-                for (float s = 1.0f; s <= len + 0.01f && ok; s += 1.0f) {
-                    int  x = (int)std::floor(f.x + dx / len * s), z = (int)std::floor(f.z + dz / len * s);
-                    bool step = false;
-                    for (int ny : {y, y + 1, y - 1, y - 2}) {
-                        if (open(w.cell({x, ny, z})) && open(w.cell({x, ny + 1, z})) && path::canStandOn(w.cell({x, ny - 1, z}))) {
-                            y    = ny;
-                            step = true;
-                            break;
-                        }
-                    }
-                    ok = step;
-                }
-                heights[i] = y;
-                options[i].usable = ok && !mEscapeBlocked.contains(i) && !acrossPortal(sp, f, options[i]);
+                auto end   = straightWalk(w, f, fy, options[i].x, options[i].z, open);
+                heights[i] = end.value_or(fy);
+                options[i].usable = end && !mEscapeBlocked.contains(i) && !acrossPortal(sp, f, options[i]);
             }
             auto pick = cloudEscape(seen, options);
             mEscapeAt = mTicks + 20;

@@ -644,6 +644,14 @@ void flee() {
     check(i && ring[*i].x > -9.5f, "skips unusable options");
     for (auto& o : ring) o.usable = false;
     check(!chooseFlee(0, 0, ring, {{3, 0}}), "nothing usable: no choice");
+    // A straight way that keeps clear comes before a better one through walls.
+    ring = fleeRing(0, 0, 10);
+    for (auto& o : ring) o.straight = o.z > 5; // only the ways north of the bot are open
+    i = chooseFlee(0, 0, ring, {{3, 0}});
+    check(i && ring[*i].z > 5, "a straight way before one through walls");
+    // ... but not one that runs into the monsters.
+    i = chooseFlee(0, 0, ring, {{3, 0}, {0, 9}, {3, 8}, {-3, 8}});
+    check(i && ring[*i].z <= 5, "not a straight way into the monsters");
     // A creeper counts double.
     check(fleeClearance(0, 0, {10, 0}, {{10, 4, 2}}) < fleeClearance(0, 0, {10, 0}, {{10, 4, 1}}), "creeper weighs more");
 }

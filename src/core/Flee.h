@@ -21,7 +21,14 @@ struct Threat {
 struct FleeOption {
     float x{0}, z{0};
     bool  usable{true}; // safe ground there (no water, lava or long drop)
+    // Walked to in a straight line, a block up or down at a time. One past a wall takes a path that
+    // breaks through it: in a cave a bot among seven monsters kept picking a point 10 blocks off
+    // through rock, planning a second each time (15 blocks to break) and standing while it did.
+    bool  straight{true};
 };
+
+// The least clearance a straight way must keep to be taken over a better one through walls.
+inline constexpr float kFleeStraightClearance = 3.0f;
 
 // Distance from point (px,pz) to segment (ax,az)-(bx,bz).
 inline float segmentDistance(float px, float pz, float ax, float az, float bx, float bz) {
@@ -48,10 +55,11 @@ inline float fleeClearance(float botX, float botZ, FleeOption const& o, std::vec
     return best;
 }
 
-// Index of the best usable option, or nothing when none is usable.
+// Index of the best usable option, or nothing when none is usable. A straight way that keeps
+// clear of the monsters comes before any way through walls.
 inline std::optional<size_t> chooseFlee(float botX, float botZ, std::vector<FleeOption> const& options, std::vector<Threat> const& threats) {
-    std::optional<size_t> best;
-    float                 bestScore = -1;
+    std::optional<size_t> best, bestStraight;
+    float                 bestScore = -1, bestStraightScore = -1;
     for (size_t i = 0; i < options.size(); ++i) {
         if (!options[i].usable) continue;
         float s = fleeClearance(botX, botZ, options[i], threats);
@@ -59,8 +67,12 @@ inline std::optional<size_t> chooseFlee(float botX, float botZ, std::vector<Flee
             bestScore = s;
             best      = i;
         }
+        if (options[i].straight && s >= kFleeStraightClearance && s > bestStraightScore) {
+            bestStraightScore = s;
+            bestStraight      = i;
+        }
     }
-    return best;
+    return bestStraight ? bestStraight : best;
 }
 
 // A ring of `n` destinations `radius` blocks around the bot, starting east and going round.
