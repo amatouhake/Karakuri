@@ -806,15 +806,25 @@ public:
         bool noOutrunning = body.deadly || body.onlyShooters;
         float       nearest = view.nearest, creeper = view.creeper;
 
+        // Blazes at hand strike as well (3 a blow through iron) and knock the bot about: with five
+        // within 3 blocks, 9 of 10 dig-ins begun 2.2 from the nearest failed (knocked off the column,
+        // out of reach of the block, a blaze in the hole). Run until they are a few blocks off first;
+        // an enderman still means digging where the bot stands.
+        bool shootersAtHand = body.onlyShooters && !body.deadly && nearest < kShooterDigGap;
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
-        auto tryDigIn = [&](bool cornered) {
+        auto tryDigIn = [&](bool cornered, bool noWayOut = false) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
             // Not near a cloud, nor with none but clouds to run from: the hole would be dug where it
             // hurts, or for nothing (seen: a bot dug in twice beside the breath, then stood in a
             // hole under a cloud's edge).
             if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen, 3.0f) || (view.monsters == 0 && !noOutrunning)) return false;
+            if (shootersAtHand && !noWayOut) {
+                if (!mHeldBack) logger().info("{} flee: blazes at hand ({:.1f} off), running before digging in", sp.getRealName(), nearest);
+                mHeldBack = true;
+                return false;
+            }
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             // Room from the monsters that are coming (after the bot, or able to see it). One sealed in
@@ -859,13 +869,15 @@ public:
         if (!pick || mFailures >= 2) {
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
-            if (tryDigIn(true)) return JobStep::running();
+            if (tryDigIn(true, true)) return JobStep::running();
             mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
         } else {
             auto const& o = options[*pick];
             mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f, true);
         }
-        mReplanAt = mTicks + 40; // re-aim every two seconds: the monsters move too
+        // Re-aim every two seconds (the monsters move too); every half second while running from
+        // blazes at hand, so the dig starts once they are far enough.
+        mReplanAt = mTicks + (shootersAtHand ? 10 : 40);
         return JobStep::running();
     }
 
@@ -978,6 +990,8 @@ private:
     }
 
     static constexpr int   kQuickDig   = 60;   // ticks: dirt by hand, or stone with a pickaxe
+    static constexpr float kShooterDigGap = 5; // blocks from the nearest blaze before digging in
+    bool                   mHeldBack{false}; // a dig-in held back for blazes at hand (logged once)
     static constexpr float kStrikeReach = 3.0f; // a player's attack reach
 
     Cooldown             mStrike{10};

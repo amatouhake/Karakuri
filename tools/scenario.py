@@ -177,6 +177,13 @@ SCENARIOS = {
                                                            ("wither_skeleton", -8, 3), ("wither_skeleton", -8, -3), ("skeleton", -8, 8)], seconds=150,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # Five blazes within 3 blocks of the bot on a fortress's nether brick (the hall's whole floor, as on
+    # a bridge: a run ends on brick too), as at the spawner where three of eight probes died in their
+    # first minute: the hunt sent at once and again 30 s on.
+    "nether_blaze_close": dict(setup=[*NETHER_KIT, "fill {x-16} {y-4} {z-16} {x+16} {y-1} {z+16} nether_brick"],
+                               monsters=[("blaze", 2, 1), ("blaze", -2, 1), ("blaze", 1, -2), ("blaze", 0, 3), ("blaze", -2, -2)], seconds=60,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
     # Hoglins (animals to the game, but they attack on sight): two walking in, nothing else.
     "nether_hoglin":      dict(setup=[*NETHER_KIT], monsters=[("hoglin", 8, 2), ("hoglin", 8, -2)], seconds=60, nether=True),
     # Four around it, as at a fortress's spawner: more than a shield faces, run from.

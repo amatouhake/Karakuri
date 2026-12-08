@@ -201,6 +201,30 @@ to 12 monsters near; ef58, ef61 and ef64 died within 1.3 minutes of the first se
 within 3 blocks, and five of the six deaths came after a flee's dig-in begun 0.2 to 6.4 blocks from
 a blaze (blazes strike at hand too, 3 a blow through iron) that failed or was too slow.
 
+**Blazes at hand** (`nether_blaze_close`: five blazes within 3 blocks of a bot on nether brick, the
+Nether kit, the hunt sent at once and 30 s on, 60 s; 10 trials a run):
+
+| Build | Brick floor | Alive (runs) | Trials with rods |
+|---|---|---|---|
+| `21290984…` | 9x9 round the bot | 6 | 2 |
+| `d5b8cf95…` (the hunt eats in its hole) | 9x9 | 7, 7 | 2, 3 |
+| `6daf63ea…` (and runs from blazes within 5 blocks before digging in) | 9x9 | 9, 9 | 1, 2 |
+| `21290984…` | the hall's whole floor | 5 | 1 |
+| `6daf63ea…` | the hall's whole floor | 10, 10 | 4, 6 |
+
+On `21290984…` 9 of the 10 first dig-ins, begun 2.2 blocks from the nearest blaze, failed: knocked
+more than 3 blocks off the hole or "did not drop into the hole", "moved out of reach" of the block,
+the top could not be closed with the bot or a blaze in the cell; the deaths were blazes' blows. On
+`d5b8cf95…` the first dig-ins still began at 2.2: no blaze was after the bot yet, so the room check
+passed and the hold-back for being cornered never came up. On `6daf63ea…` the bots ran first and dug
+in 5.3 to 8 blocks off (once 20). On the 9x9 floor the run ended on netherrack (5 ticks to dig instead of 23),
+so the whole floor is the case to go by. The same build against `21290984…` in the other blaze cases
+(10 trials a run, each build on both labs): `nether_blaze_hunt` 10 and 10 alive against 8,
+`blaze_pack_shield` 10 everywhere, `nether_wither` 4, 3 and 7 (the last on `ee3f1596…`, the same with
+a log line where the dig-in is held back) against 7, 6 and 3, its deaths wither skeletons' blows as
+before. After the 5 dig-ins held back on `ee3f1596…` the bot dug in 5 to 6 blocks off, or the flee
+ended with no blaze near; none of those bots died there.
+
 **A dig-in from a cauldron** (`digin_cauldron`: the bot standing in a water cauldron on nether brick
 with a diamond pickaxe and cobblestone, `kr digin`; second lab, 10 trials a build): after a douse a
 bot stands in its cauldron, feet 0.3 up in the cell, and a rest at the close blazes below gave up
