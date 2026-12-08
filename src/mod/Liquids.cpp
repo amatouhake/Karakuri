@@ -387,8 +387,10 @@ private:
                 // Its water lasts (one bot put itself out six times in one) but cannot be taken back
                 // once a body has been in it, and a fight takes the bot past where it goes back to one:
                 // with another water bucket carried, the cauldron is packed up to set down where the
-                // next fire is.
-                if (!hasItem(sp, "minecraft:cauldron") && (hasItem(sp, "minecraft:water_bucket") || hasItem(sp, "minecraft:bucket"))) {
+                // next fire is. Not with monsters about: the next fire comes soon and here (a bot packed
+                // it up three times in 10 s among blazes, spent its three buckets and burned to death).
+                if (!hasItem(sp, "minecraft:cauldron") && (hasItem(sp, "minecraft:water_bucket") || hasItem(sp, "minecraft:bucket")) &&
+                    !nearestMonster(sp, 16.0f)) {
                     mStage = 3;
                     mTicks = 0;
                     return JobStep::running();

@@ -108,6 +108,12 @@ at once (it was within the 5 blocks it walks to), and ef20's hunt gave up after 
 ("three blaze in a row got away"). ef19 got out, burned at 9 with its three buckets empty, walked 3
 blocks back to its cauldron under a skeleton's arrows, and was shot dead fleeing at 5. So ef17 to ef20
 are one sample of the same fighting: 2 rods and 1 death in 4.
+On `76f01bbd…` (a blocked shot walking nearer than the blaze is) ef21 and ef22 both died at 1.1
+min with 1 rod each. ef21 set its cauldron down at its second fire with four blazes on it and could
+not get in; the douse failed after 5 s ("still burning beside the cauldron"), was taken up again at
+once, and the blazes struck it from 17 to dead at the rim. ef22 packed its cauldron up after each of
+three fires in 10 s, among blazes 2 to 5 blocks off, spent its three water buckets and was struck to
+death burning at the fourth.
 
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
@@ -232,6 +238,19 @@ Rods in 13 of 20 trials sent again (22 rods), against 4 of 10 (6) before; 4 deat
 10. None of the deaths walked out of a hole to a blaze: burning in the open among five or six
 monsters, put out and lit again, going between douse and flee to death; and a blaze striking a
 fleeing bot from beside it.
+
+With a douse that failed not taken up again for 5 s, and the cauldron packed up only with no
+monster within 16 blocks (`5ddd0af4…`, main lab and lab 2, 10 trials each):
+
+| Case | Alive | Rods at the end |
+|---|---|---|
+| `nether_skel_resend` | 10, 6 | in 6 and 5 trials |
+| `nether_blaze_water` | 9, 9 | in 7 and 8 trials |
+
+Against `76f01bbd…`: sent again 16 of 20 alive both times, rods in 11 of 20 trials against 13; with
+the buckets 18 of 20 against 8 of 10, rods in 15 of 20 against 7 of 10. The hold-back came into play
+once. Of the four deaths on lab 2, two fled from six monsters and were struck to death by a blaze
+beside them, one was shot fleeing, one burned.
 
 ## 2026-12-08: into the Nether and back (task E), without an agent
 

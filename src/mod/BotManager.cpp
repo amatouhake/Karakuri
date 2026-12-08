@@ -812,6 +812,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             if (nether && !s.canDouse && noLava)
                 s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp)) ||
                              (!s.submerged && hasItem(sp, "minecraft:water_bucket") && fillableCauldronNear(sp, kCauldronWalk).has_value());
+            if (mTick < bot.noDouseUntil) s.canDouse = false;
         }
         if (bot.job) {
             auto t    = bot.job->traits();
@@ -920,6 +921,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 // A reflex that is still wanted starts again: soon after success (the next bread, the
                 // next mob), later after a failure so a hopeless one does not spin every tick.
                 bot.reflexRetryAt = mTick + (r.state == JobState::Done ? 1 : 20);
+                // A douse that could not get the bot into its cauldron is not tried again at once: one
+                // with four blazes on it tried again at the rim and was struck from 17 to dead there.
+                if (bot.acting == Reflex::Douse && r.state == JobState::Failed) bot.noDouseUntil = mTick + 100;
             }
             return;
         }
