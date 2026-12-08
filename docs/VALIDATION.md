@@ -136,6 +136,10 @@ that eats for itself, the dragon fight (`e42c01f`).
 | `camped` | survived 10/10, dug in 10, unhurt 4 | survived 10/10, dug in 6, unhurt 5 |
 | `gather_pack_tool`, `shaft_goto`, `pillar_offcentre`, `craft_in_hole`, `obtain_iron_pickaxe` | done 10/10 each, unhurt | the same |
 
+**Without an agent on `3d972385…`** (runs sh1, sh2): both the whole way with no dig-in. 4 throws
+each, the room found and walked to, 12 eyes in, the End, the dragon dead in 39 and 30 arrows, home
+(at night); 11.8 and 11.4 minutes from the start, lowest health 15 and 12.
+
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
 
