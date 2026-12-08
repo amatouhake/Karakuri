@@ -41,6 +41,10 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
     if (item == mc("flint_and_steel")) return one(1, false, {{{mc("iron_ingot")}, 1}, {{mc("flint")}, 1}});
     if (item == mc("shears")) return one(1, false, {{{mc("iron_ingot")}, 2}});
     if (item == mc("torch")) return one(4, false, {{{mc("coal"), mc("charcoal")}, 1}, {{mc("stick")}, 1}});
+    if (item == mc("arrow")) return one(4, true, {{{mc("flint")}, 1}, {{mc("stick")}, 1}, {{mc("feather")}, 1}});
+    if (item == mc("bow")) return one(1, true, {{{mc("stick")}, 3}, {{mc("string")}, 3}});
+    if (item == mc("blaze_powder")) return one(2, false, {{{mc("blaze_rod")}, 1}});
+    if (item == mc("ender_eye")) return one(1, false, {{{mc("ender_pearl")}, 1}, {{mc("blaze_powder")}, 1}});
     return {};
 }
 
@@ -49,13 +53,13 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
 struct World {
     ItemCounts inv;
     Nearby     near;
-    int        gathers{0}, crafts{0}, smelts{0}, fills{0}, carves{0};
+    int        gathers{0}, crafts{0}, smelts{0}, fills{0}, carves{0}, hunts{0};
     std::vector<std::string> log;
     bool       shortGather{false}; // every gather comes back one block short
 
     bool run(ObtainStep const& s) {
         RecipeLookup recipes = recipesOf;
-        log.push_back((s.kind == ObtainStep::Kind::Gather ? "gather " : s.kind == ObtainStep::Kind::Craft ? "craft " : s.kind == ObtainStep::Kind::Fill ? "fill " : s.kind == ObtainStep::Kind::Carve ? "carve " : "smelt ") + s.item + " x"
+        log.push_back((s.kind == ObtainStep::Kind::Gather ? "gather " : s.kind == ObtainStep::Kind::Craft ? "craft " : s.kind == ObtainStep::Kind::Fill ? "fill " : s.kind == ObtainStep::Kind::Carve ? "carve " : s.kind == ObtainStep::Kind::Hunt ? "hunt " : "smelt ") + s.item + " x"
                       + std::to_string(s.count));
         switch (s.kind) {
         case ObtainStep::Kind::Gather: {
@@ -112,6 +116,10 @@ struct World {
         case ObtainStep::Kind::Carve:
             ++carves;
             if (inv[mc("shears")] == 0 || (inv[s.item] -= s.count) < 0) return false;
+            inv[s.toward] += s.count;
+            return true;
+        case ObtainStep::Kind::Hunt:
+            ++hunts;
             inv[s.toward] += s.count;
             return true;
         case ObtainStep::Kind::Fill:
@@ -335,7 +343,32 @@ void carvedPumpkin() {
     check(step.kind == ObtainStep::Kind::Craft && step.item == mc("shears"), "obtain: no shears, the shears are made");
 }
 
+void hunted() {
+    // Drops of animals and monsters come from a hunt; one for a monster wants a sword first.
+    auto step = nextToObtain(mc("arrow"), 4, {{mc("flint"), 1}, {mc("stick"), 1}, {mc("crafting_table"), 1}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Hunt && step.item == "chicken" && step.toward == mc("feather") && step.count == 1,
+          "obtain: a feather for arrows is hunted from a chicken");
+    step = nextToObtain(mc("ender_pearl"), 2, {}, recipesOf);
+    check(step.kind != ObtainStep::Kind::Hunt && step.toward != mc("ender_pearl"), "obtain: no sword, none is hunted from an enderman yet");
+    step = nextToObtain(mc("ender_pearl"), 2, {{mc("iron_sword"), 1}, {mc("ender_pearl"), 1}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Hunt && step.item == "enderman" && step.count == 1, "obtain: armed, the pearl short is hunted");
+    World w;
+    w.inv = {{mc("stone_sword"), 1}, {mc("stone_pickaxe"), 1}};
+    check(w.play(mc("ender_eye"), 2, 80).kind == ObtainStep::Kind::Have, "obtain: eyes of ender from blaze rods and pearls");
+    bool rods = false, pearls = false;
+    for (auto const& l : w.log) {
+        rods = rods || l.rfind("hunt blaze", 0) == 0;
+        pearls = pearls || l.rfind("hunt enderman", 0) == 0;
+    }
+    check(rods && pearls, "obtain: the eyes hunt blazes and endermen");
+    World b;
+    check(b.play(mc("bow"), 1, 80).kind == ObtainStep::Kind::Have && b.hunts >= 1, "obtain: a bow from nothing hunts spiders for string");
+    step = nextToObtain(mc("cooked_beef"), 3, {{mc("furnace"), 1}, {mc("coal"), 2}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Hunt && step.item == "cow" && step.toward == mc("beef") && step.count == 3, "obtain: cooked beef hunts cows first");
+}
+
 void obtainTests() {
+    hunted();
     carvedPumpkin();
     obsidian();
     sources();

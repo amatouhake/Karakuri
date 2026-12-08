@@ -1,0 +1,123 @@
+// Hunting: killing animals or monsters of one type until enough of a drop is in the inventory
+// (feathers, string, ender pearls, blaze rods, meat). No recipe makes these.
+
+#include "mod/Jobs.h"
+
+#include "mod/Game.h"
+#include "mod/Mod.h"
+
+#include "mc/server/SimulatedPlayer.h"
+#include "mc/world/level/BlockSource.h"
+#include "mc/world/phys/AABB.h"
+
+#include <cmath>
+#include <set>
+
+namespace karakuri {
+
+namespace {
+
+std::string shortName(std::string const& name) { return name.rfind("minecraft:", 0) == 0 ? name.substr(10) : name; }
+
+class HuntJob final : public Job {
+public:
+    HuntJob(std::string type, std::string item, int count, float radius)
+    : mType(type.find(':') == std::string::npos ? "minecraft:" + type : std::move(type)),
+      mItem(item.find(':') == std::string::npos ? "minecraft:" + item : std::move(item)),
+      mCount(count),
+      mRadius(radius) {}
+
+    std::string describe() const override { return fmt::format("hunt {} for {} {}", shortName(mType), mCount, shortName(mItem)); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<HuntJob>(mType, mItem, std::max(1, mCount - mGot), mRadius); }
+    std::string doing() const override { return fmt::format("{} killed, {} of {} {} so far", mKills, mGot, mCount, shortName(mItem)); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+    void cancel(SimulatedPlayer& sp) override {
+        if (mInner) mInner->cancel(sp);
+        mInner.reset();
+        Job::cancel(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        int have = inventoryCounts(sp)[mItem];
+        if (!mStarted) {
+            mStarted = true;
+            mFrom    = have;
+        }
+        mGot = std::max(0, have - mFrom);
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mAttacking) {
+                mAttacking = false;
+                if (r.state == JobState::Done && r.reason.rfind("target down", 0) == 0) {
+                    ++mKills;
+                    mMisses = 0;
+                    // The drops fall where it died, beside the bot.
+                    mInner = makeCollect(6.0f);
+                    return JobStep::running();
+                }
+                if (r.state != JobState::Done) {
+                    mSkipped.insert(mTargetKey);
+                    if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
+                }
+            }
+        }
+        if (mGot >= mCount) return end(JobStep::done(fmt::format("has {} {} more after {} killed", mGot, shortName(mItem), mKills)));
+        if (++mTicks > 20 * 60 * 10) return end(JobStep::fail("not enough after 10 minutes"));
+
+        auto  c = sp.getPosition();
+        AABB  box{c - Vec3{mRadius, 24.0f, mRadius}, c + Vec3{mRadius, 24.0f, mRadius}};
+        Actor* best = nullptr;
+        float  bestD = 0;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+            if (!a || !a->isAlive() || a->getTypeName() != mType || a->isBaby()) continue;
+            if (mSkipped.contains(a->getOrCreateUniqueID().rawID)) continue;
+            float d = a->getPosition().distanceTo(c);
+            if (d > mRadius) continue;
+            if (!best || d < bestD) {
+                best  = a;
+                bestD = d;
+            }
+        }
+        if (!best) {
+            return end(JobStep::fail(fmt::format(
+                "no {} within {:.0f} blocks{}", shortName(mType), mRadius,
+                mKills > 0 ? fmt::format(" after {} killed", mKills) : std::string()
+            )));
+        }
+        mTargetKey = best->getOrCreateUniqueID().rawID;
+        mInner     = makeAttack(best->getOrCreateUniqueID(), mRadius);
+        mAttacking = true;
+        logger().info("{} hunt: after a {} {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
+        return JobStep::running();
+    }
+
+private:
+    JobStep end(JobStep r) {
+        r.facts.emplace_back("killed", std::to_string(mKills));
+        r.facts.emplace_back("dropped", std::to_string(mGot));
+        return r;
+    }
+
+    std::string          mType, mItem;
+    int                  mCount;
+    float                mRadius;
+    bool                 mStarted{false}, mAttacking{false};
+    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0};
+    int64_t              mTargetKey{0};
+    std::set<int64_t>    mSkipped; // ones that got away or could not be reached
+    std::unique_ptr<Job> mInner;
+};
+
+} // namespace
+
+std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius) {
+    return std::make_unique<HuntJob>(std::move(type), std::move(item), count, radius);
+}
+
+} // namespace karakuri

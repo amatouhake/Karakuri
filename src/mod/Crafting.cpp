@@ -911,6 +911,10 @@ public:
             mLast  = fmt::format("carve {} {}", next.count, shortName(next.item));
             mInner = std::make_unique<CarveJob>(next.count);
             break;
+        case ObtainStep::Kind::Hunt:
+            mLast  = fmt::format("hunt {} for {} {}", next.item, next.count, shortName(next.toward));
+            mInner = makeHunt(next.item, next.toward, next.count);
+            break;
         }
         if ((int)mSteps.size() >= kMaxSteps) return end(sp, fmt::format("not there after {} steps", kMaxSteps));
         mSteps.push_back(mLast);

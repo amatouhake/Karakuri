@@ -163,6 +163,9 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // about to break it).
 // `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
 std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
+// Kills entities of `type` (cow, chicken, spider, enderman, blaze, ...) within `radius`, nearest
+// first, picking up what they drop, until `count` more of `item` are in the inventory.
+std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius = 48.0f);
 // Attacks `target`, or the nearest monster within `radius` when no target is given.
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius = 16.0f);
 

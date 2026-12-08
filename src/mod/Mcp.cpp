@@ -522,8 +522,10 @@ std::vector<Tool> const& tools() {
         {"obtain",
          "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
          "stone_pickaxe, iron_pickaxe, diamond_pickaxe, furnace, torch, cobblestone, iron_ingot, bucket, water_bucket, "
-         "flint_and_steel, obsidian, carved_pumpkin (shears on a pumpkin it places). It runs gather, craft, smelt, fill "
-         "and carve one after another as needed, making the tools, "
+         "flint_and_steel, obsidian, carved_pumpkin (shears on a pumpkin it places), and drops it hunts for: feather "
+         "(chickens), string (spiders), ender_pearl (endermen), blaze_rod (blazes), beef, porkchop, mutton, leather and "
+         "the cooked meats, so arrow, bow and ender_eye too. It runs gather, craft, smelt, fill, carve "
+         "and hunt one after another as needed, making the tools, "
          "the crafting table and the furnace on the way, "
          "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
@@ -555,6 +557,19 @@ std::vector<Tool> const& tools() {
          "Fill an empty bucket from the nearest source of a liquid in sight (\"water\" or \"lava\").",
          obj({{"bot", kBot}, {"liquid", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "liquid"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeFill(str(a, "liquid")); }); }},
+        {"hunt",
+         "Kill animals or monsters of one type (cow, pig, sheep, chicken, spider, enderman, blaze, ...) within 48 blocks, "
+         "nearest first and never babies, with the best weapon in the hotbar, picking up what each drops, until `count` "
+         "more of `item` (feather, string, ender_pearl, blaze_rod, beef, ...) are in the inventory. Drops are random: "
+         "a kill may give none. Fails when none of the type is in range (move the bot and call it again), when three in "
+         "a row get away, or after 10 minutes. Spiders and endermen are out at night or in the dark, blazes only in a "
+         "Nether fortress; a monster hunt wants a sword and armor. Data: killed, dropped.",
+         obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
+              {"wait_seconds", kWait}, {"queue", kQueue}},
+             {"bot", "type", "item"}),
+         [](json const& a) {
+             return startJob(a, [](json const& a) { return makeHunt(str(a, "type"), str(a, "item"), optInt(a, "count", 1)); });
+         }},
         {"cast",
          "Make obsidian: pour the water bucket into the cell over the nearest lava source in sight, wait for it to set, "
          "and take the water back. Mine the obsidian next with a diamond pickaxe (gather obsidian).",

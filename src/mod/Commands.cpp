@@ -62,6 +62,12 @@ struct BotBlock {
     std::string       block; // a name, a list or a * pattern
     Optional<int>     count;
 };
+struct BotHunt {
+    SoftEnum<BotName> bot;
+    std::string       type; // an entity type: cow, spider, enderman, ...
+    std::string       item; // the drop wanted
+    Optional<int>     count;
+};
 struct BotSlot {
     SoftEnum<BotName> bot;
     int               slot;
@@ -294,6 +300,11 @@ void registerCommands() {
     cmd.overload<OneBot>().text("shelter").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeShelter()), "shelter started");
+        }
+    );
+    cmd.overload<BotHunt>().text("hunt").required("bot").required("type").required("item").optional("count").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotHunt const& p) {
+            reply(out, start(origin, bots, p.bot, makeHunt(p.type, p.item, p.count.has_value() ? *p.count : 1)), "hunt started");
         }
     );
     cmd.overload<BotBlock>().text("prospect").required("bot").required("block").execute(
