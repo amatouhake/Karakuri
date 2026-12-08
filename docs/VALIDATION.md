@@ -68,6 +68,23 @@ sword, a skeleton 15 blocks off made to target the bot):
 | `pack_unarmed` | survived 10/10, all dug in, unhurt 8 | survived 10/10, all dug in, unhurt 4 (end health 15 to 20) |
 | `zombies3_iron` | survived 10/10, dug in 2, end health 11 to 20 | survived 10/10, dug in 0, end health 14 to 18 |
 
+At 20 trials `pack_unarmed` (unarmed, a skeleton 9 blocks off and two zombies) was 20/20 on `868b09c2…`
+(14) with 19 dug in and 14 unhurt, and 19/20 on `18cb53f6…` (16 for every bot) with one dead and one at
+4. So far archers count from 16 only for an armed bot, which goes for them; an unarmed one runs, and
+counting a far one only keeps it in the open. On that build, `5eca3e59…` (10 trials; 20 for
+`pack_unarmed`; `creeper_pack_stone`: a stone sword, no armor, two zombies beside the bot and a
+creeper 6 blocks off, all after it, as two bots died in caves):
+
+| Case | `868b09c2…` | `5eca3e59…` |
+|---|---|---|
+| `pack_unarmed` (20) | survived 20/20, dug in 19, unhurt 14 | survived 20/20, dug in 17, unhurt 14, two out in the open at 1 and 7 |
+| `skeleton_far_iron` | survived 10/10, unhurt 1, end health 7 to 20 (median 16) | survived 10/10, unhurt 2, end health 7 to 20 (median 20) |
+| `creeper_pack_stone` | survived 10/10, dug in 9, end health 14 to 20 | survived 9/10, dug in 7, one dead |
+
+Neither of the last two builds changes anything for an unarmed bot or a case without an archer, so
+the one death in each of `pack_unarmed` (on `18cb53f6…`) and `creeper_pack_stone` is within what the
+same case does run to run.
+
 ## 2026-12-08: following eyes of ender into the End (task H)
 
 Nobody watched; from the server log and the decision log, in the template world (`karakuri-spike`).
