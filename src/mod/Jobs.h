@@ -143,6 +143,8 @@ std::unique_ptr<Job> makeGive(std::string player, std::string item, int count);
 // of them, and digs in (or pillars up) when it gets a moment or is cornered. Holds still once
 // enclosed.
 std::unique_ptr<Job> makeFlee();
+// Digs in where the bot stands and waits there (the rest reflex: low health, nothing near).
+std::unique_ptr<Job> makeRest();
 // Sleeps in a bed nearby (or one placed from the inventory) until morning. Night only.
 std::unique_ptr<Job> makeSleep();
 // Walls the bot in with scaffold blocks (four sides at feet and head height, and a roof) and

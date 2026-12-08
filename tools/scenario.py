@@ -62,6 +62,10 @@ SCENARIOS = {
                             monsters=[], seconds=45),
     # A bot low and hungry with nothing around, food in its pack: health comes back only from hunger 18
     # (seen: one dug in at 8 health and hunger 15 sat there unhealed until its agent fed it).
+    # A hurt bot told to walk, nothing near and hunger full: the rest reflex should stop the walk
+    # and dig in until health is back to 16, then let the goto go on.
+    "rest_hurt_goto":  dict(setup=["damage {bot} 12"], monsters=[], seconds=75,
+                            after=[(2.0, "kr goto {bot} {x+20} {y} {z}")], job=True),
     "heal_hungry":     dict(setup=["give {bot} cooked_beef 8", "effect {bot} hunger 4 120", "damage {bot} 12"], monsters=[], seconds=60),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     # A night's pack as an obtain met it in the generated world: one that shoots and two that walk

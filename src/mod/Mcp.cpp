@@ -787,7 +787,7 @@ std::vector<Tool> const& tools() {
          "that height without breaking or placing a block, as in a pit it dug, walk when it can, and left out when the few blocks "
          "looked at do not settle it), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
          "job_note (a milestone of a long job, such as fight_dragon's crystals going down and the dragon sitting and flying off), "
-         "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
+         "reflex (none/surface/flee/fight/eat/rest: below 10 health with nothing near and full enough to heal, the bot digs in and its job waits until 16), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "
          "before night), night and day. "

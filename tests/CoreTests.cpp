@@ -97,8 +97,10 @@ void reflexEat() {
     check(b.choose(h) == Reflex::Eat, "low health and under 18 hunger: eat, or health never comes back");
     h.hunger = 17.5f;
     check(b.choose(h) == Reflex::Eat, "...until 18, where it does");
-    h.hunger = 18;
-    check(b.choose(h) == Reflex::None, "at 18 the bot heals by itself");
+    h.hunger  = 18;
+    h.working = true;
+    check(b.choose(h) == Reflex::Rest, "at 18 the bot heals by itself: it rests (dug in) rather than going on at 8");
+    b.reset();
     h.hunger     = 15;
     h.threatNear = true;
     check(b.choose(h) != Reflex::Eat, "not with a monster in reach");
@@ -108,6 +110,31 @@ void reflexEat() {
     h.health  = 8;
     h.jobEats = true;
     check(b.choose(h) == Reflex::None, "nor when the job eats for itself (the dragon fight)");
+
+    // Low on health with nothing near and the hunger that heals: rest until 16. A bot whose obtain went
+    // on at 9 after a creeper's blast walked down into two skeletons and died.
+    ReflexArbiter r;
+    BodyState     low;
+    low.health  = 9;
+    low.hunger  = 20;
+    check(r.choose(low) == Reflex::None, "an idle bot does not rest: nothing waits on it");
+    low.working = true;
+    check(r.choose(low) == Reflex::Rest, "rest below 10 at full hunger");
+    low.health = 15;
+    check(r.choose(low) == Reflex::Rest, "...until 16");
+    low.health = 16;
+    check(r.choose(low) == Reflex::None, "back to the job at 16");
+    low.health = 12;
+    check(r.choose(low) == Reflex::None, "12 is no reason to start resting");
+    low.health     = 9;
+    low.threatNear = true;
+    check(r.choose(low) != Reflex::Rest, "not with a monster in reach");
+    low.threatNear = false;
+    low.hunger     = 16;
+    check(r.choose(low) != Reflex::Rest, "nor under 18 hunger, where health does not come back (eating comes first)");
+    low.hunger  = 20;
+    low.jobEats = true;
+    check(r.choose(low) == Reflex::None, "nor in a job that sees to its own health (the dragon fight)");
 }
 
 void reflexFight() {

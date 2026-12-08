@@ -40,6 +40,8 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeFlee();
     case Reflex::Fight:
         return makeAttack(std::nullopt, kRangedRadius);
+    case Reflex::Rest:
+        return makeRest();
     default:
         return makeEat();
     }
@@ -778,6 +780,12 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         auto const& seen = observe(bot, sp);
         BodyState   s    = bodyState(seen);
         s.jobEats        = bot.job && bot.job->traits().eatsItself;
+        // A job of its own to rest from: not one that already takes the bot out of danger, the
+        // dragon fight (which waits out of the middle itself) or a debug probe.
+        if (bot.job) {
+            auto t    = bot.job->traits();
+            s.working = !t.protective && !t.outlastsDigIn && !t.rawMotion && !t.rawGaze;
+        }
 
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);
@@ -833,7 +841,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";

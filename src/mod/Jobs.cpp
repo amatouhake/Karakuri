@@ -692,6 +692,40 @@ private:
     Cooldown                     mCooldown{10};
 };
 
+// Low on health with nothing near: dug in, and waiting there while health comes back. Never done by
+// itself: the arbiter ends it (at 16, or when something comes).
+class RestJob final : public Job {
+public:
+    std::string describe() const override { return "rest"; }
+    bool        committed() const override { return mDig && mDig->committed(); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mDig) mDig->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        ++mTicks;
+        if (!mDig && enclosed(sp)) return JobStep::running();
+        if (!mDig && mTicks >= mNextTry) mDig = makeDigIn();
+        if (mDig) {
+            auto r = mDig->step(sp);
+            if (r.finished()) {
+                if (r.state != JobState::Done) {
+                    logger().info("{} could not dig in to rest: {}", sp.getRealName(), r.reason);
+                    mNextTry = mTicks + 100; // stands where it is meanwhile
+                }
+                mDig.reset();
+            }
+        }
+        return JobStep::running();
+    }
+
+private:
+    int                  mTicks{0}, mNextTry{0};
+    std::unique_ptr<Job> mDig;
+};
+
 class FleeJob final : public Job {
 public:
     std::string describe() const override { return "flee"; }
@@ -1033,6 +1067,7 @@ std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std:
     return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item), stay);
 }
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
+std::unique_ptr<Job> makeRest() { return std::make_unique<RestJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {
     return std::make_unique<AttackJob>(target, radius);
 }
