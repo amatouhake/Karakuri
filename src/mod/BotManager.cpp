@@ -92,6 +92,11 @@ Observation const& BotManager::observation(SimulatedPlayer& sp) {
     return bot ? observe(*bot, sp) : none;
 }
 
+bool BotManager::nearDanger(SimulatedPlayer& sp, BlockPos const& p) {
+    auto* bot = find(sp.getRealName());
+    return bot && karakuri::nearDanger(bot->danger, p.x, p.y, p.z, mTick, (int)sp.getDimensionId());
+}
+
 nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {
     auto s      = decisions::snapshot(sp, observe(bot, sp));
     s["job"]    = bot.job ? nlohmann::json(bot.job->describe()) : nlohmann::json(nullptr);
@@ -494,6 +499,10 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
         bool& flag;
         ~Leave() { flag = false; }
     } leave{mInListener};
+    {
+        auto f = sp.getFeetPos();
+        noteDanger(bot->danger, (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z), mTick, (int)sp.getDimensionId());
+    }
     if (bot->job) {
         bot->job->cancel(sp);
         // Where the job was when the bot died: agents asked for the dragon's health then.
@@ -851,6 +860,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             } else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) {
                 why  = fmt::format(" ({} monsters near)", s.threats);
                 rule = "outnumbered";
+                auto f = sp.getFeetPos();
+                noteDanger(bot.danger, (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z), mTick, (int)sp.getDimensionId());
             } else if (now == Reflex::Flee && s.deadly) {
                 why  = " (an angry enderman)";
                 rule = "deadly";

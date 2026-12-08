@@ -3,6 +3,7 @@
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Events.h"
+#include "core/Danger.h"
 #include "core/Flee.h"
 #include "core/Gaze.h"
 #include "core/Inventory.h"
@@ -627,6 +628,23 @@ void reach() {
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
 }
 
+void danger() {
+    std::vector<DangerSpot> spots;
+    noteDanger(spots, 100, 30, 0, 1000);
+    check(nearDanger(spots, 110, 25, 5, 1001), "danger: an ore 12 blocks from where the bot ran is left");
+    check(!nearDanger(spots, 120, 30, 0, 1001), "danger: one 20 blocks off is not");
+    check(!nearDanger(spots, 110, 25, 5, 1001, 1), "danger: nor the same place in another dimension");
+    check(!nearDanger(spots, 110, 25, 5, 1000 + kDangerTicks), "danger: forgotten after a while");
+    noteDanger(spots, 104, 30, 0, 2000);
+    check(spots.size() == 1 && spots[0].x == 104 && spots[0].tick == 2000, "danger: a run close to a spot refreshes it");
+    noteDanger(spots, 300, 30, 0, 1000 + kDangerTicks + 5);
+    check(spots.size() == 2, "danger: another place is another spot");
+    noteDanger(spots, 600, 30, 0, 2000 + kDangerTicks);
+    check(spots.size() == 2 && spots[0].x == 300, "danger: expired spots are dropped");
+    for (int i = 0; i < 20; ++i) noteDanger(spots, i * 100, 0, 1000, 5000 + i);
+    check(spots.size() == kDangerSpots && spots.back().x == 1900, "danger: the newest few are kept");
+}
+
 void flee() {
     auto ring = fleeRing(0, 0, 10);
     // One zombie to the east: run west.
@@ -887,6 +905,7 @@ int main() {
     reflexPursued();
     observation();
     reach();
+    danger();
     flee();
     gaze();
     blockMatch();

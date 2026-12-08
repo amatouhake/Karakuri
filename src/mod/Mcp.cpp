@@ -506,7 +506,8 @@ std::vector<Tool> const& tools() {
          "with a cave or a drop under it, and when the work still left it where it cannot walk back (down at stone "
          "under the ground, up a pillar) it ends with a path back to that height (data: climbed_out). `count` is 1 to 256. It is find_blocks, mine and "
          "collect_items in one job. Ends done with what it broke (data: broke:<block> counts), also when it ran out "
-         "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest.",
+         "of blocks before `count`; fails when it could break none. Skips blocks it cannot reach or harvest, and for "
+         "15 minutes blocks within 16 of where the bot ran from a pack of monsters or died (prospect skips them too).",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"count", kInt}, {"radius", kInt}, {"wait_seconds", kWait},
               {"queue", kQueue}},
              {"bot", "block"}),

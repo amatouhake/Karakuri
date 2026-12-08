@@ -3,6 +3,7 @@
 // Owns the bots: spawning, removal, the per-tick driver (observe -> L0 reflexes -> job step),
 // death and respawn. Server thread only.
 
+#include "core/Danger.h"
 #include "core/Events.h"
 #include "core/Observation.h"
 #include "core/Reflex.h"
@@ -67,6 +68,8 @@ struct Bot {
     bool                 respawnPointSet{false};
     int                  traceEvery{0}; // debug: log position every N ticks
     bool                 surfacing{false}; // swimming up because the head is under water
+    // Where the bot ran from a pack or died lately (core/Danger.h): its gathers look elsewhere.
+    std::vector<DangerSpot> danger;
     mutable Observation  seen;             // this tick's observation...
     mutable int64_t      seenTick{-1};     // ...and the tick it was made in
 };
@@ -103,6 +106,8 @@ public:
     SimulatedPlayer*         player(std::string const& name);
     // What the bot perceives this tick, made once per tick and shared by everything that asks.
     Observation const&       observation(SimulatedPlayer& sp);
+    // Whether `p` is near where the bot ran from a pack or died lately (core/Danger.h).
+    bool                     nearDanger(SimulatedPlayer& sp, BlockPos const& p);
 
     void tick(Level& level);
     // `byEntity`: an attack (feeds the fight reflex); `cause`: a readable damage cause.
