@@ -171,6 +171,12 @@ SCENARIOS = {
                                                                      ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # Wither skeletons walking in from behind as in a fortress's halls (they strike, and wither), with
+    # a skeleton and the blazes: the hunt sent again every 30 s.
+    "nether_wither":      dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
+                                                           ("wither_skeleton", -8, 3), ("wither_skeleton", -8, -3), ("skeleton", -8, 8)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
     # Four around it, as at a fortress's spawner: more than a shield faces, run from.
     "blaze_pack_shield":  dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 10, 0), ("blaze", 0, 10), ("blaze", -10, 0), ("blaze", 0, -10)], seconds=60),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
