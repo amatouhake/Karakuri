@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+class BlockSource;
 class SimulatedPlayer;
 
 namespace karakuri {
@@ -101,6 +102,8 @@ std::unique_ptr<Job> makeFill(std::string liquid);
 std::unique_ptr<Job> makeCast();
 // Whether a lava source with air over it is in sight (what makeCast works on).
 bool castableLavaInSight(SimulatedPlayer& sp);
+// A lava source with air over it, which the water bucket turns to obsidian.
+bool castableLava(BlockSource& region, BlockPos const& p);
 // Builds a Nether portal frame two blocks in front of the bot (10 obsidian, 4 other blocks for the
 // corners) and lights it with flint and steel.
 std::unique_ptr<Job> makeBuildPortal();

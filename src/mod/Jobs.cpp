@@ -1019,8 +1019,15 @@ public:
                 mFails = 0;
             }
         }
-        auto hits = findBlocks(sp, mPattern, kLook, mPassed.empty() ? 1 : 64);
-        std::erase_if(hits, [&](auto const& h) { return mPassed.contains({h.pos.x, h.pos.y, h.pos.z}); });
+        // Lava only where the bucket can make obsidian of it: lava in the rock with more over it was
+        // "in sight" while the cast found none, and the obtain looked again 60 times in two minutes.
+        bool lava = mText.find("lava") != std::string::npos;
+        auto hits = findBlocks(sp, mPattern, kLook, mPassed.empty() && !lava ? 1 : 256);
+        auto& region = sp.getDimensionBlockSource();
+        std::erase_if(hits, [&](auto const& h) {
+            if (mPassed.contains({h.pos.x, h.pos.y, h.pos.z})) return true;
+            return lava && blockName(region, h.pos).find("lava") != std::string::npos && !castableLava(region, h.pos);
+        });
         if (!hits.empty()) {
             auto h = hits.front().pos;
             auto r = JobStep::done(fmt::format("{} in sight at ({},{},{}) after {} leg{}", mText, h.x, h.y, h.z, mLeg, mLeg == 1 ? "" : "s"));

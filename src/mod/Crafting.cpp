@@ -835,6 +835,11 @@ public:
                 if (!mGathering.empty() && prospectDepth(mGathering) && ++mAwayTries[mGathering] <= 2) mAway.insert(mGathering);
             } else {
                 mFailed.clear();
+                // A look that found what the next step then does not take would find it again
+                // forever (seen: 60 looks for lava in two minutes).
+                mFound = mLast.starts_with("prospect") && mLast == mFoundLast ? mFound + 1 : 1;
+                mFoundLast = mLast;
+                if (mFound >= 3) return end(sp, fmt::format("{} found it three times running and the next step did not take it", mLast));
             }
         }
         if (!mKnown) mKnown = rankedRecipes();
@@ -984,6 +989,8 @@ private:
     std::vector<std::string>                       mSteps;  // what was run, in order
     std::string                                    mLast;   // the step running, or the last one run
     std::string                                    mFailed; // the last step, when it failed
+    std::string                                    mFoundLast; // the last step that ended done
+    int                                            mFound{0};  // how many times running it did
     std::string                                    mWhy;
     std::optional<int>                             mLevel;          // the height of the feet when the job started
     bool                                           mLeaving{false}; // the walk back to that height is running

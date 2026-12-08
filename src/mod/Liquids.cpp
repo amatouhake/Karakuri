@@ -182,6 +182,7 @@ private:
 } // namespace
 
 bool castableLavaInSight(SimulatedPlayer& sp) { return nearestSource(sp, "lava", true).has_value(); }
+bool castableLava(BlockSource& region, BlockPos const& p) { return isSource(region, p, "lava") && isAir(region, up(p)); }
 std::unique_ptr<Job> makeFill(std::string liquid) { return std::make_unique<FillJob>(std::move(liquid)); }
 std::unique_ptr<Job> makeCast() { return std::make_unique<CastJob>(); }
 
