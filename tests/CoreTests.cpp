@@ -490,6 +490,33 @@ void reflexBlock() {
     check(g.choose(s) == Reflex::Block, "block: once the flee calms down, the fireballs are blocked");
 }
 
+void shooterArc() {
+    check(arcSpan({0}) == 0, "arc: one direction");
+    check(std::abs(arcSpan({-20, 20}) - 40) < 0.01f, "arc: two either side of ahead");
+    check(std::abs(arcSpan({170, -170}) - 20) < 0.01f, "arc: two either side of behind");
+    check(std::abs(arcSpan({0, 120, 240}) - 240) < 0.01f, "arc: three all round");
+    Observation o;
+    o.feetX = o.eyeX = 0.5f, o.feetY = 64, o.eyeY = 65.6f, o.feetZ = o.eyeZ = 0.5f;
+    o.armor = 20, o.armed = true;
+    for (auto [dx, dz] : {std::pair{10.0f, 0.0f}, {10.0f, 4.0f}, {10.0f, -4.0f}, {14.0f, 0.0f}}) {
+        SeenMonster b{"blaze", 0.5f + dx, 66, 0.5f + dz};
+        b.sees = true;
+        o.monsters.push_back(b);
+    }
+    auto b = bodyState(o);
+    check(b.threats == 4 && b.shotArc < 60, "arc: four blazes on one side");
+    ReflexArbiter a;
+    b.shield = b.fireball = true;
+    check(a.choose(b) == Reflex::Block, "arc: four blazes on one side of a shield are blocked, not run from");
+    b.shield = false;
+    a.reset();
+    check(a.choose(b) == Reflex::Flee, "arc: without the shield they are run from");
+    o.monsters.push_back({"blaze", -9.5f, 66, 0.5f, true});
+    check(bodyState(o).shotArc > 150, "arc: one more behind");
+    o.monsters.back() = {"zombie", 2.5f, 64, 0.5f};
+    check(bodyState(o).shotArc == 360, "arc: one that hits in hand is not faced by a shield");
+}
+
 void shotAtBot() {
     Observation o;
     o.feetX = 0.5f, o.feetY = 64, o.feetZ = 0.5f;
@@ -1061,6 +1088,7 @@ int main() {
     reflexDouse();
     reflexBlock();
     shotAtBot();
+    shooterArc();
     reflexSurface();
     reflexPursued();
     observation();

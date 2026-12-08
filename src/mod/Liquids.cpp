@@ -23,6 +23,28 @@ namespace {
 Vec3 middle(BlockPos const& p) { return {p.x + 0.5f, p.y + 0.5f, p.z + 0.5f}; }
 BlockPos up(BlockPos const& p) { return {p.x, p.y + 1, p.z}; }
 
+bool isFire(BlockSource& region, BlockPos const& p) {
+    auto n = blockName(region, p);
+    return n == "minecraft:fire" || n == "minecraft:soul_fire";
+}
+
+// A fire block is put out by hitting it, as a player does: the hit lands on the top of the block
+// under it (starting to break the fire itself did nothing).
+bool hitFire(SimulatedPlayer& sp, BlockPos const& fire) {
+    return sp.getLevel().extinguishFire(sp.getDimensionBlockSource(), BlockPos{fire.x, fire.y - 1, fire.z}, 1, &sp);
+}
+
+// The nearest fire block in the cells around the feet, one step up or down.
+std::optional<BlockPos> fireBeside(SimulatedPlayer& sp) {
+    auto& region = sp.getDimensionBlockSource();
+    auto  feet   = feetCell(sp);
+    for (int dy : {0, -1, 1})
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dz = -1; dz <= 1; ++dz)
+                if (BlockPos p{feet.x + dx, feet.y + dy, feet.z + dz}; isFire(region, p)) return p;
+    return std::nullopt;
+}
+
 // A liquid block that is a source (a bucket takes only those).
 bool isSource(BlockSource& region, BlockPos const& p, std::string_view liquid) {
     auto const& b    = region.getBlock(p);
@@ -327,13 +349,11 @@ private:
             return JobStep::done("stepped out of the fire");
         }
         if (!touchesFire(sp)) return JobStep::done("out of the fire; it burns out");
-        // A fire block is put out by hitting it, as a player does: the hit lands on the top of the block
-        // under it (starting to break the fire itself did nothing). In a shaft it had dug itself into a
-        // bot had no cell to step to and burned from 13 to dead. Lava is stepped out of.
+        // The fire block it stands in is hit out (in a shaft it had dug itself into a bot had no cell to
+        // step to and burned from 13 to dead). Lava is stepped out of.
         if (mPunches < 6)
             if (auto fire = fireTouching(sp)) {
-                BlockPos under{fire->x, fire->y - 1, fire->z};
-                bool     put = sp.getLevel().extinguishFire(sp.getDimensionBlockSource(), under, 1, &sp);
+                bool put = hitFire(sp, *fire);
                 logger().info("{} hit the fire at ({},{},{}): {}", sp.getRealName(), fire->x, fire->y, fire->z, put ? "put out" : "still burning");
                 ++mPunches;
                 return JobStep::running();
@@ -376,7 +396,7 @@ private:
             for (float dx : {-0.3f, 0.3f})
                 for (float dz : {-0.3f, 0.3f}) {
                     BlockPos p{(int)std::floor(f.x + dx), (int)std::floor(f.y + dy), (int)std::floor(f.z + dz)};
-                    if (auto n = blockName(region, p); n == "minecraft:fire" || n == "minecraft:soul_fire") return p;
+                    if (isFire(region, p)) return p;
                 }
         return std::nullopt;
     }
@@ -427,6 +447,10 @@ public:
             }
         }
         if (best) sp.simulateLookAt(*best, sim::LookDuration::Instant);
+        // Fire beside the feet is hit out while blocking: fireballs set the ground around a bot alight,
+        // and stepping into it lit the bot again each time (bots in iron burned to death behind a shield).
+        if (++mTicks % 4 == 0)
+            if (auto fire = fireBeside(sp)) hitFire(sp, *fire);
         return JobStep::running(); // the reflex ends it
     }
 
@@ -436,6 +460,7 @@ private:
         mSneaked = false;
     }
     bool mSneaked{false};
+    int  mTicks{0};
 };
 
 } // namespace

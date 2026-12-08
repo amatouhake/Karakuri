@@ -103,6 +103,16 @@ struct Observation {
 // Nearer than this a monster that shoots hits in hand too (a blaze came up to a blocking bot and did).
 inline constexpr float kInHand = 3.0f;
 
+// The smallest arc (degrees) that holds all these directions (degrees): 360 less the widest gap between them.
+inline float arcSpan(std::vector<float> deg) {
+    if (deg.size() < 2) return 0.0f;
+    for (auto& d : deg) d = std::fmod(std::fmod(d, 360.0f) + 360.0f, 360.0f);
+    std::sort(deg.begin(), deg.end());
+    float gap = deg.front() + 360.0f - deg.back();
+    for (size_t i = 1; i < deg.size(); ++i) gap = std::max(gap, deg[i] - deg[i - 1]);
+    return 360.0f - gap;
+}
+
 // How near a charging blaze or ghast that sees the bot raises the shield (sight is checked within 16).
 inline constexpr float kChargeSeen = 16.0f;
 
@@ -256,6 +266,8 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     if (o.enclosed) return b; // a monster outside a closed shelter or hole cannot reach the bot
 
     float nearest = 1e30f;
+    std::vector<float> shooters; // the directions of those counted that shoot from out of reach
+    bool               allShoot = true;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
         if (p.ownJob) continue;
@@ -280,13 +292,19 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (d > (p.ranged && m.sees ? (o.armed ? s.rangedArmed : s.ranged) : s.melee)) continue;
         b.threatNear = true;
         if (p.weak) continue;
-        if (!p.ranged || d <= kInHand) b.melee = std::min(b.melee, d);
+        if (!p.ranged || d <= kInHand) {
+            b.melee  = std::min(b.melee, d);
+            allShoot = false;
+        } else {
+            shooters.push_back(std::atan2(m.z - o.eyeZ, m.x - o.eyeX) * 57.29578f);
+        }
         ++b.threats;
         if (d < nearest) {
             nearest   = d;
             b.keepsUp = p.keepsUp;
         }
     }
+    if (allShoot && !shooters.empty()) b.shotArc = arcSpan(shooters);
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;

@@ -34,6 +34,7 @@ struct BodyState {
     bool  shield{false};          // a shield in the off hand: raised by sneaking
     bool  fireball{false};        // a blaze's fireball flying at the bot, or a blaze that sees it about to shoot
     float melee{1e9f};            // distance to the nearest threat that hits in hand: one that does not shoot, or any within 3
+    float shotArc{360.0f};        // the arc (degrees, sideways) the threats are in when all shoot from out of reach; 360 otherwise
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block };
@@ -104,6 +105,7 @@ struct ReflexConfig {
     // ...and not with a monster at hand: a bot blocking with wither skeletons beside it went from 18 to
     // dead in 3 s, and one blocking a blaze that came to hit it in hand took 3 a hit without hitting back.
     float blockMeleeClear{4};
+    float shieldArc{60};      // shooters all within this arc (degrees) are faced behind a shield, however many
 };
 
 class ReflexArbiter {
@@ -219,7 +221,10 @@ public:
 
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
+    // Not by those that shoot from one side of a shield: it faces them all (four blazes in front of a bot
+    // made it dig in at once, and no blaze was killed).
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
+        if (s.shield && s.shotArc <= mCfg.shieldArc) return false;
         return s.threats >= (!s.armed ? mCfg.outnumberedUnarmed : s.armored ? mCfg.outnumberedArmored : mCfg.outnumberedArmed);
     }
     // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so
