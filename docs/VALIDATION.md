@@ -95,6 +95,12 @@ Each bot put its one cauldron down and filled it at the first burn (ef13 within 
 first hit) and had no water left for the next; ef15 also dug in once and was sent again. ef14 took
 Fire damage for about 50 ticks in a douse that hit no fire block.
 
+On `280557f7…` (the cauldron packed up with a spare bucket, an empty one filled again, the nearest
+fire hit when stepping out) with two water buckets more in the kit, ef17 (second lab) and ef18
+(first lab) did not die: each shot one blaze and got 1 rod (ef17 in 28 s; ef18 after a dig-in and a
+second send, at 2.4 min), and then the hunt failed twice with "no blaze within 48 blocks", which
+ended the obtain: no blaze had come from the spawner yet.
+
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
 7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
