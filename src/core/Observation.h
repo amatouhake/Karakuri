@@ -191,7 +191,7 @@ inline constexpr float kCreeperBeside = 2.5f;   // a creeper this near counts, s
 
 struct Senses {
     float melee{6};    // a monster this close can hurt the bot...
-    float ranged{14};  // ...one that shoots, from here
+    float ranged{16};  // ...one that shoots, from here (a skeleton shot a bot ten times from 14.7 to 15.3 blocks)
     float creeper{20}; // past where the creeper reflex lets go (16)
     float deadly{64};  // an angry enderman teleports back to its target: it lost the bot at 24 blocks and returned
 };

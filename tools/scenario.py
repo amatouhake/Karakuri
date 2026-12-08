@@ -69,6 +69,10 @@ SCENARIOS = {
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.
+    # One that shoots from just past 14 blocks, already after the bot: at 14.7 to 15.3 one shot an
+    # armed bot in iron ten times while it counted no threat.
+    "skeleton_far_iron": dict(setup=[*IRON_KIT], monsters=[("skeleton", 15, 0)], seconds=45,
+                              after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
     "skeleton_close":  dict(setup=["damage {bot} 8"], monsters=[("skeleton", 5, 0)], seconds=45),
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
