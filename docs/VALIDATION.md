@@ -12,6 +12,40 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: hunting for drops (toward tasks F and G)
+
+`hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
+pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
+iron armor with an iron sword; the animals and monsters summoned. A scratch probe, not a tracked tool.
+
+- On `e30de411…` at the world's spawn: the summoned animals were not found within 48 blocks (summoned
+  at the bot's height beside it, likely into the hills), and the three attacks on cows 36 blocks off
+  ended without a kill. At night skeletons shot the bot (bones dropped), an enderman took it from 18
+  health to 5 and it dug in; a blaze rod came while the bot fled.
+- On `ba7823a3…` (the platform for the animals was not built: the fill ran before its chunks were
+  loaded, and the bot fell to y 103): 5 chickens killed with a hit each, 2 feathers in all, then
+  `obtain arrow 8` hunted a chicken and crafted 8 arrows, and `obtain cooked_beef 3` smelted the
+  beef. A skeleton after the bot and seeing it shot it ten times from 14.7 to 15.3 blocks while the
+  observation counted no threat (archers counted from 14). The bot went at a blaze with the sword,
+  was set on fire and shot from 13 health to dead.
+- On `e66e6c80…` (blazes and ghasts shot when there is a bow; archers counted from 16; on a fenced
+  grass field at y 120): 3 cows killed in 13 s (4 beef, 2 leather); 2 chickens in 82 s (one ran
+  for 60 s first, and was left); `obtain arrow 8` crafted from those feathers; `obtain cooked_beef
+  3` smelted; at midnight one spider in 73 s gave 4 string (the fight reflex took two others); the
+  enderman, hit, teleported away and the hunt failed with none in range; the blaze was shot down in
+  14 arrows but dropped no rod (half do not).
+
+Archers counted from 16 blocks instead of 14 (10 trials each; `skeleton_far_iron`: iron armor and
+sword, a skeleton 15 blocks off made to target the bot):
+
+| Case | `868b09c2…` (14, the build before) | `1107a1a5…` (16) |
+|---|---|---|
+| `skeleton_far_iron` | survived 10/10, hurt in all, end health 8 to 20 (median 19) | survived 10/10, hurt in all, end health 15 to 20 (median 20) |
+| `skeleton_unarmed` | survived 10/10, all dug in at 18 | the same |
+| `skeleton_close` | survived 10/10, all dug in at 18 | the same |
+| `pack_unarmed` | survived 10/10, all dug in, unhurt 8 | survived 10/10, all dug in, unhurt 4 (end health 15 to 20) |
+| `zombies3_iron` | survived 10/10, dug in 2, end health 11 to 20 | survived 10/10, dug in 0, end health 14 to 18 |
+
 ## 2026-12-08: following eyes of ender into the End (task H)
 
 Nobody watched; from the server log and the decision log, in the template world (`karakuri-spike`).
