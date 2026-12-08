@@ -7,8 +7,11 @@
 #include "mod/Mod.h"
 
 #include "mc/server/SimulatedPlayer.h"
+#include "mc/world/level/Level.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/phys/AABB.h"
+
+#include <ll/api/service/Bedrock.h>
 
 #include <cmath>
 #include <set>
@@ -49,19 +52,29 @@ public:
         }
         mGot = std::max(0, have - mFrom);
         if (mInner) {
+            Actor* target = nullptr;
+            if (mAttacking) {
+                auto level = ll::service::getLevel();
+                target     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
+                if (target && target->isAlive()) mLastPos = target->getPosition();
+            }
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
             if (mAttacking) {
                 mAttacking = false;
-                if (r.state == JobState::Done && r.reason.rfind("target down", 0) == 0) {
+                logger().info("{} hunt: the attack {}: {}", sp.getRealName(), r.state == JobState::Done ? "ended" : "failed", r.reason);
+                // Killed whichever way it ended (a shot one is "gone"); not one that only walked off.
+                bool dead = r.reason.rfind("target down", 0) == 0 || ((!target || !target->isAlive()) && r.reason.rfind("target gone", 0) == 0);
+                if (r.state == JobState::Done && dead) {
                     ++mKills;
                     mMisses = 0;
-                    // The drops fall where it died, beside the bot.
-                    mInner = makeCollect(6.0f);
+                    // The drops fall where it died: beside the bot after a sword, under the target after arrows.
+                    BlockPos at{(int)std::floor(mLastPos.x), (int)std::floor(mLastPos.y), (int)std::floor(mLastPos.z)};
+                    mInner = mShooting ? makeCollect(24.0f, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
                     return JobStep::running();
                 }
-                if (r.state != JobState::Done) {
+                if (r.state != JobState::Done || !dead) {
                     mSkipped.insert(mTargetKey);
                     if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
                 }
@@ -91,9 +104,13 @@ public:
             )));
         }
         mTargetKey = best->getOrCreateUniqueID().rawID;
-        mInner     = makeAttack(best->getOrCreateUniqueID(), mRadius);
+        mLastPos   = best->getPosition();
+        // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
+        // set a bot on fire and shot it from 20 health to dead.
+        mShooting = (mType == "minecraft:blaze" || mType == "minecraft:ghast") && hasItem(sp, "minecraft:bow") && hasItem(sp, "minecraft:arrow");
+        mInner    = mShooting ? makeShoot(shortName(mType), mRadius, {.target = best->getOrCreateUniqueID()}) : makeAttack(best->getOrCreateUniqueID(), mRadius);
         mAttacking = true;
-        logger().info("{} hunt: after a {} {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
+        logger().info("{} hunt: after the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
         return JobStep::running();
     }
 
@@ -107,7 +124,8 @@ private:
     std::string          mType, mItem;
     int                  mCount;
     float                mRadius;
-    bool                 mStarted{false}, mAttacking{false};
+    bool                 mStarted{false}, mAttacking{false}, mShooting{false};
+    Vec3                 mLastPos;
     int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0};
     int64_t              mTargetKey{0};
     std::set<int64_t>    mSkipped; // ones that got away or could not be reached
