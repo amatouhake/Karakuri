@@ -80,6 +80,11 @@ SCENARIOS = {
     "hunt_enderman_iron": dict(setup=[*IRON_KIT, "give {bot} cooked_beef 8", "summon enderman {x+6} {y} {z}",
                                       "summon enderman {x-7} {y} {z+3}", "summon enderman {x+2} {y} {z-8}"],
                                monsters=[], seconds=150, after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")], job=True),
+    # None of the type in sight: a cow 50 blocks off across the arena, past the 48 the bot looks (one
+    # 60 off, 2 blocks from the edge, walked off it).
+    "hunt_search_cow": dict(setup=["kill @e[type=cow,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "tp {bot} {x-30}.5 {y} {z}.5",
+                                   "summon cow {x+20} {y} {z}"],
+                            monsters=[], seconds=120, after=[(1.0, "kr hunt {bot} cow beef 1")], job=True),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
     "fire_douse":      dict(setup=["give {bot} water_bucket", "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "fire_nobucket":   dict(setup=["damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),

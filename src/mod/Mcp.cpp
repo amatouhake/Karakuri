@@ -563,9 +563,10 @@ std::vector<Tool> const& tools() {
          "Kill animals or monsters of one type (cow, pig, sheep, chicken, spider, enderman, blaze, ...) within 48 blocks, "
          "nearest first and never babies, with the best weapon in the hotbar, picking up what each drops, until `count` "
          "more of `item` (feather, string, ender_pearl, blaze_rod, beef, ...) are in the inventory. Drops are random: "
-         "a kill may give none. Fails when none of the type is in range (move the bot and call it again), when three in "
-         "a row get away, or after 10 minutes. Spiders and endermen are out at night or in the dark, blazes only in a "
-         "Nether fortress; a monster hunt wants a sword and armor. Data: killed, dropped.",
+         "a kill may give none. With none in range it walks a spiral of up to 8 legs of 48 blocks looking for one (on "
+         "the ground in the overworld). Fails when none is found that way, when three in a row get away, or after 10 "
+         "minutes. Spiders and endermen are out at night or in the dark, blazes only in a Nether "
+         "fortress; a monster hunt wants a sword and armor. Data: killed, dropped, legs.",
          obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot", "type", "item"}),

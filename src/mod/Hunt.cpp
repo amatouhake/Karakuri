@@ -5,6 +5,7 @@
 
 #include "mod/Game.h"
 #include "mod/Mod.h"
+#include "core/Prospect.h"
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/level/Level.h"
@@ -14,6 +15,7 @@
 #include <ll/api/service/Bedrock.h>
 
 #include <cmath>
+#include <map>
 #include <set>
 
 namespace karakuri {
@@ -51,6 +53,41 @@ public:
             mFrom    = have;
         }
         mGot = std::max(0, have - mFrom);
+        if (!mStart) mStart = ColumnXZ{(int)std::floor(sp.getPosition().x), (int)std::floor(sp.getPosition().z)};
+        // Walking a search leg: looked around every second, and the walk dropped for what is seen.
+        if (mInner && mWalking) {
+            ++mTicks;
+            if (mTicks % 20 == 0 && nearest(sp)) {
+                mInner->cancel(sp);
+                mInner.reset();
+                mWalking = false;
+            } else {
+                auto r = mInner->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mInner.reset();
+                mWalking = false;
+                if (r.state == JobState::Failed && ++mLegFails >= 3)
+                    return end(JobStep::fail(fmt::format("three search legs failed: {}", r.reason)));
+                if (r.state != JobState::Failed) mLegFails = 0;
+            }
+        }
+        // Walking up to one seen far off: the game's own navigation, which the attack follows, did
+        // not get a bot to a cow 44 blocks off in a minute. Dropped once it is near or gone.
+        if (mInner && mApproaching) {
+            ++mTicks;
+            auto   level = ll::service::getLevel();
+            Actor* t     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
+            if (mTicks % 10 == 0 && (!t || !t->isAlive() || t->getPosition().distanceTo(sp.getPosition()) <= kNear)) {
+                mInner->cancel(sp);
+                mInner.reset();
+                mApproaching = false;
+            } else {
+                auto r = mInner->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mInner.reset();
+                mApproaching = false;
+            }
+        }
         if (mInner) {
             Actor* target = nullptr;
             if (mAttacking) {
@@ -86,9 +123,61 @@ public:
         if (mGot >= mCount) return end(JobStep::done(fmt::format("has {} {} more after {} killed", mGot, shortName(mItem), mKills)));
         if (++mTicks > 20 * 60 * 10) return end(JobStep::fail("not enough after 10 minutes"));
 
-        auto  c = sp.getPosition();
-        AABB  box{c - Vec3{mRadius, 24.0f, mRadius}, c + Vec3{mRadius, 24.0f, mRadius}};
-        Actor* best = nullptr;
+        auto*  best  = nearest(sp);
+        float  bestD = best ? best->getPosition().distanceTo(sp.getPosition()) : 0.0f;
+        if (!best) {
+            if (mTicks < mWaitUntil) return JobStep::running(); // the enderman on its way back
+            if (mLeg >= kLegs)
+                return end(JobStep::fail(fmt::format(
+                    "no {} within {:.0f} blocks after {} search legs{}", shortName(mType), mRadius, mLeg,
+                    mKills > 0 ? fmt::format(" and {} killed", mKills) : std::string()
+                )));
+            // None in sight: walk out a spiral around where the hunt began, as a player would look for
+            // endermen on a plain at night. On the ground in the overworld; at the bot's height under a
+            // roof (the Nether) or over the void (the End).
+            auto at = spiralLeg(*mStart, ++mLeg, kLeg);
+            int  y  = (int)std::floor(sp.getPosition().y);
+            if ((int)sp.getDimensionId() == 0) {
+                int top = sp.getDimensionBlockSource().getAboveTopSolidBlock(at.x, at.z, false, false);
+                if (top > -64) y = top;
+            }
+            logger().info("{} hunt: no {} in sight, search leg {} to ({},{},{})", sp.getRealName(), shortName(mType), mLeg, at.x, y, at.z);
+            mInner   = makePathGoto(BlockPos{at.x, y, at.z}, 3.0f);
+            mWalking = true;
+            return JobStep::running();
+        }
+        mTargetKey = best->getOrCreateUniqueID().rawID;
+        mLastPos   = best->getPosition();
+        // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
+        // set a bot on fire and shot it from 20 health to dead.
+        mShooting = (mType == "minecraft:blaze" || mType == "minecraft:ghast") && hasItem(sp, "minecraft:bow") && hasItem(sp, "minecraft:arrow");
+        if (!mShooting && bestD > kNear) {
+            // A third walk to the same one that ends no nearer is one that cannot be reached.
+            if (++mApproaches[mTargetKey] > 3) {
+                mSkipped.insert(mTargetKey);
+                return JobStep::running();
+            }
+            auto p = best->getPosition();
+            mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, kNear / 2);
+            mApproaching = true;
+            logger().info("{} hunt: walking to the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
+            return JobStep::running();
+        }
+        mInner    = mShooting ? makeShoot(shortName(mType), mRadius, {.target = best->getOrCreateUniqueID()}) : makeAttack(best->getOrCreateUniqueID(), mRadius);
+        mAttacking = true;
+        logger().info("{} hunt: after the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
+        return JobStep::running();
+    }
+
+private:
+    static constexpr int kLegs = 8;  // about 1.5 km of walking, inside the 10 minutes
+    static constexpr int kLeg  = 48; // the distance the bot looks for one
+    static constexpr float kNear = 12.0f; // nearer than this the attack's own navigation goes the rest
+
+    Actor* nearest(SimulatedPlayer& sp) {
+        auto   c = sp.getPosition();
+        AABB   box{c - Vec3{mRadius, 24.0f, mRadius}, c + Vec3{mRadius, 24.0f, mRadius}};
+        Actor* best  = nullptr;
         float  bestD = 0;
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
             if (!a || !a->isAlive() || a->getTypeName() != mType || a->isBaby()) continue;
@@ -100,26 +189,11 @@ public:
                 bestD = d;
             }
         }
-        if (!best) {
-            if (mTicks < mWaitUntil) return JobStep::running(); // the enderman on its way back
-            return end(JobStep::fail(fmt::format(
-                "no {} within {:.0f} blocks{}", shortName(mType), mRadius,
-                mKills > 0 ? fmt::format(" after {} killed", mKills) : std::string()
-            )));
-        }
-        mTargetKey = best->getOrCreateUniqueID().rawID;
-        mLastPos   = best->getPosition();
-        // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
-        // set a bot on fire and shot it from 20 health to dead.
-        mShooting = (mType == "minecraft:blaze" || mType == "minecraft:ghast") && hasItem(sp, "minecraft:bow") && hasItem(sp, "minecraft:arrow");
-        mInner    = mShooting ? makeShoot(shortName(mType), mRadius, {.target = best->getOrCreateUniqueID()}) : makeAttack(best->getOrCreateUniqueID(), mRadius);
-        mAttacking = true;
-        logger().info("{} hunt: after the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
-        return JobStep::running();
+        return best;
     }
 
-private:
     JobStep end(JobStep r) {
+        r.facts.emplace_back("legs", std::to_string(mLeg));
         r.facts.emplace_back("killed", std::to_string(mKills));
         r.facts.emplace_back("dropped", std::to_string(mGot));
         return r;
@@ -128,7 +202,10 @@ private:
     std::string          mType, mItem;
     int                  mCount;
     float                mRadius;
-    bool                 mStarted{false}, mAttacking{false}, mShooting{false};
+    bool                 mStarted{false}, mAttacking{false}, mShooting{false}, mWalking{false}, mApproaching{false};
+    std::map<int64_t, int> mApproaches;
+    std::optional<ColumnXZ> mStart;
+    int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
     int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
     int64_t              mTargetKey{0};
