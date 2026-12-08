@@ -50,6 +50,9 @@ struct JobTraits {
     // Its danger is the place itself (the dragon fight): a hole the flee dug is no safer to wait in,
     // so the job goes on from it rather than being stopped for the agent.
     bool outlastsDigIn{false};
+    // Eats when it can spare the time (the dragon fight, between the dragon's passes): the reflexes
+    // do not stop it to eat for health.
+    bool eatsItself{false};
 };
 
 // A job the flee stopped because the bot dug in can be taken up again by the mod (the bot's

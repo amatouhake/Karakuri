@@ -88,6 +88,26 @@ void reflexEat() {
     s.hunger  = 2;
     s.hasFood = false;
     check(a.choose(s) == Reflex::None, "cannot eat without food");
+
+    ReflexArbiter b;
+    BodyState     h;
+    h.hasFood = true;
+    h.health  = 8;
+    h.hunger  = 15;
+    check(b.choose(h) == Reflex::Eat, "low health and under 18 hunger: eat, or health never comes back");
+    h.hunger = 17.5f;
+    check(b.choose(h) == Reflex::Eat, "...until 18, where it does");
+    h.hunger = 18;
+    check(b.choose(h) == Reflex::None, "at 18 the bot heals by itself");
+    h.hunger     = 15;
+    h.threatNear = true;
+    check(b.choose(h) != Reflex::Eat, "not with a monster in reach");
+    h.threatNear = false;
+    h.health     = 16;
+    check(b.choose(h) == Reflex::None, "nor at 16 health: food is not spent on a scratch");
+    h.health  = 8;
+    h.jobEats = true;
+    check(b.choose(h) == Reflex::None, "nor when the job eats for itself (the dragon fight)");
 }
 
 void reflexFight() {

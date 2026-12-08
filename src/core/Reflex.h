@@ -26,6 +26,7 @@ struct BodyState {
     int   air{300};               // ticks of air left, as the game counts them: 300 full, drowning damage at 0
     bool  inCloud{false};         // standing in a cloud that hurts (the dragon's breath)
     bool  cloudNear{false};       // ...or within 3 blocks of one
+    bool  jobEats{false};         // the job eats for itself: no eating for health from the reflexes
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat };
@@ -49,6 +50,10 @@ inline char const* toString(Reflex r) {
 struct ReflexConfig {
     float eatStartHunger{6};    // start eating at or below this (a full bar is 20)
     float eatStopHunger{17};    // keep eating until at least this
+    // ...or, below this health with nothing in reach, until the hunger that heals: health comes back
+    // only at 18 or more (seen: a bot dug in at 8 health with hunger 15 sat there unhealed).
+    float healEatHealth{14};
+    float healHunger{18};
     int   fightAfterHurt{100};  // fight back if hurt by an entity within this many ticks
     int   fightCalmTicks{40};   // stop fighting after no threat for this long
     float fleeHealth{8};        // run from a nearby threat at or below this health (20 = full; a zombie hits for 3)
@@ -137,9 +142,10 @@ public:
             return mCurrent = Reflex::Fight;
         }
 
+        bool toHeal = s.health < mCfg.healEatHealth && !s.threatNear && !s.jobEats && s.hunger < mCfg.healHunger;
         if (mCurrent == Reflex::Eat) {
-            if (s.hasFood && s.hunger < mCfg.eatStopHunger) return mCurrent;
-        } else if (s.hasFood && s.hunger <= mCfg.eatStartHunger) {
+            if (s.hasFood && (s.hunger < mCfg.eatStopHunger || toHeal)) return mCurrent;
+        } else if (s.hasFood && (s.hunger <= mCfg.eatStartHunger || toHeal)) {
             return mCurrent = Reflex::Eat;
         }
         return mCurrent = Reflex::None;

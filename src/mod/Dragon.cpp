@@ -53,7 +53,7 @@ class DragonFightJob final : public Job {
 public:
     explicit DragonFightJob(bool openCages) : mOpenCages(openCages) {}
     std::string describe() const override { return "fight the dragon"; }
-    JobTraits   traits() const override { return {.outlastsDigIn = true}; }
+    JobTraits   traits() const override { return {.outlastsDigIn = true, .eatsItself = true}; }
     std::string doing() const override {
         return fmt::format(
             "{}, {} arrows, dragon at {:.0f} of 200, bot at {:.0f} (lowest {:.0f})",

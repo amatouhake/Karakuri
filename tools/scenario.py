@@ -60,6 +60,9 @@ SCENARIOS = {
                                    "fill {x} 98 {z} {x} 100 {z} air", "fill {x+1} 98 {z} {x+4} 99 {z} air",
                                    "tp {bot} {x} 98 {z}", "summon creeper {x+3} 98 {z}"],
                             monsters=[], seconds=45),
+    # A bot low and hungry with nothing around, food in its pack: health comes back only from hunger 18
+    # (seen: one dug in at 8 health and hunger 15 sat there unhealed until its agent fed it).
+    "heal_hungry":     dict(setup=["give {bot} cooked_beef 8", "effect {bot} hunger 4 120", "damage {bot} 12"], monsters=[], seconds=60),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     # A night's pack as an obtain met it in the generated world: one that shoots and two that walk
     # up, the bot unarmed and at full health. The flee ran for room to dig until the arrows killed it.

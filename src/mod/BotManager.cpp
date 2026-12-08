@@ -774,6 +774,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     if (bot.reflexesEnabled) {
         auto const& seen = observe(bot, sp);
         BodyState   s    = bodyState(seen);
+        s.jobEats        = bot.job && bot.job->traits().eatsItself;
 
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);
