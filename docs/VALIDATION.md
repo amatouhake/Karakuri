@@ -12,6 +12,58 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: into the Nether and back (task E), without an agent
+
+`probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond
+pickaxe, iron armor and sword, a water bucket, flint and steel, 64 cobblestone and 16 cooked beef,
+normal difficulty, day held. It runs `kr obtain obsidian 10`, `kr portal`, `kr enter`,
+`kr gather netherrack 4` and `kr enter`, retrying a step a reflex stopped. On the second lab unless
+said; "portal start" gives the 10 obsidian and begins at `kr portal`.
+
+| Run | Build | Ended | What happened |
+|---|---|---|---|
+| ee5 | `e7b58a26…` | dead at 1.0 min | a creeper's blast in the cave under spawn (y 7), at 15 health in iron, fleeing it |
+| ee6 | `e7b58a26…` | stopped at 16 min | the gather left 11, then 7, obsidian "beside water under the ground" |
+| ee7 | `0aff8ca0…` | portal | 11 obsidian in 6.4 min; the frame's fixed place (two blocks ahead) was beside a lava lake at y -56 |
+| ee8 | `0aff8ca0…` | portal | 10 obsidian in 12.3 min, back on the surface; air under the frame's bottom row |
+| ep1 to ep4 | `667f6373…`, `472405d4…` | portal | portal start: the clearing broke the corner it had just put in, 28 to 39 times |
+| ep5 | `531b8ec7…` | portal | lit, then the clearing tried to break the portal block |
+| ep6 | `9c44c592…` | enter | lit; its inside a block over the ground beside it, no cell to step in from |
+| ep7 | `7fd77107…` | portal | frame sunk a block (since undone): the bot stepped into the hole dug for it |
+| ep8 | `b8075390…` | back, 0.6 min | portal start |
+| ee10 (first lab), ee11 | `b8075390…` | portal | 11 obsidian in 9.0 and 11.7 min (ee11 cast twice); the frame in the cell beside the bot's |
+| ee12 (first lab) | `cadc44f6…` | enter | 11 obsidian in 8.2 min, lit in a hillside; rock in front of its inside |
+| ee13 | `cadc44f6…` | portal | stopped by a flee, then by the surface reflex, then 10 obsidian at y -55 in 7.5 min; the bot stood in the frame's place |
+| ee14 | `27929c39…` | dead at 0.8 min | a creeper's blast in the cave under spawn (y 14), at 14 health, fleeing five monsters |
+| ee15 | `27929c39…` | **back, 9.5 min** | 10 obsidian in 8.9 min, the portal at the surface |
+| ee16 | `27929c39…` | **back, 7.1 min** | 10 obsidian in 6.5 min (two casts), the portal at y -48 |
+
+`27929c39…` is `331a5dd` with the fortress search of `d67c1be` (not yet its end when no fortress
+is found) in it. Obsidian came in 9 of the 11 full runs that did not die or get stopped by hand,
+in 6.4 to 12.3 minutes. The two deaths were in the first minute, in the same cave under spawn the
+D probes died in.
+
+Portals in scenarios (`portal_*`: the kit and 10 obsidian, `kr portal`, `kr enter` 50 s later), 5
+trials each, through to the Nether: flat ground, lava beside the bot and a ledge 5 of 5 on
+`93ce5f02…`; a 2-high tunnel through rock 0 of 5 there (the bot's body still reached into the
+frame's plane from the cell it stepped out to), 5 of 5 on `d2c39ce0…` (`5360279`, flat 5 of 5 too).
+
+**A creeper's blast and a shield** (`creeper_blast_*`, `93ce5f02…`, 5 trials each): a creeper set
+off 2 blocks in front of a bot in iron with its reflexes off left it at a median of 6 health of
+20; the same bot sneaking with a shield in its off hand, facing the creeper (`kr debug sneak`),
+was unhurt in 5 of 5.
+
+**Hunting further** (`dbf4cfe`, `6ec8f1cc…`, first lab, 5 trials each): `hunt_search_cow` (a cow
+50 blocks off, past the 48 the bot looks) 5 of 5, a search leg and the walk up to the cow, 14 to
+17 s; `hunt_enderman_iron` 5 of 5. Before the walk up to it (`d2c39ce0…`'s parent), the attack's own
+navigation took none of five bots to a cow 44 blocks off in a minute.
+
+**A fortress** (task F), `probe_f.py`: a bot in iron with a diamond sword and pickaxe, a bow and 64
+arrows put in the Nether at (0, 70, 0) (on `cadc44f6…`; it suffocated to 10 health in the rock
+before the pocket was cleared), `kr obtain blaze_rod 6`. No bricks in sight after 8 legs of 32
+blocks at y 70 (9.4 min); its hunt then walked a search leg, a magma cube hit it at y 75 and it
+fell to y 29. Since `d67c1be` the obtain ends there instead, and a hunt walks no legs for blazes.
+
 ## 2026-12-08: resting, fleeing in caves, fire (scenarios on the second lab)
 
 Run on a second copy of the lab server (other ports, its own decision log) while the first ran the D
