@@ -126,6 +126,15 @@ it sees the bot (`ce1d1df`); bringing an item to the hotbar never takes the weap
 Since then: a search sent again goes back to where its lines crossed, and looks for the frames 20
 blocks lower too (`9f40f27`); a path brings blocks up to the hotbar when there are none there, and
 bringing an item up never takes the slot of a tool, a weapon or the bow (`8bf7a00`).
+Below 14 health, under 18 hunger and with nothing in reach, the bot eats until 18, except in a job
+that eats for itself, the dragon fight (`e42c01f`).
+
+| Case (10 trials) | `6d1162c9…` | `3d972385…` |
+|---|---|---|
+| `heal_hungry` (8 health, hunger drained, 8 cooked beef, nothing around, 60 s) | end health 8 in all | end health 19 in all |
+| `zombie_unarmed` | survived 10/10, end health 18, all dug in | survived 10/10, 9 dug in at 18, one out at 15 |
+| `camped` | survived 10/10, dug in 10, unhurt 4 | survived 10/10, dug in 6, unhurt 5 |
+| `gather_pack_tool`, `shaft_goto`, `pillar_offcentre`, `craft_in_hole`, `obtain_iron_pickaxe` | done 10/10 each, unhurt | the same |
 
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
