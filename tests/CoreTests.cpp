@@ -389,6 +389,110 @@ void reflexDouse() {
     check(a.choose(s) == Reflex::Surface, "douse: air first");
 }
 
+void reflexBlock() {
+    ReflexConfig cfg;
+    cfg.blockTicks = 5;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Flee, "block: no shield, a creeper close is run from");
+    a.reset();
+    s.shield = true;
+    check(a.choose(s) == Reflex::Block && a.current() == Reflex::Block, "block: with a shield, a creeper close is blocked");
+    s.creeper       = 6;
+    s.creeperFusing = true;
+    check(a.choose(s) == Reflex::Block, "block: still while it fuses 6 blocks off");
+    s.creeper       = 1e9f;
+    s.creeperFusing = false;
+    check(a.choose(s) == Reflex::None, "block: over once it has gone off");
+    a.reset();
+    s.creeper = 3;
+    for (int i = 0; i < 5; ++i) a.choose(s);
+    check(a.choose(s) == Reflex::Flee, "block: one that does not come on is run from after a while");
+    s.creeper = 4;
+    check(a.choose(s) == Reflex::Flee, "block: and not blocked again while it is near");
+    s.creeper = 20;
+    a.choose(s);
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Block, "block: blocked again once it was far");
+    a.reset();
+    s = {};
+    s.shield    = true;
+    s.creeper   = 3;
+    s.submerged = true;
+    s.air       = 100;
+    check(a.choose(s) == Reflex::Surface, "block: air first");
+    a.reset();
+    s = {};
+    s.shield = s.burning = s.canDouse = true;
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Block, "block: before putting a fire out");
+    s.creeper = 7;
+    s.creeperFusing = true;
+    s.shield = false;
+    check(a.choose(s) == Reflex::Flee, "block: a fusing creeper 7 off without a shield is run from");
+    a.reset();
+    s = {};
+    s.shield = true;
+    s.creeper = 3;
+    s.threatNear = true;
+    s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "block: a creeper with zombies beside the bot is run from, shield or not");
+    // A blaze's fireballs: blocked while one flies at the bot and a moment after, then the fight goes on.
+    cfg.fireballHoldTicks = 2;
+    ReflexArbiter f(cfg);
+    s = {};
+    s.fireball = true;
+    check(f.choose(s) == Reflex::None, "block: no shield, a fireball is not blocked");
+    s.shield = true;
+    check(f.choose(s) == Reflex::Block, "block: with a shield, a fireball flying at the bot is blocked");
+    for (int i = 0; i < 10; ++i) f.choose(s);
+    check(f.choose(s) == Reflex::Block, "block: fireballs are blocked for as long as they come");
+    s.fireball   = false;
+    s.threatNear = true;
+    s.threats    = 1;
+    s.ticksSinceHurt = 5;
+    check(f.choose(s) == Reflex::Block, "block: a moment after the last");
+    f.choose(s);
+    check(f.choose(s) == Reflex::Fight, "block: then back to the fight");
+    s.fireball = s.burning = s.inFire = true;
+    check(f.choose(s) == Reflex::Block, "block: a fireball before a step out of the fire");
+    s = {};
+    s.shield = s.fireball = s.threatNear = true;
+    s.threats = 4;
+    s.melee = 2;
+    check(f.choose(s) == Reflex::Flee, "block: no blocking fireballs with monsters at hand, too many are run from");
+}
+
+void shotAtBot() {
+    Observation o;
+    o.feetX = 0.5f, o.feetY = 64, o.feetZ = 0.5f;
+    o.shots.push_back({6.5f, 65, 0.5f, -0.5f, 0, 0});
+    check(shotAt(o), "shot: a fireball flying straight at the body");
+    o.shots[0].vz = 0.5f, o.shots[0].vx = 0;
+    check(!shotAt(o), "shot: one flying past");
+    o.shots[0] = {6.5f, 65, 0.5f, 0.5f, 0, 0};
+    check(!shotAt(o), "shot: one flying away");
+    o.shots[0] = {30.5f, 65, 0.5f, -0.5f, 0, 0};
+    check(!shotAt(o), "shot: one still far off");
+    check(bodyState(o).fireball == false, "shot: body state without one coming");
+    o.shots[0] = {4.5f, 65, 0.5f, -0.5f, 0, 0};
+    check(bodyState(o).fireball, "shot: body state with one coming");
+    o.shots.clear();
+    SeenMonster blaze{"blaze", 8.5f, 65, 0.5f};
+    blaze.charging = true;
+    o.monsters.push_back(blaze);
+    o.eyeX = 0.5f, o.eyeY = 65.6f, o.eyeZ = 0.5f;
+    check(!bodyState(o).fireball, "shot: a charging blaze that does not see the bot");
+    o.monsters[0].sees = true;
+    check(bodyState(o).fireball, "shot: a charging blaze that sees the bot");
+    o.monsters[0].charging = false;
+    check(!bodyState(o).fireball, "shot: a blaze between volleys");
+    check(bodyState(o).melee > 100, "melee: a blaze 8 off does not hit in hand");
+    o.monsters.push_back({"wither_skeleton", 2.5f, 64, 0.5f});
+    check(bodyState(o).melee < 3, "melee: a wither skeleton 2 off does");
+}
+
 void reflexSurface() {
     ReflexConfig cfg;
     cfg.surfaceHoldTicks = 2;
@@ -929,6 +1033,8 @@ int main() {
     reflexKeepsUp();
     reflexYield();
     reflexDouse();
+    reflexBlock();
+    shotAtBot();
     reflexSurface();
     reflexPursued();
     observation();

@@ -94,6 +94,10 @@ SCENARIOS = {
                           monsters=[], seconds=90, after=PORTAL_AFTER, job=True),
     "portal_lava":   dict(setup=[*PORTAL_KIT, "fill {x+1} 100 {z-4} {x+4} 100 {z+4} lava"], monsters=[], seconds=75, after=PORTAL_AFTER, job=True),
     "portal_ledge":  dict(setup=[*PORTAL_KIT, "fill {x-12} 95 {z+1} {x+12} 100 {z+12} air"], monsters=[], seconds=75, after=PORTAL_AFTER, job=True),
+    # The same creeper cases with a shield in the pack (the bot takes it in its off hand and blocks).
+    "creeper_shield":      dict(setup=["give {bot} shield"], monsters=[("creeper", 6, 0)], seconds=40),
+    "creeper_pack_shield": dict(setup=["give {bot} stone_sword", "give {bot} shield"], monsters=[("zombie", 2, 1), ("zombie", -2, 2), ("creeper", 5, -3)],
+                                seconds=60, after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=8] 1 entity_attack entity {bot}")]),
     # A creeper set off 2 blocks in front of a bot in iron with its reflexes off: bare, and sneaking
     # with a shield in the off hand (a raised shield is said to stop a blast from the front).
     "creeper_blast_bare": dict(setup=[*IRON_KIT, "kr reflexes {bot} off", "tp {bot} {x}.5 {y} {z}.5 facing {x+3} {y} {z}",
@@ -101,6 +105,23 @@ SCENARIOS = {
     "creeper_blast_shield": dict(setup=[*IRON_KIT, "replaceitem entity {bot} slot.weapon.offhand 0 shield", "kr reflexes {bot} off",
                                         "kr debug sneak {bot}", "tp {bot} {x}.5 {y} {z}.5 facing {x+3} {y} {z}",
                                         "summon creeper {x+2} {y} {z} ~ ~ minecraft:start_exploding_forced"], monsters=[], seconds=10),
+    # The same blast with the reflexes on, as in the cave deaths of the D and E probes: a bot in iron
+    # running from it, and one with a shield in its off hand.
+    "creeper_blast_run":    dict(setup=[*IRON_KIT, "tp {bot} {x}.5 {y} {z}.5 facing {x+3} {y} {z}",
+                                        "summon creeper {x+2} {y} {z} ~ ~ minecraft:start_exploding_forced"], monsters=[], seconds=10),
+    "creeper_blast_block":  dict(setup=[*IRON_KIT, "replaceitem entity {bot} slot.weapon.offhand 0 shield", "tp {bot} {x}.5 {y} {z}.5 facing {x+3} {y} {z}",
+                                        "summon creeper {x+2} {y} {z} ~ ~ minecraft:start_exploding_forced"], monsters=[], seconds=10),
+    # A blaze 6 blocks in front of a bot in iron with its reflexes off: bare, and sneaking with a
+    # shield in the off hand (does a raised shield stop its fireballs as it stops a blast?).
+    "blaze_bare":   dict(setup=[*IRON_KIT, "kr reflexes {bot} off", "tp {bot} {x}.5 {y} {z}.5 facing {x+6} {y+1} {z}",
+                                "summon blaze {x+6} {y+1} {z}"], monsters=[], seconds=20),
+    "blaze_shield": dict(setup=[*IRON_KIT, "replaceitem entity {bot} slot.weapon.offhand 0 shield", "kr reflexes {bot} off",
+                                "kr debug sneak {bot}", "tp {bot} {x}.5 {y} {z}.5 facing {x+6} {y+1} {z}",
+                                "summon blaze {x+6} {y+1} {z}"], monsters=[], seconds=20),
+    # Two blazes 8 blocks off a bot in iron with a sword and its reflexes on, without and with a shield.
+    "blaze_fight":        dict(setup=[*IRON_KIT], monsters=[("blaze", 8, 0), ("blaze", 0, 8)], seconds=60),
+    "blaze_one_shield":   dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 8, 0)], seconds=40),
+    "blaze_fight_shield": dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 8, 0), ("blaze", 0, 8)], seconds=60),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
     "fire_douse":      dict(setup=["give {bot} water_bucket", "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "fire_nobucket":   dict(setup=["damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),

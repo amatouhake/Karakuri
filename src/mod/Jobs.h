@@ -103,6 +103,9 @@ std::unique_ptr<Job> makeCast();
 // Whether a lava source with air over it is in sight (what makeCast works on).
 // The douse reflex: the water bucket at the feet puts the fire out, and the water is taken back.
 std::unique_ptr<Job> makeDouse();
+// The block reflex: stands sneaking (which raises a shield in the off hand) facing the nearest creeper,
+// else the nearest fireball.
+std::unique_ptr<Job> makeBlock();
 bool castableLavaInSight(SimulatedPlayer& sp);
 // A lava source with air over it, which the water bucket turns to obsidian.
 bool castableLava(BlockSource& region, BlockPos const& p);

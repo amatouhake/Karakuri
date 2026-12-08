@@ -44,6 +44,8 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeRest();
     case Reflex::Douse:
         return makeDouse();
+    case Reflex::Block:
+        return makeBlock();
     default:
         return makeEat();
     }
@@ -704,8 +706,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         return;
     }
     // Armor made or picked up is worn, as a player puts it on (an agent's craft as well as obtain's).
-    if (mTick % 20 == 7)
+    if (mTick % 20 == 7) {
         for (auto const& name : wearBetterArmor(sp)) logger().info("{} put on {}", bot.name, name);
+        if (holdShield(sp)) logger().info("{} took a shield in its off hand", bot.name);
+    }
     // The End's exit portal takes a player to their respawn point through the client's respawn; a
     // simulated player was left in the End at the point's coordinates (inside the bedrock under the
     // portal, or over the void), so the mod finishes the trip.
@@ -794,6 +798,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         // A job of its own to rest from: not one that already takes the bot out of danger, the
         // dragon fight (which waits out of the middle itself) or a debug probe.
         // Water stays put where there is water to stay: not in the Nether, where it boils away.
+        s.shield  = sp.getOffhandSlot().getTypeName() == "minecraft:shield";
         s.burning = sp.isOnFire();
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
@@ -859,7 +864,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : now == Reflex::Block ? "shield" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";

@@ -157,6 +157,12 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
             o.fireballs.push_back({p.x, p.y, p.z, v.x, v.y, v.z});
             continue;
         }
+        if (a->getTypeName() == "minecraft:small_fireball" || a->getTypeName() == "minecraft:fireball") {
+            auto p = a->getPosition();
+            auto v = a->getPosDelta();
+            if (p.distanceTo(eye) <= 16 && a->getOwnerId() != sp.getOrCreateUniqueID()) o.shots.push_back({p.x, p.y, p.z, v.x, v.y, v.z});
+            continue;
+        }
         if (a->getTypeName() == "minecraft:area_effect_cloud") {
             auto p = a->getPosition();
             if (std::abs(p.x - feet.x) <= 16 && std::abs(p.y - feet.y) <= 8 && std::abs(p.z - feet.z) <= 16)
@@ -172,6 +178,8 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
         m.after = a->mTargetId == sp.getOrCreateUniqueID();
         bool creeper = profileOf(m.type).explodes;
         if (creeper) m.fusing = a->getStatusFlag(ActorFlags::Ignited);
+        // A blaze shows it is about to shoot (seen: the flag on about 4 s before a volley, off at its first fireball).
+        if (profileOf(m.type).shootsFire) m.charging = a->getStatusFlag(ActorFlags::Charged);
         // The ray is only worth casting where something reads it: within the flee's 16 blocks, and for
         // a creeper where the creeper reflex looks. Through blocks a creeper is no danger: none lit
         // its fuse at a walled-in bot, and a bot sealed in a pocket underground ran out to a creeper
@@ -273,6 +281,7 @@ ItemCounts carriedCounts(Player const& p) {
         auto const& it = p.getArmor((SharedTypes::Legacy::ArmorSlot)slot);
         if (!it.isNull()) out[it.getTypeName()] += it.mCount;
     }
+    if (auto const& off = p.getOffhandSlot(); !off.isNull()) out[off.getTypeName()] += off.mCount;
     return out;
 }
 
@@ -398,6 +407,21 @@ bool touchesFire(Player& p) {
                 auto n = blockName(region, BlockPos{(int)std::floor(f.x + dx), (int)std::floor(f.y + dy), (int)std::floor(f.z + dz)});
                 if (n.find("fire") != std::string::npos || n.find("lava") != std::string::npos) return true;
             }
+    return false;
+}
+
+bool holdShield(Player& p) {
+    if (!p.getOffhandSlot().isNull()) return false;
+    auto& inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); ++i) {
+        auto const& it = inv.getItem(i);
+        if (it.isNull() || it.getTypeName() != "minecraft:shield") continue;
+        ItemStack shield = it;
+        inv.setItem(i, ItemStack::EMPTY_ITEM());
+        p.setOffhandSlot(shield);
+        p.sendInventory(false);
+        return true;
+    }
     return false;
 }
 

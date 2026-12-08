@@ -267,9 +267,66 @@ private:
     std::unique_ptr<Job> mWalk;
 };
 
+// The block reflex. A raised shield stops a creeper's blast and a blaze's fireballs from the front:
+// of five bots in iron with a creeper set off 2 blocks before them, those sneaking behind one were
+// unhurt, the others left at 6 of 20; a blaze 6 blocks off for 20 s took the others to a median of
+// 9 and none behind a shield (sneaking with a shield in the off hand is how a Bedrock player raises it).
+class BlockJob final : public Job {
+public:
+    std::string describe() const override { return "block with the shield"; }
+
+    void pause(SimulatedPlayer& sp) override {
+        lower(sp);
+        Job::pause(sp);
+    }
+    void cancel(SimulatedPlayer& sp) override {
+        lower(sp);
+        Job::cancel(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        sp.simulateStopMoving();
+        if (!sp.isSneaking()) sp.simulateSneaking();
+        mSneaked = true;
+        auto   c = sp.getPosition();
+        AABB   box{c - Vec3{16.0f, 8.0f, 16.0f}, c + Vec3{16.0f, 8.0f, 16.0f}};
+        // The nearest creeper, else the nearest blaze or ghast, else the nearest fireball: the shield
+        // covers the front. The shooter, not its fireball: one hovering beside the bot turned it off
+        // the blaze and the next came in past the shield.
+        Actor* best  = nullptr;
+        float  bestD = 0;
+        int    rank  = 0;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+            if (!a) continue;
+            auto const& type = a->getTypeName();
+            int r = type == "minecraft:creeper" && a->isAlive()                                     ? 3
+                  : (type == "minecraft:blaze" || type == "minecraft:ghast") && a->isAlive()        ? 2
+                  : type == "minecraft:small_fireball" || type == "minecraft:fireball"              ? 1
+                                                                                                    : 0;
+            if (r == 0) continue;
+            float d = a->getPosition().distanceTo(c);
+            if (!best || r > rank || (r == rank && d < bestD)) {
+                best  = a;
+                bestD = d;
+                rank  = r;
+            }
+        }
+        if (best) sp.simulateLookAt(*best, sim::LookDuration::Instant);
+        return JobStep::running(); // the reflex ends it
+    }
+
+private:
+    void lower(SimulatedPlayer& sp) {
+        if (mSneaked) sp.simulateStopSneaking();
+        mSneaked = false;
+    }
+    bool mSneaked{false};
+};
+
 } // namespace
 
 std::unique_ptr<Job> makeDouse() { return std::make_unique<DouseJob>(); }
+std::unique_ptr<Job> makeBlock() { return std::make_unique<BlockJob>(); }
 
 bool castableLavaInSight(SimulatedPlayer& sp) { return nearestSource(sp, "lava", true).has_value(); }
 bool castableLava(BlockSource& region, BlockPos const& p) { return isSource(region, p, "lava") && isAir(region, up(p)); }
