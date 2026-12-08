@@ -105,6 +105,10 @@ window toward them):
 | `blaze_pack_pillbox`, the same | `c71a18e5…` | 5 | 5 | 0 to 4 |
 | `blaze_pack_hunt`, and fire beside the feet hit out while blocking | `c28862d6…` | 8 | 2 | 1 to 4; 2 rods in 2 trials |
 | `blaze_pack_pillbox`, the same | `c28862d6…` | 9 | 1 | 0 to 2; 2 rods in 2 trials |
+| `blaze_pack_hunt`, and a flee from shooters digs in where it stands | `7c9806c8…` | 10 | 0 | 1 to 4; 2 rods in 4 trials |
+| `blaze_pack_pillbox`, the same | `7c9806c8…` | 10 | 0 | 1 to 4; 2 rods in 3 trials |
+| `blaze_pack_hunt`, and no block at or under the flee health, a blaze close counted as a shooter | `fb9023b8…` | 10 | 0 | 1 to 4; 2 rods in 5 trials |
+| `blaze_pack_pillbox`, the same | `fb9023b8…` | 9 | 1 | 1 to 4 |
 
 The deaths with the shield faced were burns: 12 to 22 hits of FireTick each against 1 to 4
 fireball hits, the bot lit again by fire on the ground around it as it blocked. On `c28862d6…` the
@@ -112,7 +116,11 @@ two `blaze_pack_hunt` deaths blocked three blazes from 14 health to 3 over about
 running, lit again 3 or 4 times. On the second lab `c28862d6…` kept `blaze_hunt`,
 `blaze_fight_shield`, `blaze_one_shield` and `blaze_pack_shield` at 10 of 10 alive. A build that
 also ran from blazes at 15 health or less while burning with no water (`458c5e46…`) lost one of ten
-in both `blaze_hunt` and `blaze_fight_shield`: shot while it ran.
+in both `blaze_hunt` and `blaze_fight_shield`: shot while it ran. With the flee digging in where
+it stands (`7c9806c8…`, `fb9023b8…`), the deaths left were a flee that took 5 to 11 s to dig in
+because a blaze close by counted as a walker, and a bot that blocked on its way out of a flee at 8.
+On `fb9023b8…` `blaze_fight_shield` 10 of 10 (main lab) and 9 of 10 (lab 2), `blaze_hunt` and
+`blaze_one_shield` 10 of 10, `blaze_fight` (no shield) 9 of 10.
 
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
