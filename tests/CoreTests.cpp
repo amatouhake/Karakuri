@@ -3,6 +3,7 @@
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Events.h"
+#include "core/HuntGround.h"
 #include "core/Danger.h"
 #include "core/Flee.h"
 #include "core/Gaze.h"
@@ -1093,6 +1094,15 @@ void craftPlan() {
     check(!planCraft("dirt", 1, {{"oak_log", 5}}, recipes, true).ok(), "no recipe, no plan");
 }
 
+void huntGround() {
+    check(huntGoesToGround(12, 1), "at 12 with a blaze near: to ground");
+    check(!huntGoesToGround(13, 4), "at 13: fights on (the flee reflex is for 8 and under)");
+    check(!huntGoesToGround(5, 0), "none of the hunted near: not the hunt's to hide from");
+    check(!huntComesOut(17, 20 * 30), "17 after 30 s: stays in");
+    check(huntComesOut(18, 0), "18: out again");
+    check(huntComesOut(9, kHuntWaitTicks), "90 s without healing: out anyway");
+}
+
 int main() {
     progressWatch();
     cooldown();
@@ -1109,6 +1119,7 @@ int main() {
     shotAtBot();
     shooterArc();
     reflexSurface();
+    huntGround();
     reflexPursued();
     observation();
     reach();

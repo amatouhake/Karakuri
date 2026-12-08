@@ -190,6 +190,17 @@ both labs): a blaze hunt within 16 blocks of a spawner with 3 or more blazes nea
 blocks from it first (0 to 4 times a probe). All 6 rods in 1 of 8, 7 died, five of them burning
 (three in a dig-in's hole, still alight, after a douse that failed or was held back).
 
+**Going to ground** (`21290984…`: a blaze hunt at 12 health or under, with a blaze after the bot
+within 16 blocks, digs in and waits for 18 health or 90 s; ef57 to ef60 second lab, ef61 to ef64
+first, three cauldrons): all 6 rods in ef57 (11.0 min, 9 at the end) and ef62 (5.2 min); six died,
+the count of the builds before. The step started 6 times in three probes: 5 dug in, four of them
+came out at 18 after 24 to 32 s, and one (ef63, already in a hole the flee had dug, hunger 16) sat
+the 90 s out and came out at 17; ef62's dig-in "did not drop into the hole" and the hunt went on at
+10. Four of the six deaths never reached the step. Their last flees began at 10 to 20 health with 4
+to 12 monsters near; ef58, ef61 and ef64 died within 1.3 minutes of the first send with five blazes
+within 3 blocks, and five of the six deaths came after a flee's dig-in begun 0.2 to 6.4 blocks from
+a blaze (blazes strike at hand too, 3 a blow through iron) that failed or was too slow.
+
 **A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
 14 with a cauldron and a water bucket; second lab, 5 trials): on `c1e3a6d9…` all 5 looped on "it
 burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first

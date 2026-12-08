@@ -2,6 +2,7 @@
 // (feathers, string, ender pearls, blaze rods, meat). No recipe makes these.
 
 #include "mod/Jobs.h"
+#include "core/HuntGround.h"
 #include "mod/World.h"
 
 #include "mod/Game.h"
@@ -57,6 +58,48 @@ public:
         }
         mGot = std::max(0, have - mFrom);
         if (!mStart) mStart = ColumnXZ{(int)std::floor(sp.getPosition().x), (int)std::floor(sp.getPosition().z)};
+        // Gone to ground while there is more than a hit left, and out again with health back
+        // (core/HuntGround.h): the hole is sealed, so the rest of the hunt waits in it.
+        float hp = (float)sp.getHealth();
+        if (mHiding) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            mHiding = false;
+            if (r.state == JobState::Done) {
+                mHid   = true;
+                mHidAt = mTicks;
+                logger().info("{} hunt: dug in at {:.0f} health, waiting to heal", sp.getRealName(), hp);
+            } else {
+                mGroundAgainAt = mTicks + 200;
+                logger().info("{} hunt: could not dig in at {:.0f} health: {}", sp.getRealName(), hp, r.reason);
+            }
+            return JobStep::running();
+        }
+        if (mHid) {
+            ++mTicks;
+            if (mInner) { // eating in the hole
+                if (!mInner->step(sp).finished()) return JobStep::running();
+                mInner.reset();
+            }
+            // Health comes back only at 18 hunger or more, and the eat reflex tops it up only under 14:
+            // a bot dug in at 16 with hunger 16 sat its 90 s out and came out at 17.
+            if (hunger(sp) < 18 && hp < 20 && findFoodSlot(sp) >= 0) {
+                mInner = makeEat();
+                return JobStep::running();
+            }
+            if (!huntComesOut(hp, mTicks - mHidAt)) return JobStep::running();
+            mHid = false;
+            logger().info("{} hunt: out of the hole at {:.0f} health after {:.0f} s", sp.getRealName(), hp, (mTicks - mHidAt) / 20.0f);
+        } else if (mTicks >= mGroundAgainAt && huntGoesToGround(hp, huntedNear(sp, 16.0f)) && digInTicks(sp)) {
+            if (mInner) mInner->cancel(sp);
+            mInner.reset();
+            mAttacking = mWalking = mApproaching = false;
+            mInner  = makeDigIn();
+            mHiding = true;
+            logger().info("{} hunt: going to ground at {:.0f} health, {} {} near", sp.getRealName(), hp, huntedNear(sp, 16.0f), shortName(mType));
+            return JobStep::running();
+        }
         // Walking a search leg: looked around every second, and the walk dropped for what is seen.
         if (mInner && mWalking) {
             ++mTicks;
@@ -244,6 +287,16 @@ private:
         return best;
     }
 
+    // How many of the hunted, if they are after the bot's kind (monsters), are within `r` of it.
+    int huntedNear(SimulatedPlayer& sp, float r) {
+        auto f = sp.getFeetPos();
+        AABB box{f - Vec3{r, r, r}, f + Vec3{r, r, r}};
+        int  n = 0;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
+            if (a && a->isAlive() && a->getTypeName() == mType && hostileTo(*a, sp) && a->getPosition().distanceTo(f) <= r) ++n;
+        return n;
+    }
+
     JobStep end(JobStep r) {
         r.facts.emplace_back("legs", std::to_string(mLeg));
         r.facts.emplace_back("killed", std::to_string(mKills));
@@ -264,6 +317,8 @@ private:
     Vec3                 mLastPos;
     int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
     int                  mSpawnerWaits{0};
+    bool                 mHiding{false}, mHid{false}; // digging in, dug in and waiting to heal
+    int                  mHidAt{0}, mGroundAgainAt{0};
     int64_t              mTargetKey{0};
     std::set<int64_t>    mSkipped; // ones that got away or could not be reached
     std::unique_ptr<Job> mInner;
