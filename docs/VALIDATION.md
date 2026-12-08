@@ -12,6 +12,45 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: resting, fleeing in caves, fire (scenarios on the second lab)
+
+Run on a second copy of the lab server (other ports, its own decision log) while the first ran the D
+probes; 10 trials a case unless said.
+
+**Rest** (`f39eb0c`): `rest_hurt_goto` (12 damage, a goto 20 blocks off, nothing around) on
+`1aaed255…`, 3 trials: each bot dug in at 8 health and hunger 20, rested to 14 (hunger fell to 17,
+where health stops coming back), and the goto then finished; the same, 10 of 10 done at 14, on
+`d0f42816…` and `149de57b…`. The before and after counts on the first lab: below.
+
+**The flee's straight way** (`0d9b0fa`), `4248c3dc…` (before) and `21c698dd…`:
+
+| Case | before | after |
+|---|---|---|
+| `cave_hall_unarmed` (a dark hall in rock, exit corridor, a hollow behind the west wall, 3 zombies and a skeleton) | survived 10/10, 9 dug in, unhurt 8 | survived 10/10, 8 dug in, unhurt 10 |
+| `pack_unarmed` | 10/10, unhurt 5 | 10/10, unhurt 5 |
+| `camped` | 10/10, unhurt 3 | 10/10, unhurt 3 |
+| `zombies3_unarmed` | 9/10 | 10/10 |
+
+The hall does not reproduce the cave deaths (every bot dug in before the pack reached it); it holds
+the line for what the change touches.
+
+**Fire** (`24bade7`), `d0f42816…` (before), `149de57b…` (the water bucket only) and `22c53c5b…`
+(stepping out as well):
+
+| Case | before | bucket | and stepping out |
+|---|---|---|---|
+| `fire_douse` (a fire block at the feet, 14 health, a water bucket) | 0/10, 17 deaths | 10/10, unhurt, put out within a tick | 10/10, unhurt |
+| `fire_nobucket` (the same without the bucket) | 0/10, 16 deaths | 0/10 | 10/10, end health 9 |
+| `zombie_unarmed`, `heal_hungry`, `rest_hurt_goto`, `skeleton_unarmed` | 10/10 each | 10/10 each | |
+
+Stepping out first failed: the walk ended at the edge of the cell beside the fire, the body (0.6
+wide) still in it, and the feet's cell was read a block low; both fixed before `22c53c5b…`.
+
+**Hunting endermen** (`hunt_enderman_iron`, three endermen on the arena, iron armor, one pearl
+asked): done 6 of 10 on `d0f42816…` and 8 of 10 on `149de57b…`; 17 kills for 8 pearls in the second
+set, a done hunt taking 8 to 25 s, every bot alive (2 hurt). The failures killed every enderman there and
+none dropped a pearl.
+
 ## 2026-12-08: a diamond pickaxe from nothing (task D), without an agent
 
 `kr obtain <bot> diamond_pickaxe` from an empty inventory at the lab world's spawn, normal difficulty,
@@ -26,6 +65,15 @@ stopped it, as an agent would: from dd2 on after a dig-in, after any reflex stop
 | dd4 | `2e0f284b…` | dead in 4.2 minutes, prospecting for diamonds at y -12 in no armor with a stone sword: a creeper's blast 20 to 8, a fall to 4, skeletons |
 | dd5 | `18cb53f6…` (iron armor before the deep ores, armor worn) | stopped in 2.6 minutes by the surface reflex (the log gather had taken it under water); the probe did not send it again |
 | dd6 | `18cb53f6…` | dead in 6.4 minutes gathering the 21 iron ore the armor and pickaxe take, at y 32 in a cave, still in no armor: three zombies and a creeper |
+| dd7 | `5eca3e59…` (archers counted from 16 for an armed bot) | **done in 15.5 minutes, one call**: 27 steps, iron armor made and worn on the way, one prospect "elsewhere" |
+| dd8 | `5eca3e59…` | dead in 6.8 minutes gathering iron in the cave at (110,32,-3), unarmored; it had gone on at 9 health into skeletons (what the rest reflex is for) |
+| dd9 | `5eca3e59…` | dead in 7.0 minutes in the same cave at 18 health: eight monsters, the flee picking a point through the rock again and again, a second of planning each time |
+| dd10 | `5eca3e59…` | dead in 12.0 minutes in iron armor, prospecting for diamonds, in the same cave system at y 16: eight monsters, zombie villagers among them |
+| dd11 | `5eca3e59…` | four dig-ins in that cave, sent again each time, then "no recipe makes iron_boots" with 12 raw iron and 2 ingots: the planner made nuggets from the two ingots and the two back, and found no plan (fixed on `7e50f01b…`) |
+| dd12 | `5eca3e59…` | **done in 15.2 minutes**, the diamond pickaxe made before the last dig-in stopped the call; the next call found it in hand |
+
+The cave at (103 to 116, y 15 to 35, -18 to 4) holds no spawner (none in the box, counted by replacing
+with glass); it is a large dark cave, and the world is the same each run, so dd8 to dd11 met it.
 
 The pumpkin and enderman fields of `fight_dragon`'s result on `1107a1a5…` (pk1, the prepared start
 without an agent): `pumpkin: worn`, `endermen_after_bot: 0`, the dragon dead in 40 arrows, home.
@@ -222,6 +270,11 @@ health 12 and 14, home at night. Their reports: whether the carved pumpkin was w
 from the result (both asked for a field), `fight_dragon`'s description does not say it walks from
 the arrival platform to the island, eyes lost in the search are not reported as they go, and
 nothing takes the bot out of the open when it comes home at night.
+
+**Without an agent on `5eca3e59…`** (runs sx1, sx2, archers counted from 16 for an armed bot): both
+the whole way, 4 throws each, the room found, 12 eyes in, the End, the dragon dead (50 arrows in
+sx2), home at night; 12.8 and 14.5 minutes, no death. sx2 fell to 2 health in the dragon fight from
+three hits of the breath in a row (8, 5, 2), then fled and healed; sx1's lowest was 19.
 
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
