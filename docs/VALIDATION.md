@@ -152,8 +152,8 @@ ef29 to ef32 on the first; the obtain sent again after each dig-in, up to 8 time
 | ef25 | dead at 1.6 min | 0 | the douse failed beside its cauldron ("still burning"); fled, dug in at 2 and burned to death in the hole |
 | ef26 | 8 sends used, 10.8 min | 3 | dug in after every send |
 | ef27 | all 6 at 7.1 min | 6 | 4 dig-ins |
-| ef28 | gave up at 2.4 min | 0 | the hunt found no blaze within 48 blocks twice (the spawner farther than the 24 it waits within) |
-| ef29 | dead at 5.3 min | 0 | arrows from 11 to 8, a fireball; fled burning, the dig-in "did not drop into the hole", burned to death 14 blocks from its cauldron with its water buckets full |
+| ef28 | gave up at 2.4 min | 0 | the hunt found no blaze within 48 blocks twice and no spawner within the 24 blocks it looks for one to wait at (no spawner line in its log) |
+| ef29 | dead at 5.3 min | 0 | arrows from 11 to 8, a fireball; fled burning, the dig-in "did not drop into the hole", burned to death about 13 blocks from where it had set its cauldron down, with two water buckets and no cauldron carried (no douse can start there) |
 | ef30 | dead at 3.6 min | 0 | fled with the Wither on, the dig-in "did not drop into the hole", shot dead by skeletons |
 | ef31 | 8 sends used, 5.5 min | 0 | dug in after every send, each a little lower |
 | ef32 | all 6 at 3.1 min | 6 | 1 dig-in |
