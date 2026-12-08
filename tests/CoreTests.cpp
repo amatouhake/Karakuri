@@ -558,6 +558,11 @@ void shotAtBot() {
     check(bodyState(o).melee > 100, "melee: a blaze 8 off does not hit in hand");
     o.monsters.push_back({"wither_skeleton", 2.5f, 64, 0.5f});
     check(bodyState(o).melee < 3, "melee: a wither skeleton 2 off does");
+    o.monsters = {{"skeleton", 2.5f, 64, 0.5f}, {"wither_skeleton", 0.5f, 64, 2.5f}};
+    o.monsters[1].after = true;
+    check(!bodyState(o).onlyShooters, "a wither skeleton beside a skeleton: not only shooters (it strikes)");
+    check(fleeView(o).pursuer < 3, "a wither skeleton after the bot is raced for room to dig in");
+    check(!profileOf("wither_skeleton").ranged && profileOf("skeleton").ranged && profileOf("stray").ranged, "the wither skeleton alone strikes");
 }
 
 void reflexSurface() {
@@ -690,9 +695,9 @@ void observation() {
     o.monsters = {at("zombie", 17, 0, 0)};
     o.monsters[0].after = true;
     check(!bodyState(o).pursued, "one 17 blocks off is not");
-    o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
+    o.monsters = {at("skeleton", 13, 0, 0), at("stray", 0, 0, 13), at("zombie", 12, 0, 0), at("wither_skeleton", 0, 0, -12)};
     for (auto& m : o.monsters) m.sees = true;
-    check(bodyState(o).threats == 2, "monsters that shoot count from 13 blocks (wither_skeleton too), a zombie there does not");
+    check(bodyState(o).threats == 2, "monsters that shoot count from 13 blocks (a stray too), a zombie or a wither skeleton there does not");
     for (auto& m : o.monsters) m.sees = false;
     check(bodyState(o).threats == 0, "...only those that see the bot: one in the next hall cannot shoot through the wall");
     o.monsters = {at("skeleton", 15.5f, 0, 0)};

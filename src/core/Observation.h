@@ -40,9 +40,12 @@ struct ThreatProfile {
 // `type` is the entity type without the minecraft: namespace.
 inline ThreatProfile profileOf(std::string_view type) {
     ThreatProfile p;
-    // Substrings on purpose: wither_skeleton and the like shoot or throw too.
+    // Substrings on purpose: the variants shoot or throw too. Not a wither skeleton: it only strikes
+    // (15 of 15 of its hits seen were in hand), and counted among the shooters a flee neither raced it
+    // for room nor kept from digging in beside it (seen: struck from 16 to dead at a fortress).
     for (std::string_view r : {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"})
         if (type.find(r) != std::string_view::npos) p.ranged = true;
+    if (type == "wither_skeleton") p.ranged = false;
     p.explodes = type == "creeper";
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";

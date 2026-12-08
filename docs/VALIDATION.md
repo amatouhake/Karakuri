@@ -124,6 +124,21 @@ the flee ran (no dig-in), was knocked off its path, and the wither skeleton stru
 cauldron and three water buckets were never used. A wither skeleton only strikes, but `profileOf`
 counts it among those that shoot ("skeleton" as a substring), so a flee does not race it for room.
 
+**Wither skeletons in the hall** (`nether_wither`: three blazes 10 blocks off, two wither skeletons
+and a skeleton 8 behind, the Nether kit, the hunt sent every 30 s; 10 trials on each lab):
+
+| Build | Alive (first lab, second) | Deaths in all | Trials with rods |
+|---|---|---|---|
+| `5ddd0af4…` | 6, 2 | 4, 11 | 5, 1 |
+| `ec1e4030…` (a wither skeleton strikes: not among the shooters) | 6, 4 | 4, 6 | 4, 4 |
+
+Every death on both builds came from wither skeletons: blows of 5 to 7 through iron and the Wither
+after. Three ways seen on `ec1e4030…`: the hunt sent again walked out of the hole to a blaze and the
+wither skeletons waiting over it struck at once (from 17 to 5 in two blows while the fight reflex
+went after a blaze out of reach); one got into the opened hole, the dig-in could not close the top
+with it there and the pillar did not rise; and a flee across the floor at 2 with the Wither on
+(health does not come back under it) was caught up with.
+
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
 7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
