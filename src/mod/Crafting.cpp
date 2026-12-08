@@ -842,7 +842,8 @@ public:
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
         auto t0      = std::chrono::steady_clock::now();
-        wearBetterArmor(sp); // made on the way (iron armor before the deep ores): worn before the next step
+        // Made on the way (iron armor before the deep ores): worn before the next step.
+        for (auto const& name : wearBetterArmor(sp)) logger().info("{} obtain {}: put on {}", sp.getRealName(), shortName(mItem), shortName(name));
         auto next    = nextToObtainKnown(mItem, mCount, carriedCounts(sp), mKnown, near);
         // Looks ahead through every step to the goal when the next one is a gather: on the server
         // thread, so said when it is more than a fifth of a tick.
