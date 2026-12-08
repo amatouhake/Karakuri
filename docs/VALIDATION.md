@@ -76,6 +76,44 @@ netherrack (54 to 126 blocks broken a leg, about 0.9 blocks a second); one leg f
 20 000 nodes. Then magma cubes, five at once, took it from 17 to 5, and a fire block it fled into
 burned it to death 301 blocks short.
 
+**At a fortress with a cauldron** (`probe_f.py` as above with a cauldron and a water bucket as well,
+`89404a9a…`; ef9 and ef11 from (208, 70, 496), ef10 and ef12 from 50 blocks short): no rods in any.
+Each hunt ended in seconds: a blaze nearly overhead was "out of the bow's range" three times in a
+fifth of a second (the aim stopped at 60 degrees), and block and flee took turns each tick as the
+blazes in sight counted 4, 2, 4; a flee dug the bot in, the hunt sent again walked out of the hole to
+get a shot, and the next flee dug it in a block lower (ef12 from y 52 to 44). ef11 set the cauldron
+down and filled it mid-fight, but the log does not show the douse finishing: block cut in. ef12
+died at 7.4 min standing in a fire block at the bottom of a shaft it had dug, no cell beside it to
+step to, its cauldron used and left behind.
+
+**Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
+lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
+7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
+
+**Blaze packs** (four blazes 10 to 14 blocks off on one side, iron and a sword, 10 trials;
+`blaze_pack_shield` with a shield; `blaze_pack_hunt` with a bow and 64 arrows as well,
+`kr hunt blaze blaze_rod 2`, 120 s; `blaze_pack_pillbox` the same from a cobblestone box with one
+window toward them):
+
+| Case | Build | Alive | Deaths | Blazes killed in a trial |
+|---|---|---|---|---|
+| `blaze_pack_shield` | `89404a9a…`, `baa1f2c9…` | 10, 10 | 0 | all dug in, unhurt |
+| `blaze_pack_hunt` | `098e73b3…` | 10 | 0 | none: all dug in within 9 s |
+| `blaze_pack_pillbox` | `098e73b3…` | 5 | 8 | 0 to 1; fireballs through the window lit the box's floor, and the hit did not put it out |
+| `blaze_pack_pillbox`, the fire hit out | `cde245f5…` (lab 2) | 9 | 1 | 0, but 2 in one trial |
+| `blaze_pack_hunt`, those on one side of a shield faced | `c71a18e5…` | 8 | 2 | 1 to 4; 2 rods in 2 trials |
+| `blaze_pack_pillbox`, the same | `c71a18e5…` | 5 | 5 | 0 to 4 |
+| `blaze_pack_hunt`, and fire beside the feet hit out while blocking | `c28862d6…` | 8 | 2 | 1 to 4; 2 rods in 2 trials |
+| `blaze_pack_pillbox`, the same | `c28862d6…` | 9 | 1 | 0 to 2; 2 rods in 2 trials |
+
+The deaths with the shield faced were burns: 12 to 22 hits of FireTick each against 1 to 4
+fireball hits, the bot lit again by fire on the ground around it as it blocked. On `c28862d6…` the
+two `blaze_pack_hunt` deaths blocked three blazes from 14 health to 3 over about 35 s without
+running, lit again 3 or 4 times. On the second lab `c28862d6…` kept `blaze_hunt`,
+`blaze_fight_shield`, `blaze_one_shield` and `blaze_pack_shield` at 10 of 10 alive. A build that
+also ran from blazes at 15 health or less while burning with no water (`458c5e46…`) lost one of ten
+in both `blaze_hunt` and `blaze_fight_shield`: shot while it ran.
+
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
 `probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond
