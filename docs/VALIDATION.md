@@ -131,6 +131,7 @@ and a skeleton 8 behind, the Nether kit, the hunt sent every 30 s; 10 trials on 
 |---|---|---|---|
 | `5ddd0af4…` | 6, 2 | 4, 11 | 5, 1 |
 | `ec1e4030…` (a wither skeleton strikes: not among the shooters) | 6, 4 | 4, 6 | 4, 4 |
+| `a2f02c71…` (tried, not kept: the fight reflex turning to one in reach from one out of it) | 5, 5 | 7, 6 | 2, 2 |
 
 Every death on both builds came from wither skeletons: blows of 5 to 7 through iron and the Wither
 after. Three ways seen on `ec1e4030…`: the hunt sent again walked out of the hole to a blaze and the
