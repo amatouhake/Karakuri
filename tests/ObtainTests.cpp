@@ -34,7 +34,9 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
     if (item == mc("furnace")) return one(1, true, {{stones, 8}});
     if (item == mc("stone_sword")) return one(1, true, {{stones, 2}, {{mc("stick")}, 1}});
     if (item == mc("iron_pickaxe")) return one(1, true, {{{mc("iron_ingot")}, 3}, {{mc("stick")}, 2}});
-    if (item == mc("iron_ingot")) return one(9, false, {{{mc("iron_block")}, 1}});
+    if (item == mc("iron_ingot"))
+        return {{item, 0, 9, false, {{{mc("iron_block")}, 1}}}, {item, 0, 1, true, {{{mc("iron_nugget")}, 9}}}};
+    if (item == mc("iron_nugget")) return one(9, false, {{{mc("iron_ingot")}, 1}});
     if (item == mc("iron_block")) return one(1, true, {{{mc("iron_ingot")}, 9}});
     if (item == mc("diamond_pickaxe")) return one(1, true, {{{mc("diamond")}, 3}, {{mc("stick")}, 2}});
     if (item == mc("bucket")) return one(1, true, {{{mc("iron_ingot")}, 3}});
@@ -388,6 +390,13 @@ void armor() {
           "armor: gold does not");
     auto step = nextToObtain(mc("diamond"), 3, {{mc("iron_pickaxe"), 1}, {mc("stone_sword"), 1}}, recipesOf);
     check(!(step.kind == ObtainStep::Kind::Gather && step.item == "diamond_ore,deepslate_diamond_ore"), "obtain: no diamond is dug in no armor");
+    // Two ingots of the four boots take: the raw iron is smelted (nuggets from the two and the two
+    // back from the nuggets made nothing, and the boots had no plan).
+    ItemCounts inv{{mc("iron_ingot"), 2}, {mc("raw_iron"), 12}, {mc("iron_pickaxe"), 1}, {mc("stone_sword"), 1}, {mc("cobblestone"), 86},
+                   {mc("oak_log"), 3}, {mc("iron_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_helmet"), 1}};
+    step = nextToObtain(mc("diamond_pickaxe"), 1, inv, recipesOf, {.table = true, .furnace = true});
+    check(step.kind == ObtainStep::Kind::Smelt && step.item == mc("raw_iron"), "obtain: two ingots short for the boots, raw iron is smelted");
+    check(planCraft(mc("iron_boots"), 1, inv, recipesOf, true).missing == ItemCounts{{mc("iron_ingot"), 2}}, "craft: no ingots from ingots");
     World w;
     check(w.play(mc("diamond_pickaxe"), 1, 120).kind == ObtainStep::Kind::Have, "obtain: a diamond pickaxe from nothing, iron armor on the way");
     for (auto const& want : kIronArmor) check(w.inv[std::string(want)] == 1, "obtain: each iron piece made once");
