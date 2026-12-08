@@ -127,14 +127,18 @@ counts it among those that shoot ("skeleton" as a substring), so a flee does not
 **Wither skeletons in the hall** (`nether_wither`: three blazes 10 blocks off, two wither skeletons
 and a skeleton 8 behind, the Nether kit, the hunt sent every 30 s; 10 trials on each lab):
 
-| Build | Alive (first lab, second) | Deaths in all | Trials with rods |
+| Build | Alive (first lab, second) | Deaths in the Nether | Trials with rods |
 |---|---|---|---|
-| `5ddd0af4…` | 6, 2 | 4, 11 | 5, 1 |
+| `5ddd0af4…` | 6, 2 | 4, 8 | 5, 1 |
 | `ec1e4030…` (a wither skeleton strikes: not among the shooters) | 6, 4 | 4, 6 | 4, 4 |
-| `a2f02c71…` (tried, not kept: the fight reflex turning to one in reach from one out of it) | 5, 5 | 7, 6 | 2, 2 |
+| `a2f02c71…` (tried, not kept: the fight reflex turning to one in reach from one out of it) | 5, 5 | 5, 5 | 2, 2 |
 
-Every death on both builds came from wither skeletons: blows of 5 to 7 through iron and the Wither
-after. Three ways seen on `ec1e4030…`: the hunt sent again walked out of the hole to a blaze and the
+Deaths are counted from the server logs; some bots also died again after respawning in the
+overworld, at the lanes' spawn points, to a skeleton and a blaze there. Read from those logs, 30 of
+the 32 Nether deaths over the three builds had wither skeleton blows (5 to 7 through iron, often 15,
+10, 5, 0 a second apart) or the Wither among their last hurts; one bot fell, one burned among
+fireballs and arrows. The three builds are about one sample (28 of 60 alive): 20 trials a build
+cannot tell them apart. Three ways seen on `ec1e4030…`: the hunt sent again walked out of the hole to a blaze and the
 wither skeletons waiting over it struck at once (from 17 to 5 in two blows while the fight reflex
 went after a blaze out of reach); one got into the opened hole, the dig-in could not close the top
 with it there and the pillar did not rise; and a flee across the floor at 2 with the Wither on

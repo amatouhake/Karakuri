@@ -785,7 +785,7 @@ public:
             if (mDigging) {
                 mDigging = false;
                 if (r.state == JobState::Done) return JobStep::done(r.reason);
-                logger().info("{} could not dig in while fleeing: {}", sp.getRealName(), r.reason);
+                logger().info("{} could not dig in while fleeing after {} ticks: {}", sp.getRealName(), mTicks - mDigFrom, r.reason);
                 mDigRetryAt = mTicks + 60; // the ground or the gap may be better a few blocks on
             } else if (r.state == JobState::Failed) {
                 ++mFailures;
@@ -820,8 +820,11 @@ public:
             // Room from the monsters that are coming (after the bot, or able to see it). One sealed in
             // a cave under it is not on its way: waiting for 11 blocks from that one too cost hits.
             if (!cornered && view.pursuer < digInRoom(*t)) return false;
+            logger().info("{} flee digs in: {} ticks to dig, nearest {:.1f}, the nearest coming {:.1f}{}", sp.getRealName(), *t, nearest,
+                          view.pursuer, cornered ? ", cornered" : "");
             mWalk    = makeDigIn();
             mDigging = true;
+            mDigFrom = mTicks;
             return true;
         };
         if (tryDigIn(noOutrunning)) return JobStep::running();
@@ -969,7 +972,8 @@ private:
         if (sp.simulateAttack(m)) {
             mStrike.trigger();
             ++mStrikes;
-            if (mStrikes == 1 || mStrikes % 10 == 0) logger().info("{} hit back while fleeing ({} hits)", sp.getRealName(), mStrikes);
+            logger().info("{} hit back while fleeing ({} hits): a {} {:.1f} off", sp.getRealName(), mStrikes, m->getTypeName(),
+                          m->getPosition().distanceTo(sp.getPosition()));
         }
     }
 
@@ -989,6 +993,7 @@ private:
     int                  mFailures{0};
     bool                 mDigging{false};
     int                  mDigRetryAt{0};
+    int                  mDigFrom{0};
 };
 
 // Looks for blocks that are not around (core/Prospect.h): goes to the height their ore is common at,
