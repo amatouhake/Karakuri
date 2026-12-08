@@ -114,6 +114,15 @@ not get in; the douse failed after 5 s ("still burning beside the cauldron"), wa
 once, and the blazes struck it from 17 to dead at the rim. ef22 packed its cauldron up after each of
 three fires in 10 s, among blazes 2 to 5 blocks off, spent its three water buckets and was struck to
 death burning at the fourth.
+On `5ddd0af4…` (the cauldron packed up only with no monster within 16 blocks, a failed douse not
+taken up again for 5 s) ef23 (second lab) got all 6 rods in 8.9 min and did not die: it fled 8 times
+(4 to 7 monsters near in five of them), dug in 7 times and was sent again each time, and fell as
+low as 3 (FireTick 16 hits, blaze strikes 5, the Wither 4). ef24 (first lab) died at 1.6 min with 1
+rod: a flee from three magma cubes and a blaze, a dig-in, and sent again; then skeleton arrows took
+it from 19 to 16 and a wither skeleton from 16 to 7 in 2 s while the fight reflex killed a skeleton;
+the flee ran (no dig-in), was knocked off its path, and the wither skeleton struck it dead. Its
+cauldron and three water buckets were never used. A wither skeleton only strikes, but `profileOf`
+counts it among those that shoot ("skeleton" as a substring), so a flee does not race it for room.
 
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
