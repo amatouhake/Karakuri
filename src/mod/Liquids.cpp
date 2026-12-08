@@ -184,7 +184,7 @@ private:
 class DouseJob final : public Job {
 public:
     std::string describe() const override { return "put the fire out"; }
-    bool        committed() const override { return mPoured && !mDone; }
+    bool        committed() const override { return (mPoured && !mDone) || (mCauldron.has_value() && mStage < 2); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -195,8 +195,14 @@ public:
         ++mTicks;
         auto& region = sp.getDimensionBlockSource();
         bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos;
+        // In the Nether water boils away, but not in a cauldron: one carried is set down beside the
+        // bot, filled and stepped into (seen: a bot set alight stopped burning as it stepped into a
+        // water cauldron there). Out of a fire block first: it lights the bot again each moment.
+        bool nether = (int)sp.getDimensionId() == 1;
+        if (mCauldron || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && hasItem(sp, "minecraft:cauldron")))))
+            return stepCauldron(sp);
         // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.
-        if (mWalk || (!mPoured && (lava || (int)sp.getDimensionId() == 1 || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
+        if (mWalk || (!mPoured && (lava || nether || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
         if (!mPoured) {
             if (mTicks > 20) return JobStep::fail("the water did not pour");
             int slot = bringToHotbar(sp, "minecraft:water_bucket");
@@ -228,6 +234,89 @@ public:
     }
 
 private:
+    JobStep stepCauldron(SimulatedPlayer& sp) {
+        auto& region = sp.getDimensionBlockSource();
+        if (!mCauldron) {
+            // One with water left in it near: back into it (a burning body takes some of its water
+            // each time, and a bucket takes it back only from a full one, so it is left where it is).
+            if (auto near = waterCauldronNear(sp, kCauldronWalk)) {
+                mCauldron = *near;
+                mStage    = 2;
+                mTicks    = 0;
+                mAt       = 0;
+                return JobStep::running();
+            }
+            // A cell beside the bot with ground under it and room over it, not fire, clear of the
+            // body: a block is not set down where it would overlap the bot (seen: its edge 0.3 into
+            // the next cell, and the cauldron refused there).
+            BlockWorld w(region, sp);
+            auto       feet = feetCell(sp);
+            auto       f    = sp.getFeetPos();
+            auto       open = [](path::Cell c) { return c.kind == path::CellKind::Air; };
+            float      best = 1e9f;
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int dz = -1; dz <= 1; ++dz) {
+                    path::Pos c{feet.x + dx, feet.y, feet.z + dz};
+                    bool overlaps = f.x + 0.4f > c.x && f.x - 0.4f < c.x + 1 && f.z + 0.4f > c.z && f.z - 0.4f < c.z + 1;
+                    if (overlaps || !open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
+                    float d = std::hypot(c.x + 0.5f - f.x, c.z + 0.5f - f.z);
+                    if (d < best) {
+                        best      = d;
+                        mCauldron = BlockPos{c.x, c.y, c.z};
+                    }
+                }
+            if (!mCauldron) return stepOut(sp);
+            mStage = 0;
+            mTicks = 0;
+        }
+        auto cell = *mCauldron;
+        bool there = blockName(region, cell) == "minecraft:cauldron";
+        if (mStage == 0) { // set it down
+            if (there) {
+                mStage = 1;
+                return JobStep::running();
+            }
+            if (mTicks > 10) return JobStep::fail(fmt::format("the cauldron was not set down at ({},{},{}): {} there", cell.x, cell.y, cell.z, blockName(region, cell)));
+            int slot = bringToHotbar(sp, "minecraft:cauldron");
+            if (slot < 0) return JobStep::fail("no cauldron");
+            useOn(sp, slot, BlockPos{cell.x, cell.y - 1, cell.z});
+            return JobStep::running();
+        }
+        if (mStage == 1) { // fill it
+            if (!hasItem(sp, "minecraft:water_bucket")) {
+                mStage = 2;
+                mAt    = mTicks;
+                return JobStep::running();
+            }
+            if (mTicks > 20) return JobStep::fail("the cauldron did not take the water");
+            int slot = bringToHotbar(sp, "minecraft:water_bucket");
+            if (slot < 0) return JobStep::fail("no water bucket");
+            useOn(sp, slot, cell);
+            return JobStep::running();
+        }
+        if (mStage == 2) { // into it: over its rim with a jump, to its middle
+            Vec3 mid{cell.x + 0.5f, (float)cell.y, cell.z + 0.5f};
+            auto f = sp.getFeetPos();
+            if (!sp.isOnFire() || mTicks - mAt > 100) {
+                sp.simulateStopMoving();
+                if (sp.isOnFire()) return JobStep::fail("still burning beside the cauldron");
+                return JobStep::done("put the fire out in a cauldron of water");
+            }
+            // A way to one a few blocks off; the last steps and the jump over its rim straight.
+            if (std::hypot(f.x - mid.x, f.z - mid.z) > 2.0f) {
+                if (!mWalk) mWalk = makeApproach(cell, 1.5f);
+                auto r = mWalk->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mWalk.reset();
+                if (r.state == JobState::Failed) return JobStep::fail("could not reach the cauldron: " + r.reason);
+            }
+            sp.simulateMoveToLocation(mid, 1.0f, true);
+            if (std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f && f.y < cell.y + 0.5f && sp.isOnGround()) sp.simulateJump();
+            return JobStep::running();
+        }
+        return JobStep::fail("lost track of the cauldron");
+    }
+
     JobStep stepOut(SimulatedPlayer& sp) {
         if (mWalk) {
             auto r = mWalk->step(sp);
@@ -262,6 +351,8 @@ private:
     }
 
     BlockPos             mCell{};
+    std::optional<BlockPos> mCauldron; // set down for the Nether, or one found there with water in it
+    int                  mStage{0};
     bool                 mPoured{false}, mDone{false};
     int                  mTicks{0}, mAt{0}, mTakes{0};
     std::unique_ptr<Job> mWalk;
@@ -327,6 +418,38 @@ private:
 
 std::unique_ptr<Job> makeDouse() { return std::make_unique<DouseJob>(); }
 std::unique_ptr<Job> makeBlock() { return std::make_unique<BlockJob>(); }
+
+std::optional<BlockPos> waterCauldronNear(SimulatedPlayer& sp, int radius) {
+    auto&                   region = sp.getDimensionBlockSource();
+    auto                    feet   = feetCell(sp);
+    std::optional<BlockPos> best;
+    int                     bestD = 1 << 30;
+    for (int dx = -radius; dx <= radius; ++dx)
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dz = -radius; dz <= radius; ++dz) {
+                BlockPos p{feet.x + dx, feet.y + dy, feet.z + dz};
+                if (blockName(region, p) != "minecraft:cauldron") continue;
+                auto const& b = region.getBlock(p);
+                if (b.getState<int>(VanillaStates::FillLevel()).value_or(0) <= 0) continue;
+                if (b.getState<CauldronLiquidType>(VanillaStates::CauldronLiquid()).value_or(CauldronLiquidType::Lava) != CauldronLiquidType::Water) continue;
+                int d = dx * dx + dy * dy + dz * dz;
+                if (d < bestD) {
+                    bestD = d;
+                    best  = p;
+                }
+            }
+    return best;
+}
+
+bool cauldronNear(SimulatedPlayer& sp) {
+    auto& region = sp.getDimensionBlockSource();
+    auto  feet   = feetCell(sp);
+    for (int dx = -2; dx <= 2; ++dx)
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dz = -2; dz <= 2; ++dz)
+                if (blockName(region, BlockPos{feet.x + dx, feet.y + dy, feet.z + dz}) == "minecraft:cauldron") return true;
+    return false;
+}
 
 bool castableLavaInSight(SimulatedPlayer& sp) { return nearestSource(sp, "lava", true).has_value(); }
 bool castableLava(BlockSource& region, BlockPos const& p) { return isSource(region, p, "lava") && isAir(region, up(p)); }

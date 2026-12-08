@@ -103,6 +103,12 @@ std::unique_ptr<Job> makeCast();
 // Whether a lava source with air over it is in sight (what makeCast works on).
 // The douse reflex: the water bucket at the feet puts the fire out, and the water is taken back.
 std::unique_ptr<Job> makeDouse();
+// A cauldron within 2 blocks of the feet (one the douse reflex set down in the Nether).
+bool cauldronNear(SimulatedPlayer& sp);
+// The nearest cauldron with water in it within `radius` blocks sideways (2 up or down).
+std::optional<BlockPos> waterCauldronNear(SimulatedPlayer& sp, int radius);
+// How far the douse reflex goes back to a water cauldron in the Nether.
+inline constexpr int kCauldronWalk = 8;
 // The block reflex: stands sneaking (which raises a shield in the off hand) facing the nearest creeper,
 // else the nearest fireball.
 std::unique_ptr<Job> makeBlock();

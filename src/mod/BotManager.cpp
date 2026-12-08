@@ -797,13 +797,19 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.jobEats        = bot.job && bot.job->traits().eatsItself;
         // A job of its own to rest from: not one that already takes the bot out of danger, the
         // dragon fight (which waits out of the middle itself) or a debug probe.
-        // Water stays put where there is water to stay: not in the Nether, where it boils away.
+        // Water stays put where there is water to stay: not in the Nether, where it boils away, unless
+        // in a cauldron the bot carries.
         s.shield  = sp.getOffhandSlot().getTypeName() == "minecraft:shield";
         s.burning = sp.isOnFire();
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
             s.inFire   = touchesFire(sp);
-            s.canDouse = (int)sp.getDimensionId() != 1 && !s.submerged && hasItem(sp, "minecraft:water_bucket") && at.find("lava") == std::string::npos;
+            bool nether = (int)sp.getDimensionId() == 1;
+            bool noLava = at.find("lava") == std::string::npos;
+            s.canDouse  = (!nether || hasItem(sp, "minecraft:cauldron")) && !s.submerged && hasItem(sp, "minecraft:water_bucket") && noLava;
+            // ...or with a water cauldron near (one it set down), and once one is down, until it is in it.
+            if (nether && !s.canDouse && noLava)
+                s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp));
         }
         if (bot.job) {
             auto t    = bot.job->traits();
