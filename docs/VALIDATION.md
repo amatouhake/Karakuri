@@ -180,7 +180,7 @@ second lab, ef45 to ef48 first): all 6 rods in ef41 (4.9 min) and ef46 (12.7 min
 to death in its dig-in's hole through the fortress's nether brick, looping on "it burns out" with two
 cauldrons carried (see the fire hole below); ef44 was struck down by blazes with 17 monsters near;
 ef45 burned and was shot at 1 after a douse that came too late; ef47's douse failed beside the
-cauldron at 3 and blazes struck it dead while it dug in. So 4 of 18 probes on these builds got all 6
+cauldron at 3 and blazes struck it dead while it dug in. So 4 of the 16 three-cauldron probes got all 6
 rods, 11 died: the fight at a spawner wears the bot down whatever the douse does.
 
 **A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
