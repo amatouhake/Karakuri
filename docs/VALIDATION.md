@@ -74,6 +74,17 @@ chunks to load; at the probe's start beside a spawner the same call counted 83):
 only past 600 blocks, and on one of the four axes. (A first count of this sweep, committed as no
 brick at any stop, was read by a pattern that could not match.)
 
+**Where the fortresses are** (`locate structure` from every point of a 250-block grid over ±1500 in
+the lab world's Nether, an oracle map): 20 fortresses and 41 bastions, about one structure to each
+480-block square and one in three of them a fortress. Nearest to (0, 0): (208, 496), (-176, -608),
+(48, -720), (-288, 480). From the eight points 96, 128, 160 and 192 blocks out from two of them, the
+same `find_blocks` look saw bricks at 13 and 10 of 16 from 96 and 128 blocks, 5 of 16 from 160, 1 from
+192. Walked on that map as straight lines or spirals from 25 starts within 200 blocks of (0, 0), with
+bricks seen within 110 blocks of a fortress's point: the best heading (along -z) saw one from all 25
+after a median of 624 blocks, while four of the eight headings missed from more than half the starts
+within 3000; a square spiral of 192-block legs found one from all 25 after a median 2928 blocks (1632 to
+2448 with legs of 128 to 256 and a look of 175). The only crossing on record went 240 blocks in 4.7 min.
+
 **A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
 came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
 cauldron; one stepping into an empty cauldron burned on.
