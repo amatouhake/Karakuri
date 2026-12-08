@@ -10,6 +10,7 @@
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/Level.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/block/VanillaStates.h"
 
@@ -326,6 +327,17 @@ private:
             return JobStep::done("stepped out of the fire");
         }
         if (!touchesFire(sp)) return JobStep::done("out of the fire; it burns out");
+        // A fire block is put out by hitting it, as a player does: the hit lands on the top of the block
+        // under it (starting to break the fire itself did nothing). In a shaft it had dug itself into a
+        // bot had no cell to step to and burned from 13 to dead. Lava is stepped out of.
+        if (mPunches < 6)
+            if (auto fire = fireTouching(sp)) {
+                BlockPos under{fire->x, fire->y - 1, fire->z};
+                bool     put = sp.getLevel().extinguishFire(sp.getDimensionBlockSource(), under, 1, &sp);
+                logger().info("{} hit the fire at ({},{},{}): {}", sp.getRealName(), fire->x, fire->y, fire->z, put ? "put out" : "still burning");
+                ++mPunches;
+                return JobStep::running();
+            }
         // The nearest cell beside it with room for the body and ground under it, not fire or lava.
         BlockWorld w(sp.getDimensionBlockSource(), sp);
         auto       f    = sp.getFeetPos();
@@ -354,8 +366,20 @@ private:
     std::optional<BlockPos> mCauldron; // set down for the Nether, or one found there with water in it
     int                  mStage{0};
     bool                 mPoured{false}, mDone{false};
-    int                  mTicks{0}, mAt{0}, mTakes{0};
+    int                  mTicks{0}, mAt{0}, mTakes{0}, mPunches{0};
     std::unique_ptr<Job> mWalk;
+
+    static std::optional<BlockPos> fireTouching(SimulatedPlayer& sp) {
+        auto  f      = sp.getFeetPos();
+        auto& region = sp.getDimensionBlockSource();
+        for (float dy : {0.1f, 1.0f})
+            for (float dx : {-0.3f, 0.3f})
+                for (float dz : {-0.3f, 0.3f}) {
+                    BlockPos p{(int)std::floor(f.x + dx), (int)std::floor(f.y + dy), (int)std::floor(f.z + dz)};
+                    if (auto n = blockName(region, p); n == "minecraft:fire" || n == "minecraft:soul_fire") return p;
+                }
+        return std::nullopt;
+    }
 };
 
 // The block reflex. A raised shield stops a creeper's blast and a blaze's fireballs from the front:
