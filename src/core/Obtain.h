@@ -118,8 +118,8 @@ inline std::optional<std::string> ironArmorMissing(ItemCounts const& inv) {
 
 // What a bot is to carry before it digs deep or hunts what fights back, the first it lacks: iron
 // armor, then a shield, which the block reflex raises at a creeper or a blaze's fireballs
-// (core/Reflex.h). The shield only with the wood for it in the pack: its planks are on the surface,
-// and a bot at the bottom of a mine or in the Nether is not sent back for them. `inv` counts what it
+// (core/Reflex.h). The shield only with the wood and the iron for it in the pack: its planks are on
+// the surface, and a bot at the bottom of a mine or in the Nether is not sent back for them. `inv` counts what it
 // wears and holds in its off hand.
 inline std::optional<std::string> gearMissing(ItemCounts const& inv) {
     if (auto piece = ironArmorMissing(inv)) return piece;
@@ -130,7 +130,8 @@ inline std::optional<std::string> gearMissing(ItemCounts const& inv) {
         if (v.ends_with("_planks")) wood += n;
         else if (v.ends_with("_log") || v.ends_with("_stem")) wood += 4 * n;
     }
-    if (wood >= 6) return std::string("minecraft:shield");
+    auto ingot = inv.find("minecraft:iron_ingot");
+    if (wood >= 6 && ingot != inv.end() && ingot->second > 0) return std::string("minecraft:shield");
     return std::nullopt;
 }
 

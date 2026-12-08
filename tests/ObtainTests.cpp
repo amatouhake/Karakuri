@@ -364,6 +364,7 @@ void hunted() {
     step = nextToObtain(mc("ender_pearl"), 2, armored, recipesOf);
     check(step.kind == ObtainStep::Kind::Hunt, "obtain: armored, no shield and no wood for one, endermen are hunted");
     armored[mc("oak_log")] = 2;
+    armored[mc("iron_ingot")] = 1;
     step = nextToObtain(mc("ender_pearl"), 2, armored, recipesOf);
     check(step.kind != ObtainStep::Kind::Hunt, "obtain: armored with no shield but the wood for one, a shield before endermen");
     armored[mc("shield")] = 1;
@@ -393,7 +394,9 @@ void armor() {
     ItemCounts ironed{{mc("iron_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_helmet"), 1}, {mc("iron_boots"), 1}};
     check(!gearMissing(ironed), "gear: no wood in the pack, no shield asked for");
     ironed[mc("crimson_planks")] = 6;
-    check(gearMissing(ironed) == std::optional<std::string>(mc("shield")), "gear: a shield after the iron armor, with the wood for it");
+    check(!gearMissing(ironed), "gear: wood but no iron ingot, no shield asked for");
+    ironed[mc("iron_ingot")] = 1;
+    check(gearMissing(ironed) == std::optional<std::string>(mc("shield")), "gear: a shield after the iron armor, with the wood and iron for it");
     ironed[mc("shield")] = 1;
     check(!gearMissing(ironed) && gearMissing({}) == std::optional<std::string>(mc("iron_chestplate")), "gear: armor first, nothing once both are had");
     check(!ironArmorMissing({{mc("diamond_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("turtle_helmet"), 1}, {mc("iron_boots"), 1}}),
