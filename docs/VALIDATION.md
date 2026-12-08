@@ -165,6 +165,20 @@ ef29 to ef32 on the first; the obtain sent again after each dig-in, up to 8 time
 With ef23 and ef24 on the build before: all 6 rods in 3 of 10, a death in 4, and the rest stopped by
 the probe's limits. Fire killed two of the four, arrows and the Wither one, a wither skeleton one.
 
+**Three cauldrons** (the probe as above, a cauldron for each of the three water buckets; ef33 to ef36
+on `ec1e4030…`, second lab; ef37 to ef40 on `c1e3a6d9…`, first lab): all 6 rods in ef33 (8 at the
+end) and ef39; the other six died. Two to hoglins (ef35, ef40): an animal to the game, not counted
+among the threats, so the reflexes logged none while one struck, and one bot sat eating. ef36 burned
+from 16 to 5 with two cauldrons and two water buckets carried: the douse looked for an empty cell
+beside the bot for the cauldron, every one was on fire, and it ended "out of the fire; it burns out"
+again each tick. ef34 was shot fleeing with the Wither on, ef37 withered while a dig-in took 55
+ticks, ef38 was struck by blazes with 14 monsters near.
+
+**A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
+14 with a cauldron and a water bucket; second lab, 5 trials): on `c1e3a6d9…` all 5 looped on "it
+burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
+(`4392a4c9…`), all 5 set it down, put the fire out in it and ended at 19.
+
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
 7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).

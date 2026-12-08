@@ -187,6 +187,12 @@ SCENARIOS = {
     "fire_shaft":      dict(setup=["setblock {x} {y-1} {z} netherrack", "fill {x-1} {y} {z-1} {x+1} {y+1} {z-1} netherrack", "fill {x-1} {y} {z+1} {x+1} {y+1} {z+1} netherrack",
                                    "fill {x-1} {y} {z} {x-1} {y+1} {z} netherrack", "fill {x+1} {y} {z} {x+1} {y+1} {z} netherrack",
                                    "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
+    # In the Nether with a cauldron and a water bucket, set alight in a 3x3 pit whose floor burns on
+    # netherrack: every cell beside the bot is on fire (fireballs light the ground round a bot, and a
+    # douse that counted only air there found no cell for the cauldron).
+    "nether_fire_pit": dict(setup=["give {bot} cauldron", "give {bot} water_bucket", "give {bot} diamond_pickaxe",
+                                   "fill {x-2} {y-1} {z-2} {x+2} {y+2} {z+2} netherrack", "fill {x-1} {y} {z-1} {x+1} {y+2} {z+1} air",
+                                   "damage {bot} 6", "fill {x-1} {y} {z-1} {x+1} {y} {z+1} fire"], monsters=[], seconds=25, nether=True),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.

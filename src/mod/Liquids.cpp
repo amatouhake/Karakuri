@@ -298,13 +298,19 @@ private:
             BlockWorld w(region, sp);
             auto       feet = feetCell(sp);
             auto       f    = sp.getFeetPos();
-            auto       open = [](path::Cell c) { return c.kind == path::CellKind::Air; };
+            // A cell on fire too: the fire is hit out before the cauldron goes there. Fireballs light the
+            // ground round a bot, and with only air counted a douse found no cell, ended "it burns out" at
+            // once each tick, and a bot carrying two cauldrons burned from 16 to 5.
+            auto open = [&](path::Cell c, path::Pos p) {
+                return c.kind == path::CellKind::Air || (c.kind == path::CellKind::Danger && isFire(region, BlockPos{p.x, p.y, p.z}));
+            };
             float      best = 1e9f;
             for (int dx = -1; dx <= 1; ++dx)
                 for (int dz = -1; dz <= 1; ++dz) {
                     path::Pos c{feet.x + dx, feet.y, feet.z + dz};
                     bool overlaps = f.x + 0.4f > c.x && f.x - 0.4f < c.x + 1 && f.z + 0.4f > c.z && f.z - 0.4f < c.z + 1;
-                    if (overlaps || !open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
+                    path::Pos up{c.x, c.y + 1, c.z};
+                    if (overlaps || !open(w.cell(c), c) || !open(w.cell(up), up) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
                     float d = std::hypot(c.x + 0.5f - f.x, c.z + 0.5f - f.z);
                     if (d < best) {
                         best      = d;
@@ -349,6 +355,10 @@ private:
                 return JobStep::running();
             }
             if (mTicks > 10) return JobStep::fail(fmt::format("the cauldron was not set down at ({},{},{}): {} there", cell.x, cell.y, cell.z, blockName(region, cell)));
+            if (isFire(region, cell)) { // the fire in its cell out first
+                hitFire(sp, cell);
+                return JobStep::running();
+            }
             int slot = bringToHotbar(sp, "minecraft:cauldron");
             if (slot < 0) return JobStep::fail("no cauldron");
             useOn(sp, slot, BlockPos{cell.x, cell.y - 1, cell.z});
