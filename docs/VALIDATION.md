@@ -78,12 +78,12 @@ brick at any stop, was read by a pattern that could not match.)
 the lab world's Nether, an oracle map): 20 fortresses and 41 bastions, about one structure to each
 480-block square and one in three of them a fortress. Nearest to (0, 0): (208, 496), (-176, -608),
 (48, -720), (-288, 480). From the eight points 96, 128, 160 and 192 blocks out from two of them, the
-same `find_blocks` look saw bricks at 13 and 10 of 16 from 96 and 128 blocks, 5 of 16 from 160, 1 from
+same `find_blocks` look saw bricks at 13 and 11 of 16 from 96 and 128 blocks, 5 of 16 from 160, 1 from
 192. Walked on that map as straight lines or spirals from 25 starts within 200 blocks of (0, 0), with
 bricks seen within 110 blocks of a fortress's point: the best heading (along -z) saw one from all 25
-after a median of 624 blocks, while four of the eight headings missed from more than half the starts
+after a median of 624 blocks, while three of the eight headings missed from more than half the starts
 within 3000; a square spiral of 192-block legs found one from all 25 after a median 2928 blocks (1632 to
-2448 with legs of 128 to 256 and a look of 175). The only crossing on record went 240 blocks in 4.7 min.
+2656 with legs of 128 to 256 and a look of 175). The only crossing on record went 240 blocks in 4.7 min.
 
 **A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
 came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
@@ -273,9 +273,9 @@ burned when its flee's dig-in was knocked off its hole. No build since ef23 has 
 | ef77 to ef84 | `06d403d7…` | 2 | 6 (2) | 1.5 |
 
 The world is put back from its template before each probe and the Nether is not in it, so each
-probe meets a newly made fortress. Of the 92 times a flee held its dig-in back for blazes at hand
-over ef65 to ef84, the dig-in began before the next hurt 64 times, and the bot was hurt first 24
-times. Tried and not kept: holding a Nether douse back among more monsters than the bot fights while
+probe meets a newly made fortress. Of the 94 times a flee held its dig-in back for blazes at hand
+over ef65 to ef84, the dig-in began before the next hurt 64 times, the bot was hurt first 24 times, and 6
+ended otherwise (2 in a douse). Tried and not kept: holding a Nether douse back among more monsters than the bot fights while
 above 10 health (`2c184ffe…`, `aeda0599…` letting one under way finish). Replayed on the logs it
 would have come up in 2 of the 7 fire deaths over ef65 to ef76, and the scenarios did not tell it
 from the build without it.
@@ -285,7 +285,7 @@ sword, not shot; a hunt sent while the bot is closed in under 18 health waits th
 18 first): drawn on blazes within 3 blocks the bow loosed nothing 265 of 373 times over ef23 to
 ef76, and after 157 of the 176 walks nearer that followed, the way out of the bot's hole began
 with a pillar step. In the scenarios below the sword took 8 such blazes in 1 to 3 blows, 16 more were
-out of sight and the bow found no clear shot; a hunt sent into a hole waited 4 times, from 11 to 17 health, and
+out of sight and the bow found no clear shot; a hunt sent into a hole waited 8 times (4 on each lab), from 11 to 17 health, and
 came out at 18 after 6 to 28 s. `nether_blaze_hunt` 9, `nether_blaze_close` 10, `nether_skel_resend`
 10 (main lab) and 10 (lab 2), `nether_wither` 5 (lab 2) of 10 alive.
 
