@@ -153,6 +153,10 @@ void nicheTests() {
     check(!letsLiquidIn(rock, b), "flood: water beside it on open ground is left alone");
     rock.set(b.up(), {CellKind::Water});
     check(letsLiquidIn(rock, b), "flood: water over it");
+    check(!letsLiquidIn(rock, b, false), "flood: water over it, only lava asked about");
+    rock.set({4, 50, 5}, {CellKind::Danger});
+    rock.set(b.up(), {CellKind::Solid, 30, false});
+    check(letsLiquidIn(rock, b, false), "flood: lava beside it under the ground, only lava asked about");
     Ground log;
     log.set(b.down(), {CellKind::Water});
     log.set(b.up(), {CellKind::Solid, 30, false});

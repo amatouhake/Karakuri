@@ -872,8 +872,12 @@ public:
         case ObtainStep::Kind::Gather:
             // No obsidian in sight: made out of lava with the bucket's water, and the lava looked
             // for where it lies (task E).
-            if (next.toward == "minecraft:obsidian" && findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty()) {
+            // Obsidian in sight that the gather left (beside water or lava, seen: 11 of it under an
+            // aquifer) is cast anew too: what the bucket makes has air over it.
+            if (next.toward == "minecraft:obsidian" &&
+                (findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty() || (mFailed.starts_with("gather") && castableLavaInSight(sp)))) {
                 if (castableLavaInSight(sp)) {
+                    mAway.erase(next.item); // the cast obsidian is gathered here, not looked for elsewhere
                     mLast  = "cast obsidian";
                     mInner = makeCast();
                 } else {

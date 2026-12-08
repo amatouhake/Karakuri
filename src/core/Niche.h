@@ -78,12 +78,14 @@ inline std::optional<path::Pos> nicheBeside(path::WorldView const& world, path::
 // Whether breaking this block lets water (or lava) into the dig: liquid beside or over it, under
 // cover (something solid or liquid over the block). A bot gathering stone under the ground broke
 // into water twice at the same spot and drowned once; on open ground (sand on a beach) the water
-// only runs over the surface, and that is left alone.
-inline bool letsLiquidIn(path::WorldView const& world, path::Pos p) {
+// only runs over the surface, and that is left alone. With `water` false only lava counts:
+// obsidian is made where water met lava and nearly always has water at it (seen: 11 and 7 of it
+// left under aquifers), and a little water let in beside it is no flood.
+inline bool letsLiquidIn(path::WorldView const& world, path::Pos p, bool water = true) {
     using path::CellKind;
     auto wet = [&](path::Pos q) {
         auto k = world.cell(q).kind;
-        return k == CellKind::Water || k == CellKind::Danger;
+        return (water && k == CellKind::Water) || k == CellKind::Danger;
     };
     auto over = world.cell(p.up()).kind;
     if (wet(p.up())) return true;

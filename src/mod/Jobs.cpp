@@ -444,7 +444,7 @@ public:
                 ++packed;
                 continue;
             }
-            if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z})) {
+            if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z}, blockName(sp.getDimensionBlockSource(), h.pos) != "minecraft:obsidian")) {
                 ++wet;
                 continue;
             }
