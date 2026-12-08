@@ -55,7 +55,7 @@ was unhurt in 5 of 5.
 
 **Hunting further** (`dbf4cfe`, `6ec8f1cc…`, first lab, 5 trials each): `hunt_search_cow` (a cow
 50 blocks off, past the 48 the bot looks) 5 of 5, a search leg and the walk up to the cow, 14 to
-17 s; `hunt_enderman_iron` 5 of 5. Before the walk up to it (`d2c39ce0…`'s parent), the attack's own
+17 s; `hunt_enderman_iron` 5 of 5. Before the walk up to it (`d8400beb…`), the attack's own
 navigation took none of five bots to a cow 44 blocks off in a minute.
 
 **A fortress** (task F), `probe_f.py`: a bot in iron with a diamond sword and pickaxe, a bow and 64
