@@ -80,6 +80,7 @@ public:
                 mHelmet = *helmet;
                 logger().info("{} dragon fight: a carved pumpkin on, for the endermen", sp.getRealName());
             }
+            mPumpkin = wearsPumpkin(sp);
         }
         if (mTicks % 10 == 1) arrowsUsed(sp);
         // The lowest health goes into the result; the note at 8 or less comes from BotManager::onHurt.
@@ -88,6 +89,7 @@ public:
         if (mTicks % 400 == 0) {
             auto [angry, after] = angryEndermen(sp, 32);
             if (angry > 0) logger().info("{} dragon fight: {} angry endermen within 32 blocks, {} after the bot", sp.getRealName(), angry, after);
+            mEndermenAfter = std::max(mEndermenAfter, after);
         }
         // Health only comes back with hunger at 18 or more, and the eat reflex waits for 6: a bot
         // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it,
@@ -580,6 +582,8 @@ private:
         r.facts.emplace_back("crystals_caged", std::to_string(mCaged.size()));
         r.facts.emplace_back("hits", std::to_string(mHits));
         r.facts.emplace_back("lowest_health", fmt::format("{:.0f}", mLowest));
+        r.facts.emplace_back("pumpkin", mPumpkin ? "worn" : "none");
+        r.facts.emplace_back("endermen_after_bot", std::to_string(mEndermenAfter));
         return r;
     }
 
@@ -652,6 +656,8 @@ private:
     bool                    mCrystalWalk{false}, mLowWait{false};
     int                     mLowWaitFrom{0}, mNoWaitBefore{0};
     std::string            mHelmet; // what the pumpkin replaced, put back after the fight
+    bool                    mPumpkin{false};
+    int                     mEndermenAfter{0}; // the most seen after the bot at once, sampled every 20 s
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
     int                     mSpotAt{0};

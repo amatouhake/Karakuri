@@ -582,7 +582,8 @@ std::vector<Tool> const& tools() {
          "sitting and flying off, the bot down to 8 health or less). Afterwards walk into the exit portal with enter_portal. "
          "Data: arrows (shot; ones picked up again are not taken off, so the inventory may show fewer gone), hits, "
          "dragon_health (of 200; 0 once dead), crystals_skipped (left standing), crystals_caged (of those, in cages), "
-         "lowest_health (the bot's). If the bot dies, the failed result says where the fight was.",
+         "lowest_health (the bot's), pumpkin (worn or none: worn for the whole fight, back in the inventory "
+         "afterwards), endermen_after_bot (the most seen angry at the bot at once). If the bot dies, the failed result says where the fight was.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(false); }); }},
         {"build_portal",
