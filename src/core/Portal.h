@@ -7,6 +7,9 @@
 // (the game lights a frame without them), but a side column would otherwise have nothing under
 // its first block, so they get a common block: 10 obsidian and 4 others.
 
+#include <algorithm>
+#include <cstdlib>
+#include <optional>
 #include <vector>
 
 namespace karakuri {
@@ -33,6 +36,45 @@ inline std::vector<FrameCell> portalInside() {
     for (int dy = 1; dy <= 3; ++dy)
         for (int dx = 1; dx <= 2; ++dx) in.push_back({dx, dy, false});
     return in;
+}
+
+struct PortalSite {
+    int x, y, z; // the frame's lower left corner; the frame runs toward +x
+    bool operator==(PortalSite const&) const = default;
+};
+
+// Where a frame goes near a bot standing at (fx, fy, fz): the nearest place whose frame, the row
+// under it and the cells in front of, behind and beside it hold no liquid, at the bot's height
+// first. A frame at a fixed place two blocks ahead met lava beside a lake 56 blocks down and the
+// build failed. The bot's own column is kept out of it: it would stand in what is cleared and
+// built. `liquid(x, y, z)` says whether a cell holds water or lava.
+template <class Liquid>
+std::optional<PortalSite> portalSite(int fx, int fy, int fz, Liquid&& liquid, int reach = 6) {
+    auto clear = [&](int ox, int oy, int oz) {
+        for (int dx = -1; dx <= 4; ++dx)
+            for (int dy = -1; dy <= 5; ++dy)
+                for (int dz = -1; dz <= 1; ++dz) {
+                    int x = ox + dx, y = oy + dy, z = oz + dz;
+                    if (dz == 0 && dx >= 0 && dx <= 3 && x == fx && z == fz) return false;
+                    if (liquid(x, y, z)) return false;
+                }
+        return true;
+    };
+    std::optional<PortalSite> best;
+    int                       bestCost = 0;
+    for (int oy : {fy, fy + 1, fy - 1, fy + 2})
+        for (int ox = fx - reach; ox <= fx + reach; ++ox)
+            for (int oz = fz - reach; oz <= fz + reach; ++oz) {
+                // From the bot to the frame's middle, then the height: a frame a block up beats one
+                // three blocks off.
+                int cost = std::abs(ox + 1 - fx) + std::abs(oz - fz) + 2 * std::abs(oy - fy);
+                if (best && cost >= bestCost) continue;
+                if (std::abs(oz - fz) < 2 && ox <= fx && fx <= ox + 3) continue;
+                if (!clear(ox, oy, oz)) continue;
+                best     = PortalSite{ox, oy, oz};
+                bestCost = cost;
+            }
+    return best;
 }
 
 } // namespace karakuri

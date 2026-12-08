@@ -33,8 +33,8 @@ bool liquid(BlockSource& region, BlockPos const& p) {
     return n.find("water") != std::string::npos || n.find("lava") != std::string::npos;
 }
 
-// Builds a frame two blocks in front of the bot (its plane across the x axis), clears what stands in
-// it, puts ground under its bottom row where there is none, and lights it with flint and steel.
+// Builds a frame at the nearest dry place (core/Portal.h, portalSite; its plane across the x axis),
+// clears what stands in it, puts ground under its bottom row where there is none, and lights it with flint and steel.
 class BuildPortalJob final : public Job {
 public:
     std::string describe() const override { return "build a portal"; }
@@ -49,7 +49,9 @@ public:
         auto& region = sp.getDimensionBlockSource();
         if (!mOrigin) {
             BlockPos f{sp.getFeetPos()};
-            mOrigin = BlockPos{f.x - 1, f.y, f.z + 2};
+            auto site = portalSite(f.x, f.y, f.z, [&](int x, int y, int z) { return liquid(region, BlockPos{x, y, z}); });
+            if (!site) return JobStep::fail("no place near the bot without water or lava for the portal (move the bot and call it again)");
+            mOrigin = BlockPos{site->x, site->y, site->z};
             int need = 0;
             for (auto const& c : portalFrame())
                 if (c.obsidian && blockName(region, at(c.dx, c.dy)) != "minecraft:obsidian") ++need;

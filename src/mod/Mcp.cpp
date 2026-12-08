@@ -605,7 +605,8 @@ std::vector<Tool> const& tools() {
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(false); }); }},
         {"build_portal",
-         "Build a Nether portal frame two blocks in front of the bot (along the x axis) and light it: 10 obsidian, "
+         "Build a Nether portal frame at the nearest place within 6 blocks with no water or lava at it (along the x "
+         "axis) and light it: 10 obsidian, "
          "4 other blocks for the corners (cobblestone, dirt, ...) and flint_and_steel in the inventory. Clears what is "
          "in the way and puts ground under the bottom row. Done with the lit portal's place (data: portal).",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),

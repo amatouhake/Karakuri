@@ -3,6 +3,8 @@
 #include "core/Portal.h"
 
 #include <cstdlib>
+#include <set>
+#include <tuple>
 
 void check(bool ok, char const* what);
 
@@ -25,4 +27,19 @@ void portalTests() {
     }
     check(supported, "portal: every block has one to be placed against");
     check(portalInside().size() == 6, "portal: two by three inside");
+
+    // Where the frame goes: dry ground everywhere, then lava where the nearest place was.
+    std::set<std::tuple<int, int, int>> wet;
+    auto liquid = [&](int x, int y, int z) { return wet.contains({x, y, z}); };
+    auto site   = portalSite(0, 10, 0, liquid);
+    check(site.has_value() && site->y == 10, "portal site: at the bot's height on dry ground");
+    check(site && (std::abs(site->z) >= 2 || site->x > 0 || site->x + 3 < 0), "portal site: not in the bot's own column");
+    auto first = *site;
+    wet.insert({first.x + 1, first.y, first.z + 1}); // lava in front of the bottom row
+    auto moved = portalSite(0, 10, 0, liquid);
+    check(moved.has_value() && !(*moved == first), "portal site: moves off lava beside the frame");
+    for (int x = -8; x <= 8; ++x)
+        for (int z = -8; z <= 8; ++z)
+            for (int y = 8; y <= 18; ++y) wet.insert({x, y, z});
+    check(!portalSite(0, 10, 0, liquid).has_value(), "portal site: none in a lake");
 }
