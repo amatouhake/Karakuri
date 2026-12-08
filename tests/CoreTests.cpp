@@ -460,10 +460,14 @@ void reflexBlock() {
     check(f.choose(s) == Reflex::Fight, "block: then back to the fight");
     s.fireball = s.burning = s.inFire = true;
     check(f.choose(s) == Reflex::Douse, "block: out of the fire before blocking a fireball");
-    s.inFire = s.burning = false;
+    s.inFire  = false;
+    s.canDouse = true;
+    check(f.choose(s) == Reflex::Douse, "block: burning with water at hand, put out before blocking");
+    s.burning = s.canDouse = false;
     s.threats = 3;
     s.armed = true;
     check(f.choose(s) == Reflex::Flee, "block: three that shoot are run from, not blocked");
+    f.reset();
     s = {};
     s.shield = s.fireball = s.threatNear = s.armed = true;
     s.threats = 1;
@@ -474,6 +478,16 @@ void reflexBlock() {
     check(f.choose(s) == Reflex::Flee, "block: nor mid-flee with them 6 behind");
     s.melee = 1e9f;
     check(f.choose(s) == Reflex::Block, "block: mid-flee with none behind, the fireballs are blocked");
+    // Blazes in sight counted 4, 3, 4: block and flee took turns each tick and the flee re-planned each time.
+    ReflexArbiter g(cfg);
+    s = {};
+    s.shield = s.fireball = s.threatNear = s.armed = s.armored = true;
+    s.threats = 4;
+    check(g.choose(s) == Reflex::Flee, "block: outnumbered by four in armor, run");
+    s.threats = 2;
+    check(g.choose(s) == Reflex::Flee, "block: fewer in sight mid-flee keeps the flee");
+    for (int i = 0; i < cfg.fleeCalmTicks; ++i) g.choose(s);
+    check(g.choose(s) == Reflex::Block, "block: once the flee calms down, the fireballs are blocked");
 }
 
 void shotAtBot() {

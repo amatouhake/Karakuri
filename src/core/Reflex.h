@@ -129,9 +129,14 @@ public:
         mShotQuiet = s.fireball ? 0 : std::min(mShotQuiet + 1, 1 << 20);
         // Mid-flee only with what it runs from well behind: blocking stands the bot still. Not among
         // more than a shield faces (a bot blocking among five blazes was hit from the side until dead),
-        // nor standing in fire, which lights the bot again each moment (out of it first).
-        float clear = mCurrent == Reflex::Flee ? 2 * mCfg.blockMeleeClear : mCfg.blockMeleeClear;
-        bool  shot  = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !outnumbered(s) && !s.inFire;
+        // nor standing in fire, which lights the bot again each moment (out of it first), nor burning with
+        // the water at hand: blocking cut a cauldron douse short each time, and the bot burned on.
+        // Nor in a flee from too many until it calms down: blazes in sight counted 4, 2, 4 within half a
+        // second, and block and flee took turns each tick.
+        bool  fleeing = mCurrent == Reflex::Flee;
+        float clear   = fleeing ? 2 * mCfg.blockMeleeClear : mCfg.blockMeleeClear;
+        bool  many    = outnumbered(s) || (fleeing && mAnyHealth);
+        bool  shot    = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !many && !s.inFire && !(s.burning && s.canDouse);
         bool block = creeper || shot;
         Reflex onLand = chooseOnLand(s);
         if (mSurfacing) {
