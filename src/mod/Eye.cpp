@@ -332,6 +332,13 @@ private:
             return 0.0f;
         };
         mSights.push_back({get("from_x"), get("from_z"), get("dir_x"), get("dir_z")});
+        // A shattered eye is one fewer for the frames: said as it goes (an agent saw three of four
+        // gone only from the inventory afterwards).
+        bool back = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& kv) { return kv.first == "eye_back" && kv.second == "true"; });
+        if (!back) {
+            ++mShattered;
+            note(fmt::format("the eye shattered, {} ender_eye left", countItem(sp, kEye)));
+        }
         auto g = strongholdGuess(mSights, 1.0f);
         if (g && g->spread < 16) {
             bool first = !mGuess;
@@ -366,7 +373,9 @@ private:
                 .with("room_x", fmt::format("{:.0f}", x / n))
                 .with("room_y", fmt::format("{:.0f}", y / n))
                 .with("room_z", fmt::format("{:.0f}", z / n))
-                .with("throws", std::to_string(mSights.size()));
+                .with("throws", std::to_string(mSights.size()))
+                .with("eyes_shattered", std::to_string(mShattered))
+                .with("eyes_left", std::to_string(countItem(sp, kEye)));
             return JobStep::running();
         }
         return JobStep::running();
@@ -392,6 +401,7 @@ private:
     BlockPos             mRoomFrame;
     int                  mRoomWalks{0};
     bool                 mLookedFirst{false};
+    int                  mShattered{0};
     JobStep              mFound;
     std::unique_ptr<Job> mInner;
 };

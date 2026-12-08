@@ -583,7 +583,8 @@ std::vector<Tool> const& tools() {
          obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeShoot(a.contains("type") ? str(a, "type") : std::string(), 48); }); }},
         {"fight_dragon",
-         "In the End: fight the Ender Dragon until it is dead. First the end crystals on the pillars, each shot from a "
+         "In the End: fight the Ender Dragon until it is dead. From the obsidian platform a portal leaves the bot on, "
+         "it walks (bridging where needed) toward the middle of the main island until it sees the dragon: no goto first. First the end crystals on the pillars, each shot from a "
          "place on the ground the arrows clear the pillar from. The two in cages of iron bars, and any it misses three "
          "times, are left: the dragon heals from them while it flies, so its health goes up between its sits and the "
          "fight takes longer (4 to 23 minutes in the runs seen), but it still ends; that is not a stuck job, and climbing "
@@ -630,7 +631,7 @@ std::vector<Tool> const& tools() {
          "`keep` eyes (default 12) for the frames and throws only those over it; an eye that drops is picked up "
          "again. A trip of hundreds or thousands of blocks: follow it with wait_for_event (job_note: the first "
          "heading, where the lines cross, the dig). Done with the room's middle and how far from it the bot stopped "
-         "(data: room_x, room_y, room_z, room_off, frames, throws); then fill_portal, from within 48 blocks of it.",
+         "(data: room_x, room_y, room_z, room_off, frames, throws, eyes_shattered, eyes_left; a job_note as each eye shatters); then fill_portal, from within 48 blocks of it.",
          obj({{"bot", kBot}, {"keep", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeFindStronghold(std::clamp(optInt(a, "keep", 12), 0, 64)); }); }},
         {"fill_portal",
