@@ -12,6 +12,70 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: shields, blazes and the Nether (toward task F), without an agent
+
+Scenarios on the second lab unless said, 10 trials each, iron armor and an iron sword.
+
+**A shield against a blaze**, reflexes off (`1c710c7d…`, 5 trials): a blaze 6 blocks in front for
+20 s left bots at a median of 9 health (`blaze_bare`); sneaking behind a shield in the off hand,
+facing it, 5 of 5 were unhurt (`blaze_shield`). Each fireball that hits sets the bot alight, and
+the burn ran about 8 s, 1 health a second: about 7 a hit through iron.
+
+**The block reflex** (`6b019f8`, `f58a9c3`). A blaze's Charged flag came on about 4 s before each
+volley and went off at its first fireball (a probe build); a fireball flew about 1.4 blocks a tick.
+
+| Case | Build | Alive | Unhurt | Median end health |
+|---|---|---|---|---|
+| `blaze_fight` (two blazes, no shield) | `53951677…` | 7 | 0 | 15 |
+| `blaze_fight_shield` before the block reflex knew fireballs | `1c710c7d…` | 8 | 0 | 14 |
+| `blaze_fight_shield`, blocking fireballs seen coming | `f95ce3e8…` | 9 | 0 | 15 |
+| `blaze_fight_shield`, raised while a blaze charges, facing it | `53951677…` | 10 | 3 | 20 |
+| `blaze_one_shield` (one blaze), the same | `53951677…` | 10 | 8 | 20 |
+| `blaze_one_shield`, not with a monster at hand | `8abea7d1…` | 10 | 10 | 20 |
+| `blaze_one_shield`, nor among three, nor standing in fire | `4c25cb96…` | 10 | 9 | 20 |
+| `blaze_fight_shield`, the same | `4c25cb96…` | 10 | 2 | 18 |
+
+Creepers on the first lab, before (`d2c39ce0…`) and after: every case (`creeper`, `creeper_shield`,
+`creeper_pack_stone`, `creeper_pack_shield`, `creeper_corridor`, and the forced blast 2 blocks off
+with the reflexes on, `creeper_blast_run` and `creeper_blast_block`) 10 of 10 alive before, and
+the lone creepers unhurt. None of these reproduce the cave deaths of the D and E probes (even
+`creeper_blast_run` got away unhurt 10 of 10). On `5a5c19a8…` (`6b019f8`) `creeper_pack_shield`
+fell to 9 of 10, none dug in: block and flee took turns every few ticks as zombies stepped in and
+out of reach. On `bd349c88…` (`f58a9c3`'s creeper rule) 10 of 10 again, all dug in; the other
+cases as before, `creeper_shield` and `creeper_blast_block` 10 of 10 unhurt (blocked, not dug in).
+
+**Hunting blazes** (`blaze_hunt`: two blazes 10 blocks off, a shield, a bow and 64 arrows,
+`kr hunt blaze blaze_rod 2`, 120 s): 10 of 10 alive on both builds; a rod in 1 of 10 trials on
+`4c25cb96…`, 4 of 10 on `464e6900…` (`d3afd55`: the hunt picks up what the fight reflex killed
+with the sword). Most blazes were killed by the fight reflex, few by arrows.
+
+**At a fortress** (`probe_f.py` from (208, 70, 496) in the Nether, a pocket cleared in the rock,
+iron, diamond sword and pickaxe, bow, 64 arrows, a shield, `kr obtain blaze_rod 6`). The start is
+beside a blaze spawner: two to six blazes within 14 blocks at once.
+
+| Run | Build | Ended | What happened |
+|---|---|---|---|
+| ef3 | `a5f967b3…` | gave up in 25 s | no clear shot from the pocket at three blazes, twice |
+| ef4 | `1c710c7d…` | dead at 0.8 min | walked nearer, killed two with the sword; fireballs and the fire on the netherrack (no water there) burned it from 18 to 0 |
+| ef5 | `53951677…` | dead at 1.4 min | blocked a blaze that came to hit it in hand; rested from 4 to 16; then four wither skeletons, blocked instead of fled |
+| ef6 | `8abea7d1…` | dead at 0.9 min | five or six blazes; blocked among them, hit from the side, burned |
+| ef7, ef8 | `8abea7d1…` | dead at 2.4, 3.1 min | burns (11 and 12 hits of FireTick), standing in fire, magma cubes, a wither skeleton |
+
+Four of the five deaths ended in FireTick after a fireball or a fire block. The first lab's
+`locate structure fortress` (an oracle, the tests' only) from points of the lab world's Nether:
+387 to 612 blocks to the nearest, 559 from (0, 0); the nearest bastion 457.
+
+**A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
+came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
+cauldron; one stepping into an empty cauldron burned on.
+
+**Across the Nether** (`probe_n.py`, first lab, `464e6900…`): a bot in iron with a shield, from
+(0, 70, 0) toward the fortress at (208, ?, 496) in 48-block gotos at its own height (the way an
+oracle gives; no search). Five legs went 240 blocks in 4.7 min, nearly all of it tunnelled through
+netherrack (54 to 126 blocks broken a leg, about 0.9 blocks a second); one leg found no path in
+20 000 nodes. Then magma cubes, five at once, took it from 17 to 5, and a fire block it fled into
+burned it to death 301 blocks short.
+
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
 `probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond
