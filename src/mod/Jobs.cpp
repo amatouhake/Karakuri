@@ -1008,8 +1008,11 @@ public:
         BlockPos feet{sp.getFeetPos()};
         if (!mStart) {
             mStart   = ColumnXZ{feet.x, feet.z};
-            auto d   = prospectDepth(mText);
-            mSurface = !d;
+            // The ore heights and "the ground" are the overworld's: in the Nether (a roof over all of it)
+            // and the End the legs stay at the bot's height, where a fortress's bricks show up.
+            bool over = (int)sp.getDimensionId() == 0;
+            auto d    = over ? prospectDepth(mText) : std::nullopt;
+            mSurface  = !d && over;
             mDepth   = d.value_or(feet.y);
             if (mAway)
                 for (auto const& h : findBlocks(sp, mPattern, kLook, 64)) mPassed.insert({h.pos.x, h.pos.y, h.pos.z});

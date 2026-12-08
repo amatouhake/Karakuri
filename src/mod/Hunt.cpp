@@ -127,7 +127,8 @@ public:
         float  bestD = best ? best->getPosition().distanceTo(sp.getPosition()) : 0.0f;
         if (!best) {
             if (mTicks < mWaitUntil) return JobStep::running(); // the enderman on its way back
-            if (mLeg >= kLegs)
+            // Blazes keep to their fortress: a walk across the Nether looking for one is not a hunt.
+            if (mLeg >= kLegs || mType == "minecraft:blaze")
                 return end(JobStep::fail(fmt::format(
                     "no {} within {:.0f} blocks after {} search legs{}", shortName(mType), mRadius, mLeg,
                     mKills > 0 ? fmt::format(" and {} killed", mKills) : std::string()
