@@ -75,7 +75,10 @@ public:
                     return JobStep::running();
                 }
                 if (r.state != JobState::Done || !dead) {
-                    mSkipped.insert(mTargetKey);
+                    // A hit enderman teleports off and comes back for the bot: not given up on.
+                    bool returns = mType == "minecraft:enderman" && target && target->isAlive() && target->mTargetId == sp.getOrCreateUniqueID();
+                    if (!returns) mSkipped.insert(mTargetKey);
+                    else mWaitUntil = mTicks + 20 * 15;
                     if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
                 }
             }
@@ -98,6 +101,7 @@ public:
             }
         }
         if (!best) {
+            if (mTicks < mWaitUntil) return JobStep::running(); // the enderman on its way back
             return end(JobStep::fail(fmt::format(
                 "no {} within {:.0f} blocks{}", shortName(mType), mRadius,
                 mKills > 0 ? fmt::format(" after {} killed", mKills) : std::string()
@@ -126,7 +130,7 @@ private:
     float                mRadius;
     bool                 mStarted{false}, mAttacking{false}, mShooting{false};
     Vec3                 mLastPos;
-    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0};
+    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
     int64_t              mTargetKey{0};
     std::set<int64_t>    mSkipped; // ones that got away or could not be reached
     std::unique_ptr<Job> mInner;
