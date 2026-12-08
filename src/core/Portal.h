@@ -47,11 +47,11 @@ struct PortalSite {
 // under it and the cells in front of, behind and beside it hold no liquid; at the bot's height
 // first (with its bottom row sunk into the ground, the bot stepped into the hole dug for it and
 // stood where the next block went); with the fewest blocks to dig out of its place; and of
-// those, one with solid ground under its bottom row if there is one. A frame at a fixed place two blocks ahead met lava beside a
-// lake 56 blocks down, and on the surface had air under its bottom row with nothing to place the
-// ground against. The bot's own column is kept out of it: it would stand in what is cleared and
-// built. `liquid(x, y, z)` says whether a cell holds water or lava, `solid(x, y, z)` whether it
-// is a block to stand on.
+// those, one with solid ground under its bottom row if there is one. A frame at a fixed place
+// two blocks ahead met lava beside a lake 56 blocks down, and on the surface had air under its
+// bottom row with nothing to place the ground against. The bot's own column and the ones beside
+// it are kept out of it: it would stand in what is cleared and built. `liquid(x, y, z)` says
+// whether a cell holds water or lava, `solid(x, y, z)` whether it is a block to stand on.
 template <class Liquid, class Solid>
 std::optional<PortalSite> portalSite(int fx, int fy, int fz, Liquid&& liquid, Solid&& solid, int reach = 6) {
     auto clear = [&](int ox, int oy, int oz) {
@@ -72,7 +72,9 @@ std::optional<PortalSite> portalSite(int fx, int fy, int fz, Liquid&& liquid, So
     for (int oy : {base, base + 1, base - 1, base + 2})
         for (int ox = fx - reach; ox <= fx + reach; ++ox)
             for (int oz = fz - reach; oz <= fz + reach; ++oz) {
-                if (std::abs(oz - fz) < 2 && ox <= fx && fx <= ox + 3) continue;
+                // Nor beside it: the bot's body reaches 0.3 past its column (seen: "nothing was
+                // placed" in the cell next to the one it stood in).
+                if (std::abs(oz - fz) < 2 && ox - 1 <= fx && fx <= ox + 4) continue;
                 // From the bot to the frame's middle, then the height: a frame a block off the
                 // ground beats one three blocks away. Ground to build on beats any distance.
                 int cost = std::abs(ox + 1 - fx) + std::abs(oz - fz) + 2 * std::abs(oy - base) + (grounded(ox, oy, oz) ? 0 : 1000);

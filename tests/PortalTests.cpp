@@ -34,7 +34,7 @@ void portalTests() {
     auto floor  = [](int, int y, int) { return y <= 9; };
     auto site   = portalSite(0, 10, 0, liquid, floor);
     check(site.has_value() && site->y == 10, "portal site: at the bot's height on dry ground");
-    check(site && (std::abs(site->z) >= 2 || site->x > 0 || site->x + 3 < 0), "portal site: not in the bot's own column");
+    check(site && (std::abs(site->z) >= 2 || site->x > 1 || site->x + 3 < -1), "portal site: not in the bot's column or beside it");
     auto first = *site;
     wet.insert({first.x + 1, first.y, first.z + 1}); // lava in front of the bottom row
     auto moved = portalSite(0, 10, 0, liquid, floor);
