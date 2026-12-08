@@ -20,7 +20,21 @@ probes; 10 trials a case unless said.
 **Rest** (`f39eb0c`): `rest_hurt_goto` (12 damage, a goto 20 blocks off, nothing around) on
 `1aaed255…`, 3 trials: each bot dug in at 8 health and hunger 20, rested to 14 (hunger fell to 17,
 where health stops coming back), and the goto then finished; the same, 10 of 10 done at 14, on
-`d0f42816…` and `149de57b…`. The before and after counts on the first lab: below.
+`d0f42816…` and `149de57b…`. On the first lab, 10 trials a case, `5eca3e59…` (before) and
+`4248c3dc…` (rest), survived / enclosed at the end / unhurt:
+
+| Case | Before | Rest |
+|---|---|---|
+| `rest_hurt_goto` | 10 / 0 / 10, goto done in about 5 s | 10 / 0 / 10, done in about 27 s after the rest |
+| `heal_hungry` | 10 / 0 / 10 | 10 / 0 / 10 |
+| `zombie_unarmed` | 10 / 8 / 8 | 10 / 10 / 10 |
+| `camped` | 9 / 7 / 2 | 9 / 8 / 2 |
+| `pack_unarmed` | 10 / 10 / 6 | 10 / 9 / 5 |
+| `creeper_pack_stone` | 10 / 10 / 0 | 10 / 9 / 0 |
+| `gather_pack_tool`, `shaft_goto`, `creeper_corridor` | 10 / 0 / 10 each | 10 / 0 / 10 each |
+
+Both end at a median of 14 health in `rest_hurt_goto`: the one before healed as much standing at
+the goal for the rest of the 75 s. No case got worse beyond one trial.
 
 **The flee's straight way** (`0d9b0fa`), `4248c3dc…` (before) and `21c698dd…`:
 
