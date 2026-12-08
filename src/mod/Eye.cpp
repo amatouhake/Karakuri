@@ -209,6 +209,12 @@ private:
 // where the lines cross; there it digs down 15 blocks at a time, looking for the portal's frames
 // (seen in the lab world: 12 frames at y 13, 17 blocks from where `locate` points, under bricks from
 // y 44). It keeps `keep` eyes for the frames and throws only what it has over that.
+// Where a bot's last search saw the lines cross, by its name: a search a reflex stopped is sent again.
+std::map<std::string, StrongholdGuess>& rememberedGuess() {
+    static std::map<std::string, StrongholdGuess> m;
+    return m;
+}
+
 class FindStrongholdJob final : public Job {
 public:
     explicit FindStrongholdJob(int keep) : mKeep(keep) {}
@@ -256,8 +262,15 @@ public:
             mLookedFirst = true;
             auto r       = looked(sp);
             if (mRoom) return r;
+            // ...and goes back to where the lines crossed before, not along a new line from one
+            // throw (seen: 200 blocks the wrong way from the room's door).
+            if (auto it = rememberedGuess().find(sp.getRealName()); it != rememberedGuess().end() && (int)sp.getDimensionId() == 0) {
+                mGuess     = it->second;
+                mLastThrow = {f.x, f.z};
+                note(fmt::format("back to where the lines crossed before, ({:.0f},{:.0f})", mGuess->x, mGuess->z));
+            }
         }
-        if (mSights.empty()) {
+        if (mSights.empty() && !mGuess) {
             if (!canThrow) return JobStep::fail(fmt::format("needs more than {} ender_eye: those are kept for the frames", mKeep));
             return throwEye(sp);
         }
@@ -323,6 +336,7 @@ private:
         if (g && g->spread < 16) {
             bool first = !mGuess;
             mGuess     = g;
+            rememberedGuess()[sp.getRealName()] = *g;
             auto f     = sp.getFeetPos();
             note(fmt::format("the lines cross at ({:.0f},{:.0f}), {:.0f} blocks off{}", g->x, g->z, std::hypot(g->x - f.x, g->z - f.z), first ? "" : " (again, nearer)"));
         } else if (mSights.size() == 1) {
@@ -332,6 +346,12 @@ private:
     // Down 15 at a time where the lines cross, looking for the frames each time.
     JobStep looked(SimulatedPlayer& sp) {
         auto hits = findBlocks(sp, BlockPattern("end_portal_frame"), 48, 12);
+        // The search reaches 16 up and down: also 20 lower (seen: the frames 17 under a bot dug in
+        // beside the room, and the job sent again went off along a new line).
+        if (hits.empty()) {
+            BlockPos f{sp.getFeetPos()};
+            hits = findBlocksAround(sp, {f.x, f.y - 20, f.z}, BlockPattern("end_portal_frame"), 48, 12);
+        }
         if (!hits.empty()) {
             float x = 0, y = 0, z = 0;
             for (auto const& h : hits) x += h.pos.x, y += h.pos.y, z += h.pos.z;
