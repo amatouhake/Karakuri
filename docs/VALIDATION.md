@@ -16,7 +16,7 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 
 `kr obtain <bot> diamond_pickaxe` from an empty inventory at the lab world's spawn, normal difficulty,
 the day held, the world reset each time (a scratch probe that sends the obtain again when a reflex
-stopped it, as an agent would; from dd5 on after any reflex stop).
+stopped it, as an agent would: from dd2 on after a dig-in, after any reflex stop only from dd6 on).
 
 | Run | Build | How it ended |
 |---|---|---|
@@ -52,6 +52,10 @@ iron armor with an iron sword; the animals and monsters summoned. A scratch prob
   3` smelted; at midnight one spider in 73 s gave 4 string (the fight reflex took two others); the
   enderman, hit, teleported away and the hunt failed with none in range; the blaze was shot down in
   14 arrows but dropped no rod (half do not).
+- On `80afa4ff…` (a hunt keeps after a hit enderman that is still angry): cows, `obtain arrow 8` and
+  `obtain cooked_beef 3` as before; one chicken of four killed in 187 s (one ran for 60 s first), a
+  spider gave 2 string; the summoned enderman was not within 48 blocks when the hunt began, so the
+  wait for one coming back was not tried; the blaze shot down in 23 arrows, no rod.
 
 Archers counted from 16 blocks instead of 14 (10 trials each; `skeleton_far_iron`: iron armor and
 sword, a skeleton 15 blocks off made to target the bot):
