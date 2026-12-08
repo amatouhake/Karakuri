@@ -70,7 +70,9 @@ bool stopsArrow(BlockSource& region, BlockPos const& pos) {
 }
 
 bool hostileTo(Actor const& a, Player const& p) {
-    if (!a.hasCategory(ActorCategory::Monster)) return false;
+    // Not a monster by category but after the bot all the same: a hoglin (an animal to the game)
+    // struck two bots dead at a fortress while the reflexes counted no threat and one sat eating.
+    if (!a.hasCategory(ActorCategory::Monster)) return !a.isPlayer() && a.mTargetId == p.getOrCreateUniqueID();
     auto const& type = a.getTypeName();
     if (type != "minecraft:enderman" && type != "minecraft:zombie_pigman") return true;
     // After this player, not merely angry: an angry one may be after something else, and hitting it

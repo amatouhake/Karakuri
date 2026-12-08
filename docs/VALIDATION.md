@@ -179,6 +179,10 @@ ticks, ef38 was struck by blazes with 14 monsters near.
 burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
 (`4392a4c9…`), all 5 set it down, put the fire out in it and ended at 19.
 
+**Hoglins** (`nether_hoglin`: two hoglins 8 blocks off in the hall, the Nether kit, 60 s, first lab, 10
+trials): on `c1e3a6d9…` 2 alive, the reflexes never seeing a threat; with any creature after the bot
+counted as hostile, monster or not (`797e3738…`), 9 alive, 9 of them dug in, median end health 18.
+
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
 7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
