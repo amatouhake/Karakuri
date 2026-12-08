@@ -222,6 +222,11 @@ SCENARIOS = {
     # The agent's own dig_in while a monster closes in: does asking for it help or hurt?
     "digin_zombie_3":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 3, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     "digin_zombie_6":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 6, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
+    # A dig-in from inside the water cauldron of a douse, on nether brick (a bot dug under one four
+    # times and never dropped).
+    "digin_cauldron":  dict(setup=["give {bot} diamond_pickaxe", "give {bot} cobblestone 16", "fill {x-2} {y-4} {z-2} {x+2} {y-1} {z+2} nether_brick",
+                                   'setblock {x} {y} {z} cauldron ["fill_level"=6,"cauldron_liquid"="water"]'],
+                            monsters=[], seconds=30, nether=True, after=[(1.0, "kr digin {bot}")]),
     "digin_zombie_9":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 9, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     # The death of the task C run: a bot gathering stone mines its way into water and goes on working
     # under it. A block of stone under the bot with a 1x1 column of water in it, four deep, under the

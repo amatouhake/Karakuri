@@ -430,6 +430,12 @@ public:
                 if (r.state == JobState::Failed) return JobStep::fail("digging: " + r.reason);
                 return JobStep::running();
             }
+            // A cauldron the bot stands in after a douse (feet 0.3 up in it) holds it up over the hole:
+            // a bot dug three blocks under one four times and never dropped. It goes first, back to the pack.
+            if (BlockPos feet{mTop.x, mFrom, mTop.z}; blockName(region, feet).find("cauldron") != std::string::npos) {
+                mInner = makeMine(feet, false);
+                return JobStep::running();
+            }
             for (int y = mFrom - 1; y >= mTop.y - 3; --y) {
                 BlockPos c{mTop.x, y, mTop.z};
                 if (clearCell(region, c)) continue;

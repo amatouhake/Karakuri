@@ -201,6 +201,15 @@ to 12 monsters near; ef58, ef61 and ef64 died within 1.3 minutes of the first se
 within 3 blocks, and five of the six deaths came after a flee's dig-in begun 0.2 to 6.4 blocks from
 a blaze (blazes strike at hand too, 3 a blow through iron) that failed or was too slow.
 
+**A dig-in from a cauldron** (`digin_cauldron`: the bot standing in a water cauldron on nether brick
+with a diamond pickaxe and cobblestone, `kr digin`; second lab, 10 trials a build): after a douse a
+bot stands in its cauldron, feet 0.3 up in the cell, and a rest at the close blazes below gave up
+four times on "did not drop into the hole (0.0 off its middle, feet at y 101.3)". On `d5b8cf95…` all
+10 ended "already enclosed" 1.2 to 1.4 s after the order with no "dug in" line: the top was never
+closed, yet the pocket check counted the bot closed in. With the cauldron broken first
+(`6daf63ea…`), all 10 dug in three blocks down, capped, in 3.1 to 3.6 s. Why the pocket check
+counts a bot in a cauldron closed in was not looked into.
+
 **A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
 14 with a cauldron and a water bucket; second lab, 5 trials): on `c1e3a6d9…` all 5 looped on "it
 burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
