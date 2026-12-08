@@ -10,6 +10,7 @@
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/ShapeType.h"
 #include "mc/world/phys/AABB.h"
 
 #include <ll/api/service/Bedrock.h>
@@ -78,7 +79,10 @@ public:
             ++mTicks;
             auto   level = ll::service::getLevel();
             Actor* t     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
-            if (mTicks % 10 == 0 && (!t || !t->isAlive() || t->getPosition().distanceTo(sp.getPosition()) <= mApproachStop)) {
+            // A walk to get a shot ends at the first place the target sees the bot from: walked on
+            // to 5 blocks, bots came within reach of the blaze and of four more beside it.
+            bool sight = mApproachSight && t && t->canSee(sp.getEyePos(), ShapeType::Collision);
+            if (mTicks % 10 == 0 && (!t || !t->isAlive() || sight || t->getPosition().distanceTo(sp.getPosition()) <= mApproachStop)) {
                 mInner->cancel(sp);
                 mInner.reset();
                 mApproaching = false;
@@ -120,6 +124,7 @@ public:
                     mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, 5.0f);
                     mApproaching  = true;
                     mApproachStop = 5.0f;
+                    mApproachSight = true;
                     logger().info("{} hunt: no clear shot, walking nearer the {}", sp.getRealName(), shortName(mType));
                     return JobStep::running();
                 }
@@ -139,6 +144,13 @@ public:
         float  bestD = best ? best->getPosition().distanceTo(sp.getPosition()) : 0.0f;
         if (!best) {
             if (mTicks < mWaitUntil) return JobStep::running(); // the enderman on its way back
+            // What the fight reflex killed with the sword lies where it fell: two blazes down beside
+            // a bot and the hunt ended with neither's rods picked up. Each time the last in sight is gone.
+            if (!mSwept) {
+                mSwept = true;
+                mInner = makeCollect(16.0f);
+                return JobStep::running();
+            }
             // Blazes keep to their fortress: a walk across the Nether looking for one is not a hunt.
             if (mLeg >= kLegs || mType == "minecraft:blaze")
                 return end(JobStep::fail(fmt::format(
@@ -159,6 +171,7 @@ public:
             mWalking = true;
             return JobStep::running();
         }
+        mSwept     = false;
         mTargetKey = best->getOrCreateUniqueID().rawID;
         mLastPos   = best->getPosition();
         // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
@@ -174,6 +187,7 @@ public:
             mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, kNear / 2);
             mApproaching  = true;
             mApproachStop = kNear;
+            mApproachSight = false;
             logger().info("{} hunt: walking to the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
             return JobStep::running();
         }
@@ -219,6 +233,8 @@ private:
     bool                 mStarted{false}, mAttacking{false}, mShooting{false}, mWalking{false}, mApproaching{false};
     std::map<int64_t, int> mApproaches;
     float                mApproachStop{kNear}; // the walk up to a target ends this near
+    bool                 mSwept{false};          // looked for drops lying near once none was in sight
+    bool                 mApproachSight{false}; // ...or where it sees the bot (a walk to get a shot)
     std::optional<ColumnXZ> mStart;
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
