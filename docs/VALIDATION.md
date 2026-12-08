@@ -68,9 +68,11 @@ Four of the five deaths ended in FireTick after a fireball or a fire block. The 
 **What a straight search would see** (an oracle sweep, first lab, `25dbdb0d…`: a bot kept from harm
 by effects, reflexes off, teleported in 48-block steps from (0, 70, 0) in the Nether along +x, -x,
 +z and -z, `find_blocks nether_brick*` with its 64-block reach, 16 up and down, after 6 s for the
-chunks to load): no nether brick in sight at any of the 56 stops, out to 624 blocks on each axis.
-With 3 s for the chunks none showed even at the probe's start beside a spawner; with 8 s, 83 did.
-A walk at one height along a line from the middle would not have found a fortress in 600 blocks.
+chunks to load; at the probe's start beside a spawner the same call counted 83): none in sight at
+55 of the 56 stops; the first was the last stop along -z, 624 blocks out (254 bricks, the nearest
+60 blocks off at (-60, 26, -577)). A walk at one height along an axis from the middle sees a fortress
+only past 600 blocks, and on one of the four axes. (A first count of this sweep, committed as no
+brick at any stop, was read by a pattern that could not match.)
 
 **A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
 came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
