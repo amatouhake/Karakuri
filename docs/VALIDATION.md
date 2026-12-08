@@ -109,6 +109,24 @@ it sees the bot (`ce1d1df`); bringing an item to the hotbar never takes the weap
 | `pack_unarmed` | survived 10/10, dug in 8, unhurt 6 | survived 10/10, dug in 9, unhurt 9 |
 | `zombies3_iron` | survived 10/10, dug in 0, end health 14 to 20 | survived 10/10, dug in 1, end health 13 to 18 |
 
+**With an agent on `6d1162c9…`** (runs sf1, sf2): both passed, the reflexes on throughout.
+- sf1: dug in once on the way down, among two zombies, a skeleton and a spider within 7 blocks (a
+  creeper's blast there cost nothing in diamond armor); `find_stronghold` sent again found the room
+  at once. The dragon dead in 53 arrows, 18.9 minutes from the start, home; lowest health 9. Its
+  report: 78 cobblestone and 67 dirt below the hotbar and `placeable` 0, the hotbar full of shears,
+  seeds and the bow.
+- sf2: dug in on the way down; `find_stronghold` sent again from y 30, 17 blocks over the frames and
+  out of the search's reach, threw an eye and walked 200 blocks back along a new line, where night
+  and its monsters stopped it twice more (one `job_note` said the bot was down to 8 health, from an
+  arrow). The agent walked back with `goto`, down to y 10 by hand, then `fill_portal`: the dragon
+  dead in 33 arrows, 21.4 minutes from the start, home; lowest health 8, 15 jobs. Its report: the
+  search forgets the crossing when sent again, and a bot dug in at 8 health with hunger 15 did not
+  heal (health comes back only from 18) until the agent fed it.
+
+Since then: a search sent again goes back to where its lines crossed, and looks for the frames 20
+blocks lower too (`9f40f27`); a path brings blocks up to the hotbar when there are none there, and
+bringing an item up never takes the slot of a tool, a weapon or the bow (`8bf7a00`).
+
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
 
