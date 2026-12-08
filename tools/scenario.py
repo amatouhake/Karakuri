@@ -76,6 +76,10 @@ SCENARIOS = {
     "cave_hall_unarmed": dict(setup=["fill {x-14} 101 {z-14} {x+14} 105 {z+14} stone", "fill {x-5} 101 {z-5} {x+5} 103 {z+5} air",
                                      "fill {x-1} 101 {z-14} {x+1} 102 {z-6} air", "fill {x-12} 101 {z-3} {x-8} 103 {z+3} air"],
                               monsters=[("zombie", 4, 1), ("zombie", 4, -2), ("zombie", 3, 3), ("skeleton", 5, 4)], seconds=60),
+    # Hunting endermen for pearls (task G): neutral until hit, and a hit one teleports off and comes back.
+    "hunt_enderman_iron": dict(setup=[*IRON_KIT, "give {bot} cooked_beef 8", "summon enderman {x+6} {y} {z}",
+                                      "summon enderman {x-7} {y} {z+3}", "summon enderman {x+2} {y} {z-8}"],
+                               monsters=[], seconds=150, after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")], job=True),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.
