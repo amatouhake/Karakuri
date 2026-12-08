@@ -438,6 +438,9 @@ void reflexBlock() {
     s.threatNear = true;
     s.threats = 2;
     check(a.choose(s) == Reflex::Flee, "block: a creeper with zombies beside the bot is run from, shield or not");
+    s.threatNear = false;
+    s.threats    = 0;
+    check(a.choose(s) == Reflex::Flee, "block: a zombie stepping out of reach does not turn the flee into a block");
     // A blaze's fireballs: blocked while one flies at the bot and a moment after, then the fight goes on.
     cfg.fireballHoldTicks = 2;
     ReflexArbiter f(cfg);
@@ -456,12 +459,21 @@ void reflexBlock() {
     f.choose(s);
     check(f.choose(s) == Reflex::Fight, "block: then back to the fight");
     s.fireball = s.burning = s.inFire = true;
-    check(f.choose(s) == Reflex::Block, "block: a fireball before a step out of the fire");
+    check(f.choose(s) == Reflex::Douse, "block: out of the fire before blocking a fireball");
+    s.inFire = s.burning = false;
+    s.threats = 3;
+    s.armed = true;
+    check(f.choose(s) == Reflex::Flee, "block: three that shoot are run from, not blocked");
     s = {};
-    s.shield = s.fireball = s.threatNear = true;
-    s.threats = 4;
-    s.melee = 2;
-    check(f.choose(s) == Reflex::Flee, "block: no blocking fireballs with monsters at hand, too many are run from");
+    s.shield = s.fireball = s.threatNear = s.armed = true;
+    s.threats = 1;
+    s.health  = 6;
+    s.melee   = 2;
+    check(f.choose(s) == Reflex::Flee, "block: no blocking fireballs with a monster at hand, low health runs");
+    s.melee = 6;
+    check(f.choose(s) == Reflex::Flee, "block: nor mid-flee with them 6 behind");
+    s.melee = 1e9f;
+    check(f.choose(s) == Reflex::Block, "block: mid-flee with none behind, the fireballs are blocked");
 }
 
 void shotAtBot() {

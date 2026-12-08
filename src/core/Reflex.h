@@ -117,7 +117,9 @@ public:
         // A creeper close with a shield in hand: sneak behind it, on top of whatever else goes on
         // (decided first: one given up on is run from by the flee below, this same tick).
         if (s.creeper >= mCfg.creeperStop) mBlockSpent = false;
-        bool creeper = !s.inCloud && shielded(s) && (mCreeperBlock ? s.creeper < mCfg.blockStop : blocksCreeper(s));
+        // Not from the middle of a flee: with zombies stepping in and out of reach, block and flee took
+        // turns every few ticks and the bot neither ran nor dug in (one of ten died where none had).
+        bool creeper = !s.inCloud && shielded(s) && (mCreeperBlock ? s.creeper < mCfg.blockStop : blocksCreeper(s) && mCurrent != Reflex::Flee);
         if (creeper && ++mBlockTicks > mCfg.blockTicks) {
             creeper     = false;
             mBlockSpent = true;
@@ -125,7 +127,11 @@ public:
         if (!creeper) mBlockTicks = 0;
         // A blaze's fireballs, for as long as they come: a shield taken from the off hand ends it.
         mShotQuiet = s.fireball ? 0 : std::min(mShotQuiet + 1, 1 << 20);
-        bool shot  = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > mCfg.blockMeleeClear;
+        // Mid-flee only with what it runs from well behind: blocking stands the bot still. Not among
+        // more than a shield faces (a bot blocking among five blazes was hit from the side until dead),
+        // nor standing in fire, which lights the bot again each moment (out of it first).
+        float clear = mCurrent == Reflex::Flee ? 2 * mCfg.blockMeleeClear : mCfg.blockMeleeClear;
+        bool  shot  = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !outnumbered(s) && !s.inFire;
         bool block = creeper || shot;
         Reflex onLand = chooseOnLand(s);
         if (mSurfacing) {
@@ -165,7 +171,8 @@ public:
         mCloud = false;
         // Fleeing wins over the other two: at low health a fight is likely lost.
         if (mCurrent == Reflex::Flee) {
-            if (s.creeper < mCfg.creeperStop && !shielded(s)) return mCurrent;
+            // A creeper near keeps a flee going, shield or not (block only starts outside a flee).
+            if (s.creeper < mCfg.creeperStop) return mCurrent;
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
             float stop      = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
             bool  lowHealth = s.health < stop;
