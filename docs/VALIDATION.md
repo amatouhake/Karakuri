@@ -225,6 +225,18 @@ a log line where the dig-in is held back) against 7, 6 and 3, its deaths wither 
 before. After the 5 dig-ins held back on `ee3f1596…` the bot dug in 5 to 6 blocks off, or the flee
 ended with no blaze near; none of those bots died there.
 
+At the fortress the scenario does not stand in for the opening. On `ee3f1596…` (ef65 to ef68 second
+lab, ef69 to ef72 first; three cauldrons) all 6 rods in ef68 (2.8 min) and ef72 (6.2 min), six
+died; ef69, ef70 and ef71 within 1.4 minutes, each burning: ef70 doused and blocked by turns from 16
+to 3 under fireballs and never fled, ef69 was struck by blazes from 12 to 1 while it doused, ef71's
+flee dig-in could not close its top. ef67 doused at 11 among four blazes and was struck dead; ef65
+and ef73 died to wither skeletons after 10 and 13 minutes, ef66 doused from 14 to 7 and burned out
+in its flee. On `2c184ffe…` (a Nether douse held while outnumbered above 10 health; ef73 to ef76,
+second lab) all 6 rods in ef75 only; ef74 (0.6 min) and ef76 (1.7 min) died burning with a douse
+under way. So 3 of 12 got all the rods, as before these changes: the scenario's blazes have no
+target yet and the bot is not alight, while at the spawner the deaths come burning, mostly with a
+douse running.
+
 **A dig-in from a cauldron** (`digin_cauldron`: the bot standing in a water cauldron on nether brick
 with a diamond pickaxe and cobblestone, `kr digin`; second lab, 10 trials a build): after a douse a
 bot stands in its cauldron, feet 0.3 up in the cell, and a rest at the close blazes below gave up
