@@ -126,9 +126,27 @@ SCENARIOS = {
     "blaze_fight":        dict(setup=[*IRON_KIT], monsters=[("blaze", 8, 0), ("blaze", 0, 8)], seconds=60),
     "blaze_one_shield":   dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 8, 0)], seconds=40),
     "blaze_fight_shield": dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 8, 0), ("blaze", 0, 8)], seconds=60),
+    # Four blazes on one side of a bot with a shield and a bow hunting them: in the open, and from a box
+    # of cobblestone with one window toward them (does cover keep it out of their volleys?).
+    "blaze_pack_hunt":    dict(setup=[*IRON_KIT, "give {bot} shield", "give {bot} bow", "give {bot} arrow 64", "give {bot} cooked_beef 8"],
+                               monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=120,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True),
+    "blaze_pack_pillbox": dict(setup=[*IRON_KIT, "give {bot} shield", "give {bot} bow", "give {bot} arrow 64", "give {bot} cooked_beef 8",
+                                      "fill {x-1} {y} {z-1} {x+1} {y+1} {z-1} cobblestone", "fill {x-1} {y} {z+1} {x+1} {y+1} {z+1} cobblestone",
+                                      "fill {x-1} {y} {z} {x-1} {y+1} {z} cobblestone", "setblock {x+1} {y} {z} cobblestone",
+                                      "fill {x-1} {y+2} {z-1} {x+1} {y+2} {z+1} cobblestone"],
+                               monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=120,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True),
+    # Four around it, as at a fortress's spawner: more than a shield faces, run from.
+    "blaze_pack_shield":  dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 10, 0), ("blaze", 0, 10), ("blaze", -10, 0), ("blaze", 0, -10)], seconds=60),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
     "fire_douse":      dict(setup=["give {bot} water_bucket", "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "fire_nobucket":   dict(setup=["damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
+    # The same in a shaft the bot dug itself into, the fire on netherrack, where it never goes out: no
+    # cell beside it to step to.
+    "fire_shaft":      dict(setup=["setblock {x} {y-1} {z} netherrack", "fill {x-1} {y} {z-1} {x+1} {y+1} {z-1} netherrack", "fill {x-1} {y} {z+1} {x+1} {y+1} {z+1} netherrack",
+                                   "fill {x-1} {y} {z} {x-1} {y+1} {z} netherrack", "fill {x+1} {y} {z} {x+1} {y+1} {z} netherrack",
+                                   "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.
