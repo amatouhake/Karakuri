@@ -534,7 +534,7 @@ std::vector<Tool> const& tools() {
          "the craft). An ore that is not in sight is looked for first (prospect: down to the height it is common at, "
          "diamonds at y -53, then a spiral there); obsidian not in sight, or only beside lava, is made by pouring the "
          "water bucket over lava (cast); blaze rods only in the Nether, where it looks for a fortress's bricks along a "
-         "spiral at the bot's height and walks to it before the hunt; logs or pumpkins not within 48 blocks are looked for along a spiral on the ground, and from deep down it climbs "
+         "spiral at the bot's height and walks to it before the hunt (bring a shield, a cauldron and a water bucket, see hunt); logs or pumpkins not within 48 blocks are looked for along a spiral on the ground, and from deep down it climbs "
          "back up to its start height for them first. Other materials it only takes where gather finds them (within 48 "
          "blocks): when one is not around it fails saying which, and you move the bot and call it again (it goes on from "
          "the inventory). Its paths do not place what it is gathering for the crafts (they place "
@@ -568,7 +568,9 @@ std::vector<Tool> const& tools() {
          "a kill may give none. With none in range it walks a spiral of up to 8 legs of 48 blocks looking for one (on "
          "the ground in the overworld; not for blazes, which keep to their fortress). Fails when none is found that way, when three in a row get away, or after 10 "
          "minutes. Spiders and endermen are out at night or in the dark, blazes only in a Nether "
-         "fortress; a monster hunt wants a sword and armor. Data: killed, dropped, legs.",
+         "fortress; a monster hunt wants a sword and armor, and a shield, which it holds in the off hand to block creeper "
+         "blasts and blaze fireballs. Fire does not go out by itself in the Nether: carry a cauldron and a water bucket "
+         "there, so a burning bot can set the cauldron down, fill it and step in. Data: killed, dropped, legs.",
          obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot", "type", "item"}),
