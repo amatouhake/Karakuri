@@ -169,6 +169,26 @@ an empty bucket (block, then a flee at 8, burning to death in it): as at the for
 not kill as the fortress does (there blazes keep coming from the spawner, and skeletons, ghasts and
 magma cubes come too), but with monsters on two sides no bot got anything done.
 
+**A cauldron used again** (`np2.py`, scratch: lab 2, peaceful, three bots on netherrack set in a fire
+block six times 20 s apart; nq1 in a 1x1 shaft and nq3 in the open with a cauldron and two water
+buckets, nq4 in the open with one): on `8cec307a…` every bot, nq4 too, put itself out all six times
+in the cauldron it had set down the first time, and nq4's bucket could not take the water back
+afterwards (`26efcf7c…`: "its water is left in it"). With the cauldron broken and picked up after a
+douse while a spare water bucket is carried (`a21d6dbd…`), nq1 and nq3 packed it up after the first
+fire, set it down and filled it from the spare at the second, and used that one for the other four;
+nq4 used its first one six times. An earlier build that waited only half a second for the dropped
+cauldron (`578c937d…`) reported it not picked up, though the bot had it at the next fire.
+
+| Case | Build | Alive | Rods |
+|---|---|---|---|
+| `nether_blaze_water` (two water buckets more) | `ef40c8ff…` (lab 2) | 8 | 2 in 5 trials |
+| `nether_blaze_hunt`, the cauldron packed up with a spare bucket, an empty one filled again | `ff3f5f23…` (main lab) | 9 | 2 in 1 trial |
+| `nether_blaze_water`, the same | `ff3f5f23…` (main lab) | 9 | 2 or 3 in 3 trials |
+
+On `ff3f5f23…` the cauldron was packed up 8 times in the water case, and its item not picked up 3
+times. Neither death had to do with it: each fled at 8 or 6 health burning, with no water at hand,
+and burned to death.
+
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
 `probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond

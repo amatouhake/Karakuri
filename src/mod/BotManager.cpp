@@ -807,9 +807,11 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             bool nether = (int)sp.getDimensionId() == 1;
             bool noLava = at.find("lava") == std::string::npos;
             s.canDouse  = (!nether || hasItem(sp, "minecraft:cauldron")) && !s.submerged && hasItem(sp, "minecraft:water_bucket") && noLava;
-            // ...or with a water cauldron near (one it set down), and once one is down, until it is in it.
+            // ...or with a water cauldron near (one it set down), and once one is down, until it is in it; or
+            // with another water bucket and the empty one it used near, to fill again.
             if (nether && !s.canDouse && noLava)
-                s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp));
+                s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp)) ||
+                             (!s.submerged && hasItem(sp, "minecraft:water_bucket") && fillableCauldronNear(sp, kCauldronWalk).has_value());
         }
         if (bot.job) {
             auto t    = bot.job->traits();

@@ -570,7 +570,8 @@ std::vector<Tool> const& tools() {
          "minutes. Spiders and endermen are out at night or in the dark, blazes only in a Nether "
          "fortress; a monster hunt wants a sword and armor, and a shield, which it holds in the off hand to block creeper "
          "blasts and blaze fireballs. Fire does not go out by itself in the Nether: carry a cauldron and a water bucket "
-         "there, so a burning bot can set the cauldron down, fill it and step in. Data: killed, dropped, legs.",
+         "there, so a burning bot can set the cauldron down, fill it and step in; its water lasts for later fires within 8 blocks, "
+         "and with a spare water bucket or two the bot packs the cauldron up again to set down wherever it next burns. Data: killed, dropped, legs.",
          obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot", "type", "item"}),

@@ -149,6 +149,10 @@ SCENARIOS = {
     # it as well (arrows took 11 hits off one of them).
     "nether_blaze_hunt":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
+    # With two water buckets more: the cauldron is packed up after a douse to be set down at the next fire.
+    "nether_blaze_water": dict(setup=[*NETHER_KIT, "give {bot} water_bucket", "give {bot} water_bucket"],
+                               monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
     "nether_blaze_skel":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0),
                                                            ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),

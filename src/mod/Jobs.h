@@ -107,6 +107,9 @@ std::unique_ptr<Job> makeDouse();
 bool cauldronNear(SimulatedPlayer& sp);
 // The nearest cauldron with water in it within `radius` blocks sideways (2 up or down).
 std::optional<BlockPos> waterCauldronNear(SimulatedPlayer& sp, int radius);
+// The nearest cauldron with no lava in it within `radius` blocks sideways (2 up or down): one with
+// water to step into or an empty one to fill again.
+std::optional<BlockPos> fillableCauldronNear(SimulatedPlayer& sp, int radius);
 // How far the douse reflex goes back to a water cauldron in the Nether.
 inline constexpr int kCauldronWalk = 8;
 // The block reflex: stands sneaking (which raises a shield in the off hand) facing the nearest creeper,
