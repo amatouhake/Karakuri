@@ -2,6 +2,7 @@
 // (feathers, string, ender pearls, blaze rods, meat). No recipe makes these.
 
 #include "mod/Jobs.h"
+#include "mod/World.h"
 
 #include "mod/Game.h"
 #include "mod/Mod.h"
@@ -151,7 +152,26 @@ public:
                 mInner = makeCollect(16.0f);
                 return JobStep::running();
             }
-            // Blazes keep to their fortress: a walk across the Nether looking for one is not a hunt.
+            // Blazes keep to their fortress and come from its spawner, while a player is within 16
+            // blocks of it, a few at a time every 10 to 40 s: waited for there, up to 2 minutes, rather
+            // than given up on (a bot shot the two in sight, found none and the obtain ended).
+            if (mType == "minecraft:blaze" && mSpawnerWaits < kSpawnerWaits) {
+                auto found = findBlocks(sp, BlockPattern("mob_spawner"), 24, 1);
+                if (!found.empty()) {
+                    ++mSpawnerWaits;
+                    auto at = found[0].pos;
+                    if (found[0].distance > 12.0f) {
+                        logger().info("{} hunt: walking to the blaze spawner at ({},{},{})", sp.getRealName(), at.x, at.y, at.z);
+                        mInner   = makePathGoto(at, 8.0f);
+                        mWalking = true;
+                        return JobStep::running();
+                    }
+                    logger().info("{} hunt: waiting for blazes at the spawner at ({},{},{})", sp.getRealName(), at.x, at.y, at.z);
+                    mWaitUntil = mTicks + 20 * 20;
+                    return JobStep::running();
+                }
+            }
+            // A walk across the Nether looking for one is not a hunt.
             if (mLeg >= kLegs || mType == "minecraft:blaze")
                 return end(JobStep::fail(fmt::format(
                     "no {} within {:.0f} blocks after {} search legs{}", shortName(mType), mRadius, mLeg,
@@ -198,6 +218,7 @@ public:
     }
 
 private:
+    static constexpr int kSpawnerWaits = 6; // 20 s each
     static constexpr int kLegs = 8;  // about 1.5 km of walking, inside the 10 minutes
     static constexpr int kLeg  = 48; // the distance the bot looks for one
     static constexpr float kNear = 12.0f; // nearer than this the attack's own navigation goes the rest
@@ -239,6 +260,7 @@ private:
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
     int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
+    int                  mSpawnerWaits{0};
     int64_t              mTargetKey{0};
     std::set<int64_t>    mSkipped; // ones that got away or could not be reached
     std::unique_ptr<Job> mInner;
