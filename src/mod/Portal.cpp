@@ -49,7 +49,10 @@ public:
         auto& region = sp.getDimensionBlockSource();
         if (!mOrigin) {
             BlockPos f{sp.getFeetPos()};
-            auto site = portalSite(f.x, f.y, f.z, [&](int x, int y, int z) { return liquid(region, BlockPos{x, y, z}); });
+            auto site = portalSite(
+                f.x, f.y, f.z, [&](int x, int y, int z) { return liquid(region, BlockPos{x, y, z}); },
+                [&](int x, int y, int z) { return isSolid(region, BlockPos{x, y, z}); }
+            );
             if (!site) return JobStep::fail("no place near the bot without water or lava for the portal (move the bot and call it again)");
             mOrigin = BlockPos{site->x, site->y, site->z};
             int need = 0;

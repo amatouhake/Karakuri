@@ -31,15 +31,24 @@ void portalTests() {
     // Where the frame goes: dry ground everywhere, then lava where the nearest place was.
     std::set<std::tuple<int, int, int>> wet;
     auto liquid = [&](int x, int y, int z) { return wet.contains({x, y, z}); };
-    auto site   = portalSite(0, 10, 0, liquid);
+    auto floor  = [](int, int y, int) { return y <= 9; };
+    auto site   = portalSite(0, 10, 0, liquid, floor);
     check(site.has_value() && site->y == 10, "portal site: at the bot's height on dry ground");
     check(site && (std::abs(site->z) >= 2 || site->x > 0 || site->x + 3 < 0), "portal site: not in the bot's own column");
     auto first = *site;
     wet.insert({first.x + 1, first.y, first.z + 1}); // lava in front of the bottom row
-    auto moved = portalSite(0, 10, 0, liquid);
+    auto moved = portalSite(0, 10, 0, liquid, floor);
     check(moved.has_value() && !(*moved == first), "portal site: moves off lava beside the frame");
     for (int x = -8; x <= 8; ++x)
         for (int z = -8; z <= 8; ++z)
             for (int y = 8; y <= 18; ++y) wet.insert({x, y, z});
-    check(!portalSite(0, 10, 0, liquid).has_value(), "portal site: none in a lake");
+    check(!portalSite(0, 10, 0, liquid, floor).has_value(), "portal site: none in a lake");
+    // On a ledge: ground only at x <= 1, a drop beyond. The frame goes on the ground, not over the drop.
+    std::set<std::tuple<int, int, int>> none;
+    auto dry    = [&](int x, int y, int z) { return none.contains({x, y, z}); };
+    auto ledge  = [](int x, int y, int) { return y <= 9 && x <= 1; };
+    auto onLedge = portalSite(0, 10, 0, dry, ledge);
+    check(onLedge && onLedge->x + 3 <= 1 && onLedge->y == 10, "portal site: on the ground, not over a drop");
+    auto air    = [](int, int, int) { return false; };
+    check(portalSite(0, 10, 0, dry, air).has_value(), "portal site: over air when there is no ground at all");
 }
