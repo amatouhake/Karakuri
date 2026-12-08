@@ -901,7 +901,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.hunger,
                 s.threats,
                 std::min(s.creeper, 99.0f),
-                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : "") + (s.inCloud ? ", in a cloud" : ""),
+                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : "") + (s.inCloud ? ", in a cloud" : "") +
+                    (s.burning ? (s.canDouse ? ", burning, water at hand" : ", burning") : ""),
                 s.ticksSinceHurt,
                 s.air
             );
