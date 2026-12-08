@@ -65,6 +65,13 @@ Four of the five deaths ended in FireTick after a fireball or a fire block. The 
 `locate structure fortress` (an oracle, the tests' only) from points of the lab world's Nether:
 387 to 612 blocks to the nearest, 559 from (0, 0); the nearest bastion 457.
 
+**What a straight search would see** (an oracle sweep, first lab, `25dbdb0d…`: a bot kept from harm
+by effects, reflexes off, teleported in 48-block steps from (0, 70, 0) in the Nether along +x, -x,
++z and -z, `find_blocks nether_brick*` with its 64-block reach, 16 up and down, after 6 s for the
+chunks to load): no nether brick in sight at any of the 56 stops, out to 624 blocks on each axis.
+With 3 s for the chunks none showed even at the probe's start beside a spawner; with 8 s, 83 did.
+A walk at one height along a line from the middle would not have found a fortress in 600 blocks.
+
 **A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
 came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
 cauldron; one stepping into an empty cauldron burned on.
