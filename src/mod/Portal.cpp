@@ -55,6 +55,7 @@ public:
             );
             if (!site) return JobStep::fail("no place near the bot without water or lava for the portal (move the bot and call it again)");
             mOrigin = BlockPos{site->x, site->y, site->z};
+            logger().info("{} portal: frame from ({},{},{}), the bot at ({},{},{})", sp.getRealName(), site->x, site->y, site->z, f.x, f.y, f.z);
             int need = 0;
             for (auto const& c : portalFrame())
                 if (c.obsidian && blockName(region, at(c.dx, c.dy)) != "minecraft:obsidian") ++need;
@@ -67,16 +68,38 @@ public:
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
             mInner.reset();
-            if (r.state == JobState::Failed) return JobStep::fail(fmt::format("{}: {}", mStage, r.reason));
+            // What the box clear left is broken cell by cell below.
+            if (r.state == JobState::Failed && mStage != "clearing the frame's place") return JobStep::fail(fmt::format("{}: {}", mStage, r.reason));
         }
-        // Clear the frame's cells and the inside.
+        // Clear the frame's cells and the inside: first as a box, top down, the way a hill is cleared
+        // (cell by cell from the bottom, the walk up to the top cells put a pillar block in the
+        // bottom one each time, 28 times over in a hillside); a frame begun before is left standing.
+        if (!mBoxCleared) {
+            mBoxCleared = true;
+            bool begun = false, any = false;
+            for (int dy = 0; dy <= 4; ++dy)
+                for (int dx = 0; dx <= 3; ++dx) {
+                    auto n = blockName(region, at(dx, dy));
+                    begun  = begun || n == "minecraft:obsidian";
+                    any    = any || !isAir(region, at(dx, dy));
+                }
+            if (any && !begun) {
+                mStage = "clearing the frame's place";
+                mInner = makeClearArea(at(0, 0), at(3, 4));
+                return JobStep::running();
+            }
+        }
         for (int dy = 0; dy <= 4; ++dy)
             for (int dx = 0; dx <= 3; ++dx) {
                 auto p = at(dx, dy);
-                if (isAir(region, p) || blockName(region, p) == "minecraft:obsidian") continue;
+                if (isAir(region, p) || blockName(region, p) == "minecraft:obsidian" || blockName(region, p) == "minecraft:portal") continue;
+                // A corner takes any block: the one put there is not cleared again (it was, 39 times
+                // over, the corner put back after each).
+                if ((dx == 0 || dx == 3) && (dy == 0 || dy == 4) && isSolid(region, p)) continue;
                 if (liquid(region, p)) return JobStep::fail(fmt::format("liquid where the portal goes, at ({},{},{})", p.x, p.y, p.z));
-                mStage = fmt::format("clearing ({},{},{})", p.x, p.y, p.z);
-                if (++mBreaks > 40) return JobStep::fail("could not clear the portal's place");
+                mStage = fmt::format("clearing ({},{},{}) of {}", p.x, p.y, p.z, blockName(region, p));
+                logger().info("{} portal: {}", sp.getRealName(), mStage);
+                if (++mBreaks > 40) return JobStep::fail("could not clear the portal's place (last " + mStage + ")");
                 mInner = makeMine(p, false);
                 return JobStep::running();
             }
@@ -130,6 +153,7 @@ private:
     std::unique_ptr<Job>    mInner;
     std::string             mStage{"starting"};
     int                     mTicks{0}, mBreaks{0}, mLit{0}, mWait{0};
+    bool                    mBoxCleared{false};
 };
 
 // Walks to a cell beside the nearest portal block, steps in and stays until the bot is in the other
@@ -206,7 +230,9 @@ public:
             static constexpr int    d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
             for (auto const& h : hits)
                 for (auto const& o : d)
-                    for (int dy = 0; dy <= 1; ++dy) {
+                    // A block down too: a frame built on the ground has its inside a block over
+                    // the ground beside it, and the step in jumps.
+                    for (int dy = -1; dy <= 1; ++dy) {
                         BlockPos s{h.pos.x + o[0], h.pos.y + dy, h.pos.z + o[1]};
                         if (!isAir(region, s) || !isAir(region, {s.x, s.y + 1, s.z}) || !isSolid(region, {s.x, s.y - 1, s.z})) continue;
                         if (!clear(s) || !clear(h.pos)) {

@@ -49,6 +49,10 @@ void portalTests() {
     auto ledge  = [](int x, int y, int) { return y <= 9 && x <= 1; };
     auto onLedge = portalSite(0, 10, 0, dry, ledge);
     check(onLedge && onLedge->x + 3 <= 1 && onLedge->y == 10, "portal site: on the ground, not over a drop");
+    // A hillside west of the bot (x < 0 solid up to y 20), flat ground east: the frame goes east.
+    auto hill   = [](int x, int y, int) { return y <= 9 || (x < 0 && y <= 20); };
+    auto east   = portalSite(0, 10, 0, dry, hill);
+    check(east && east->x >= 0, "portal site: on open ground, not dug into a hill");
     auto air    = [](int, int, int) { return false; };
     check(portalSite(0, 10, 0, dry, air).has_value(), "portal site: over air when there is no ground at all");
 }

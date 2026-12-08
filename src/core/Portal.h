@@ -44,22 +44,21 @@ struct PortalSite {
 };
 
 // Where a frame goes near a bot standing at (fx, fy, fz): the nearest place whose frame, the row
-// under it and the cells in front of, behind and beside it hold no liquid, at the bot's height
-// first, and of those one with solid ground under all four of its bottom cells if there is one. A
-// frame at a fixed place two blocks ahead met lava beside a lake 56 blocks down, and on the
-// surface had air under its bottom row with nothing to place the ground against. The bot's own
-// column is kept out of it: it would stand in what is cleared and built. `liquid(x, y, z)` says
-// whether a cell holds water or lava, `solid(x, y, z)` whether it is a block to stand on.
+// under it and the cells in front of, behind and beside it hold no liquid; at the bot's height
+// first (with its bottom row sunk into the ground, the bot stepped into the hole dug for it and
+// stood where the next block went); with the fewest blocks to dig out of its place; and of
+// those, one with solid ground under its bottom row if there is one. A frame at a fixed place two blocks ahead met lava beside a
+// lake 56 blocks down, and on the surface had air under its bottom row with nothing to place the
+// ground against. The bot's own column is kept out of it: it would stand in what is cleared and
+// built. `liquid(x, y, z)` says whether a cell holds water or lava, `solid(x, y, z)` whether it
+// is a block to stand on.
 template <class Liquid, class Solid>
 std::optional<PortalSite> portalSite(int fx, int fy, int fz, Liquid&& liquid, Solid&& solid, int reach = 6) {
     auto clear = [&](int ox, int oy, int oz) {
         for (int dx = -1; dx <= 4; ++dx)
             for (int dy = -1; dy <= 5; ++dy)
-                for (int dz = -1; dz <= 1; ++dz) {
-                    int x = ox + dx, y = oy + dy, z = oz + dz;
-                    if (dz == 0 && dx >= 0 && dx <= 3 && x == fx && z == fz) return false;
-                    if (liquid(x, y, z)) return false;
-                }
+                for (int dz = -1; dz <= 1; ++dz)
+                    if (liquid(ox + dx, oy + dy, oz + dz)) return false;
         return true;
     };
     auto grounded = [&](int ox, int oy, int oz) {
@@ -67,16 +66,22 @@ std::optional<PortalSite> portalSite(int fx, int fy, int fz, Liquid&& liquid, So
             if (!solid(ox + dx, oy - 1, oz)) return false;
         return true;
     };
+    int                       base = fy;
     std::optional<PortalSite> best;
     int                       bestCost = 0;
-    for (int oy : {fy, fy + 1, fy - 1, fy + 2})
+    for (int oy : {base, base + 1, base - 1, base + 2})
         for (int ox = fx - reach; ox <= fx + reach; ++ox)
             for (int oz = fz - reach; oz <= fz + reach; ++oz) {
-                // From the bot to the frame's middle, then the height: a frame a block up beats one
-                // three blocks off. Ground to build on beats any distance.
-                int cost = std::abs(ox + 1 - fx) + std::abs(oz - fz) + 2 * std::abs(oy - fy) + (grounded(ox, oy, oz) ? 0 : 1000);
-                if (best && cost >= bestCost) continue;
                 if (std::abs(oz - fz) < 2 && ox <= fx && fx <= ox + 3) continue;
+                // From the bot to the frame's middle, then the height: a frame a block off the
+                // ground beats one three blocks away. Ground to build on beats any distance.
+                int cost = std::abs(ox + 1 - fx) + std::abs(oz - fz) + 2 * std::abs(oy - base) + (grounded(ox, oy, oz) ? 0 : 1000);
+                if (best && cost >= bestCost) continue;
+                // A block to dig out costs as much as a step: in a hillside the walks up to the
+                // top cells put blocks in the bottom ones.
+                for (int dx = 0; dx <= 3; ++dx)
+                    for (int dy = 0; dy <= 4; ++dy) cost += solid(ox + dx, oy + dy, oz) ? 1 : 0;
+                if (best && cost >= bestCost) continue;
                 if (!clear(ox, oy, oz)) continue;
                 best     = PortalSite{ox, oy, oz};
                 bestCost = cost;
