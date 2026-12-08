@@ -183,6 +183,13 @@ ef45 burned and was shot at 1 after a douse that came too late; ef47's douse fai
 cauldron at 3 and blazes struck it dead while it dug in. So 4 of the 16 three-cauldron probes got all 6
 rods, 11 died: the fight at a spawner wears the bot down whatever the douse does.
 
+Where the bots fought: the spawner is at (196, 70, 494), 12 blocks from the start. Over ef23 to ef48
+most hunt sends and flees came 6 to 17 blocks from it with 5 to 8 blazes within 16 of the bot, and
+the bots that dug in rested inside its 16 blocks. Tried and not kept (`64bead6e…`, ef49 to ef56,
+both labs): a blaze hunt within 16 blocks of a spawner with 3 or more blazes near walked out to 22
+blocks from it first (0 to 4 times a probe). All 6 rods in 1 of 8, 7 died, five of them burning
+(three in a dig-in's hole, still alight, after a douse that failed or was held back).
+
 **A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
 14 with a cauldron and a water bucket; second lab, 5 trials): on `c1e3a6d9…` all 5 looped on "it
 burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
