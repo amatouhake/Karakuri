@@ -14,6 +14,7 @@
 
 #include <ll/api/service/Bedrock.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <set>
@@ -77,7 +78,7 @@ public:
             ++mTicks;
             auto   level = ll::service::getLevel();
             Actor* t     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
-            if (mTicks % 10 == 0 && (!t || !t->isAlive() || t->getPosition().distanceTo(sp.getPosition()) <= kNear)) {
+            if (mTicks % 10 == 0 && (!t || !t->isAlive() || t->getPosition().distanceTo(sp.getPosition()) <= mApproachStop)) {
                 mInner->cancel(sp);
                 mInner.reset();
                 mApproaching = false;
@@ -109,6 +110,17 @@ public:
                     // The drops fall where it died: beside the bot after a sword, under the target after arrows.
                     BlockPos at{(int)std::floor(mLastPos.x), (int)std::floor(mLastPos.y), (int)std::floor(mLastPos.z)};
                     mInner = mShooting ? makeCollect(24.0f, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
+                    return JobStep::running();
+                }
+                // Shot at from behind a wall (a fortress's pillars, the rock a bot came through):
+                // walked nearer, up to three times for one, rather than given up on.
+                bool blocked = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "blocked"; });
+                if (blocked && target && target->isAlive() && ++mApproaches[mTargetKey] <= 3) {
+                    auto p = target->getPosition();
+                    mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, 5.0f);
+                    mApproaching  = true;
+                    mApproachStop = 5.0f;
+                    logger().info("{} hunt: no clear shot, walking nearer the {}", sp.getRealName(), shortName(mType));
                     return JobStep::running();
                 }
                 if (r.state != JobState::Done || !dead) {
@@ -160,7 +172,8 @@ public:
             }
             auto p = best->getPosition();
             mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, kNear / 2);
-            mApproaching = true;
+            mApproaching  = true;
+            mApproachStop = kNear;
             logger().info("{} hunt: walking to the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
             return JobStep::running();
         }
@@ -205,6 +218,7 @@ private:
     float                mRadius;
     bool                 mStarted{false}, mAttacking{false}, mShooting{false}, mWalking{false}, mApproaching{false};
     std::map<int64_t, int> mApproaches;
+    float                mApproachStop{kNear}; // the walk up to a target ends this near
     std::optional<ColumnXZ> mStart;
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
