@@ -144,6 +144,23 @@ went after a blaze out of reach); one got into the opened hole, the dig-in could
 with it there and the pillar did not rise; and a flee across the floor at 2 with the Wither on
 (health does not come back under it) was caught up with.
 
+**At a fortress, eight probes** on `ec1e4030…` (the kit as for ef23; ef25 to ef28 on the second lab,
+ef29 to ef32 on the first; the obtain sent again after each dig-in, up to 8 times, 15 minutes):
+
+| Run | Ended | Rods | What happened |
+|---|---|---|---|
+| ef25 | dead at 1.6 min | 0 | the douse failed beside its cauldron ("still burning"); fled, dug in at 2 and burned to death in the hole |
+| ef26 | 8 sends used, 10.8 min | 3 | dug in after every send |
+| ef27 | all 6 at 7.1 min | 6 | 4 dig-ins |
+| ef28 | gave up at 2.4 min | 0 | the hunt found no blaze within 48 blocks twice (the spawner farther than the 24 it waits within) |
+| ef29 | dead at 5.3 min | 0 | arrows from 11 to 8, a fireball; fled burning, the dig-in "did not drop into the hole", burned to death 14 blocks from its cauldron with its water buckets full |
+| ef30 | dead at 3.6 min | 0 | fled with the Wither on, the dig-in "did not drop into the hole", shot dead by skeletons |
+| ef31 | 8 sends used, 5.5 min | 0 | dug in after every send, each a little lower |
+| ef32 | all 6 at 3.1 min | 6 | 1 dig-in |
+
+With ef23 and ef24 on the build before: all 6 rods in 3 of 10, a death in 4, and the rest stopped by
+the probe's limits. Fire killed two of the four, arrows and the Wither one, a wither skeleton one.
+
 **Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
 lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
 7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
