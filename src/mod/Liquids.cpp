@@ -260,8 +260,8 @@ public:
 private:
     JobStep stepCauldron(SimulatedPlayer& sp) {
         auto& region = sp.getDimensionBlockSource();
-        // A fire block the bot stands in is hit out at any stage (seen: one making for a cauldron
-        // stood in fire for 50 ticks without moving and burned to death).
+        // A fire block the bot stands in is hit out at any stage, as when there is no cauldron: it
+        // would light the bot again on its way in.
         if (mPunches < 6)
             if (auto fire = fireTouching(sp)) {
                 bool put = hitFire(sp, *fire);
@@ -381,6 +381,11 @@ private:
 
     JobStep stepOut(SimulatedPlayer& sp) {
         if (mWalk) {
+            if (++mOutTicks > 60) { // a way out that does not move the bot is given up; the next try looks again
+                mWalk->cancel(sp);
+                mWalk.reset();
+                return JobStep::fail("could not step out of the fire");
+            }
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
             mWalk.reset();
@@ -390,8 +395,10 @@ private:
         if (!touchesFire(sp)) return JobStep::done("out of the fire; it burns out");
         // The fire block it stands in is hit out (in a shaft it had dug itself into a bot had no cell to
         // step to and burned from 13 to dead). Lava is stepped out of.
+        // The nearest one around the feet when none is at the body's corners (seen: a bot taking Fire
+        // damage in a douse that hit nothing and stood still for 50 ticks until dead).
         if (mPunches < 6)
-            if (auto fire = fireTouching(sp)) {
+            if (auto fire = fireTouching(sp) ? fireTouching(sp) : fireBeside(sp)) {
                 bool put = hitFire(sp, *fire);
                 logger().info("{} hit the fire at ({},{},{}): {}", sp.getRealName(), fire->x, fire->y, fire->z, put ? "put out" : "still burning");
                 ++mPunches;
@@ -417,6 +424,7 @@ private:
                     }
                 }
         if (!best) return JobStep::fail("no ground beside the fire to step onto");
+        logger().info("{} steps out of the fire at ({},{},{}) to ({},{},{})", sp.getRealName(), feet.x, feet.y, feet.z, best->x, best->y, best->z);
         mWalk = makePathGoto(*best, 0.0f); // to the middle of the cell: its edge still touches the fire
         return JobStep::running();
     }
@@ -425,7 +433,7 @@ private:
     std::optional<BlockPos> mCauldron; // set down for the Nether, or one found there with water in it
     int                  mStage{0};
     bool                 mPoured{false}, mDone{false};
-    int                  mTicks{0}, mAt{0}, mTakes{0}, mPunches{0};
+    int                  mTicks{0}, mAt{0}, mTakes{0}, mPunches{0}, mOutTicks{0};
     std::unique_ptr<Job> mWalk, mDig;
     std::vector<BlockPos> mRoom; // the blocks of a cell beside it to break for the cauldron
     bool                 mRoomTried{false};
