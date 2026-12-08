@@ -207,6 +207,13 @@ SCENARIOS = {
     "nether_fire_hole": dict(setup=["give {bot} iron_sword", "give {bot} cauldron", "give {bot} water_bucket", "give {bot} diamond_pickaxe",
                                     "fill {x-2} {y-1} {z-2} {x+2} {y+3} {z+2} nether_brick", "fill {x} {y} {z} {x} {y+2} {z} air",
                                     "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=25, nether=True),
+    # Fallen into lava one block under the ground beside it, as at the end of a crossing's leg (a bot
+    # burned there from 20 to dead in 5 s): out by jumping. Then the middle of a 3x3 pool, the ground
+    # two cells off and a block up.
+    "nether_lava_hole": dict(setup=[*NETHER_KIT, "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack", "setblock {x} {y-1} {z} lava"],
+                             monsters=[], seconds=15, nether=True),
+    "nether_lava_pool": dict(setup=[*NETHER_KIT, "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack", "fill {x-1} {y-1} {z-1} {x+1} {y-1} {z+1} lava"],
+                             monsters=[], seconds=15, nether=True),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.

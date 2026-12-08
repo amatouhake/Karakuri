@@ -209,7 +209,7 @@ public:
     std::string describe() const override { return "put the fire out"; }
     // At the cauldron's rim and while packing it up too: the moment the fire goes out the arbiter
     // lets go of the douse, and the kit would be left behind.
-    bool        committed() const override { return (mPoured && !mDone) || mDig || (mCauldron.has_value() && (mStage < 2 || (mStage == 2 && mAtRim) || mStage == 3)); }
+    bool        committed() const override { return mLavaTo.has_value() || (mPoured && !mDone) || mDig || (mCauldron.has_value() && (mStage < 2 || (mStage == 2 && mAtRim) || mStage == 3)); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -228,7 +228,7 @@ public:
         if (mCauldron || mDig || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && (hasItem(sp, "minecraft:cauldron") || fillableCauldronNear(sp, kCauldronWalk))))))
             return stepCauldron(sp);
         // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.
-        if (mWalk || (!mPoured && (lava || nether || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
+        if (mWalk || mLavaTo || (!mPoured && (lava || nether || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
         if (!mPoured) {
             if (mTicks > 20) return JobStep::fail("the water did not pour");
             int slot = bringToHotbar(sp, "minecraft:water_bucket");
@@ -451,6 +451,22 @@ private:
     }
 
     JobStep stepOut(SimulatedPlayer& sp) {
+        // Out of lava straight, jumping, not on a planned path: lava burns 2 a half second through
+        // iron, and a crossing bot in a pool one block lower than the ground beside it burned from 20
+        // to dead in 5 s while its paths out ended at the cell's edge or waited to land.
+        if (mLavaTo) {
+            if (!touchesLava(sp)) {
+                sp.simulateStopMoving();
+                return JobStep::done("climbed out of the lava");
+            }
+            if (++mOutTicks > 60) {
+                sp.simulateStopMoving();
+                return JobStep::fail("could not climb out of the lava");
+            }
+            sp.simulateMoveToLocation(Vec3{mLavaTo->x + 0.5f, (float)mLavaTo->y, mLavaTo->z + 0.5f}, 1.0f, true);
+            sp.simulateJump();
+            return JobStep::running();
+        }
         if (mWalk) {
             if (++mOutTicks > 60) { // a way out that does not move the bot is given up; the next try looks again
                 mWalk->cancel(sp);
@@ -495,6 +511,12 @@ private:
                     }
                 }
         if (!best) return JobStep::fail("no ground beside the fire to step onto");
+        if (touchesLava(sp)) {
+            logger().info("{} climbs out of the lava at ({},{},{}) to ({},{},{})", sp.getRealName(), feet.x, feet.y, feet.z, best->x, best->y, best->z);
+            mLavaTo    = best;
+            mOutTicks  = 0;
+            return JobStep::running();
+        }
         logger().info("{} steps out of the fire at ({},{},{}) to ({},{},{})", sp.getRealName(), feet.x, feet.y, feet.z, best->x, best->y, best->z);
         mWalk = makePathGoto(*best, 0.0f); // to the middle of the cell: its edge still touches the fire
         return JobStep::running();
@@ -506,11 +528,23 @@ private:
     bool                 mPoured{false}, mDone{false};
     int                  mTicks{0}, mAt{0}, mTakes{0}, mPunches{0}, mOutTicks{0};
     std::unique_ptr<Job> mWalk, mDig;
+    std::optional<BlockPos> mLavaTo; // the cell it climbs out of lava to
     std::vector<BlockPos> mRoom; // the blocks of a cell beside it to break for the cauldron
     bool                 mRoomTried{false};
     bool                 mAtRim{false};  // within reach of a jump into the cauldron
     int                  mPickWait{0};
     bool                 mPicked{false};
+
+    static bool touchesLava(SimulatedPlayer& sp) {
+        auto  f      = sp.getFeetPos();
+        auto& region = sp.getDimensionBlockSource();
+        for (float dy : {0.1f, 1.0f})
+            for (float dx : {-0.3f, 0.3f})
+                for (float dz : {-0.3f, 0.3f})
+                    if (blockName(region, BlockPos{(int)std::floor(f.x + dx), (int)std::floor(f.y + dy), (int)std::floor(f.z + dz)}).find("lava") != std::string::npos)
+                        return true;
+        return false;
+    }
 
     static std::optional<BlockPos> fireTouching(SimulatedPlayer& sp) {
         auto  f      = sp.getFeetPos();

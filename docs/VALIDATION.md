@@ -108,6 +108,13 @@ end of its first leg into lava a block lower beside it and burned from 20 to dea
 two paths out ended at the cell's edge and waited to land; en16 died to magma cubes and fire at
 y 78 after 1.4 min. Six deaths in about 700 blocks.
 
+**Out of lava** (scenarios, second lab, 10 trials each, iron armor, in the Nether): a bot dropped into
+lava a block under the ground beside it (`nether_lava_hole`), or into the middle of a 3x3 pool one
+deep (`nether_lava_pool`). On `25dbdb0d…` 0 and 0 of 10 alive. On `dbf27429…` (the fire reflex
+climbs out of lava straight toward the nearest cell with ground, jumping every tick, instead of on a
+planned path, and holds off the other reflexes while it does): 10 and 10 alive, the first with a
+median of 3 health left (it burns on after it is out), the second 17. `fire_shaft` 10 on both.
+
 **At a fortress with a cauldron** (`probe_f.py` as above with a cauldron and a water bucket as well,
 `89404a9a…`; ef9 and ef11 from (208, 70, 496), ef10 and ef12 from 50 blocks short): no rods in any.
 Each hunt ended in seconds: a blaze nearly overhead was "out of the bow's range" three times in a
