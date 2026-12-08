@@ -217,6 +217,22 @@ more and lost four bots: burning in it, the douse had no cell to set the cauldro
 broke out of the wall, and the bots went back and forth between douse and flee while the skeletons
 and blazes shot them through the gap. Cover built round the bot is not worth a skill as it stands.
 
+A shot blocked from inside the hole of a dig-in walked "nearer" to within 5 blocks of a blaze already
+within 5, so the walk ended at once (ef20). With the walk taken to 2 blocks nearer than the blaze is
+(at least 1.5; `76f01bbd…`):
+
+| Case | Build | Alive | Rods at the end |
+|---|---|---|---|
+| `nether_skel_resend` | `76f01bbd…` (main lab) | 7 | 0 0 0 1 3 0 0 1 1 3: in 5 trials |
+| `nether_skel_resend` | `76f01bbd…` (lab 2) | 9 | 0 1 1 3 2 2 1 1 0 2: in 8 trials |
+| `nether_blaze_hunt` | `76f01bbd…` (main lab) | 9 | in 6 trials |
+| `nether_blaze_water` | `76f01bbd…` (lab 2) | 8 | in 7 trials |
+
+Rods in 13 of 20 trials sent again (22 rods), against 4 of 10 (6) before; 4 deaths in 20 against 1 in
+10. None of the deaths walked out of a hole to a blaze: burning in the open among five or six
+monsters, put out and lit again, going between douse and flee to death; and a blaze striking a
+fleeing bot from beside it.
+
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
 `probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond

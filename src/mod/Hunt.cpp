@@ -122,9 +122,12 @@ public:
                 bool blocked = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "blocked"; });
                 if (blocked && target && target->isAlive() && ++mApproaches[mTargetKey] <= 3) {
                     auto p = target->getPosition();
-                    mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, 5.0f);
+                    // Nearer than it is now: one already within 5 blocks (a blaze over the hole of a dig-in)
+                    // ended the walk at once, three times, and the hunt gave up from inside the hole.
+                    float stop = std::clamp((float)p.distanceTo(sp.getPosition()) - 2.0f, 1.5f, 5.0f);
+                    mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, stop);
                     mApproaching  = true;
-                    mApproachStop = 5.0f;
+                    mApproachStop = stop;
                     mApproachSight = true;
                     logger().info("{} hunt: no clear shot, walking nearer the {}", sp.getRealName(), shortName(mType));
                     return JobStep::running();
