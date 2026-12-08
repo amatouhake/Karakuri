@@ -471,10 +471,13 @@ void observation() {
     check(bodyState(o).threats == 0, "...only those that see the bot: one in the next hall cannot shoot through the wall");
     o.monsters = {at("skeleton", 15.5f, 0, 0)};
     o.monsters[0].sees = o.monsters[0].after = true;
-    check(bodyState(o).threats == 1, "a skeleton that sees the bot counts 15.5 blocks off: one shot a bot ten times from 14.7 to 15.3");
+    check(bodyState(o).threats == 0, "unarmed, a skeleton 15.5 blocks off does not count: running on from it only keeps the bot in the open");
+    o.armed = true;
+    check(bodyState(o).threats == 1, "armed, it counts: one shot an armed bot ten times from 14.7 to 15.3");
     o.monsters = {at("skeleton", 16.5f, 0, 0)};
     o.monsters[0].sees = true;
     check(bodyState(o).threats == 0, "16.5 blocks off it does not");
+    o.armed = false;
     o.monsters = {at("skeleton", 5, 0, 0)};
     check(bodyState(o).threats == 1, "one within melee reach counts, seen or not");
     o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};

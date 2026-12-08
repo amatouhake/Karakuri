@@ -73,6 +73,10 @@ SCENARIOS = {
     # armed bot in iron ten times while it counted no threat.
     "skeleton_far_iron": dict(setup=[*IRON_KIT], monsters=[("skeleton", 15, 0)], seconds=45,
                               after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
+    # What killed two bots after diamonds and iron in caves: a stone sword, no armor, zombies at its
+    # side and a creeper coming, all after it (the zombies hit it through the creeper flee).
+    "creeper_pack_stone": dict(setup=["give {bot} stone_sword"], monsters=[("zombie", 2, 1), ("zombie", -2, 2), ("creeper", 5, -3)], seconds=60,
+                               after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=8] 1 entity_attack entity {bot}")]),
     "skeleton_close":  dict(setup=["damage {bot} 8"], monsters=[("skeleton", 5, 0)], seconds=45),
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,
