@@ -181,7 +181,7 @@ to death in its dig-in's hole through the fortress's nether brick, looping on "i
 cauldrons carried (see the fire hole below); ef44 was struck down by blazes with 17 monsters near;
 ef45 burned and was shot at 1 after a douse that came too late; ef47's douse failed beside the
 cauldron at 3 and blazes struck it dead while it dug in. So 4 of the 16 three-cauldron probes got all 6
-rods, 11 died: the fight at a spawner wears the bot down whatever the douse does.
+rods, 11 died.
 
 Where the bots fought: the spawner is at (196, 70, 494), 12 blocks from the start. Over ef23 to ef48
 most hunt sends and flees came 6 to 17 blocks from it with 5 to 8 blazes within 16 of the bot, and
