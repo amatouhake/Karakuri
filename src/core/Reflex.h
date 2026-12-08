@@ -35,6 +35,7 @@ struct BodyState {
     bool  fireball{false};        // a blaze's fireball flying at the bot, or a blaze that sees it about to shoot
     float melee{1e9f};            // distance to the nearest threat that hits in hand: one that does not shoot, or any within 3
     float shotArc{360.0f};        // the arc (degrees, sideways) the threats are in when all shoot from out of reach; 360 otherwise
+    bool  onlyShooters{false};    // every threat is one that shoots (a blaze come close too): none can be outrun
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block };
@@ -132,13 +133,16 @@ public:
         // Mid-flee only with what it runs from well behind: blocking stands the bot still. Not among
         // more than a shield faces (a bot blocking among five blazes was hit from the side until dead),
         // nor standing in fire, which lights the bot again each moment (out of it first), nor burning with
-        // the water at hand: blocking cut a cauldron douse short each time, and the bot burned on.
+        // the water at hand: blocking cut a cauldron douse short each time, and the bot burned on. Nor
+        // low on health: blocking three blazes from 14 to dead, a bot never ran, and one that blocked on
+        // the way of its flee burned to death there; the flee digs in at once from them.
         // Nor in a flee from too many until it calms down: blazes in sight counted 4, 2, 4 within half a
         // second, and block and flee took turns each tick.
         bool  fleeing = mCurrent == Reflex::Flee;
         float clear   = fleeing ? 2 * mCfg.blockMeleeClear : mCfg.blockMeleeClear;
         bool  many    = outnumbered(s) || (fleeing && mAnyHealth);
-        bool  shot    = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !many && !s.inFire && !(s.burning && s.canDouse);
+        bool  shot    = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !many && !s.inFire && !(s.burning && s.canDouse) &&
+                      s.health > fleeStart(s);
         bool block = creeper || shot;
         Reflex onLand = chooseOnLand(s);
         if (mSurfacing) {

@@ -463,6 +463,15 @@ void reflexBlock() {
     s.inFire  = false;
     s.canDouse = true;
     check(f.choose(s) == Reflex::Douse, "block: burning with water at hand, put out before blocking");
+    {
+        ReflexArbiter h(cfg);
+        BodyState     b;
+        b.shield = b.fireball = b.threatNear = b.armed = true;
+        b.threats = 1;
+        b.health  = 6;
+        check(h.choose(b) == Reflex::Flee, "block: low on health, a flee starts rather than a block");
+        check(h.choose(b) == Reflex::Flee, "block: and the flee does not stop to block");
+    }
     s.burning = s.canDouse = false;
     s.threats = 3;
     s.armed = true;
@@ -477,7 +486,9 @@ void reflexBlock() {
     s.melee = 6;
     check(f.choose(s) == Reflex::Flee, "block: nor mid-flee with them 6 behind");
     s.melee = 1e9f;
-    check(f.choose(s) == Reflex::Block, "block: mid-flee with none behind, the fireballs are blocked");
+    check(f.choose(s) == Reflex::Flee, "block: nor mid-flee at low health with none behind: the flee digs in");
+    s.health = 14;
+    check(f.choose(s) == Reflex::Block, "block: mid-flee with health back and none behind, the fireballs are blocked");
     // Blazes in sight counted 4, 3, 4: block and flee took turns each tick and the flee re-planned each time.
     ReflexArbiter g(cfg);
     s = {};
@@ -515,6 +526,9 @@ void shooterArc() {
     check(bodyState(o).shotArc > 150, "arc: one more behind");
     o.monsters.back() = {"zombie", 2.5f, 64, 0.5f};
     check(bodyState(o).shotArc == 360, "arc: one that hits in hand is not faced by a shield");
+    check(!bodyState(o).onlyShooters, "arc: nor is a zombie one that shoots");
+    o.monsters.back() = {"blaze", 2.5f, 65, 0.5f, true};
+    check(bodyState(o).shotArc == 360 && bodyState(o).onlyShooters, "arc: a blaze come close is not faced, but shoots");
 }
 
 void shotAtBot() {

@@ -800,7 +800,10 @@ public:
         // dig only loses the time the dig needs: with one after the bot, dig where it stands. It is
         // still a race the bot mostly loses by hand (the enderman arrives in about 2 s and kills in
         // 2 more; three blocks of dirt and a cap take about 4): 7 of 20 lived in clear weather.
-        bool noOutrunning = bodyState(seen).deadly;
+        // Nor a fireball: with only blazes or ghasts shooting, a run for room to dig left a bot in iron
+        // in their volleys until it burned to death; the hole hides it from them at once.
+        auto body         = bodyState(seen);
+        bool noOutrunning = body.deadly || body.onlyShooters;
         float       nearest = view.nearest, creeper = view.creeper;
 
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe

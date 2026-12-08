@@ -267,7 +267,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 
     float nearest = 1e30f;
     std::vector<float> shooters; // the directions of those counted that shoot from out of reach
-    bool               allShoot = true;
+    bool               allShoot = true, allRanged = true;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
         if (p.ownJob) continue;
@@ -292,6 +292,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (d > (p.ranged && m.sees ? (o.armed ? s.rangedArmed : s.ranged) : s.melee)) continue;
         b.threatNear = true;
         if (p.weak) continue;
+        allRanged = allRanged && p.ranged;
         if (!p.ranged || d <= kInHand) {
             b.melee  = std::min(b.melee, d);
             allShoot = false;
@@ -305,6 +306,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         }
     }
     if (allShoot && !shooters.empty()) b.shotArc = arcSpan(shooters);
+    b.onlyShooters = allRanged && b.threats > 0;
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
