@@ -1101,6 +1101,9 @@ void huntGround() {
     check(!huntComesOut(17, 20 * 30), "17 after 30 s: stays in");
     check(huntComesOut(18, 0), "18: out again");
     check(huntComesOut(9, kHuntWaitTicks), "90 s without healing: out anyway");
+    check(huntWaitsInHole(15, true), "sent again in its hole at 15: heals first");
+    check(!huntWaitsInHole(18, true), "at 18: out");
+    check(!huntWaitsInHole(9, false), "in the open: the hunt goes on (going to ground is the other rule)");
 }
 
 int main() {

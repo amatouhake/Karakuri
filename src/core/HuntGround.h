@@ -15,6 +15,10 @@ inline constexpr int   kHuntWaitTicks  = 20 * 90; // at most this long in the ho
 // Whether a hunt goes to ground now: at `health`, with `near` of the monsters it hunts close by.
 inline bool huntGoesToGround(float health, int near) { return near > 0 && health <= kHuntGroundAt; }
 
+// Whether a hunt sent while the bot is in a hole (the flee dug it, and the hunt was stopped for it)
+// stays there first: under 18 it would walk out to what drove it in short of a hit or two.
+inline bool huntWaitsInHole(float health, bool enclosed) { return enclosed && health < kHuntResumeAt; }
+
 // Whether a hunt in its hole comes out: health back, or it has waited long enough (no food, say).
 inline bool huntComesOut(float health, int waited) { return health >= kHuntResumeAt || waited >= kHuntWaitTicks; }
 

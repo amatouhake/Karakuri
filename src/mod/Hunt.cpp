@@ -55,6 +55,13 @@ public:
         if (!mStarted) {
             mStarted = true;
             mFrom    = have;
+            // Sent again in the hole a flee dug: heal there first (a probe sent it 15 s after each
+            // dig-in, at whatever health, straight back out to the blazes).
+            if (huntWaitsInHole((float)sp.getHealth(), sp.isOnGround() && enclosed(sp))) {
+                mHid   = true;
+                mHidAt = mTicks;
+                logger().info("{} hunt: sent in a hole at {:.0f} health, waiting to heal", sp.getRealName(), (float)sp.getHealth());
+            }
         }
         mGot = std::max(0, have - mFrom);
         if (!mStart) mStart = ColumnXZ{(int)std::floor(sp.getPosition().x), (int)std::floor(sp.getPosition().z)};
@@ -242,7 +249,13 @@ public:
         mLastPos   = best->getPosition();
         // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
         // set a bot on fire and shot it from 20 health to dead.
-        mShooting = (mType == "minecraft:blaze" || mType == "minecraft:ghast") && hasItem(sp, "minecraft:bow") && hasItem(sp, "minecraft:arrow");
+        // But one already at hand and in sight gets the sword: in scenarios three such were killed in one
+        // or two blows. (Drawn on blazes within 3 blocks the bow mostly loosed nothing, 265 of 373 times
+        // over the fortress probes; after 157 of the 176 walks nearer that followed, the way out began
+        // with a pillar step: the bot was in a hole, the blaze over its cap.)
+        bool atHand = bestD <= kSwordReach && best->canSee(sp.getEyePos(), ShapeType::Collision);
+        mShooting = (mType == "minecraft:blaze" || mType == "minecraft:ghast") && !atHand && hasItem(sp, "minecraft:bow") &&
+                    hasItem(sp, "minecraft:arrow");
         if (!mShooting && bestD > kNear) {
             // A third walk to the same one that ends no nearer is one that cannot be reached.
             if (++mApproaches[mTargetKey] > 3) {
@@ -265,6 +278,7 @@ public:
 
 private:
     static constexpr int kSpawnerWaits = 6; // 20 s each
+    static constexpr float kSwordReach = 3.0f; // blocks: a blaze this near is struck, not shot
     static constexpr int kLegs = 8;  // about 1.5 km of walking, inside the 10 minutes
     static constexpr int kLeg  = 48; // the distance the bot looks for one
     static constexpr float kNear = 12.0f; // nearer than this the attack's own navigation goes the rest

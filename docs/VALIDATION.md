@@ -237,6 +237,38 @@ a wither skeleton at 9.7 minutes. So 3 of 12 got all the rods, as before these c
 target yet and the bot is not alight, while at the spawner the deaths come burning, mostly with a
 douse running.
 
+On `06d403d7…` (as `25dbdb0d…` below, with the douse hold; ef77 to ef80 second lab, ef81 to ef84
+first): all 6 rods in ef82 (7.9 min) and ef83 (4.5 min), six died: three ended on a wither
+skeleton's blow with 6 to 14 monsters near (two with a hoglin among the last hurts), one burned in a
+run with blazes 2 to 4 blocks behind, one was struck down by blazes cornered among 14 monsters, one
+burned when its flee's dig-in was knocked off its hole. No build since ef23 has changed the rate:
+
+| Probes | Build | All 6 rods | Died (within 2 min) | Deaths per 10 minutes alive |
+|---|---|---|---|---|
+| ef25 to ef48 (16 with a summary) | several | 4 | 11 (3) | 1.1 |
+| ef49 to ef56 | the spawner back-off, not kept | 1 | 7 (3) | 1.8 |
+| ef57 to ef64 | `21290984…` | 2 | 6 (3) | 1.5 |
+| ef65 to ef72 | `ee3f1596…` | 2 | 6 (3) | 1.4 |
+| ef73 to ef76 | `2c184ffe…` | 1 | 3 (2) | 1.9 |
+| ef77 to ef84 | `06d403d7…` | 2 | 6 (2) | 1.5 |
+
+The world is put back from its template before each probe and the Nether is not in it, so each
+probe meets a newly made fortress. Of the 92 times a flee held its dig-in back for blazes at hand
+over ef65 to ef84, the dig-in began before the next hurt 64 times, and the bot was hurt first 24
+times. Tried and not kept: holding a Nether douse back among more monsters than the bot fights while
+above 10 health (`2c184ffe…`, `aeda0599…` letting one under way finish). Replayed on the logs it
+would have come up in 2 of the 7 fire deaths over ef65 to ef76, and the scenarios did not tell it
+from the build without it.
+
+**At hand and in a hole** (`25dbdb0d…`: a blaze within 3 blocks and in sight is struck with the
+sword, not shot; a hunt sent while the bot is closed in under 18 health waits there and eats until
+18 first): drawn on blazes within 3 blocks the bow loosed nothing 265 of 373 times over ef23 to
+ef76, and after 157 of the 176 walks nearer that followed, the way out of the bot's hole began
+with a pillar step. In the scenarios below the sword took 8 such blazes in 1 to 3 blows, 16 more were
+out of sight and the bow found no clear shot; a hunt sent into a hole waited 4 times, from 11 to 17 health, and
+came out at 18 after 6 to 28 s. `nether_blaze_hunt` 9, `nether_blaze_close` 10, `nether_skel_resend`
+10 (main lab) and 10 (lab 2), `nether_wither` 5 (lab 2) of 10 alive.
+
 **A dig-in from a cauldron** (`digin_cauldron`: the bot standing in a water cauldron on nether brick
 with a diamond pickaxe and cobblestone, `kr digin`; second lab, 10 trials a build): after a douse a
 bot stands in its cauldron, feet 0.3 up in the cell, and a rest at the close blazes below gave up
