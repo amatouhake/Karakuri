@@ -174,6 +174,15 @@ beside the bot for the cauldron, every one was on fire, and it ended "out of the
 again each tick. ef34 was shot fleeing with the Wither on, ef37 withered while a dig-in took 55
 ticks, ef38 was struck by blazes with 14 monsters near.
 
+On `4392a4c9…` (a cell on fire taken for the cauldron, hoglins counted; three cauldrons; ef41 to ef44
+second lab, ef45 to ef48 first): all 6 rods in ef41 (4.9 min) and ef46 (12.7 min), 3 in ef48 at the
+15 minutes; five died. ef42 was struck by a wither skeleton while a dig-in started at 5; ef43 burned
+to death in its dig-in's hole through the fortress's nether brick, looping on "it burns out" with two
+cauldrons carried (see the fire hole below); ef44 was struck down by blazes with 17 monsters near;
+ef45 burned and was shot at 1 after a douse that came too late; ef47's douse failed beside the
+cauldron at 3 and blazes struck it dead while it dug in. So 4 of 18 probes on these builds got all 6
+rods, 11 died: the fight at a spawner wears the bot down whatever the douse does.
+
 **A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
 14 with a cauldron and a water bucket; second lab, 5 trials): on `c1e3a6d9…` all 5 looped on "it
 burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
