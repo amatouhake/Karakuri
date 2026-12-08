@@ -140,6 +140,16 @@ that eats for itself, the dragon fight (`e42c01f`).
 each, the room found and walked to, 12 eyes in, the End, the dragon dead in 39 and 30 arrows, home
 (at night); 11.8 and 11.4 minutes from the start, lowest health 15 and 12.
 
+**With an agent on `3d972385…`** (runs si1, si2): both passed with no dig-in and no death; the
+agents called `obtain`, `find_stronghold`, `fill_portal`, `enter_portal`, `fight_dragon` and
+`enter_portal` once each (28 to 42 tool calls, most of them `wait_for_event`). The lines crossed 1 to
+2 blocks from `locate`'s point after 4 throws, the room found 56 blocks down, 12 eyes in. The dragon
+dead in 52 and 29 arrows, the two caged crystals left; 15.7 and 12.2 minutes from the start, lowest
+health 12 and 14, home at night. Their reports: whether the carved pumpkin was worn cannot be told
+from the result (both asked for a field), `fight_dragon`'s description does not say it walks from
+the arrival platform to the island, eyes lost in the search are not reported as they go, and
+nothing takes the bot out of the open when it comes home at night.
+
 **Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
 bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
 
