@@ -19,12 +19,19 @@ PORTAL_AFTER = [(1.0, "kr portal {bot}"), (50.0, "kr enter {bot}")]
 IRON_KIT = [f"replaceitem entity {{bot}} slot.armor.{slot} 0 iron_{item}"
             for slot, item in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))] + ["give {bot} iron_sword"]
 
+NETHER_KIT = [*IRON_KIT, "give {bot} shield", "give {bot} bow", "give {bot} arrow 64", "give {bot} cooked_beef 16", "give {bot} cauldron",
+              "give {bot} water_bucket", "give {bot} diamond_pickaxe", "give {bot} cobblestone 64"]
+NETHER_R = 20
+IN_NETHER = "execute in nether run "
+
 # setup: commands before the monsters; monsters: (type, dx, dz); after: (delay s, command).
 # In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height; {x+3}
 # and the like are offsets from it. A case may build under the arena, down to y UNDER_Y within
 # UNDER_R blocks of the center: that is cleared with the arena. water: the case is about water, and
 # its lines say how the job ended, where the bot was and how often the surface reflex fired; job: the
-# same lines for a case about a job.
+# same lines for a case about a job. nether: the case is in the Nether, in a closed hall of netherrack
+# (NETHER_R blocks round the center, 7 high) where fire on the floor never goes out; the bot spawns in
+# the overworld lane and is carried there, and its commands that place blocks or monsters run there.
 SCENARIOS = {
     "spider_armed":    dict(setup=["give {bot} wooden_sword", "damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
     "spider_unarmed":  dict(setup=["damage {bot} 8"], monsters=[("spider", 3, 0)], seconds=45),
@@ -137,6 +144,14 @@ SCENARIOS = {
                                       "fill {x-1} {y+2} {z-1} {x+1} {y+2} {z+1} cobblestone"],
                                monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=120,
                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True),
+    # The pack hunt where the fortress probes died: in the Nether, with what those bots carried (a
+    # cauldron and a water bucket for burning, a pickaxe and cobblestone), and with two skeletons behind
+    # it as well (arrows took 11 hits off one of them).
+    "nether_blaze_hunt":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
+    "nether_blaze_skel":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0),
+                                                           ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True),
     # Four around it, as at a fortress's spawner: more than a shield faces, run from.
     "blaze_pack_shield":  dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 10, 0), ("blaze", 0, 10), ("blaze", -10, 0), ("blaze", 0, -10)], seconds=60),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
@@ -468,31 +483,50 @@ def build_arena(k):
         f"fill {x1} {g} {z1} {x2} {g} {z2} grass_block",
     ]
 
+def build_hall(k):
+    # A shell of netherrack with air inside: no lava in the walls can flow in.
+    x, y, z = lane(k)
+    g, r = ARENA_Y, NETHER_R
+    return [IN_NETHER + f"fill {x - r - 4} {g - 2} {z - r - 4} {x + r + 4} {g + 10} {z + r + 4} netherrack",
+            IN_NETHER + f"fill {x - r} {g} {z - r} {x + r} {g + 8} {z + r} netherrack hollow"]
+
+def placed(command, nether):
+    # The commands that place blocks or monsters, or pick them by position, run in the Nether there.
+    return IN_NETHER + command if nether and command.split()[0] in ("fill", "setblock", "summon", "damage") else command
+
 def run_batch(name, sc, batch, lanes):
     bots = [f"s{k}" for k in range(lanes)]
     send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
+    nether = sc.get("nether", False)
     for k in range(lanes):
         send(*build_arena(k), wait=0.3)
+        if nether:
+            send(*build_hall(k), wait=0.5)
     send("time set 18000", "weather clear", wait=0.5)
     for k, b in enumerate(bots):
         x, y, z = lane(k)
         send(f"kr spawn {b} {x}.5 {y} {z}.5", wait=0.1)
     time.sleep(2.5)  # land and settle; the respawn point pins here
+    if nether:
+        for k, b in enumerate(bots):
+            x, y, z = lane(k)
+            send(IN_NETHER + f"tp {b} {x}.5 {y} {z}.5", wait=0.3)
+        time.sleep(3.0)
     for k, b in enumerate(bots):
         x, y, z = lane(k)
-        send(*[fill_in(c, b, x, y, z) for c in sc["setup"]], wait=0.1)
+        send(*[placed(fill_in(c, b, x, y, z), nether) for c in sc["setup"]], wait=0.1)
     time.sleep(1.0)
     begin, end = f"sc:{name}:{batch}:begin", f"sc:{name}:{batch}:end"
     send(f"kr mark {begin}", wait=0.5)
     for k, b in enumerate(bots):
         x, y, z = lane(k)
-        send(*[f"summon {m} {x + dx} {y} {z + dz}" for m, dx, dz in sc["monsters"]], wait=0.05)
+        send(*[placed(f"summon {m} {x + dx} {y} {z + dz}", nether) for m, dx, dz in sc["monsters"]], wait=0.05)
     t0 = time.time()
     for delay, c in sorted(sc.get("after", [])):
         time.sleep(max(0.0, t0 + delay - time.time()))
         for k, b in enumerate(bots):
             x, y, z = lane(k)
-            send(fill_in(c, b, x, y, z), wait=0.02)
+            send(placed(fill_in(c, b, x, y, z), nether), wait=0.02)
     time.sleep(max(0.0, t0 + sc["seconds"] - time.time()))
     send(f"kr mark {end}", wait=1.5)
     events, last = between(begin, end)
@@ -561,6 +595,8 @@ send("gamerule dodaylightcycle false", "gamerule domobspawning false", "gamerule
 for k in range(args.lanes):
     x, y, z = lane(k)
     send(f"tickingarea add circle {x} {y} {z} 3 kr_lane{k} true", wait=0.3)
+    if any(SCENARIOS[n].get("nether") for n in names):
+        send(IN_NETHER + f"tickingarea add circle {x} {y} {z} 3 kr_nlane{k} true", wait=0.3)
 time.sleep(8)  # chunks load
 
 try:
@@ -605,3 +641,5 @@ finally:
     send(*[f"kr remove s{k}" for k in range(args.lanes)], *[f"kr remove s{k}x" for k in range(args.lanes)],
          "kill @e[family=monster]", wait=0.5)
     send(*[f"tickingarea remove kr_lane{k}" for k in range(args.lanes)])
+    if any(SCENARIOS[n].get("nether") for n in names):
+        send(*[IN_NETHER + f"tickingarea remove kr_nlane{k}" for k in range(args.lanes)])

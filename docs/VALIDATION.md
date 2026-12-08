@@ -152,6 +152,23 @@ In the overworld scenarios `aeb95e29…` kept `blaze_pack_pillbox`, `blaze_fight
 `fire_shaft` at 10 of 10 (main lab), `blaze_hunt` 10, `blaze_fight` 9 and `blaze_pack_hunt` 9 of 10
 (lab 2), as before.
 
+**Blaze packs in the Nether** (`nether_blaze_hunt`: the four blazes of `blaze_pack_hunt` in a closed
+netherrack hall in the Nether, where fire on the floor stays, the bot with the fortress probes' kit
+(iron, a shield, a bow and 64 arrows, a cauldron, a water bucket, a diamond pickaxe, cobblestone),
+150 s; `nether_blaze_skel` with two skeletons behind it as well; 10 trials each):
+
+| Case | Build | Alive | Rods |
+|---|---|---|---|
+| `nether_blaze_hunt` | `aeb95e29…` (main lab) | 9 | 2 in 3 trials |
+| `nether_blaze_skel` | `aeb95e29…` (main lab) | 10 | none: all dug in within 7 to 17 s, the hunt stopped |
+| `nether_blaze_hunt`, a step out of fire that hits the nearest fire block and gives up a walk that does not move | `ef40c8ff…` (lab 2) | 10 | 2 in 3 trials |
+| `nether_blaze_skel`, the same | `ef40c8ff…` (lab 2) | 10 | none, all dug in |
+
+The death on `aeb95e29…` had set its one cauldron down and used it, and burned three times more with
+an empty bucket (block, then a flee at 8, burning to death in it): as at the fortress. The hall does
+not kill as the fortress does (there blazes keep coming from the spawner, and skeletons, ghasts and
+magma cubes come too), but with monsters on two sides no bot got anything done.
+
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
 `probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond
