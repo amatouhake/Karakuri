@@ -207,11 +207,12 @@ private:
 class DouseJob final : public Job {
 public:
     std::string describe() const override { return "put the fire out"; }
-    bool        committed() const override { return (mPoured && !mDone) || (mCauldron.has_value() && mStage < 2); }
+    bool        committed() const override { return (mPoured && !mDone) || mDig || (mCauldron.has_value() && mStage < 2); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
         if (mWalk) mWalk->pause(sp);
+        if (mDig) mDig->pause(sp);
     }
 
     JobStep step(SimulatedPlayer& sp) override {
@@ -222,7 +223,7 @@ public:
         // bot, filled and stepped into (seen: a bot set alight stopped burning as it stepped into a
         // water cauldron there). Out of a fire block first: it lights the bot again each moment.
         bool nether = (int)sp.getDimensionId() == 1;
-        if (mCauldron || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && hasItem(sp, "minecraft:cauldron")))))
+        if (mCauldron || mDig || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && hasItem(sp, "minecraft:cauldron")))))
             return stepCauldron(sp);
         // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.
         if (mWalk || (!mPoured && (lava || nether || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
@@ -259,6 +260,16 @@ public:
 private:
     JobStep stepCauldron(SimulatedPlayer& sp) {
         auto& region = sp.getDimensionBlockSource();
+        // A fire block the bot stands in is hit out at any stage (seen: one making for a cauldron
+        // stood in fire for 50 ticks without moving and burned to death).
+        if (mPunches < 6)
+            if (auto fire = fireTouching(sp)) {
+                bool put = hitFire(sp, *fire);
+                logger().info("{} hit the fire at ({},{},{}) on the way to a cauldron: {}", sp.getRealName(), fire->x, fire->y, fire->z, put ? "put out" : "still burning");
+                ++mPunches;
+                --mTicks; // not counted against the stage's time
+                return JobStep::running();
+            }
         if (!mCauldron) {
             // One with water left in it near: back into it (a burning body takes some of its water
             // each time, and a bucket takes it back only from a full one, so it is left where it is).
@@ -288,6 +299,32 @@ private:
                         mCauldron = BlockPos{c.x, c.y, c.z};
                     }
                 }
+            // In a tunnel or the hole of a dig-in no cell beside it is open, and the douse ended at once
+            // with the bot burning on: the two blocks of a cell beside it are broken first.
+            if (!mCauldron && !mRoomTried) {
+                mRoomTried = true;
+                for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    path::Pos c{feet.x + dx, feet.y, feet.z + dz};
+                    bool overlaps = f.x + 0.4f > c.x && f.x - 0.4f < c.x + 1 && f.z + 0.4f > c.z && f.z - 0.4f < c.z + 1;
+                    auto room     = [&](path::Pos p) { auto k = w.cell(p).kind; return k == path::CellKind::Air || (k == path::CellKind::Solid && path::canBreak(w.cell(p)) && w.cell(p).breakTicks <= 20); };
+                    // Over the rim takes a jump: two cells over the cauldron and one more over the bot (seen:
+                    // in a 1x1 shaft with one cell dug beside it the cauldron was filled and never got into).
+                    path::Pos over{feet.x, feet.y + 2, feet.z};
+                    if (overlaps || !path::canStandOn(w.cell({c.x, c.y - 1, c.z})) || !room(c) || !room({c.x, c.y + 1, c.z}) || !room({c.x, c.y + 2, c.z}) || !room(over)) continue;
+                    for (auto p : {c, path::Pos{c.x, c.y + 1, c.z}, path::Pos{c.x, c.y + 2, c.z}, over}) // broken from the top
+                        if (w.cell(p).kind != path::CellKind::Air) mRoom.push_back(BlockPos{p.x, p.y, p.z});
+                    break;
+                }
+            }
+            if (!mCauldron && (mDig || !mRoom.empty())) {
+                if (!mDig) mDig = makeMine(mRoom.back(), false);
+                auto r = mDig->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mDig.reset();
+                if (r.state == JobState::Failed) mRoom.clear();
+                else mRoom.pop_back();
+                return JobStep::running();
+            }
             if (!mCauldron) return stepOut(sp);
             mStage = 0;
             mTicks = 0;
@@ -334,7 +371,9 @@ private:
                 if (r.state == JobState::Failed) return JobStep::fail("could not reach the cauldron: " + r.reason);
             }
             sp.simulateMoveToLocation(mid, 1.0f, true);
-            if (std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f && f.y < cell.y + 0.5f && sp.isOnGround()) sp.simulateJump();
+            // Below the rim's top: a jump (seen: a bot on soul sand, 0.125 under the rim of one a cell lower,
+            // waited beside it without one).
+            if (std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f && f.y < cell.y + 1.0f && sp.isOnGround()) sp.simulateJump();
             return JobStep::running();
         }
         return JobStep::fail("lost track of the cauldron");
@@ -387,7 +426,9 @@ private:
     int                  mStage{0};
     bool                 mPoured{false}, mDone{false};
     int                  mTicks{0}, mAt{0}, mTakes{0}, mPunches{0};
-    std::unique_ptr<Job> mWalk;
+    std::unique_ptr<Job> mWalk, mDig;
+    std::vector<BlockPos> mRoom; // the blocks of a cell beside it to break for the cauldron
+    bool                 mRoomTried{false};
 
     static std::optional<BlockPos> fireTouching(SimulatedPlayer& sp) {
         auto  f      = sp.getFeetPos();

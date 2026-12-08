@@ -131,6 +131,27 @@ because a blaze close by counted as a walker, and a bot that blocked on its way 
 On `fb9023b8…` `blaze_fight_shield` 10 of 10 (main lab) and 9 of 10 (lab 2), `blaze_hunt` and
 `blaze_one_shield` 10 of 10, `blaze_fight` (no shield) 9 of 10.
 
+A build that counted 7 health off while burning with no water when choosing to flee or block, and
+blocked again after a flee only 2 health above where flees start (`28921740…`), was worse:
+`blaze_pack_hunt` 9, `blaze_pack_pillbox` 9 and `blaze_fight_shield` 9 of 10 on the main lab;
+`blaze_hunt` 9, `blaze_fight_shield` 9, `blaze_one_shield` 10 and `blaze_fight` 7 of 10 on lab 2. Its
+deaths fled at 14 or 15 health, burning, and either had blazes come up to strike it in its hole or
+burned on to death in it. It was not kept.
+
+**Into a cauldron from a shaft** (`np.py`, scratch: lab 2, the Nether, peaceful, a bot with a diamond
+pickaxe, a water bucket and a cauldron put into a fire block on the floor of a 1x1 netherrack shaft;
+np1 netherrack under it, np2 soul sand and soul fire, np3 open ground, np4 the shaft with no
+cauldron, np5 the shaft shut a block over its head as a dig-in leaves it). The fire block was hit
+out at the first hit in every case, soul fire too. With one cell beside it dug (`1438f3eb…`) np1 and
+np2 set the cauldron down and filled it but never got in ("still burning beside the cauldron"); np3
+got in. With two cells over the cauldron and one over the bot dug as well (`843c3b3d…`) np1 and np5
+got in; np2, on soul sand, waited beside one set a cell lower once in two runs, 0.125 under its rim
+with no jump. With the jump taken anywhere under the rim (`aeb95e29…`) np1, np2 and np5 got in and
+stopped burning in 3 of 3 runs. np4 burned on.
+In the overworld scenarios `aeb95e29…` kept `blaze_pack_pillbox`, `blaze_fight_shield` and
+`fire_shaft` at 10 of 10 (main lab), `blaze_hunt` 10, `blaze_fight` 9 and `blaze_pack_hunt` 9 of 10
+(lab 2), as before.
+
 ## 2026-12-08: into the Nether and back (task E), without an agent
 
 `probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond
