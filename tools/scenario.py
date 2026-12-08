@@ -14,6 +14,8 @@ import argparse, hashlib, json, os, re, sys, time
 ARENA_Y = 100          # the grass layer; bots stand at y 101
 ARENA_R = 32
 LANE_X0, LANE_Z, LANE_STEP = 1000, 1000, 200
+PORTAL_KIT = ["give {bot} diamond_pickaxe", "give {bot} obsidian 10", "give {bot} flint_and_steel", "give {bot} cobblestone 32"]
+PORTAL_AFTER = [(1.0, "kr portal {bot}"), (50.0, "kr enter {bot}")]
 IRON_KIT = [f"replaceitem entity {{bot}} slot.armor.{slot} 0 iron_{item}"
             for slot, item in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots"))] + ["give {bot} iron_sword"]
 
@@ -85,6 +87,20 @@ SCENARIOS = {
     "hunt_search_cow": dict(setup=["kill @e[type=cow,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "tp {bot} {x-30}.5 {y} {z}.5",
                                    "summon cow {x+20} {y} {z}"],
                             monsters=[], seconds=120, after=[(1.0, "kr hunt {bot} cow beef 1")], job=True),
+    # A portal built and gone through (task E) where the full runs met trouble: flat ground, a 2-high
+    # tunnel through rock (the place has to be dug), lava beside the bot, and a ledge with a drop.
+    "portal_flat":   dict(setup=PORTAL_KIT, monsters=[], seconds=75, after=PORTAL_AFTER, job=True),
+    "portal_tunnel": dict(setup=[*PORTAL_KIT, "fill {x-7} 101 {z-6} {x+7} 106 {z+6} stone", "fill {x-7} 101 {z} {x+7} 102 {z} air"],
+                          monsters=[], seconds=90, after=PORTAL_AFTER, job=True),
+    "portal_lava":   dict(setup=[*PORTAL_KIT, "fill {x+1} 100 {z-4} {x+4} 100 {z+4} lava"], monsters=[], seconds=75, after=PORTAL_AFTER, job=True),
+    "portal_ledge":  dict(setup=[*PORTAL_KIT, "fill {x-12} 95 {z+1} {x+12} 100 {z+12} air"], monsters=[], seconds=75, after=PORTAL_AFTER, job=True),
+    # A creeper set off 2 blocks in front of a bot in iron with its reflexes off: bare, and sneaking
+    # with a shield in the off hand (a raised shield is said to stop a blast from the front).
+    "creeper_blast_bare": dict(setup=[*IRON_KIT, "kr reflexes {bot} off", "tp {bot} {x}.5 {y} {z}.5 facing {x+3} {y} {z}",
+                                      "summon creeper {x+2} {y} {z} ~ ~ minecraft:start_exploding_forced"], monsters=[], seconds=10),
+    "creeper_blast_shield": dict(setup=[*IRON_KIT, "replaceitem entity {bot} slot.weapon.offhand 0 shield", "kr reflexes {bot} off",
+                                        "kr debug sneak {bot}", "tp {bot} {x}.5 {y} {z}.5 facing {x+3} {y} {z}",
+                                        "summon creeper {x+2} {y} {z} ~ ~ minecraft:start_exploding_forced"], monsters=[], seconds=10),
     # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
     "fire_douse":      dict(setup=["give {bot} water_bucket", "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "fire_nobucket":   dict(setup=["damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
