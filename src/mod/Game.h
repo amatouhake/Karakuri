@@ -84,6 +84,12 @@ BlockPos feetCell(Player const& p);
 bool touchesFire(Player& p);
 // Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
 int bringToHotbar(Player& p, std::string const& name);
+// The same for one inventory slot (items of one name that differ, such as potions); -1 stays -1.
+int slotToHotbar(Player& p, int from);
+// Under a fire resistance effect: fire and lava do it no harm.
+bool fireResistant(Actor const& a);
+// The slot of a potion of fire resistance, a splash one first (sets `splash`); -1 when none.
+int fireResistanceSlot(Player const& p, bool* splash);
 
 // A carved pumpkin on the head: endermen do not turn on a player who looks at them wearing one.
 bool wearsPumpkin(Actor const& a);

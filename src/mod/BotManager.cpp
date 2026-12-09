@@ -800,7 +800,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         // Water stays put where there is water to stay: not in the Nether, where it boils away, unless
         // in a cauldron the bot carries.
         s.shield  = sp.getOffhandSlot().getTypeName() == "minecraft:shield";
-        s.burning = sp.isOnFire();
+        // Under fire resistance burning does no harm: nothing to put out.
+        s.burning = sp.isOnFire() && !fireResistant(sp);
+        bool potion = false;
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
             s.inFire   = touchesFire(sp);
@@ -813,6 +815,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp)) ||
                              (!s.submerged && hasItem(sp, "minecraft:water_bucket") && fillableCauldronNear(sp, kCauldronWalk).has_value());
             if (mTick < bot.noDouseUntil) s.canDouse = false;
+            // A potion of fire resistance puts an end to it anywhere, lava included: the douse takes it first.
+            if (fireResistanceSlot(sp, &potion) >= 0) s.canDouse = true;
         }
         if (bot.job) {
             auto t    = bot.job->traits();

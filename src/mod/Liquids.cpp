@@ -209,7 +209,7 @@ public:
     std::string describe() const override { return "put the fire out"; }
     // At the cauldron's rim and while packing it up too: the moment the fire goes out the arbiter
     // lets go of the douse, and the kit would be left behind.
-    bool        committed() const override { return mLavaTo.has_value() || (mPoured && !mDone) || mDig || (mCauldron.has_value() && (mStage < 2 || (mStage == 2 && mAtRim) || mStage == 3)); }
+    bool        committed() const override { return mPotion != nullptr || mLavaTo.has_value() || (mPoured && !mDone) || mDig || (mCauldron.has_value() && (mStage < 2 || (mStage == 2 && mAtRim) || mStage == 3)); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
@@ -219,6 +219,19 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         ++mTicks;
+        // A potion of fire resistance first, when one is carried: it works in lava and the Nether alike.
+        if (mPotion) {
+            auto r = mPotion->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mPotion.reset();
+            if (r.state == JobState::Done) return JobStep::done("took a potion of fire resistance");
+            mNoPotion = true;
+        }
+        bool splash = false;
+        if (!mNoPotion && !mCauldron && !mDig && !mPoured && !mWalk && !fireResistant(sp) && fireResistanceSlot(sp, &splash) >= 0) {
+            mPotion = makeFireResistance();
+            return JobStep::running();
+        }
         auto& region = sp.getDimensionBlockSource();
         bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos || touchesLava(sp);
         // In the Nether water boils away, but not in a cauldron: one carried is set down beside the
@@ -567,6 +580,9 @@ private:
                 }
         return std::nullopt;
     }
+
+    std::unique_ptr<Job> mPotion;
+    bool                 mNoPotion{false}; // one tried and it took no effect
 };
 
 // The block reflex. A raised shield stops a creeper's blast and a blaze's fireballs from the front:

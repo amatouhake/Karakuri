@@ -226,6 +226,48 @@ private:
     int   mCount{0}, mRefusals{0};
 };
 
+// A potion of fire resistance taken, done once the effect is on: a splash one thrown straight down,
+// at the feet, works at once; one drunk takes 32 ticks. In a fortress with the effect given by a
+// command, 3 of 4 bots came back with all their rods where none had (VALIDATION.md 2026-12-10).
+class FireResistanceJob final : public Job {
+public:
+    std::string describe() const override { return "take a potion of fire resistance"; }
+    bool        committed() const override { return mStarted; }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (fireResistant(sp)) {
+            sp.simulateStopUsingItem();
+            return JobStep::done("fire resistance on");
+        }
+        if (++mTicks > 80) {
+            sp.simulateStopUsingItem();
+            return JobStep::fail("the potion took no effect");
+        }
+        if (mStarted) return JobStep::running();
+        bool splash = false;
+        int  slot   = slotToHotbar(sp, fireResistanceSlot(sp, &splash));
+        if (slot < 0) return JobStep::fail("no potion of fire resistance");
+        sp.setSelectedSlot(slot);
+        // The look is applied on the player's own tick: thrown once the view points down.
+        if (splash && sp.getViewVector().y > -0.8f) {
+            auto f = sp.getFeetPos();
+            sp.simulateLookAt(Vec3{f.x, f.y - 1.0f, f.z}, sim::LookDuration::Instant);
+            return JobStep::running();
+        }
+        if (!sp.simulateUseItem()) {
+            sp.simulateStopUsingItem();
+            if (++mRefusals > 5) return JobStep::fail("engine refused to use the potion");
+            return JobStep::running();
+        }
+        mStarted = true;
+        return JobStep::running();
+    }
+
+private:
+    bool mStarted{false};
+    int  mTicks{0}, mRefusals{0};
+};
+
 class CollectJob final : public Job {
 public:
     explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {})
@@ -1128,6 +1170,7 @@ std::unique_ptr<Job> makeProspect(std::string pattern, int legs, bool away) { re
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
+std::unique_ptr<Job> makeFireResistance() { return std::make_unique<FireResistanceJob>(); }
 std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
     return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
 }

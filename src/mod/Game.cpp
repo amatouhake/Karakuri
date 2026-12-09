@@ -327,7 +327,12 @@ int bringToHotbar(Player& p, std::string const& name) {
     int   from = -1;
     for (int i = 9; i < inv.getContainerSize(); ++i)
         if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) from = i;
-    if (from < 0) return -1;
+    return slotToHotbar(p, from);
+}
+
+int slotToHotbar(Player& p, int from) {
+    if (from < 9) return from;
+    auto& inv = p.getInventory();
     // An empty hotbar slot, else the selected one, else any other, but never a tool, a weapon or the
     // bow: eyes of ender brought up in the sword's place left a bot in a stronghold's halls without
     // a sword in the hotbar, where the fight reflex and `armed` look for one.
@@ -347,6 +352,29 @@ int bringToHotbar(Player& p, std::string const& name) {
     inv.setItem(from, b);
     p.sendInventory(false);
     return to;
+}
+
+// MobEffectIds: 12 is fire resistance. Potions carry it as their aux value, 12 (3 minutes, what a
+// piglin barters) or 13 (8 minutes).
+bool fireResistant(Actor const& a) { return a.getEffect(12u) != nullptr; }
+
+int fireResistanceSlot(Player const& p, bool* splash) {
+    auto& inv  = p.getInventory();
+    int   best = -1;
+    for (int i = 0; i < inv.getContainerSize(); ++i) {
+        auto const& it = inv.getItem(i);
+        if (it.isNull()) continue;
+        auto n = it.getTypeName();
+        if (n != "minecraft:potion" && n != "minecraft:splash_potion") continue;
+        if (it.getAuxValue() != 12 && it.getAuxValue() != 13) continue;
+        // A splash potion first: thrown at the feet it works at once, where a drink takes 32 ticks.
+        bool s = n == "minecraft:splash_potion";
+        if (best < 0 || (s && !*splash) || (s == *splash && i < 9 && best >= 9)) {
+            best    = i;
+            *splash = s;
+        }
+    }
+    return best;
 }
 
 bool wearsPumpkin(Actor const& a) {
