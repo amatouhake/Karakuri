@@ -172,6 +172,18 @@ found no clear shot through the window at the nearest blaze 6 to 8 blocks off an
 breaking out of the box: eo41 died to wither skeletons at 0.8 min, eo42 picked up 4 rods, dug in twice
 and died to a hoglin at 6.3 min. The hunt does not stay in cover.
 
+The box alone, no job (first lab, `71192e43…`, reflexes on, 10 min, the same two spawners): alive at
+10 min 4 of 4. With the window, eo51 (196, 70, 494) met no monster at all (no reflex in 10 min); eo52
+(891, 70, 956) raised its shield 32 times at one or two monsters, was hurt once (lowest 17) and from
+8 min stood a block out toward the window. Sealed (eo53, eo54): unhurt. Only eo52 says anything about
+the window.
+
+Diamond armor and a milk bucket in place of iron, in the open (second lab, the same build, a 3x3x3 room
+cleared round the bot 8 blocks from four spawners, then the obtain for 10 min): eo55 (196, 70, 494) got
+all 6 rods in 7.2 min, alive, after one dig-in; eo57 2 rods, alive at 10 min; eo58 1 rod, dead at 8.3
+min burning at y 42 after falling; eo56's cleared room had no floor and it fell to the lava sea at once
+(the trial does not count). Alive at 10 min 2 of 3.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
