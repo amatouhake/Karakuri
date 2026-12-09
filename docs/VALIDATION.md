@@ -92,6 +92,12 @@ at 160, and from both fortresses' own points. Eight more fortresses of the map (
 one's point and 64 blocks out along the four axes: seen from all eight points and from 36 of the 40
 looks, their nearest bricks at y 23 to 30.
 
+**How high the halls are** (first lab, `71192e43…`, the same bot at each of the ten fortresses' points,
+looking from y 40, 56, 72 and 88; the heights of the 50 nearest bricks of each look): the highest brick
+at y 53 to 77 (53, 59, 61, 61, 69, 71, 73, 73, 75, 77), the median at y 52 to 65; the lowest at y 24 to
+28 where the look from y 40 reached the pillars' feet in the lava sea. From y 60, 16 up and down
+reaches 44 to 76: every fortress's top bricks but one brick's height.
+
 The same crossing from y 45 (second lab, `a0ef0581…`, the start pocket walled with netherrack, toward
 (208, 496), (-288, 480), (48, -720) and (-176, -608)): en25 came within 203 blocks and died in the lava
 sea at 5.5 min; en26 stood 20 min with 45 of 47 legs failed for no progress; en27 died in the lava
