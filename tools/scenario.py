@@ -185,10 +185,11 @@ SCENARIOS = {
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
     # Hoglins (animals to the game, but they attack on sight): two walking in, nothing else.
-    # Piglins round a bot that carries golden boots (worn in the Nether): they leave it alone unless it
-    # strikes one.
-    "nether_piglin_gold": dict(setup=[*NETHER_KIT, "give {bot} golden_boots"], monsters=[("piglin", 5, 2), ("piglin", 6, -3), ("piglin", -5, 4)],
+    # Piglins round a bot that carries a golden helmet (worn in the Nether): they leave it alone unless
+    # it strikes one; and the same with no gold, when they are after it.
+    "nether_piglin_gold": dict(setup=[*NETHER_KIT, "give {bot} golden_helmet"], monsters=[("piglin", 5, 2), ("piglin", 6, -3), ("piglin", -5, 4)],
                                seconds=60, nether=True),
+    "nether_piglin":      dict(setup=[*NETHER_KIT], monsters=[("piglin", 5, 2), ("piglin", 6, -3), ("piglin", -5, 4)], seconds=60, nether=True),
     "nether_hoglin":      dict(setup=[*NETHER_KIT], monsters=[("hoglin", 8, 2), ("hoglin", 8, -2)], seconds=60, nether=True),
     # Four around it, as at a fortress's spawner: more than a shield faces, run from.
     "blaze_pack_shield":  dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 10, 0), ("blaze", 0, 10), ("blaze", -10, 0), ("blaze", 0, -10)], seconds=60),
