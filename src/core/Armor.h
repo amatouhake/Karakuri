@@ -43,6 +43,16 @@ inline std::optional<ArmorPiece> armorPiece(std::string_view name) {
     return std::nullopt;
 }
 
+// What a piece is worth worn, to choose between two for its slot: its points, but in the Nether a
+// golden piece over any other, since piglins leave a player wearing gold alone. Piglins shot and
+// struck bots in iron in four of the deaths in and by warped forests (VALIDATION.md 2026-12-10).
+inline int armorWorth(std::string_view name, bool nether) {
+    auto p = armorPiece(name);
+    if (!p) return -1;
+    if (name.starts_with("minecraft:")) name.remove_prefix(10);
+    return nether && name.starts_with("golden_") ? 100 + p->points : p->points;
+}
+
 // The iron piece for each slot: what a bot is to wear before it digs deep (core/Obtain.h).
 inline constexpr std::string_view kIronArmor[] = {
     "minecraft:iron_chestplate", "minecraft:iron_leggings", "minecraft:iron_helmet", "minecraft:iron_boots",

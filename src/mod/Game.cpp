@@ -429,24 +429,24 @@ bool holdShield(Player& p) {
 
 std::vector<std::string> wearBetterArmor(Player& p) {
     std::vector<std::string> put;
-    auto&                    inv = p.getInventory();
+    auto&                    inv    = p.getInventory();
+    bool                     nether = (int)p.getDimensionId() == 1;
     for (int part = 0; part < 4; ++part) {
         auto slot = (SharedTypes::Legacy::ArmorSlot)part;
         if (slot == SharedTypes::Legacy::ArmorSlot::Head && wearsPumpkin(p)) continue; // the dragon fight's
         ItemStack worn = p.getArmor(slot);
         int       have = -1;
         if (!worn.isNull()) {
-            auto w = armorPiece(worn.getTypeName());
-            if (!w) continue; // something else is worn there
-            have = w->points;
+            have = armorWorth(worn.getTypeName(), nether);
+            if (have < 0) continue; // something else is worn there
         }
         int best = -1, bestPoints = have;
         for (int i = 0; i < inv.getContainerSize(); ++i) {
             auto const& it = inv.getItem(i);
             if (it.isNull()) continue;
-            if (auto a = armorPiece(it.getTypeName()); a && (int)a->part == part && a->points > bestPoints) {
+            if (auto a = armorPiece(it.getTypeName()); a && (int)a->part == part && armorWorth(it.getTypeName(), nether) > bestPoints) {
                 best       = i;
-                bestPoints = a->points;
+                bestPoints = armorWorth(it.getTypeName(), nether);
             }
         }
         if (best < 0) continue;
