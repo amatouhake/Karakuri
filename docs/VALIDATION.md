@@ -811,6 +811,14 @@ with 8; eg74 (0, 6.6 min) and eg76 (1, 8.0 min) were given up after two hunts in
 in a row were not reached: every attack timed out walking after an enderman 9 to 12 blocks off over the
 forest's ground. 12 in 3 of 8, 11 or more in 4; two deaths in 8.
 
+The same eight on `ff234627…` (not kept, branch `shelved/enderman-stare`: the hunt looks an enderman it
+can see in the face for up to 5 s, so it turns on the bot, and waits up to 5 s for one that is after
+the bot, instead of walking after it): 12 pearls in eg81 (9.0 min), eg82 (10.1) and eg86 (15.7); 5 in
+eg84 at 12.4 min, given up; eg83 died in the lava sea (y 31) at 5.9 min and eg88 by it (y 29) at 2.4
+min, eg85 to endermen at 2.6 min, eg87 to magma cubes by the lava sea (y 33) at 5.6 min. 12 in 3 of 8
+and four deaths, against 3 of 8 and two. Both bots that died in the lava sea had gone after an
+enderman by its shore (y 35, 36).
+
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
 escapes: `03486fcf…` (looks for ground within 2 cells: "no ground beside the fire to step onto", and
