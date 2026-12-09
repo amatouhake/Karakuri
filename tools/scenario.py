@@ -214,6 +214,13 @@ SCENARIOS = {
                              monsters=[], seconds=15, nether=True),
     "nether_lava_pool": dict(setup=[*NETHER_KIT, "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack", "fill {x-1} {y-1} {z-1} {x+1} {y-1} {z+1} lava"],
                              monsters=[], seconds=15, nether=True),
+    # Dropped into the middle of a lava pool two deep, as bots knocked off a ledge into the Nether's lava sea,
+    # where the ground was past the two cells a douse looked at ("no ground beside the fire") and they burned
+    # to death: the shore 4 and 6 blocks off.
+    "nether_lava_pool4": dict(setup=[*NETHER_KIT, "fill {x-6} {y-3} {z-6} {x+6} {y-1} {z+6} netherrack", "fill {x-3} {y-2} {z-3} {x+3} {y-1} {z+3} lava",
+                                     "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
+    "nether_lava_pool6": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+8} {y-1} {z+8} netherrack", "fill {x-5} {y-2} {z-5} {x+5} {y-1} {z+5} lava",
+                                     "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.

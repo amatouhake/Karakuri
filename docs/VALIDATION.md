@@ -797,6 +797,15 @@ walked there, had 3 pearls and died burning at 16.1 min; eg61 looked again after
 burning at 17.3 min with none; eg63 (magma, then burning, 5.0 min) and eg64 (magma cubes, burning,
 2.2 min) died on the way. Across the Nether's floor, as for the fortresses, the burning kills first.
 
+Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
+dropped in its middle, the shore 4 and 6 blocks off, 10 trials each): 0/10 and 0/10 on `03486fcf…`
+(the escape looks for ground within 2 cells, finds none and stays), on `dd9f2af9…` (within 6 cells: it
+heads for the right shore with jumps, sinks to the pool's floor and burns at the shore's wall) and on
+`81822445…` (swum to the shore with an upward move, as in water). None kept. Each bot burned from 20 to
+dead in about 5 s and covered about 3 blocks in that time: shore past 3 blocks is out of reach by
+swimming in iron. `nether_lava_pool`, `nether_lava_hole` and `portal_lava` stayed at 10/10 on all
+three (unhurt 4, 8, 10 on `03486fcf…`; 2, 6, 10 on `81822445…`).
+
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
 iron armor with an iron sword; the animals and monsters summoned. A scratch probe, not a tracked tool.
