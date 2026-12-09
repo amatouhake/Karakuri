@@ -226,6 +226,13 @@ SCENARIOS = {
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
     "nether_lava_pool6": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+8} {y-1} {z+8} netherrack", "fill {x-5} {y-2} {z-5} {x+5} {y-1} {z+5} lava",
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
+    # The same two with a potion of fire resistance (the drinkable kind, 3 minutes) in the pack: out of
+    # the lava before the effect runs out, and no standing in it for the drink.
+    "nether_lava_pool_potion":  dict(setup=[*NETHER_KIT, "give {bot} potion 1 12", "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack",
+                                            "fill {x-1} {y-1} {z-1} {x+1} {y-1} {z+1} lava"], monsters=[], seconds=15, nether=True),
+    "nether_lava_pool4_potion": dict(setup=[*NETHER_KIT, "give {bot} potion 1 12", "fill {x-6} {y-3} {z-6} {x+6} {y-1} {z+6} netherrack",
+                                            "fill {x-3} {y-2} {z-3} {x+3} {y-1} {z+3} lava", "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"],
+                                     monsters=[], seconds=200, nether=True),
     # An enderman hunt by lava, as in a warped forest over the lava sea: one enderman on a 3x3 island in
     # a lava pool two deep, 7 blocks off across it, and one more on the bot's side. The attack's own
     # navigation walked bots after endermen into the lava sea.

@@ -227,13 +227,14 @@ public:
             if (r.state == JobState::Done) return JobStep::done("took a potion of fire resistance");
             mNoPotion = true;
         }
+        auto& region = sp.getDimensionBlockSource();
+        bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos || touchesLava(sp);
+        // In lava only a splash one, thrown at once: a drink takes 32 ticks standing there.
         bool splash = false;
-        if (!mNoPotion && !mCauldron && !mDig && !mPoured && !mWalk && !fireResistant(sp) && fireResistanceSlot(sp, &splash) >= 0) {
+        if (!mNoPotion && !mCauldron && !mDig && !mPoured && !mWalk && !mLavaTo && !fireResistant(sp) && fireResistanceSlot(sp, &splash) >= 0 && (splash || !lava)) {
             mPotion = makeFireResistance();
             return JobStep::running();
         }
-        auto& region = sp.getDimensionBlockSource();
-        bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos || touchesLava(sp);
         // In the Nether water boils away, but not in a cauldron: one carried is set down beside the
         // bot, filled and stepped into (seen: a bot set alight stopped burning as it stepped into a
         // water cauldron there). Out of a fire block first: it lights the bot again each moment.

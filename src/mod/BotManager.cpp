@@ -800,8 +800,12 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         // Water stays put where there is water to stay: not in the Nether, where it boils away, unless
         // in a cauldron the bot carries.
         s.shield  = sp.getOffhandSlot().getTypeName() == "minecraft:shield";
-        // Under fire resistance burning does no harm: nothing to put out.
-        s.burning = sp.isOnFire() && !fireResistant(sp);
+        // Under fire resistance burning does no harm: nothing to put out, but out of lava all the same,
+        // before the effect runs out there.
+        auto feetAt = feetCell(sp);
+        bool inLava = blockName(sp.getDimensionBlockSource(), feetAt).find("lava") != std::string::npos ||
+                      blockName(sp.getDimensionBlockSource(), BlockPos{feetAt.x, feetAt.y + 1, feetAt.z}).find("lava") != std::string::npos;
+        s.burning = sp.isOnFire() && (!fireResistant(sp) || inLava);
         bool potion = false;
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
