@@ -143,8 +143,12 @@ bar set before: up alive with hall bricks in sight). Up in 2 of 8: eo13 (96 shor
 lava sea at y 25 to 32 (eo12, eo22, eo24); three found no path within 20 000 nodes and stood at y 23
 to 25 (eo11, eo14, eo21; eo21 died later). The rock under the fortresses is not solid from y 15 to the
 halls (a guess: what is over eo11, eo14 and eo21 was not read). The three deaths on the way up began on
-the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse set a cauldron
-down beside the pillar and the bot fell while getting into it.
+the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse for a fireball's
+fire began and the bot was 7 blocks lower a second later, with no line on the cauldron between. Not
+kept (`cad5069b…`): no cauldron begun in the Nether where a step beside the bot drops more than 3
+blocks or into lava. On a ledge of two blocks four high over lava with a blaze 8 off
+(`nether_ledge_blaze`, not kept either) the build before survived 10 of 10 (8 unhurt) and that one 10
+of 10 (5 unhurt): the case did not make a bot fall, so what threw eo22 off is not known.
 
 At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
 from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had
