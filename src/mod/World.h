@@ -35,6 +35,18 @@ private:
     Vec3               mFeet;
 };
 
+// Cells by their block alone, without the entity scan BlockWorld makes (cheap enough to read each
+// tick), with lava the only danger: fire (a blaze's fireballs light the floor all round a fight) and
+// magma are walked through or on as what they are shaped like.
+class LavaView final : public path::WorldView {
+public:
+    explicit LavaView(BlockSource& region) : mRegion(region) {}
+    path::Cell cell(path::Pos p) const override;
+
+private:
+    BlockSource& mRegion;
+};
+
 // The cell the bot's feet are in, or the one beside it that holds it up when it stands at the edge
 // of its own over a dug one (seen: x 1800.8, and nothing said of the way out).
 path::Pos standingCell(Player const& p, path::WorldView const& world);

@@ -32,6 +32,7 @@ void arrowPathTests();
 void highArcTests();
 void cloudHysteresisTests();
 void fireballTests();
+void ledgeTests();
 
 namespace {
 int gFailures = 0;
@@ -1153,6 +1154,7 @@ int main() {
     highArcTests();
     cloudHysteresisTests();
     fireballTests();
+    ledgeTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

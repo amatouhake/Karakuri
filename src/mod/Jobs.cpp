@@ -1,6 +1,7 @@
 #include "mod/Jobs.h"
 
 #include "core/Flee.h"
+#include "core/Ledge.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
 #include "core/Prospect.h"
@@ -669,6 +670,21 @@ public:
 
         mCooldown.tick();
         if (dist > 2.8f) {
+            // Not after it onto lava: the game's navigation walked four bots into the Nether's lava
+            // sea within seconds of an attack starting. The way the bot moves, or toward the target
+            // before it moves.
+            Vec3  at = sp.getFeetPos();
+            float dx = at.x - mPrev.x, dz = at.z - mPrev.z;
+            mPrev    = at;
+            if (!mStarted || dx * dx + dz * dz < 0.0004f) {
+                auto tp = t->getPosition();
+                dx      = tp.x - at.x;
+                dz      = tp.z - at.z;
+            }
+            if (dangerAhead(LavaView{sp.getDimensionBlockSource()}, at.x, (int)std::floor(at.y + 0.01f), at.z, dx, dz)) {
+                sp.simulateStopMoving();
+                return JobStep::fail("lava on the way to the target").with("lava_ahead", "true");
+            }
             // Re-aim the navigation now and then; the target moves.
             if (!mStarted || mTicks % 10 == 0) {
                 sp.simulateNavigateToEntity(*t, 1.0f);
@@ -696,6 +712,7 @@ private:
     int                          mHits{0};
     bool                         mArmed{false};
     Cooldown                     mCooldown{10};
+    Vec3                         mPrev{};
 };
 
 // Low on health with nothing near: dug in, and waiting there while health comes back. Never done by

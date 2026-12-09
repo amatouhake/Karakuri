@@ -354,6 +354,17 @@ BlockWorld::BlockWorld(BlockSource& region, Player& player) : mRegion(region), m
     }
 }
 
+path::Cell LavaView::cell(path::Pos p) const {
+    BlockPos bp{p.x, p.y, p.z};
+    if (!mRegion.getChunkAt(bp)) return {};
+    auto const& b = mRegion.getBlock(bp);
+    path::Cell  c;
+    c.kind = classify(b);
+    if (c.kind == path::CellKind::Danger && !(b.getMaterial().mLiquid && contains(b.getTypeName(), "lava")))
+        c.kind = b.getMaterial().mBlocksMotion ? path::CellKind::Solid : path::CellKind::Passable;
+    return c;
+}
+
 path::Cell BlockWorld::cell(path::Pos p) const {
     BlockPos bp{p.x, p.y, p.z};
     if (!mRegion.getChunkAt(bp)) return {};

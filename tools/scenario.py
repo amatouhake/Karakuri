@@ -221,6 +221,22 @@ SCENARIOS = {
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
     "nether_lava_pool6": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+8} {y-1} {z+8} netherrack", "fill {x-5} {y-2} {z-5} {x+5} {y-1} {z+5} lava",
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
+    # An enderman hunt by lava, as in a warped forest over the lava sea: one enderman on a 3x3 island in
+    # a lava pool two deep, 7 blocks off across it, and one more on the bot's side. The attack's own
+    # navigation walked bots after endermen into the lava sea.
+    "nether_enderman_moat": dict(setup=[*NETHER_KIT, "fill {x+3} {y-2} {z-6} {x+13} {y-1} {z+6} lava",
+                                        "fill {x+7} {y-2} {z-1} {x+9} {y-1} {z+1} netherrack",
+                                        "summon enderman {x+8} {y} {z}", "summon enderman {x-8} {y} {z+6}"],
+                                 monsters=[], seconds=90, after=[(1.0, "kr hunt {bot} enderman ender_pearl 2")], job=True, nether=True,
+                                 count="minecraft:ender_pearl"),
+    # The same from a shelf: the bot 5 blocks up on netherrack, lava two deep at the shelf's foot and
+    # the enderman on the floor past it. Bots in a warped forest went from y 37 into the lava sea at
+    # 31 within a second of an attack starting.
+    "nether_enderman_ledge": dict(setup=[*NETHER_KIT, "fill {x-6} {y} {z-8} {x+2} {y+4} {z+8} netherrack",
+                                         "fill {x+3} {y-2} {z-8} {x+8} {y-1} {z+8} lava",
+                                         "execute in nether run tp {bot} {x}.5 {y+5} {z}.5", "summon enderman {x+11} {y} {z}"],
+                                  monsters=[], seconds=60, after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")], job=True, nether=True,
+                                  count="minecraft:ender_pearl"),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.

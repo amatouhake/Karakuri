@@ -187,7 +187,11 @@ public:
                     bool returns = mType == "minecraft:enderman" && target && target->isAlive() && target->mTargetId == sp.getOrCreateUniqueID();
                     if (!returns) mSkipped.insert(mTargetKey);
                     else mWaitUntil = mTicks + 20 * 15;
-                    if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
+                    // One beyond lava is passed over, not counted as got away: in a warped forest
+                    // most endermen stand above the lava sea's shore.
+                    bool danger = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "lava_ahead"; });
+                    if (danger) logger().info("{} hunt: let the {} go, lava on the way", sp.getRealName(), shortName(mType));
+                    else if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
                 }
             }
         }
