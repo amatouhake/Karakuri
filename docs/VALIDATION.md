@@ -97,6 +97,11 @@ sea at 5.5 min; en26 stood 20 min with 45 of 47 legs failed for no progress; en2
 sea at 1.8 min; en28 stopped on three no-path failures in a row at 2.6 min. Their paths broke about 5
 blocks each.
 
+Down from y 45 to y 15 (first lab, `a0ef0581…`, `kr goto <bot> x 15 z` from a walled pocket at y 45 in
+ten columns: (0, 0), 96 out along the four axes and two diagonals, 192 out along three): done in 9,
+digging 29 to 38 blocks of netherrack (two placed 7 and 18 cobblestone), no hurt from lava, no death;
+at (-96, -96) no path within 20 000 nodes.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
