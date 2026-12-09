@@ -135,6 +135,15 @@ there, and each fell into the lava sea beside the pillar and burned to death sin
 way. eo7 met a blaze 15 blocks off, walked nearer and was killed there by wither skeletons and
 fireballs. The pillars stand in the lava sea.
 
+Up through the rock first (`71192e43…`, from a walled pocket at y 15, 64 or 96 blocks short of four
+fortresses on the side toward (0, 0), `kr goto <bot> x 60 z` in the same column, then the obtain; the
+bar set before: up alive with hall bricks in sight). Up in 2 of 8: eo13 (96 short of (208, 496)) with
+50 hall bricks in sight, the nearest 23 blocks off, then died on its first hunt; eo23 (96 short of
+(-288, 480)) with none in sight, then died walking to the fortress. Three died on the way up, in the
+lava sea at y 25 to 32 (eo12, eo22, eo24); three found no path within 20 000 nodes and stood at y 23
+to 25 (eo11, eo14, eo21; eo21 died later). The rock under the fortresses is not solid from y 15 to the
+halls: the lava sea at y 31 lies across the way up.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
