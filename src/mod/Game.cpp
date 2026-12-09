@@ -74,7 +74,9 @@ bool hostileTo(Actor const& a, Player const& p) {
     // struck two bots dead at a fortress while the reflexes counted no threat and one sat eating.
     if (!a.hasCategory(ActorCategory::Monster)) return !a.isPlayer() && a.mTargetId == p.getOrCreateUniqueID();
     auto const& type = a.getTypeName();
-    if (type != "minecraft:enderman" && type != "minecraft:zombie_pigman") return true;
+    // A piglin leaves a player wearing gold alone until it or one near it is struck: counted as a
+    // threat, the fight reflex struck one and the rest killed the bot (VALIDATION.md 2026-12-10).
+    if (type != "minecraft:enderman" && type != "minecraft:zombie_pigman" && type != "minecraft:piglin") return true;
     // After this player, not merely angry: an angry one may be after something else, and hitting it
     // turns it on the bot.
     return a.mTargetId == p.getOrCreateUniqueID();
