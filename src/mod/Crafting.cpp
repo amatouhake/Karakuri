@@ -828,6 +828,17 @@ public:
                 if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
             // A fortress seen is walked to: its blazes are by its spawners, inside it, and a hunt
             // looks 48 blocks around the bot.
+            // So is a warped forest: endermen crowd there (12 pearls in 10 to 19 minutes, against about one
+            // in 15 minutes on the Overworld's plains).
+            if (r.state == JobState::Done && mLast.starts_with("prospect warped_nylium"))
+                for (auto const& [key, value] : r.facts)
+                    if (int x, y, z; key == "found" && std::sscanf(value.c_str(), "%d,%d,%d", &x, &y, &z) == 3) {
+                        mLast  = "walk to the warped forest";
+                        mInner = makePathGoto(BlockPos{x, y + 1, z}, 3.0f);
+                        mSteps.push_back(mLast);
+                        logger().info("{} obtain {}: {} at ({},{},{})", sp.getRealName(), shortName(mItem), mLast, x, y, z);
+                        return JobStep::running();
+                    }
             if (r.state == JobState::Done && mLast.starts_with("prospect nether_brick"))
                 for (auto const& [key, value] : r.facts)
                     if (int x, y, z; key == "found" && std::sscanf(value.c_str(), "%d,%d,%d", &x, &y, &z) == 3) {
@@ -954,6 +965,15 @@ public:
                     mInner = makeProspect("nether_brick*", kProspectLegs);
                     break;
                 }
+            }
+            // Endermen in the Nether: in its warped forests, looked for first by their nylium. Not again
+            // after a look that found none: then the hunt looks where the bot is.
+            if (shortName(next.item) == "enderman" && (int)sp.getDimensionId() == 1 && !mFailed.starts_with("prospect warped_nylium") &&
+                !mProspected.contains("warped_nylium") && findBlocks(sp, BlockPattern("warped_nylium"), 24, 1).empty()) {
+                mProspected.insert("warped_nylium");
+                mLast  = "prospect warped_nylium (a warped forest)";
+                mInner = makeProspect("warped_nylium", kProspectLegs);
+                break;
             }
             mLast  = fmt::format("hunt {} for {} {}", next.item, next.count, shortName(next.toward));
             mInner = makeHunt(next.item, next.toward, next.count);
