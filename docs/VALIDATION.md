@@ -112,6 +112,20 @@ failed), en34 of (-176, -608) in 10.3. No death; one hurt by fire or lava (en31,
 crossing, about two for every block crossed; at one use a block, a diamond pickaxe (1561 uses)
 would last about one such crossing (computed, not seen: the pickaxe's wear was not read).
 
+**From y 15 to the blazes** (`kr obtain <bot> blaze_rod 6` from a walled pocket at y 15 about 100
+blocks short of (208, 496), (-176, -608), (-288, 480) and (48, -720), sent again after a stop; iron,
+diamond sword and pickaxe, bow, 64 arrows, shield, 3 cauldrons, 3 water buckets). On `71192e43…`
+(each tool's uses left in `bot_status`): no rods. eo1 and eo3 prospected, saw bricks and walked to
+them, ending at a pillar's foot at (161, 22, 425) and (-364, 26, 412); eo2 and eo4 had bricks in sight
+from the start and hunted where they stood. Every hunt then failed with no blaze within 48 blocks,
+sent again for the rest of the 20 min; three of the four died while it did. eo3's pickaxe went from
+1561 uses to 1219 in its walk of about 120 blocks. On `0eaef7b9…` (not kept: with no blaze within 48
+blocks, to a spawner in sight, else up to the highest brick in sight, six times at most): eo5 to eo8
+all died in 0.6 to 3.2 min. Three climbed from a pillar's foot, met blazes, wither skeletons and
+fireballs among 6 or 7 monsters, fled, and burned to death sinking in the lava sea beside the pillar
+(y 26 down to 24); eo7 met a blaze 15 blocks off, walked nearer and was killed there by wither
+skeletons and fireballs. The pillars stand in the lava sea.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
