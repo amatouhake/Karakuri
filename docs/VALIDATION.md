@@ -832,6 +832,89 @@ the case it was made for: a target at y 35 passes `y < 35`, and the lava sea at 
 feet, past the three the lava check reaches; the two deaths behind it (y 35, 36) would have passed it
 too. What these eight show is only that this filter made no difference.
 
+How the eight that died in or beside the lava sea from that start got there (eg71, eg73, eg83, eg87,
+eg88, eg91, eg94, eg97; the decision log's positions and the server log's lines over the last minute):
+four (eg71, eg83, eg88, eg94) stepped into it within 1 to 7 s of an attack starting (`hunt: after the
+nearest enderman`), no hit just before, after the hunt's own paths had brought them down near its
+shore; two fell into it from 15 and 18 blocks up in a flee (eg91) and a fight with magma cubes (eg97);
+two died fighting magma cubes on the shore at y 32 to 33 (eg73, eg87). The attack follows the game's
+own navigation.
+
+On `0f79add9…` (an attack stops and fails when the next two blocks the bot moves into, or toward the
+target before it moves, hold lava, fire or magma at the body or feet or as the first thing under a
+drop of up to 8; a hunt lets that target go without counting it as one got away): scenarios
+`nether_enderman_moat` (an enderman on an island in a lava pool two deep, one more on the bot's side,
+90 s) and `nether_enderman_ledge` (the bot 5 up on a shelf, lava two deep at its foot, the enderman on
+the floor past it, 60 s), 10 trials each against `03486fcf…`: no bot was hurt by lava in either, on
+either build (moat: pearls in 2 trials against 0, the attack stopping at the pool every time on
+`0f79add9…`; ledge: none on either). The arenas do not make the game's navigation walk into lava as
+the forest did. In the warped forest, the probe as above: 12 pearls in eg101 (8.9 min), eg102 (7.4),
+eg105 (11.6) from (-47, 58, 18), eg103 (10.5) from (-49, 57, 19), eg107 (9.4) from (-50, 56, 12), and
+13 in eg104 (14.3) and 12 in eg108 (11.9) from (-144, 35, 16), about 100 blocks west at the lava sea's
+edge (lava 4.6 blocks off, magma 1.4; no lava-free start a further 24 blocks away was found among the
+candidates); eg106 died at 3.2 min from (-49, 57, 19): the hunt went to ground at 11 health with an
+enderman near, and the enderman struck the bot four times from beside its hole while the reflexes,
+the bot being closed in, counted no threat and it rested; eg109 died at 8.3 min from (-144, 35, 16)
+with 8: on the shore at y 32 an enderman's hit put it into the lava as the attack stopped for it
+(`lava or fire on the way to the target`), and it burned after climbing out. 12 or more in 7 of 9
+within 15 minutes, two deaths, against 3 of 8 and two on `03486fcf…`.
+
+On `ad5a4206…` (that, and a bot closed in that an entity hit within 2 s counts the monsters round it
+again, so the fight reflex answers rather than the rest), four more: 12 pearls in eg111 (13.9 min) and
+eg112 (15.7) from (-47, 58, 18); eg113 died at 0.3 min from a new start at (-148, 41, -61), falling
+10 blocks into lava in a fight with a piglin; eg114 died at 4.7 min from (-144, 35, 16), fighting an
+enderman on the shore. On `0812b0f6…` (not kept, branch `shelved/hunt-shore`: a hunt also passes over
+a target with lava, fire or magma within two blocks sideways, at its feet or up to four under):
+12 pearls in eg122 (13.1 min) from (-47, 58, 18) and eg123 (11.4) from (-144, 35, 16); eg121 gave up
+with 5 at 13.6 min; eg124 died at 7.9 min from (-148, 42, -61): with every enderman near passed over,
+the obtain prospected for a warped forest again, its path bridged over the lava sea, and it burned
+fighting piglins there. 2 of 4.
+
+Scenarios, 10 trials each, `03486fcf…` against `ad5a4206…` (survived, unhurt): `spider_armed` 10, 0
+and 10, 0; `zombies3_iron` 10, 0 and 10, 0; `zombies4_iron` 10, 10 and 10, 9; `skeleton_close` 10, 10
+and 10, 10; `cave_hall_unarmed` 4, 4 and 5, 5; `hunt_enderman_iron` 10, 4 and 10, 8; `enderman_angry`
+6, 5 and 8, 6; `zombie_cave` 10, 10 and 10, 10; `digin_zombie_3` 10, 8 and 10, 10; `digin_zombie_6`
+10, 9 and 10, 10; `camped` 10, 5 and 10, 3; `rest_hurt_goto` 10, 10 and 10, 10; `blaze_pack_pillbox`
+10, 2 and 10, 1; `nether_blaze_hunt` 10, 4 (rods in 9 trials) and 9, 1 (in 7); `nether_lava_pool` 10, 4
+and 10, 4. In `nether_blaze_hunt` the attack stopped 69 times: the fireballs' fire on the floor counted
+as danger. So the attack now stops for lava only (fire and magma are walked through or on). Against
+`37a71612…` (lava only, and the target filter above): `nether_blaze_hunt` 8, 1 (rods in 4) and 10, 0
+(in 8); `blaze_pack_pillbox` 10, 2 and 10, 2; `nether_wither` 4, 0 and 2, 0; `nether_blaze_close` 10, 5
+and 10, 6; `hunt_enderman_iron` 10, 8 and 10, 9; `enderman_angry` 3, 2 and 3, 3; `nether_enderman_moat`
+9, 9 (pearls in 0) and 10, 9 (in 2). The attack did not stop once there. `03486fcf…` gave 6, 5 and
+3, 2 in `enderman_angry` one batch apart: at 10 trials these differ by chance as much as by build.
+
+On `5ef8bd69…` (811050d: the attack stops for lava only, and the closed-in rule), eight more, four
+from each of two starts. From (-47, 59, 18): 12 pearls in eg131 (7.4 min), eg135 (7.0) and eg136
+(11.2); 10 in eg132 at 20 min, alive. From (-144, 35, 16) and (-148, 42, -61): 12 in eg133 (17.2);
+eg134 died at 2.0 min, falling from a bridge a hunt's path built over the lava sea (`not where the
+step starts`), as eg124 had; eg137 (0.4 min) and eg138 (1.2 min) died to piglins (arrows, then lava;
+blows while digging in). 4 of 8 with 12, three deaths. On `aa943172…` (also: no bridge where lava
+is the first thing under it, down to 32 blocks): 12 in eg141 (17.2 min) and eg142 (16.5) from
+(-47, 59, 18) and eg144 (11.5) from (-144, 35, 16); eg143 died at 3.4 min from there, having dug in at
+the shore's height with an enderman near and fled out of the hole into the lava. On `025ea3da…` (also:
+in the Nether a golden piece is worn over any other in its slot), with golden boots in the pack, from
+the western starts only: 9 in eg151 and 7 in eg153 at 20 min, alive, from (-144, 35, 16); eg152 died at
+1.6 min from (-148, 42, -61), the boots worn: the fight reflex struck piglins, which it counted as
+threats, and they killed it; eg154 died at 0.7 min there, a fight with a magma cube ending in lava.
+
+Scenario `nether_piglin_gold` (three piglins round a bot in iron with golden boots in the pack, 60 s,
+10 trials; survived, unhurt): `03486fcf…` 6, 0 (iron boots kept: 2 points beat gold's 1);
+`025ea3da…` 10, 7; `45168b2f…` (a piglin counted as a threat only when it is after the bot, as an
+enderman is) 9, 9, the one death to a hoglin 6 s in. `nether_hoglin` 8, 0; 10, 1; 9, 1.
+On `45168b2f…` (139abbe), golden boots in the pack, the western starts again: eg161 gave up with none
+at 6.6 min from (-144, 35, 16), six attacks timing out walking after endermen it did not reach; eg163
+had 4 at 20 min there, alive; eg162 died at 14.4 min with none from (-148, 42, -61) (a ghast's
+fireballs, three flees from an angry enderman); eg164 died 4 s in at y 24 under a new start at
+(-49, 65, -20) that the probe chose with lava more than 8 blocks off but under it (the probe's, not
+counted). The western starts give few pearls on any of these builds: 12 in 4 of 18 there, against 12
+of 14 from (-47, 58, 18) and its neighbours on the builds with the attack stopping for lava.
+
+Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
+`portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
+`swim_across`, `fill_pit`, `clear_pit`, `shelter_ledge`, `obtain_stone_pickaxe`: all 10/10 alive and
+unhurt with the job done on both.
+
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
 escapes: `03486fcf…` (looks for ground within 2 cells: "no ground beside the fire to step onto", and
