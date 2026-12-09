@@ -907,8 +907,25 @@ at 6.6 min from (-144, 35, 16), six attacks timing out walking after endermen it
 had 4 at 20 min there, alive; eg162 died at 14.4 min with none from (-148, 42, -61) (a ghast's
 fireballs, three flees from an angry enderman); eg164 died 4 s in at y 24 under a new start at
 (-49, 65, -20) that the probe chose with lava more than 8 blocks off but under it (the probe's, not
-counted). The western starts give few pearls on any of these builds: 12 in 4 of 18 there, against 12
-of 14 from (-47, 58, 18) and its neighbours on the builds with the attack stopping for lava.
+counted). From the western starts on the builds with the attack stopping for lava: 12 in 4 of 11 in
+iron (eg104, eg108, eg133, eg144), and in 0 of 7 with golden boots (eg151 to eg163). The boots took
+the armor to 14, under the 15 (`kArmorAgainstDeadly`) at which a bot stands and fights an angry
+enderman: eg161 and eg162 fled endermen at full health (`none -> flee (hp 20 ... deadly ...)`), and
+eg161 to eg163 were each stopped by digging in while fleeing. So the Nether's gold is now the
+helmet only (a golden helmet gives 2, as iron's does). From (-47, 58, 18) and its neighbours, 12 of 14. On `2ca22497…` (the helmet only), a golden helmet in the pack, from (-144, 35, 16): 12 pearls in
+eg171 (12.5 min), eg172 (10.1) and eg174 (10.4); eg173 died at 9.7 min with 5, an enderman's hit on the
+shore putting it into the lava as the attack stopped for it. No piglin hit any of the four. 3 of 4,
+against 4 of 9 in iron from that start.
+
+On lab 2, `03486fcf…` against `2ca22497…` (survived, unhurt; 10 trials): `nether_piglin` (three
+piglins, no gold) 7, 0 and 8, 0, the piglins counted as threats once after the bot (`threats` 1 to 3 in
+the fight reflex's lines); `nether_piglin_gold` (a golden helmet in the pack) 9, 0 and 10, 10. The
+reflex set on `2ca22497…` alone: `spider_armed` 10, 0; `zombies3_iron` 10, 0; `zombies4_iron` 10, 7;
+`skeleton_close` 10, 10; `cave_hall_unarmed` 6, 5; `hunt_enderman_iron` 10, 6; `enderman_angry` 4, 3;
+`zombie_cave` 10, 10; `digin_zombie_3` 10, 8; `digin_zombie_6` 10, 10; `camped` 9, 3;
+`rest_hurt_goto` 10, 10; `blaze_pack_pillbox` 9, 2; `nether_blaze_hunt` 9, 0 (rods in 7);
+`nether_lava_pool` 10, 4: within what `03486fcf…` gave over its two batches above, but for `camped`
+and `blaze_pack_pillbox` one death each, where it had none.
 
 Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
 `portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
