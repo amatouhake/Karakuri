@@ -160,12 +160,14 @@ in the hole it dug in.
 
 Spawners (the same lab and build, a bot set at each fortress's point at y 48 and 72, `find_blocks
 mob_spawner` at radius 64): one or two at 9 of the 10, at y 56 to 76, 12 to 63 blocks from the point;
-none at (-288, 480). From eo31's pocket the nearest was 78 blocks off, past the hunt's 48.
+none at (-288, 480). Four of the looks meant for y 48 were made from about y 30, where the bot
+landed. From eo31's pocket the nearest was 78 blocks off, past the hunt's 48.
 
 From cover (`71192e43…`, a cobblestone box round the bot set by commands, floored and roofed, a window
 at head height toward a spawner 8 blocks off, then the obtain for 10 min; the bar set before: alive at
-10 min, rods in the pack). eo43 and eo44 on the second lab suffocated in 4 s: the box was not built
-round them (the trials do not count). eo41 (spawner (196, 70, 494)) and eo42 ((891, 70, 956)) both
+10 min, rods in the pack). eo43 and eo44 on the second lab suffocated in 4 s from the moment they were set in
+the box, though the server reported the box filled and its window placed; why is not known (the
+trials do not count). eo41 (spawner (196, 70, 494)) and eo42 ((891, 70, 956)) both
 found no clear shot through the window at the nearest blaze 6 to 8 blocks off and walked nearer,
 breaking out of the box: eo41 died to wither skeletons at 0.8 min, eo42 picked up 4 rods, dug in twice
 and died to a hoglin at 6.3 min. The hunt does not stay in cover.
