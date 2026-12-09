@@ -194,8 +194,8 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (!mStarted) {
-            int slot = findFoodSlot(sp);
-            if (slot < 0) return JobStep::fail("no food in the hotbar");
+            int slot = foodToHotbar(sp);
+            if (slot < 0) return JobStep::fail("no food");
             sp.setSelectedSlot(slot);
             mHunger = hunger(sp);
             mCount  = sp.getSelectedItem().mCount;

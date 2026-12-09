@@ -27,6 +27,8 @@ inline constexpr float kReach = 5.5f;
 
 float hunger(Player const& p);
 int   findFoodSlot(Player const& p); // -1 when there is none; prefers the selected slot
+bool  hasFood(Player const& p);      // anywhere in the inventory
+int   foodToHotbar(Player& p);       // findFoodSlot, after bringing food up from the inventory when the hotbar has none
 bool  isFood(Player const& p, int slot);
 
 std::string blockName(BlockSource& region, BlockPos const& pos);

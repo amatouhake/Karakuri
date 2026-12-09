@@ -53,6 +53,19 @@ int findFoodSlot(Player const& p) {
     return -1;
 }
 
+bool hasFood(Player const& p) {
+    for (int i = 0; i < p.getInventory().getContainerSize(); ++i)
+        if (isFood(p, i)) return true;
+    return false;
+}
+
+int foodToHotbar(Player& p) {
+    if (int s = findFoodSlot(p); s >= 0) return s;
+    for (int i = 9; i < p.getInventory().getContainerSize(); ++i)
+        if (isFood(p, i)) return slotToHotbar(p, i);
+    return -1;
+}
+
 std::string blockName(BlockSource& region, BlockPos const& pos) {
     return std::string(region.getBlock(pos).getTypeName());
 }
@@ -136,7 +149,7 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     Observation o;
     o.health         = (float)sp.getHealth();
     o.hunger         = hunger(sp);
-    o.hasFood        = findFoodSlot(sp) >= 0;
+    o.hasFood        = hasFood(sp);
     o.armed          = hasWeapon(sp);
     o.armor          = sp.getArmorValue();
     o.enclosed       = sp.isAlive() && enclosed(sp);
@@ -333,12 +346,14 @@ int bringToHotbar(Player& p, std::string const& name) {
 int slotToHotbar(Player& p, int from) {
     if (from < 9) return from;
     auto& inv = p.getInventory();
-    // An empty hotbar slot, else the selected one, else any other, but never a tool, a weapon or the
-    // bow: eyes of ender brought up in the sword's place left a bot in a stronghold's halls without
-    // a sword in the hotbar, where the fight reflex and `armed` look for one.
+    // An empty hotbar slot, else the selected one, else any other, but never a tool, a weapon, the
+    // bow or food: eyes of ender brought up in the sword's place left a bot in a stronghold's halls
+    // without a sword in the hotbar, where the fight reflex and `armed` look for one, and a potion
+    // brought up in the food's place left a bot in a hole at 7 health with hunger 17 for 9 minutes
+    // (eating looks in the hotbar only).
     auto kept = [&](int i) {
         auto const& it = inv.getItem(i);
-        return !it.isNull() && ((it.mItem.get() && it.mItem.get()->getAttackDamage() > 1) || it.getTypeName() == "minecraft:bow");
+        return !it.isNull() && ((it.mItem.get() && it.mItem.get()->getAttackDamage() > 1) || it.getTypeName() == "minecraft:bow" || isFood(p, i));
     };
     int to = -1;
     for (int i = 0; i < 9 && to < 0; ++i)

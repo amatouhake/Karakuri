@@ -91,7 +91,7 @@ public:
             }
             // Health comes back only at 18 hunger or more, and the eat reflex tops it up only under 14:
             // a bot dug in at 16 with hunger 16 sat its 90 s out and came out at 17.
-            if (hunger(sp) < 18 && hp < 20 && findFoodSlot(sp) >= 0) {
+            if (hunger(sp) < 18 && hp < 20 && hasFood(sp)) {
                 mInner = makeEat();
                 return JobStep::running();
             }
