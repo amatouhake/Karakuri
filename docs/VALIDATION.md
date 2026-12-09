@@ -84,7 +84,8 @@ eight headings; at each 10 blocks of height the lava and the air within `find_bl
 ball of about 2145 cells; where it was open the bot fell, 0 to 14 of 33 at a height): at y 15 a median
 of 0 air cells and 1 lava (lava in 26 of 33 columns, mostly single cells), at y 25 and 35 the lava sea
 (medians 57 and 71 lava), from y 45 to 105 caverns (medians of 78 to 250 air), at y 115 under the
-roof rock again (0 air, 1 lava). From y 15 at the same points round the two fortresses, bricks
+roof rock again (0 air, 1 lava). (`find_blocks` stops its rings once it has its 50 nearest, so counts over 50 are
+lower bounds; the zeros and the small counts are whole.) From y 15 at the same points round the two fortresses, bricks
 (their pillars down to y 22 to 31) showed from 14 of 16 points at 64 blocks, 13 at 96, 8 at 128, 5
 at 160, and from both fortresses' own points. Eight more fortresses of the map ((-176, -608), (48, -720),
 (1040, 288), (880, 960), (224, 1056), (-656, -592), (-720, -1216), (-1360, -608)), from y 15 at each
@@ -119,12 +120,14 @@ diamond sword and pickaxe, bow, 64 arrows, shield, 3 cauldrons, 3 water buckets)
 them, ending at a pillar's foot at (161, 22, 425) and (-364, 26, 412); eo2 and eo4 had bricks in sight
 from the start and hunted where they stood. Every hunt then failed with no blaze within 48 blocks,
 sent again for the rest of the 20 min; three of the four died while it did. eo3's pickaxe went from
-1561 uses to 1219 in its walk of about 120 blocks. On `0eaef7b9…` (not kept: with no blaze within 48
+1561 uses to 1219 over its prospect, its walk (about 82 blocks across) and 20 min of hunts. On `0eaef7b9…` (not kept: with no blaze within 48
 blocks, to a spawner in sight, else up to the highest brick in sight, six times at most): eo5 to eo8
-all died in 0.6 to 3.2 min. Three climbed from a pillar's foot, met blazes, wither skeletons and
-fireballs among 6 or 7 monsters, fled, and burned to death sinking in the lava sea beside the pillar
-(y 26 down to 24); eo7 met a blaze 15 blocks off, walked nearer and was killed there by wither
-skeletons and fireballs. The pillars stand in the lava sea.
+all died in 0.6 to 3.2 min. eo5 hunted from the pillar's foot and eo6 after one climb to y 32: each
+went up beside the pillar on blocks it placed (to y 47 and 55), a flee from 4 monsters began up
+there, and each fell into the lava sea beside the pillar and burned to death sinking (y 31 down to
+24). eo8 was struck by a fireball on its second climb, with no threat counted, and went the same
+way. eo7 met a blaze 15 blocks off, walked nearer and was killed there by wither skeletons and
+fireballs. The pillars stand in the lava sea.
 
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
