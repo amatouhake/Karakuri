@@ -79,6 +79,15 @@ y 40 and from y 70 alike. An earlier sweep along the four axes from (0, 70, 0) d
 place back; its one hit, a brick 60 blocks off at (-60, 26, -577), puts the bot at y 26, so it does not
 stand for a walk at one height and is left out.
 
+**Rock by height** (first lab, the same bot, at 33 columns: (0, 0) and 96 to 384 blocks out along
+eight headings; at each 10 blocks of height the lava and the air within `find_blocks`' radius 8, a
+ball of about 2145 cells; where it was open the bot fell, 0 to 14 of 33 at a height): at y 15 a median
+of 0 air cells and 1 lava (lava in 26 of 33 columns, mostly single cells), at y 25 and 35 the lava sea
+(medians 57 and 71 lava), from y 45 to 105 caverns (medians of 78 to 250 air), at y 115 under the
+roof rock again (0 air, 1 lava). From y 15 at the same points round the two fortresses, bricks
+(their pillars down to y 22 to 31) showed from 14 of 16 points at 64 blocks, 13 at 96, 8 at 128, 5
+at 160, and from both fortresses' own points.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
