@@ -195,6 +195,24 @@ void bridgeGap() {
     check(none.state != SearchState::Found, "bridge: no path without blocks");
 }
 
+// No bridge over lava, however far down: two bots fell from bridges a hunt's paths built over the
+// Nether's lava sea when a step went wrong, and burned.
+void bridgeOverLava() {
+    MapWorld w({
+        corridor("BBBBBBBBBB"),
+        corridor("BBBLLLBBBB"), // y1: lava at the gap's bottom, 4 under the bridge
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB...BBBB"), // y5
+        corridor(".........."),
+        corridor(".........."),
+        corridor("..........", '.'),
+    });
+    auto r = run(w, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
+    check(r.state != SearchState::Found && count(r.path, Move::Bridge) == 0, "bridge: none over lava");
+}
+
 void lavaDetour() {
     // Open floor, lava pool in the middle of the straight line.
     std::vector<std::string> floor   = {"BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB"};
@@ -338,6 +356,7 @@ void pathfinderTests() {
     climbToHeight();
     standsOnItsOwnBreak();
     bridgeGap();
+    bridgeOverLava();
     lavaDetour();
     noDigNextToLava();
     noDigUnderSand();

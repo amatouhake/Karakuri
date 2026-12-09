@@ -42,6 +42,16 @@ char const* toString(SearchState s) {
 
 bool canOccupy(Cell const& c) { return c.kind == CellKind::Air || c.kind == CellKind::Passable; }
 bool canStandOn(Cell const& c) { return c.kind == CellKind::Solid || c.kind == CellKind::Partial; }
+// Lava under `c` (open) before anything else, down to the Nether's lava sea from a forest's floor:
+// a bot that falls from a bridge there burns. Two hunts' bridges over the sea lost their bots.
+static bool overLava(WorldView const& w, Pos c) {
+    for (int d = 1; d <= 32; ++d) {
+        Cell b = w.cell({c.x, c.y - d, c.z});
+        if (canOccupy(b)) continue;
+        return b.kind == CellKind::Danger;
+    }
+    return false;
+}
 bool canBreak(Cell const& c) {
     return c.breakTicks >= 0
         && (c.kind == CellKind::Solid || c.kind == CellKind::Partial || c.kind == CellKind::Obstacle);
@@ -155,7 +165,7 @@ void Search::expand(WorldView const& w, Pos p) {
             if (head >= 0 && feet >= 0) {
                 if (canStandOn(floor)) {
                     relax(p, s, Costs::walk + head + feet, sc);
-                } else if (canOccupy(floor) && canStandOn(standing)) {
+                } else if (canOccupy(floor) && canStandOn(standing) && !overLava(w, n.down())) {
                     s.move  = Move::Bridge;
                     s.place = n.down();
                     relax(p, s, Costs::walk + Costs::place + head + feet, sc + 1);
