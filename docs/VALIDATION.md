@@ -760,6 +760,19 @@ count. eg4 (0, 600) killed 3 endermen and had 3 pearls at 20 min, alive; eg8 (0,
 drowned by the shore, and had none (where the drops went was not read); eg10 (0, 600) was killed by a
 spider at 4.4 min after a dig-in, having seen no enderman. 3 pearls in about 45 minutes of hunting, 6
 endermen killed: at that rate twelve take about three hours.
+Two more from plains found by `locate biome minecraft:plains`: eg13 killed 3 and was killed by an
+enderman at 16.5 min (its pearls then were not read), eg14 had 2 at 20 min, alive.
+
+In a warped forest in the Nether (2026-12-09, `71192e43…`, the same kit, a walled pocket at the
+forest's warped nylium above the lava sea near (-97, 59, 17), the obtain for 20 min; four earlier
+starts burned while being placed and do not count): eg21 (first lab) had 3 pearls at 3.0 min, then
+fell from y 68 into the lava sea after a fight with an enderman and burned; eg22 (second lab) had 6 at
+8.4 min (19 attacks ended with the enderman down), then fled endermen at 8 health, fell into the lava
+sea at y 31 and burned. 9 pearls in about 11 minutes, near a pearl a minute, against about one in 15
+minutes on the Overworld's plains; both bots died in the lava sea by the forest. (The probe read the
+pack after death, when it is empty: the pearls are from the decision log's snapshots.) `nether_enderman_hunt`
+(three endermen in the Nether hall, 3 pearls asked, 150 s; not kept) picked up 7 pearls over 10 trials,
+all alive.
 
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
