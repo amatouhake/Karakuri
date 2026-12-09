@@ -774,6 +774,19 @@ pack after death, when it is empty: the pearls are from the decision log's snaps
 (three endermen in the Nether hall, 3 pearls asked, 150 s; not kept) picked up 7 pearls over 10 trials,
 all alive.
 
+Eight more there, the probe now reading the most pearls held from the decision log (four on
+`71192e43…`, eg31, eg32 first lab and eg41, eg42 second; four on `80a1e3bb…`, not kept: a hunt passes
+over a target with lava or magma within two blocks of its feet, eg33, eg34, eg43, eg44):
+
+| Build | 12 pearls (min) | Others |
+|---|---|---|
+| `71192e43…` | eg31 (15.4), eg32 (10.2) | eg41 dead at 1.0 min, 0; eg42 0 at 10.3 min ("three enderman in a row got away") |
+| `80a1e3bb…` | eg34 (19.0) | eg33 dead at 1.4 min, 0; eg43 dead at 16.8 min, 2; eg44 killed by endermen at 13.1 min, 10 held |
+
+12 pearls in 3 of 8 within 20 min. Three of the four deaths began with lava a block or two from the
+start pocket, at (-99, 63, 22) or (-84, 50, 23), within the first minute and a half, as the bot's
+first paths broke out of it; the lava rule made no difference these eight show.
+
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
 iron armor with an iron sword; the animals and monsters summoned. A scratch probe, not a tracked tool.
