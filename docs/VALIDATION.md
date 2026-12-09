@@ -791,6 +791,11 @@ looks for warped nylium before an enderman hunt in the Nether; here it never did
 24 blocks of the start): 12 pearls in eg52 (8.7 min) and eg53 (11.7 min), 6 in eg51 at 20 min (alive),
 and eg54 died at 8.4 min with 1. So far 5 of 12 Nether starts by warped nylium got all 12 within 20
 min, and 9 of 12 got some.
+From a walled pocket at (100, 70, 180), about 135 blocks from the nearest warped forest (12, 67, 76),
+on `854f5acd…`: the obtain looked for warped nylium first in all four. eg62 found it at (-1, 40, 124),
+walked there, had 3 pearls and died burning at 16.1 min; eg61 looked again after each stop and died
+burning at 17.3 min with none; eg63 (magma, then burning, 5.0 min) and eg64 (magma cubes, burning,
+2.2 min) died on the way. Across the Nether's floor, as for the fortresses, the burning kills first.
 
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
