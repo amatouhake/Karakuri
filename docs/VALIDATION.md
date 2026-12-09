@@ -158,6 +158,18 @@ eo32 burned in the lava sea at y 23 after falling, no ground beside it; eo34 amo
 arrows and fireballs, after a dig-in; eo35 burning, a fall, then fire; eo36 to wither skeletons, dying
 in the hole it dug in.
 
+Spawners (the same lab and build, a bot set at each fortress's point at y 48 and 72, `find_blocks
+mob_spawner` at radius 64): one or two at 9 of the 10, at y 56 to 76, 12 to 63 blocks from the point;
+none at (-288, 480). From eo31's pocket the nearest was 78 blocks off, past the hunt's 48.
+
+From cover (`71192e43…`, a cobblestone box round the bot set by commands, floored and roofed, a window
+at head height toward a spawner 8 blocks off, then the obtain for 10 min; the bar set before: alive at
+10 min, rods in the pack). eo43 and eo44 on the second lab suffocated in 4 s: the box was not built
+round them (the trials do not count). eo41 (spawner (196, 70, 494)) and eo42 ((891, 70, 956)) both
+found no clear shot through the window at the nearest blaze 6 to 8 blocks off and walked nearer,
+breaking out of the box: eo41 died to wither skeletons at 0.8 min, eo42 picked up 4 rods, dug in twice
+and died to a hoglin at 6.3 min. The hunt does not stay in cover.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
