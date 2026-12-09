@@ -106,6 +106,9 @@ struct Observation {
 // Nearer than this a monster that shoots hits in hand too (a blaze came up to a blocking bot and did).
 inline constexpr float kInHand = 3.0f;
 
+// Hit by an entity within this many ticks, a bot closed in is not taken to be out of reach.
+inline constexpr int kStruckInHole = 40;
+
 // The smallest arc (degrees) that holds all these directions (degrees): 360 less the widest gap between them.
 inline float arcSpan(std::vector<float> deg) {
     if (deg.size() < 2) return 0.0f;
@@ -266,7 +269,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.fireball       = shotAt(o);
     for (auto const& m : o.monsters)
         if (m.charging && m.sees && detail::dist(o.eyeX, o.eyeY, o.eyeZ, m) <= kChargeSeen) b.fireball = true;
-    if (o.enclosed) return b; // a monster outside a closed shelter or hole cannot reach the bot
+    // A monster outside a closed shelter or hole cannot reach the bot, unless one just did: an
+    // enderman struck a bot dug in from beside its hole four times, while the reflexes counted no
+    // threat and it rested, and killed it (VALIDATION.md 2026-12-10).
+    if (o.enclosed && o.ticksSinceHurt > kStruckInHole) return b;
 
     float nearest = 1e30f;
     std::vector<float> shooters; // the directions of those counted that shoot from out of reach

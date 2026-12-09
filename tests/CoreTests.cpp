@@ -773,6 +773,10 @@ void observation() {
     o.enclosed = true;
     auto shut  = bodyState(o);
     check(!shut.threatNear && shut.threats == 0 && !shut.deadly && shut.creeper > 1e8f && !shut.pursued, "closed in, nothing counts");
+    o.ticksSinceHurt = 5;
+    auto struck      = bodyState(o);
+    check(struck.threatNear && struck.threats > 0, "closed in but just hit by one: the hole did not keep it off, so they count");
+    o.ticksSinceHurt = 100000;
 
     // The flee looks at everything within 16 sideways and 8 up or down, seen or not.
     o.enclosed = false;
