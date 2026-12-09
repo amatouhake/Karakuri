@@ -184,6 +184,16 @@ all 6 rods in 7.2 min, alive, after one dig-in; eo57 2 rods, alive at 10 min; eo
 min burning at y 42 after falling; eo56's cleared room had no floor and it fell to the lava sea at once
 (the trial does not count). Alive at 10 min 2 of 3.
 
+Not kept (`e6f510e8…`): a hunt with no clear shot from cover (a roof, walls round the feet, one or two
+openings at head height) waited 2 s and looked again, for up to 2 min, before walking out. From the
+box 8 blocks from a spawner (obtain, 10 min): eo63 (196, 70, 494) waited, found no clear shot through
+the window at blazes 6 to 14 blocks off again and again, got no rod and was alive at 10 min; eo64
+(891, 70, 956) killed one blaze with 3 arrows (the rod not picked up), waited out its 2 min and was
+killed by a fireball 6 blocks out of the box at 3.3 min. eo61 and eo62 on the second lab suffocated
+in 4 s again, at the same two places as eo43 and eo44. `blaze_pack_pillbox`: 10 of 10 survived and 1
+job done on `71192e43…`, 9 of 10 and 2 on `e6f510e8…`. A window one block wide gives the bow almost no
+shot.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
