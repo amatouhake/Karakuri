@@ -86,7 +86,16 @@ of 0 air cells and 1 lava (lava in 26 of 33 columns, mostly single cells), at y 
 (medians 57 and 71 lava), from y 45 to 105 caverns (medians of 78 to 250 air), at y 115 under the
 roof rock again (0 air, 1 lava). From y 15 at the same points round the two fortresses, bricks
 (their pillars down to y 22 to 31) showed from 14 of 16 points at 64 blocks, 13 at 96, 8 at 128, 5
-at 160, and from both fortresses' own points.
+at 160, and from both fortresses' own points. Eight more fortresses of the map ((-176, -608), (48, -720),
+(1040, 288), (880, 960), (224, 1056), (-656, -592), (-720, -1216), (-1360, -608)), from y 15 at each
+one's point and 64 blocks out along the four axes: seen from all eight points and from 36 of the 40
+looks, their nearest bricks at y 23 to 30.
+
+The same crossing from y 45 (second lab, `a0ef0581…`, the start pocket walled with netherrack, toward
+(208, 496), (-288, 480), (48, -720) and (-176, -608)): en25 came within 203 blocks and died in the lava
+sea at 5.5 min; en26 stood 20 min with 45 of 47 legs failed for no progress; en27 died in the lava
+sea at 1.8 min; en28 stopped on three no-path failures in a row at 2.6 min. Their paths broke about 5
+blocks each.
 
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
