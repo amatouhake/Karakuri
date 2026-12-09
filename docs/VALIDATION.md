@@ -194,6 +194,22 @@ in 4 s again, at the same two places as eo43 and eo44. `blaze_pack_pillbox`: 10 
 job done on `71192e43…`, 9 of 10 and 2 on `e6f510e8…`. A window one block wide gives the bow almost no
 shot.
 
+Diamond against iron, paired (`71192e43…`, the open start as above with a floor put under the room
+where there was none, six spawners, each with diamond armor and a milk bucket and again with iron, the
+obtain for 10 min; ef71 to ef76 first lab, ef81 to ef86 second):
+
+| Spawner near | Diamond | Iron |
+|---|---|---|
+| (196, 70, 494) | 7 rods, alive | 4 rods, alive |
+| (1079, 62, 267) | dead at 9.1 min (burning) | 6 rods in 5.7 min, alive |
+| (257, 56, 1086) | dead at 0.9 min (burning) | dead at 0.5 min (a blaze) |
+| (-709, 70, -1190) | dead at 1.8 min (burning) | 3 rods, alive |
+| (-180, 57, -597) | 5 rods, alive | dead at 1.1 min (a piglin) |
+| (-623, 68, -588) | dead at 1.9 min (a blaze) | dead at 1.8 min (the Wither) |
+
+Alive at 10 min: diamond 2 of 6, iron 3 of 6; all 6 rods: 1 of 6 each. The armor made no difference
+that six pairs show; over the twelve, 2 got all their rods (17 %), near the 25 % of the table above.
+
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
 blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
