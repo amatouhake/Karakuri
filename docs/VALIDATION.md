@@ -196,7 +196,7 @@ shot.
 
 Diamond against iron, paired (`71192e43…`, the open start as above with a floor put under the room
 where there was none, six spawners, each with diamond armor and a milk bucket and again with iron, the
-obtain for 10 min; ef71 to ef76 first lab, ef81 to ef86 second):
+obtain for 10 min; eo71 to eo76 first lab, eo81 to eo86 second):
 
 | Spawner near | Diamond | Iron |
 |---|---|---|
@@ -207,8 +207,10 @@ obtain for 10 min; ef71 to ef76 first lab, ef81 to ef86 second):
 | (-180, 57, -597) | 5 rods, alive | dead at 1.1 min (a piglin) |
 | (-623, 68, -588) | dead at 1.9 min (a blaze) | dead at 1.8 min (the Wither) |
 
-Alive at 10 min: diamond 2 of 6, iron 3 of 6; all 6 rods: 1 of 6 each. The armor made no difference
-that six pairs show; over the twelve, 2 got all their rods (17 %), near the 25 % of the table above.
+Alive at 10 min: diamond 2 of 6, iron 3 of 6; all 6 rods within the 10 min: 1 of 6 each (three of the
+living held 3 to 5 when the time ran out). 7 deaths in about 61 minutes alive, 1.1 per 10 minutes, as
+in the table above; 6 of the 7 within 2 min of being set by the spawner. The armor made no difference
+that six pairs show. (These starts are set beside a spawner by teleport, not those of the table.)
 
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
