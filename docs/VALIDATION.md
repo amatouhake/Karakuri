@@ -73,9 +73,9 @@ the lab world's Nether, an oracle map): 20 fortresses and 41 bastions, about one
 **How far a fortress shows** (second lab, `25dbdb0d…`: a bot kept from harm by effects, reflexes off,
 teleported to eight points 64, 96, 128, 160 and 192 blocks out from (208, 496) and (-288, 480), its
 place read back before `find_blocks nether_brick*` with the 64-block look, after 6 s for the chunks;
-where the point was open the bot fell, down to y 20 to 33, and looked from there). Seen from 15 and
-16 of 16 points at 64 blocks, 14 and 13 at 96, 10 and 11 at 128, 6 and 5 at 160, 2 and 1 at 192, from
-y 40 and from y 70 alike. An earlier sweep along the four axes from (0, 70, 0) did not read the bot's
+where the point was open the bot fell, down to y 20 to 33, and looked from there). Seen from y 40 and
+from y 70 (the counts in that order) from 15 and 15 of 16 points at 64 blocks, 14 and 13 at 96, 10
+and 11 at 128, 6 and 5 at 160, 2 and 1 at 192. An earlier sweep along the four axes from (0, 70, 0) did not read the bot's
 place back; its one hit, a brick 60 blocks off at (-60, 26, -577), puts the bot at y 26, so it does not
 stand for a walk at one height and is left out.
 
@@ -108,7 +108,7 @@ burned it to death 301 blocks short.
 The same crossing toward (-176, ?, -608) (first lab, from (0, 70, 0) at y 70, iron, a shield, 64
 cobblestone): on `25dbdb0d…` en11 to en13 died after 3.5, 3.1 and 4.3 min, 55 to 190 blocks out, all
 three in the lava sea at y 31: a ghast's fireball blew en11 off a ledge at y 49 and en12 off a bridge
-at y 70, and en13 fell from a bridge at y 70; each burned from 16 to 20 health to dead in about 5 s,
+at y 70, and en13 fell from a bridge at y 70; each burned to death in about 5 s (en11 from 10 health, the others from 16 and 20),
 the fire reflex finding no ground within 2 blocks. Legs had bridged up to 41 blocks in the open over
 the sea, 31 cobblestone in one leg. With a bridge over a drop of 4 or more costing as much as four
 netherrack blocks dug (`60b1ee91…`, not kept): en14 bridged on over the sea until it had no block to
@@ -125,7 +125,7 @@ planned path, and holds off the other reflexes while it does): 10 and 10 alive, 
 median of 3 health left, the second 17. `fire_shaft` 10 on both. In the hole the bot had gone for
 its cauldron first (set off on the tick it fell in, before its body was in the lava) and was at 4
 health when that gave up; on `a0ef0581…` (lava touching the body drops the cauldron, and out first):
-10 and 10 alive with a median of 20 and 17, 8 of 10 in the hole unhurt; `nether_fire_pit` and
+10 and 10 alive with a median of 20 and 17 health left (every trial had the bot climb out of lava); `nether_fire_pit` and
 `nether_fire_hole` 10 and 10 (median 19 and 18), as on the build before (`4ae9dca0…`, the same counts).
 
 **At a fortress with a cauldron** (`probe_f.py` as above with a cauldron and a water bucket as well,
@@ -619,6 +619,15 @@ The pumpkin and enderman fields of `fight_dragon`'s result on `1107a1a5…` (pk1
 without an agent): `pumpkin: worn`, `endermen_after_bot: 0`, the dragon dead in 40 arrows, home.
 
 ## 2026-12-08: hunting for drops (toward tasks F and G)
+
+**Ender pearls from the world's spawn at night** (2026-12-09, second lab, `25dbdb0d…`, `kr obtain <bot>
+ender_pearl 12` sent again 15 s after a reflex stopped it; diamond sword and pickaxe, iron, a bow,
+64 arrows and cobblestone, food, a shield, midnight held, normal difficulty): no pearl in eg1 (15 min)
+or eg2 (2.7 min). The hunt's search legs went up to a platform at y 100 over spawn that the world
+template has, where zombies, skeletons and spiders kept the bot fleeing and digging in; endermen were
+seen 23 to 35 blocks off and lost; eg2 spent its 64 cobblestone on paths and ended with "no path (1
+nodes searched, 0 scaffold blocks to place)" on three search legs in a row. The start is not a fair
+one for G: a probe from open ground away from spawn is still to be run.
 
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
