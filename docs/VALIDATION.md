@@ -142,7 +142,17 @@ bar set before: up alive with hall bricks in sight). Up in 2 of 8: eo13 (96 shor
 (-288, 480)) with none in sight, then died walking to the fortress. Three died on the way up, in the
 lava sea at y 25 to 32 (eo12, eo22, eo24); three found no path within 20 000 nodes and stood at y 23
 to 25 (eo11, eo14, eo21; eo21 died later). The rock under the fortresses is not solid from y 15 to the
-halls: the lava sea at y 31 lies across the way up.
+halls (a guess: what is over eo11, eo14 and eo21 was not read). The three deaths on the way up began on
+the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse set a cauldron
+down beside the pillar and the bot fell while getting into it.
+
+At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
+from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had
+one when it died). Alive at 5 min: 2 of 6, and those two (eo31, eo33) stood in their pockets the whole
+time, the hunt failing with no blaze within 48 blocks after 0 search legs. Four died in 1.0 to 2.5 min:
+eo32 burned in the lava sea at y 23 after falling, no ground beside it; eo34 among a hoglin, skeletons'
+arrows and fireballs, after a dig-in; eo35 burning, a fall, then fire; eo36 to wither skeletons, dying
+in the hole it dug in.
 
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
