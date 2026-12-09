@@ -753,6 +753,14 @@ seen 23 to 35 blocks off and lost; eg2 spent its 64 cobblestone on paths and end
 nodes searched, 0 scaffold blocks to place)" on three search legs in a row. The start is not a fair
 one for G: a probe from open ground away from spawn is still to be run.
 
+Away from spawn (2026-12-09, `71192e43…`, the same kit and night, the bot set 600 blocks out in each
+direction, the obtain for 20 min). Of eight trials five began in or beside the sea (the placing command
+found no dry ground, or the biome lookup did not parse) or fell before they were placed; those do not
+count. eg4 (0, 600) killed 3 endermen and had 3 pearls at 20 min, alive; eg8 (0, -600) killed 3, among
+drowned by the shore, and had none (where the drops went was not read); eg10 (0, 600) was killed by a
+spider at 4.4 min after a dig-in, having seen no enderman. 3 pearls in about 45 minutes of hunting, 6
+endermen killed: at that rate twelve take about three hours.
+
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
 iron armor with an iron sword; the animals and monsters summoned. A scratch probe, not a tracked tool.
