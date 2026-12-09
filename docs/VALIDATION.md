@@ -795,7 +795,12 @@ From a walled pocket at (100, 70, 180), about 135 blocks from the nearest warped
 on `854f5acd…`: the obtain looked for warped nylium first in all four. eg62 found it at (-1, 40, 124),
 walked there, had 3 pearls and died burning at 16.1 min; eg61 looked again after each stop and died
 burning at 17.3 min with none; eg63 (magma, then burning, 5.0 min) and eg64 (magma cubes, burning,
-2.2 min) died on the way. Across the Nether's floor, as for the fortresses, the burning kills first.
+2.2 min) died on the way. These pearl probes (eg21 to eg64) carried one water bucket and no cauldron,
+which the douse needs in the Nether (the fortress probes carried three of each), so the deaths that
+came burning away from lava (eg33, eg41, eg61, eg63, eg64) may be the kit's. Of their eleven deaths,
+five began in the lava sea (eg21 and eg54 fell in after a fight with an enderman, eg22 followed a hunt's
+path down to it, eg43 and eg62 not traced), five burning away from it and one to endermen (eg44); in
+all the warped-pocket starts (eg21 to eg44) the first burn was lava beside the pocket.
 
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
