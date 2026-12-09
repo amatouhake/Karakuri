@@ -802,6 +802,15 @@ five began in the lava sea (eg21 and eg54 fell in after a fight with an enderman
 path down to it, eg43 and eg62 not traced), five burning away from it and one to endermen (eg44); in
 all the warped-pocket starts (eg21 to eg44) the first burn was lava beside the pocket.
 
+Eight more on `03486fcf…` (HEAD at 1417db6) with the fortress probes' kit (three cauldrons, three water
+buckets) and a start on warped nylium at (-47, 58, 18), chosen as the first of 20 spread over the
+forest with no lava within 8 blocks and no magma within 6, unwalled: 12 pearls in eg75 (11.6 min),
+eg77 (11.2) and eg78 (12.4); 11 in eg72 at 20 min, alive (it dug in fleeing three times and was sent
+again). eg71 died in the lava sea (y 30) at 2.1 min with 1, eg73 to magma cubes by it (y 33) at 6.4 min
+with 8; eg74 (0, 6.6 min) and eg76 (1, 8.0 min) were given up after two hunts in which three endermen
+in a row were not reached: every attack timed out walking after an enderman 9 to 12 blocks off over the
+forest's ground. 12 in 3 of 8, 11 or more in 4; two deaths in 8.
+
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
 escapes: `03486fcf…` (looks for ground within 2 cells: "no ground beside the fire to step onto", and
