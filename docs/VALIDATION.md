@@ -820,14 +820,17 @@ and four deaths, against 3 of 8 and two. Both bots that died in the lava sea had
 enderman by its shore (y 35, 36).
 
 The same eight on `f8338ecd…` (not kept, branch `shelved/hunt-lavasea`: a hunt in the Nether passes
-over a target whose feet are below y 35 or with lava or magma within two blocks, and lets one go that
-gets there during the attack): 12 pearls in eg92 (12.8 min) and eg93 (18.8); 10 in eg98 and 6 in eg96
-at 20 min, alive; eg91 died in the lava sea (y 28) at 6.4 min with 3, fleeing magma cubes on a path
-the flee picked; eg94 (y 29, 1.9 min, 1 held) and eg97 (y 27, 15.1 min, 4
-held) burned after the hunt had let endermen go by the lava (`let the enderman go by the lava`) and
-was after another 8 to 10 blocks off, or a magma cube's hit; eg95 was killed by an enderman beside the
-start at 0.5 min. 12 in 2 of 8 and four deaths. The rule fired in every run, but the deaths came on
-the bot's own way, not from a target it chose by the lava.
+over a target whose feet are below y 35 or with lava or magma within two blocks across and three
+below, and lets one go that gets there during the attack): 12 pearls in eg92 (12.8 min) and eg93
+(18.8); 10 in eg98 and 6 in eg96 at 20 min, alive; eg91 died in the lava sea (y 28) at 6.4 min with 3,
+fleeing magma cubes on a path the flee picked; eg94 (y 29, 1.9 min, 1 held) burned after walking a
+hunt's path down to an enderman at y 35 (`goto (-61,35,16)`, ten descends); eg97 (y 27, 15.1 min, 4
+held) burned in a fight with magma cubes while after an enderman, having walked a hunt's path down
+from y 68; eg95 died beside the start at 0.5 min after two hits by an enderman (17, then 13 health
+logged; what took the rest is not in the log). 12 in 2 of 8 and four deaths. The rule did not cover
+the case it was made for: a target at y 35 passes `y < 35`, and the lava sea at y 31 is four below its
+feet, past the three the lava check reaches; the two deaths behind it (y 35, 36) would have passed it
+too. What these eight show is only that this filter made no difference.
 
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
