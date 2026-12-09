@@ -786,6 +786,11 @@ over a target with lava or magma within two blocks of its feet, eg33, eg34, eg43
 12 pearls in 3 of 8 within 20 min. Three of the four deaths began with lava a block or two from the
 start pocket, at (-99, 63, 22) or (-84, 50, 23), within the first minute and a half, as the bot's
 first paths broke out of it; the lava rule made no difference these eight show.
+From a walled pocket at (0, 70, 0) in the Nether, about 100 blocks from that forest (`854f5acd…`, which
+looks for warped nylium before an enderman hunt in the Nether; here it never did, nylium being within
+24 blocks of the start): 12 pearls in eg52 (8.7 min) and eg53 (11.7 min), 6 in eg51 at 20 min (alive),
+and eg54 died at 8.4 min with 1. So far 5 of 12 Nether starts by warped nylium got all 12 within 20
+min, and 7 of 12 got some.
 
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
