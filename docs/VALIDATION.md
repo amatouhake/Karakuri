@@ -819,6 +819,16 @@ min, eg85 to endermen at 2.6 min, eg87 to magma cubes by the lava sea (y 33) at 
 and four deaths, against 3 of 8 and two. Both bots that died in the lava sea had gone after an
 enderman by its shore (y 35, 36).
 
+The same eight on `f8338ecd…` (not kept, branch `shelved/hunt-lavasea`: a hunt in the Nether passes
+over a target whose feet are below y 35 or with lava or magma within two blocks, and lets one go that
+gets there during the attack): 12 pearls in eg92 (12.8 min) and eg93 (18.8); 10 in eg98 and 6 in eg96
+at 20 min, alive; eg91 died in the lava sea (y 28) at 6.4 min with 3, fleeing magma cubes on a path
+the flee picked; eg94 (y 29, 1.9 min, 1 held) and eg97 (y 27, 15.1 min, 4
+held) burned after the hunt had let endermen go by the lava (`let the enderman go by the lava`) and
+was after another 8 to 10 blocks off, or a magma cube's hit; eg95 was killed by an enderman beside the
+start at 0.5 min. 12 in 2 of 8 and four deaths. The rule fired in every run, but the deaths came on
+the bot's own way, not from a target it chose by the lava.
+
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
 escapes: `03486fcf…` (looks for ground within 2 cells: "no ground beside the fire to step onto", and
