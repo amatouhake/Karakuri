@@ -11,6 +11,7 @@
 
 #include "ll/api/service/Bedrock.h"
 #include "ll/api/thread/ServerThreadExecutor.h"
+#include "mc/world/item/Item.h"
 #include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 
 #include "mc/server/SimulatedPlayer.h"
@@ -172,7 +173,10 @@ json botStatus(std::string const& name) {
     for (int s = 0; s < container.getContainerSize(); ++s) {
         auto const& it = container.getItem(s);
         if (it.isNull()) continue;
-        inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
+        json e = {{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}};
+        // A tool's wear: tunnelling through the Nether breaks about two blocks for each block crossed.
+        if (auto* item = it.mItem.get(); item && it.isDamageableItem()) e["uses_left"] = (int)item->getMaxDamage() - (int)it.getDamageValue();
+        inv.push_back(std::move(e));
     }
     out["inventory"] = inv;
     // Worn, apart from the inventory: a fight swaps the helmet for a carved pumpkin and back, and agents
