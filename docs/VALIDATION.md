@@ -107,10 +107,10 @@ sent to y 15, from a walled pocket at y 15 under (0, 0), iron, a shield, a diamo
 cobblestone): all four reached the column of their fortress's `locate` point, en31 within 13 blocks
 of (208, 496) in 8.5 min, en32 within 1 of (-288, 480) in 9.3, en33 of (48, -720) in 12.3 (2 legs
 failed), en34 of (-176, -608) in 10.3. No death; one hurt by fire or lava (en31, then burning from 18 to
-10 after a piglin and an arrow), magma cubes took en33 to 8, arrows the rest. About 2.6 km in 40 min,
-1.1 blocks a second with the probe's pauses between legs. The paths broke 1072 to 1476 blocks a
-crossing, about two for every block crossed: a diamond pickaxe (1561 uses) lasts about one such
-crossing.
+10 after a piglin and an arrow), magma cubes took en33 to 8, arrows the rest. About 2.45 km in 40 min,
+1.0 blocks a second with the probe's pauses between legs. The paths broke 1072 to 1476 blocks a
+crossing, about two for every block crossed; at one use a block, a diamond pickaxe (1561 uses)
+would last about one such crossing (computed, not seen: the pickaxe's wear was not read).
 
 **Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
 of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
