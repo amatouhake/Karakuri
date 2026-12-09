@@ -220,11 +220,21 @@ public:
     JobStep step(SimulatedPlayer& sp) override {
         ++mTicks;
         auto& region = sp.getDimensionBlockSource();
-        bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos;
+        bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos || touchesLava(sp);
         // In the Nether water boils away, but not in a cauldron: one carried is set down beside the
         // bot, filled and stepped into (seen: a bot set alight stopped burning as it stepped into a
         // water cauldron there). Out of a fire block first: it lights the bot again each moment.
         bool nether = (int)sp.getDimensionId() == 1;
+        // Lava first, whatever the cauldron was at: a bot dropped into lava a block under the ground
+        // went for its cauldron (set off before it was all in) and was at 4 health when that gave up.
+        if (lava && !mLavaTo && (mCauldron || mDig)) {
+            if (mWalk) mWalk->cancel(sp);
+            if (mDig) mDig->cancel(sp);
+            mWalk.reset();
+            mDig.reset();
+            mCauldron.reset();
+            mStage = 0;
+        }
         if (mCauldron || mDig || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && (hasItem(sp, "minecraft:cauldron") || fillableCauldronNear(sp, kCauldronWalk))))))
             return stepCauldron(sp);
         // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.

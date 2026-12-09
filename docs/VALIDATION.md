@@ -113,7 +113,11 @@ lava a block under the ground beside it (`nether_lava_hole`), or into the middle
 deep (`nether_lava_pool`). On `25dbdb0d…` 0 and 0 of 10 alive. On `dbf27429…` (the fire reflex
 climbs out of lava straight toward the nearest cell with ground, jumping every tick, instead of on a
 planned path, and holds off the other reflexes while it does): 10 and 10 alive, the first with a
-median of 3 health left (it burns on after it is out), the second 17. `fire_shaft` 10 on both.
+median of 3 health left, the second 17. `fire_shaft` 10 on both. In the hole the bot had gone for
+its cauldron first (set off on the tick it fell in, before its body was in the lava) and was at 4
+health when that gave up; on `a0ef0581…` (lava touching the body drops the cauldron, and out first):
+10 and 10 alive with a median of 20 and 17, 8 of 10 in the hole unhurt; `nether_fire_pit` and
+`nether_fire_hole` 10 and 10 (median 19 and 18), as on the build before (`4ae9dca0…`, the same counts).
 
 **At a fortress with a cauldron** (`probe_f.py` as above with a cauldron and a water bucket as well,
 `89404a9a…`; ef9 and ef11 from (208, 70, 496), ef10 and ef12 from 50 blocks short): no rods in any.
