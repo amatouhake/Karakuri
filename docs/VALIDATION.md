@@ -174,8 +174,8 @@ A step of 8 blocks up takes 7 s (15 s while a bot off the middle of its cell wai
 6 on `aeb7dd21…` and on `26a95c84…`.
 
 Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
-lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after (the hunt
-waiting in the hole), `wither_low2` 10 and 9.
+lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,
+`wither_low2` 10 and 9.
 
 At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
 from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had
