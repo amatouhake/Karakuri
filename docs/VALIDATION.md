@@ -1177,7 +1177,14 @@ blocks, nor a hole left for one (`d076e881…` before, `de445eb8…` after, firs
 Going back for what it dropped (`kr recover`, `b3b68375…`, at the fortress, put back at the start with a spare
 iron kit 30 s after each death): rl2 picked up 249 items 86 s after its first death and 331 after its second,
 three and four rods among them, and died on the way to the third pile; 4 lives and 17.3 min, four rods held
-at most. rl1 had 7 rods in its first life (10.1 min).
+at most. rl1 had 7 rods in its first life (10.1 min), rl3 6 (16.0 min). rl4 had 7 in its third life (17.7 min),
+rl5 6 in its fourth (24.9 min), rl6 6 in its second (16.1 min; 275 of the 308 items it died with, 6 rods among
+them). Six rods in 5 of 6, two of them without a death. The way back to the fortress is not in it: the bot is
+put back by command.
+
+Diamond armor or iron at the fortress (`3c29cc1f…`, second lab, one life, 20 min; stopped by hand after three and
+two): diamond no six rods in 3 (dead at 10.8, 20.0 and 11.6 min with 3, 3 and 5 at most), iron 1 of 2 (6 at
+13.8 min; dead at 13.5 min with 4). Too few to tell them apart.
 
 Striking the blazes over the cap of a hole from inside it (a patch not kept; `nether_blaze_hole`): 3 and 2 of
 10 alive (`0598fe26…`, `c5c02dfe…`), against 8 to 10 without.
