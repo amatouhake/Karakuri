@@ -560,6 +560,10 @@ SCENARIOS = {
     "craft_in_tree":        dict(setup=["give {bot} oak_log 3", 'setblock {x} 103 {z} oak_leaves ["persistent_bit"=true]',
                                         'setblock {x+1} 104 {z} oak_leaves ["persistent_bit"=true]'],
                                  monsters=[], seconds=40, after=[(0.0, "tp {bot} {x}.5 104 {z}.5"), (1.5, "kr obtain {bot} wooden_pickaxe")], job=True),
+    # Along a ledge one block wide, ten up, and a pillar off its last block: a bot that jumps while it still
+    # moves comes down past the end (hurt by the fall).
+    "ledge_pillar":         dict(setup=["give {bot} cobblestone 32", "fill {x-6} {y+10} {z} {x+2} {y+10} {z} stone", "tp {bot} {x-6}.5 {y+11} {z}.5"],
+                                 monsters=[], seconds=40, after=[(2.0, "kr goto {bot} {x+2} {y+15} {z}")], job=True),
     # A pillar from off the middle of a cell, with a block over the next column at the height the
     # jump reaches: the bot's shoulder is under it (seen in a tunnel: "pillar jump did not rise").
     "pillar_offcentre":     dict(setup=["give {bot} cobblestone 8", "setblock {x+1} 103 {z} stone", "setblock {x+1} 104 {z} stone"],

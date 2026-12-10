@@ -178,6 +178,15 @@ than 3 or lava was not kept (`46ffe02e…` against `c1bc71ec…`, `nether_ledge_
 along a walkway over lava with a step and two corners, first lab, 20 trials each): alive 8 before, 4 after. Every fall
 into the lava in both came within 1.5 s of a blow, so this case shows bots knocked off, not ones running off.
 
+Pillaring at a sprint (the place eu6 and ez5 died at, (891, 956), five fights each way with the position logged every
+tick): on `c1bc71ec…` three of five, with 20 health and no blow since the climb, jumped to pillar 0.05 to 0.14 off the
+middle of the last block of a ledge while the flee had them sprinting; the jump threw them forward at 0.13 to 0.15 a tick,
+and they came down a block past it and fell 35 blocks into the lava sea. A fourth was knocked off by a blaze. With the
+sprint off and the bot still before a pillar jump (`74f79d46…`) none of five fell so, but all five died: three went over
+into the sea two or three seconds after a blow, two in the fight. `ledge_pillar` (a goto, so no sprint) does not show it, and
+`pillar_offcentre` is as before:
+10 of 10 unhurt on both.
+
 Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
 lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,
 `wither_low2` 10 and 9.

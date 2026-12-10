@@ -267,6 +267,10 @@ private:
                         // most; then the jump is tried from where the bot is.
                         auto mid = floorCenter(s.from);
                         auto at  = sp.getFeetPos();
+                        // Straight up: a jump at a sprint is thrown forward, and one on the move carries on. Seen at
+                        // a fortress: three of five fleeing bots jumped 0.1 off the middle of the last block of a
+                        // ledge, came down a block past it and fell into the lava sea.
+                        sp.setSprinting(false);
                         if (std::max(std::abs(at.x - mid.x), std::abs(at.z - mid.z)) > 0.15f && mStepTicks <= 20) {
                             // A block past the middle: sent to the middle itself from a third of a block
                             // off, bots stood still for the whole second.
@@ -275,6 +279,8 @@ private:
                             return JobStep::running();
                         }
                         sp.simulateStopMoving();
+                        auto v = sp.getPosDelta();
+                        if (std::hypot(v.x, v.z) > 0.02f && mStepTicks <= 30) return JobStep::running();
                         mStepTicks = 1;
                         sp.setSelectedSlot(slot);
                         sp.simulateJump();
