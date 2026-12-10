@@ -952,6 +952,15 @@ and about a quarter with neither, not a difference these counts show; but deaths
 under the effect either way against about three in four from ef25 to fr4, and burning killed none.
 The three that got all six took 2, 3 and 4 potions, about one for each 3 minutes at the fortress:
 at one potion in about 29 gold ingots bartered, some 90 ingots a run.
+Of the nine deaths from fr1 to fr16, six came holding 3 to 5 rods (fr2, fr3, fr6, fr14, fr15, fr16)
+and three holding 0 or 1 (fr1, fr4, fr12), so most were lost with a part of the haul in the pack.
+fr6 and fr16 died alike: each had dug in while fleeing beside the spawner a minute or more before,
+was sent again at 20 health, and among 4 to 7 blazes within 3 blocks fled without moving off its
+cell (only jumping) while blazes struck every second, 20 to dead in 5 to 8 s.
+
+By `locate` from (0, 64, 0) in the Nether, where a portal at the Overworld's spawn comes out: the
+nearest warped forest is at (-96, 32, -32), 101 blocks off (the pearl probes' forest start is on its
+nylium), and the nearest fortress at (-288, 480), 559 blocks off.
 
 Lava pools with one drinkable potion of fire resistance in the pack (5 trials each, first lab):
 `nether_lava_pool_potion` 5/5 alive on both `3206036c…` (2cba5fd) and `f783d235…` (the douse drinks no
