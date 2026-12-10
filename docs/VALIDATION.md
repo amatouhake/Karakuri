@@ -183,9 +183,9 @@ tick): on `c1bc71ec…` three of five, with 20 health and no blow since the clim
 middle of the last block of a ledge while the flee had them sprinting; the jump threw them forward at 0.13 to 0.15 a tick,
 and they came down a block past it and fell 35 blocks into the lava sea. A fourth was knocked off by a blaze. With the
 sprint off and the bot still before a pillar jump (`74f79d46…`) none of five fell so, but all five died: three went over
-into the sea two or three seconds after a blow, two in the fight. `ledge_pillar` (a goto, so no sprint) does not show it, and
-`pillar_offcentre` is as before:
-10 of 10 unhurt on both.
+into the sea two or three seconds after a blow, two in the fight. First lab, 10 trials, before and after, alive:
+`nether_ledge_pillar` (a flee with nowhere to run but up, on three blocks over lava) 0 and 10, all ten unhurt;
+`nether_wither` 8, 9; `wither_low2` 10, 10; `nether_magma_pack` 10, 10; `nether_ledge_run` 2, 4; `pillar_offcentre` 10, 10.
 
 The whole way from the portal's place to rods, with up to four lives (`26a95c84…`, second lab; the fortress at
 (208, 496) is given; a dead bot is put back at (5, 46, -2) with a spare kit by command): fw1 walked its tunnel at y 15
