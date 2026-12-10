@@ -116,6 +116,8 @@ std::optional<BlockPos> waterCauldronNear(SimulatedPlayer& sp, int radius);
 std::optional<BlockPos> fillableCauldronNear(SimulatedPlayer& sp, int radius);
 // How far the douse reflex goes back to a water cauldron in the Nether.
 inline constexpr int kCauldronWalk = 8;
+// Places a block from `slot` in cell `c`, against any solid neighbor of it. False when there is none.
+bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot);
 // The block reflex: stands sneaking (which raises a shield in the off hand) facing the nearest creeper,
 // else the nearest fireball.
 std::unique_ptr<Job> makeBlock();

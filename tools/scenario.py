@@ -280,6 +280,11 @@ SCENARIOS = {
     # there, up and back in five times over).
     "nether_lava_shore": dict(setup=[*NETHER_KIT, "fill {x-6} {y-6} {z-6} {x+6} {y-1} {z+6} netherrack", "fill {x} {y-5} {z-4} {x+5} {y-1} {z+4} lava",
                                      "execute in nether run tp {bot} {x}.8 {y-1} {z}.5"], monsters=[], seconds=20, nether=True),
+    # At the end of its own tunnel, one wide and two high with a corner 4 behind it, when lava comes in there
+    # (a bot after pearls stood still in it until dead).
+    "nether_lava_tunnel": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+12} {y+5} {z+12} netherrack", "fill {x} {y} {z} {x+4} {y+1} {z} air",
+                                      "fill {x+4} {y} {z} {x+4} {y+1} {z+10} air"], monsters=[], seconds=25, nether=True,
+                               after=[(1.0, "fill {x-1} {y} {z} {x-1} {y+1} {z} lava")]),
     # The same two with a potion of fire resistance (the drinkable kind, 3 minutes) in the pack: out of
     # the lava before the effect runs out, and no standing in it for the drink.
     "nether_lava_pool_potion":  dict(setup=[*NETHER_KIT, "give {bot} potion 1 12", "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack",

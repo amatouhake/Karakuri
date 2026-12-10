@@ -135,7 +135,8 @@ private:
     int                  mTries{0};
 };
 
-// Places a block from `slot` in `cell`, against any solid neighbor of it. False when there is none.
+} // namespace
+
 bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     auto& region = sp.getDimensionBlockSource();
     static constexpr int dirs[6][3] = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}};
@@ -152,6 +153,8 @@ bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     }
     return false;
 }
+
+namespace {
 
 // Whether a mob or a player other than the bot reaches into the cell: no block is placed there.
 // The players are asked for as well: a bot a block beside this one was not found among the

@@ -1069,6 +1069,16 @@ With only a shore at most a block over the lava's top headed for (`1cc581b1…`,
 `nether_lava_shore` 10, `nether_lava_hole`, `nether_lava_pool` and `nether_lava_pool4` 10 each,
 `digin_zombie_3` and `camped` 10 each.
 
+Lava let into the bot's own tunnel (`nether_lava_tunnel`, first lab, 10 trials; as eg202 died after pearls, standing
+still in it, "no ground beside the fire to step onto"): 0 alive on `de445eb8…`, `3c29cc1f…` (a way back through
+the lava) and `b0b71308…` (to a cell away from it): through lava a bot walked a block a second and the lava came
+faster. On `f687987a…`, which puts blocks in the lava beside it and waits for the rest to run off (2 s): 10, 16 to
+18 health left. `nether_lava_shore`, `nether_lava_pool`, `nether_lava_pool4`, `nether_lava_hole` and
+`nether_burn_hall_carry` 10 each on it.
+
+Pearls from the portal's place (`probe_g.py`, (5, 46, -2), `d076e881…`, second lab, 25 min): eg201 12 in 12.4 min,
+no death; eg202 dead at 10.0 min with none, as above; eg203 stopped by hand at about 10.5 min, alive.
+
 **Beside the spawner, 2026-12-10 (all figures 10 trials unless said).** Reflex cases, alive,
 `f783d235…` then `9617243d…` (a capped hole tried again when the bot is thrown up into it, the climb out
 of lava; second lab): `spider_armed` 10, 10; `zombies3_iron` 10, 10; `zombies4_iron` 10, 10;
