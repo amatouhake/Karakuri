@@ -71,6 +71,8 @@ public:
             if (++mBlocked > 60) return finish(sp, JobStep::fail(fmt::format("no clear shot from here after {} arrows", mShots)).with("blocked", "true"));
         } else {
             mBlocked = 0;
+            // Clear, and still none loosed: a bot in a hole aimed two minutes at a blaze a block from its eyes.
+            if (++mHeld > 200) return finish(sp, JobStep::fail(fmt::format("no clear shot from here after {} arrows: none loosed in 10 s", mShots)).with("blocked", "true"));
         }
         if (mCooldown > 0) {
             --mCooldown;
@@ -94,6 +96,7 @@ public:
         mViewPitch = std::asin(std::clamp(view.y, -1.0f, 1.0f)) * 57.2958f;
         sp.simulateStopUsingItem();
         ++mShots;
+        mHeld     = 0;
         mLastShot = mTicks;
         mLooking  = 3;
         mDrawing  = 0;
@@ -250,7 +253,7 @@ private:
     std::string  mType;
     float        mRadius;
     ShootOptions mOpt;
-    int          mTicks{0}, mDrawing{0}, mShots{0}, mCooldown{0}, mBlocked{0}, mLastShot{0}, mLooking{0};
+    int          mTicks{0}, mDrawing{0}, mShots{0}, mCooldown{0}, mBlocked{0}, mHeld{0}, mLastShot{0}, mLooking{0};
     std::vector<Flying>  mFlying;
     std::set<int64_t>    mSeenArrows;
     bool         mHadTarget{false};
