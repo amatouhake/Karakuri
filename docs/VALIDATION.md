@@ -153,8 +153,8 @@ blocks or into lava. On a ledge of two blocks four high over lava with a blaze 8
 (`nether_ledge_blaze`, not kept either) the build before survived 10 of 10 (8 unhurt) and that one 10
 of 10 (5 unhurt): the case did not make a bot fall, so what threw eo22 off is not known.
 
-Up inside a column of rock (`kr comeup <bot> x 60 z` from a walled pocket at y 15 by eight places, seven of them
-within 100 blocks of a fortress, then the obtain for 4 min): on `b85254fa…` up alive in 7 of 8, 6 of them with hall
+Up inside a column of rock (`kr comeup <bot> x 60 z` from a walled pocket at y 15 by eight fortresses, then the
+obtain for 4 min): on `b85254fa…` up alive in 7 of 8, 6 of them with hall
 bricks in sight (the goto above: 2 of 8). eu1 and eu4 were stopped by a dig-in at y 50 and 54, beside the bricks;
 eu8 left its column on a ledge at y 49, was struck by a wither skeleton and died in the lava sea; eu2 was shot by
 skeletons in a cave beside its column. After it, with one life: eu1 3 rods, eu5 and eu7 1 each, eu3 0 (no bricks in
@@ -164,11 +164,18 @@ Straight up it, the open sides walled as it goes: no more than that in the first
 fight put it out of the column at y 52 and it went down to y 15 for the next; `2041964b…`, ex1: up into the middle
 of a hall, seven to nine monsters, dead in four seconds). With a climb taken up again after a fight and a wait in
 the rock under two monsters or more (`6b7fccc5…`): ey1 up at y 60 with 20 health, then 3 rods and alive; ey2 up at
-57 with 20, then thrown off a bridge in a fight and dead. `26a95c84…`: ez2 up at 60 with 20 health in 79 s, then killed by
-blazes; ez1 waited under seven monsters at three columns and was not up after 6 min, then was, with 1 rod, alive.
+57 with 20, then off a bridge in a fight and dead. `26a95c84…`, six places: five up at 60 with 15 to 20 health within the
+6 min, and ez1, which waited under seven monsters at three columns, after them. Nobody died on the way. After it: ez4 5
+rods, ez3 3, ez1 1, alive; ez2 (blazes) and ez5 dead without one; ez6, stopped after 2 min, had no blaze within 48. ez5
+and eu6 died at the same place and the same way: the hunt, with no clear shot, climbed through the rock among four to
+nine monsters, blazes first, and the flee, with 20 health, went off an edge into the lava sea 35 blocks below.
 A step of 8 blocks up takes 7 s (15 s while a bot off the middle of its cell waited a second before each jump).
 `nether_up_cave` (a cave with skeletons across the column, third lab, 6 trials) does not show the walls: unhurt 6 of
 6 on `aeb7dd21…` and on `26a95c84…`.
+
+Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
+lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after (the hunt
+waiting in the hole), `wither_low2` 10 and 9.
 
 At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
 from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had
