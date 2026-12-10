@@ -192,7 +192,18 @@ The whole way from the portal's place to rods, with up to four lives (`26a95c84�
 to under the fortress in 10 min, and in 4.5 to 7.5 min in each life after by the tunnel it had dug, and came up at y 60
 every time (four of four), but held no rod in 75 min. It died among four to six blazes, between a wither
 skeleton and a hoglin, and under a zombified piglin's blows where its path kept failing to place a block; in
-the fourth life the hunt ended seven times with no blaze within 48 blocks.
+the fourth life the hunt ended seven times with no blaze within 48 blocks. fw2 held 5 of the 6 rods in its third life
+and died burning at 58 min (dug in with the fire on it, no water at hand), four lives gone at 68 min: before that
+burning under skeletons' arrows and among magma cubes, and in the last life, with 20 health and no blow, off the way
+from its column at (300, 60, 495) into the lava sea seven seconds into the walk for what it had dropped.
+
+Placing a block right after another use (`3b44fe76…`; the engine refuses a use within 10 ticks of the last, and the
+refused ones were counted as tries): `nether_up_caves` (a climb through two caves, its sides walled as it goes),
+first lab, 10 trials: up in all ten before and after, with "placing failed" 40 times and "pillar jump did not rise"
+20 times before (`4f4ebbb8…`), none after, in 32 s against 35. On it the whole way above: fw4 had its 6 rods in
+19.9 min from the portal's place, in one life, the first run to get them. fw5 stood in its first life from 12 to
+27 min, when it was stopped, in the fight reflex over a ledge, by a blaze two blocks below that it took for out of
+reach and that did not hurt it.
 
 Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
 lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,
@@ -1136,7 +1147,10 @@ none, at (32, 32, 45), by a ghast's fireballs and then magma cubes; eg216 12 in 
 3 of 6. Blows from magma cubes 62 in the first five, from endermen 29.
 
 With up to four lives (`c1bc71ec…`, third lab; a dead bot is put back at (5, 46, -2) with a spare kit by command, goes
-for what it dropped and takes the obtain up again): gl1 12 in 18.3 min and gl2 12 in 16.3 min, both in one life.
+for what it dropped and takes the obtain up again): gl1 12 in 18.3 min and gl2 12 in 16.3 min, both in one life;
+gl3 none in 43 min and five deaths (four in the Nether, at least three of them in the lava sea after endermen; it held
+6 at most); gl4 12 in 16.3 min and gl5 12 in 11.7 min, in one life; gl6 12 in 17.0 min with one death (in the lava
+at 100 s). Twelve in 5 of 6.
 
 Stepping back from lava for an angered monster across it and waiting there (not kept; `f687987a…` before,
 `77f905c6…` with it, second lab, 10 trials, alive): `nether_enderman_shore` 9, 9; `nether_enderman_moat` 10, 10;
