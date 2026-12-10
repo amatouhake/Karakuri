@@ -61,6 +61,19 @@ SCENARIOS = {
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     # A stronghold's halls as the bot on its way into the End met them: zombies all round a bot in
     # iron armor with an iron sword, already after it. Does it fight them or dig in?
+    # A husk the bot cannot get at and that cannot get at it, hit once from it; the goto must come to its end. Under
+    # the lip of the next room, the bot on a cauldron in a slot (where one stood for 15 minutes by a blaze), or at
+    # the bottom of a pit beside it.
+    "husk_under_lip":  dict(setup=[*IRON_KIT, "fill {x-2} {y-6} {z} {x+2} {y+3} {z+7} stone", "fill {x-1} {y-5} {z+1} {x+1} {y} {z+5} air",
+                                   "fill {x} {y-5} {z+2} {x} {y-2} {z+2} stone", "fill {x-1} {y-1} {z+1} {x+1} {y-1} {z+3} glass",
+                                   "setblock {x} {y-1} {z+2} air", "setblock {x} {y-1} {z} cauldron", "fill {x} {y} {z} {x} {y+1} {z} air",
+                                   "tp {bot} {x}.5 {y} {z}.5", "summon husk {x} {y-1} {z+2}"],
+                            monsters=[], seconds=60, job=True, after=[(1.0, "damage {bot} 1 entity_attack entity @e[type=husk,x={x},y={y-1},z={z+2},r=3,c=1]"),
+                                                                     (1.5, "kr goto {bot} {x} {y} {z-10}")]),
+    "husk_deep":       dict(setup=[*IRON_KIT, "fill {x+1} {y-6} {z-3} {x+6} {y-1} {z+3} air", "fill {x+1} {y-5} {z-1} {x+3} {y-5} {z+1} glass",
+                                   "setblock {x+2} {y-5} {z} air", "summon husk {x+2} {y-5} {z}"],
+                            monsters=[], seconds=60, job=True, after=[(1.0, "damage {bot} 1 entity_attack entity @e[type=husk,x={x+2},y={y-5},z={z},r=4,c=1]"),
+                                                                     (1.5, "kr goto {bot} {x-10} {y} {z}")]),
     "zombies3_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4)], seconds=45,
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "zombies4_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4), ("zombie", 4, 3)], seconds=60,

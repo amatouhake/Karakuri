@@ -162,6 +162,19 @@ void reflexFight() {
     s.hasFood        = true;
     s.hunger         = 2;
     check(a.choose(s) == Reflex::Fight, "fighting wins over eating");
+
+    ReflexArbiter b;
+    BodyState     t;
+    t.threatNear     = true;
+    t.ticksSinceHurt = 1;
+    check(b.choose(t) == Reflex::Fight, "hurt: fight");
+    t.ticksSinceHurt = 200;
+    check(b.choose(t) == Reflex::Fight, "ten seconds without a blow, the threat still there: fight on");
+    t.ticksSinceHurt = 301;
+    check(b.choose(t) == Reflex::None, "fifteen: one that cannot be got at; back to the job");
+    check(b.choose(t) == Reflex::None, "and not again until it hurts");
+    t.ticksSinceHurt = 1;
+    check(b.choose(t) == Reflex::Fight, "hurt again: fight again");
 }
 
 void events() {

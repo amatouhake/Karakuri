@@ -205,7 +205,15 @@ it, fw4 had its 6 rods in 19.9 min from the portal's place, in one life (the fir
 "placing failed" either, so the change is not shown to be why). fw5 stood in its first life from 12 to 27 min, when
 it was stopped, in the fight reflex: on a cauldron in a slot one block wide, at (218.5, 69, 497.2), by a blaze in
 the next room at (218.5, 68.2, 499.0), the lip of the room's ceiling between their eyes. From its eyes to the blaze's
-feet was 3.0 and it strikes from 2.8; it did not walk nearer, and the blaze did not hurt it.
+feet was 3.0 and it strikes from 2.8; it did not walk nearer, and the blaze did not hurt it. With the fight let go after 15 s without a blow from
+anything, and the attack given up after 10 s without a step or a hit (`88c67904…`; `3b44fe76…` before), the same
+shape with a husk (`husk_under_lip`, first lab): the goto still waiting at 60 s in 10 of 10 before, done in 10 of 10
+after. 10 trials each, alive before and after: `nether_ledge_pillar` 10, 10; `nether_ledge_run` 2, 5;
+`nether_magma_pack` 10, 10; `nether_wither` 8, 9; `wither_low2` 10, 9; `pillar_offcentre` 10, 10; `zombies4_iron` 10, 10;
+in the third lab `hunt_ledge_pig` and `hunt_enderman_iron` 10, 10 (jobs done 10, 10 and 9, 9), `nether_enderman_shore`
+8, 10, `nether_enderman_moat` and `nether_enderman_ledge` 10, 10, `nether_blaze_hunt` 9, 9 (2 rods or more in 6, 4).
+The `3b44fe76…` column is also the first count on the build that lands before it plans (4, 9, 10, 10 and 10 on
+`74f79d46…` for the ledge run, `nether_wither`, `wither_low2`, `nether_magma_pack` and the ledge pillar).
 
 A hole dug beside another one, open to that side. fw6 (`3b44fe76…`, the whole way above) died in its first life at
 12 min on the way: at (205, 28, 473), with skeletons about, it dug in eight times in 32 s, each time beside its own

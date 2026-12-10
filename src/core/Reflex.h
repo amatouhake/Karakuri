@@ -76,6 +76,9 @@ struct ReflexConfig {
     float restUntil{16};
     int   fightAfterHurt{100};  // fight back if hurt by an entity within this many ticks
     int   fightCalmTicks{40};   // stop fighting after no threat for this long
+    // ...or after no blow for this long, the threat still there: a bot stood for 15 minutes on a cauldron in a
+    // slot, by a blaze under the lip of the next room that it did not get at and that did not hurt it.
+    int   fightStaleTicks{300};
     float fleeHealth{8};        // run from a nearby threat at or below this health (20 = full; a zombie hits for 3)
     float fleeHealthUnarmed{14}; // ...or this, without a weapon
     float fleeStopHealth{12};   // ...until health is back to this (at least 2 above the start), or
@@ -211,7 +214,7 @@ public:
         bool provoked = s.threatNear && s.ticksSinceHurt <= mCfg.fightAfterHurt;
         if (mCurrent == Reflex::Fight) {
             mCalm = s.threatNear ? 0 : mCalm + 1;
-            if (mCalm < mCfg.fightCalmTicks) return mCurrent;
+            if (mCalm < mCfg.fightCalmTicks && (!s.threatNear || s.ticksSinceHurt <= mCfg.fightStaleTicks)) return mCurrent;
         } else if (provoked) {
             mCalm = 0;
             return mCurrent = Reflex::Fight;

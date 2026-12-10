@@ -768,6 +768,16 @@ public:
         }
         if (++mTicks > 20 * 60) return JobStep::fail("timed out");
 
+        // Neither a blow nor a step for ten seconds: it is where the bot cannot get.
+        Vec3 here = sp.getFeetPos();
+        if (here.distanceTo(mStood) > 1.0f) {
+            mStood = here;
+            mStill = 0;
+        } else if (++mStill > 200) {
+            sp.simulateStopMoving();
+            return JobStep::fail("could not get at the target");
+        }
+
         mCooldown.tick();
         if (dist > 2.8f) {
             // Not after it onto lava: the game's navigation walked four bots into the Nether's lava
@@ -801,6 +811,7 @@ public:
         sp.simulateLookAt(*t, sim::LookDuration::Instant);
         if (mCooldown.ready() && sp.simulateAttack(t)) {
             ++mHits;
+            mStill = 0;
             mCooldown.trigger();
         }
         return JobStep::running();
@@ -813,6 +824,8 @@ private:
     bool                         mArmed{false};
     Cooldown                     mCooldown{10};
     Vec3                         mPrev{};
+    Vec3                         mStood{}; // where it last moved to
+    int                          mStill{0};
 };
 
 // Low on health with nothing near: dug in, and waiting there while health comes back. Never done by
