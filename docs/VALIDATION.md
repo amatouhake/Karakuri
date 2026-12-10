@@ -1134,6 +1134,31 @@ Cases that set a bot alight eight times a trial, 16 s apart (5 trials, 40 burns 
 Up the step and in the passage the path to within 1.5 blocks (from the eyes) of it dug into the ground
 instead, and under a roof two high there is no jump over the rim.
 
+With that fixed, at the fortress as fr31 to fr46 (`dccc1708…`, first and second lab):
+
+| Run | End | Rods held | Run | End | Rods held |
+|---|---|---|---|---|---|
+| fr51 | alive 4.7 min | 6 | fr61 | dead 6.6 min | 0 |
+| fr52 | dead 1.0 | 3 | fr62 | dead 12.3 | 1 |
+| fr53 | dead 1.5 | 0 | fr63 | alive 20.1 | 5 |
+| fr54 | dead 12.6 | 5 | fr64 | dead 3.7 | 3 |
+| fr55 | alive 3.7 | 6 | fr65 | dead 9.4 | 1 |
+| fr56 | alive 3.9 | 6 | fr66 | dead 12.1 | 2 |
+| fr57 | dead 6.6 | 1 | fr67 | dead 5.3 | 4 |
+| fr58 | dead 3.3 | 0 | fr68 | dead 16.0 | 4 |
+
+Six in 3 of 16, dead 12 of 16: the working cauldron did not move it (3 of 12 on `9f5c4dc2…`). The last blow
+in the eight read (fr57, fr58, fr62, fr64 to fr68) was a wither skeleton's in five, an arrow in two and
+fire in one. Four dig-ins begun with a wither skeleton 5.6 to 7.4 blocks off were each lost to it: it
+struck 1.0 to 1.5 s later, so it came at about 3.5 blocks a second, not the 2.6 a dig-in allows for.
+Over fr31 to fr63 a bot that got to dig was safe (148 dig-ins, median 2.3 s, half a health lost each).
+
+`1cc581b1…` against `dccc1708…`, 10 trials, alive and trials with a rod: `nether_wither` 8 (5) against
+1 (1) on lab 3, and again on the first lab 7 (4) against 6 (3); `nether_blaze_hunt` 10 (7), 10 (9);
+`nether_blaze_water` 10 (7), 10 (8); `nether_skel_resend` 8 (6), 9 (2). In the second `nether_wither` pair all
+seven douses that took the body from a flee ended dead within 8 s: one left the hole it had just dug for a
+cauldron outside, one stopped running with a wither skeleton in reach.
+
 Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
 bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
 no number of monsters too many, 1 alive: they fought wither skeletons hand to hand and died in 10 s. Not
