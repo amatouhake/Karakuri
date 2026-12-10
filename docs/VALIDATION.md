@@ -1115,6 +1115,25 @@ Bots in it were unhurt until they walked out. From the same dead end with a caul
 (`nether_nest`, `abcde9cf…`) 10 alive, six unhurt, and one rod in all: the blazes drew off to 20 blocks and
 the bow had no clear shot out of the corridor. Safe cover has so far always been cover without a shot.
 
+**Why the cauldron did not put it out.** It was never in it: the hollow of a cauldron is 0.75 wide and a body
+0.6, and a bot that walked to its middle at full speed went past it each time and stood on the rim, the feet
+at the cauldron's top, until the fire had burned out. The fast douses were those that happened to drop in.
+Cases that set a bot alight eight times a trial, 16 s apart (5 trials, 40 burns each; the hits of `Fire` and
+`FireTick` a burn took, the same in all 40):
+
+| Case: where the water is | `1cc581b1…` | `d186b166…` (slower the nearer the middle) | `688c1497…`, `dccc1708…` (a way that ends beside it; the roof over the rim broken) |
+|---|---|---|---|
+| `nether_burn_none` (nowhere) | 8 | | |
+| `nether_burn_near` (2 blocks off) | 8 | 1 | 1 |
+| `nether_burn_far` (6 off) | | 3 | |
+| `nether_burn_step` (4 off, a block up) | | 8 | 3 |
+| `nether_burn_hall` (3 off in a passage two high) | 8 | 8 | 2 |
+| `nether_burn_carry` (in the pack) | | 2 | |
+| `nether_burn_hall_carry` (in the pack, in the passage) | | | 2 |
+
+Up the step and in the passage the path to within 1.5 blocks (from the eyes) of it dug into the ground
+instead, and under a roof two high there is no jump over the rim.
+
 Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
 bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
 no number of monsters too many, 1 alive: they fought wither skeletons hand to hand and died in 10 s. Not
