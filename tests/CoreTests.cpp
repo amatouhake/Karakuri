@@ -381,6 +381,11 @@ void reflexDouse() {
     check(a.choose(s) == Reflex::Douse, "douse: before running from a pack");
     s.burning = false;
     check(a.choose(s) == Reflex::Flee, "douse: once out, the flee it was under");
+    s.burning = s.slowDouse = true;
+    s.melee = 3;
+    check(a.choose(s) == Reflex::Flee, "douse: a flee is not dropped for a cauldron with a monster in reach");
+    s.melee = 9;
+    check(a.choose(s) == Reflex::Douse, "douse: with none in reach it is");
     s = {};
     s.burning = s.canDouse = true;
     s.creeper = 3;
@@ -581,6 +586,17 @@ void shotAtBot() {
     o.monsters[1].after = true;
     check(!bodyState(o).onlyShooters, "a wither skeleton beside a skeleton: not only shooters (it strikes)");
     check(fleeView(o).pursuer < 3, "a wither skeleton after the bot is raced for room to dig in");
+    {
+        Observation w;
+        SeenMonster m;
+        m.type  = "wither_skeleton";
+        m.after = true;
+        m.x     = 7.4f;
+        w.monsters = {m};
+        check(fleeView(w).pursuer < digInRoom(23), "a wither skeleton 7 off is too near to dig in from");
+        w.monsters[0].x = 12;
+        check(fleeView(w).pursuer > digInRoom(23), "...and one 12 off is not");
+    }
     check(!profileOf("wither_skeleton").ranged && profileOf("skeleton").ranged && profileOf("stray").ranged, "the wither skeleton alone strikes");
 }
 

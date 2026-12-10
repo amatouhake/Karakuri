@@ -212,6 +212,11 @@ SCENARIOS = {
                                                            ("wither_skeleton", -8, 3), ("wither_skeleton", -8, -3), ("skeleton", -8, 8)], seconds=150,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # One or two wither skeletons coming at a bot that is down to 9 health: what a fortress's halls ended most
+    # fights with.
+    "wither_low":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 0)], seconds=40, nether=True),
+    "wither_low2":        dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
+                               seconds=40, nether=True),
     # Five blazes within 3 blocks of the bot on a fortress's nether brick (the hall's whole floor, as on
     # a bridge: a run ends on brick too), as at the spawner where three of eight probes died in their
     # first minute: the hunt sent at once and again 30 s on.

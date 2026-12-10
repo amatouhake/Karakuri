@@ -20,6 +20,8 @@
 
 namespace karakuri {
 
+inline constexpr float kWalkPace = 2.6f; // a zombie's or a creeper's, which digInRoom (Reflex.h) reckons with
+
 struct ThreatProfile {
     bool ranged{false};   // shoots: counts as a threat from farther away
     bool explodes{false}; // kept away from, never fought, never counted among the threats (a creeper)
@@ -35,6 +37,7 @@ struct ThreatProfile {
     // Shoots fireballs a raised shield stops, and shows when it is about to (a blaze, a ghast): the
     // shield goes up while one that sees the bot charges.
     bool shootsFire{false};
+    float pace{kWalkPace}; // blocks a second it closes at
 };
 
 // `type` is the entity type without the minecraft: namespace.
@@ -46,6 +49,8 @@ inline ThreatProfile profileOf(std::string_view type) {
     for (std::string_view r : {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"})
         if (type.find(r) != std::string_view::npos) p.ranged = true;
     if (type == "wither_skeleton") p.ranged = false;
+    // Four dig-ins begun with one 5.6 to 7.4 blocks off each lost to it, 1.0 to 1.5 s later.
+    if (type == "wither_skeleton") p.pace = 3.5f;
     p.explodes = type == "creeper";
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
@@ -325,7 +330,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 struct FleeView {
     std::vector<Threat> threats;       // creepers weigh double
     float               nearest{1e9f}; // horizontal distance to the nearest
-    float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races
+    float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races (one faster than a zombie counts nearer)
     float               creeper{1e9f}; // 3D distance from the feet to the nearest creeper
     int                 monsters{0};   // of the threats, monsters (not clouds or a fireball's landing)
 };
@@ -342,7 +347,8 @@ inline FleeView fleeView(Observation const& o) {
         v.nearest  = std::min(v.nearest, flat);
         // One that shoots does not have to arrive: running for room from it only gives it time
         // (seen: five arrows in 30 s of running, and no dig-in), and the hole stops its arrows.
-        if (m.coming() && !profileOf(m.type).ranged) v.pursuer = std::min(v.pursuer, flat);
+        if (auto p = profileOf(m.type); m.coming() && !p.ranged)
+            v.pursuer = std::min(v.pursuer, p.pace > kWalkPace ? std::max(0.0f, flat - 2.0f) * kWalkPace / p.pace : flat); // it strikes from 2 off
         if (isCreeper) v.creeper = std::min(v.creeper, detail::dist(o.feetX, o.feetY, o.feetZ, m));
     }
     // A cloud is run out of like a creeper is kept away from: the way out keeps clear of it, and of

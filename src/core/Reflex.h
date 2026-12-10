@@ -30,6 +30,7 @@ struct BodyState {
     bool  working{false};         // a job is running (or paused under a reflex): only then is there a reason to rest
     bool  burning{false};         // on fire
     bool  canDouse{false};        // ...with a water bucket, out of lava and water, where water stays (not the Nether)
+    bool  slowDouse{false};       // ...but only in a cauldron (the Nether): seconds of walking and filling, not a pour
     bool  inFire{false};          // standing in fire or lava: a step out is the least to do
     bool  shield{false};          // a shield in the off hand: raised by sneaking
     bool  fireball{false};        // a blaze's fireball flying at the bot, or a blaze that sees it about to shoot
@@ -106,6 +107,9 @@ struct ReflexConfig {
     // ...and not with a monster at hand: a bot blocking with wither skeletons beside it went from 18 to
     // dead in 3 s, and one blocking a blaze that came to hit it in hand took 3 a hit without hitting back.
     float blockMeleeClear{4};
+    // Nor a flee dropped for a cauldron with a monster this close: all seven douses that took a flee's
+    // body among wither skeletons ended dead within 8 s.
+    float douseMeleeClear{6};
     float shieldArc{60};      // shooters all within this arc (degrees) are faced behind a shield, however many
 };
 
@@ -156,7 +160,8 @@ public:
         // second (seen: a bot set alight in a fight by a lava lake burned from 9 to 0). Not in a
         // cloud or by a creeper: those are run from first.
         // Without the water, out of the fire it stands in (seen: bots stood in a fire block until dead).
-        mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s);
+        bool caught = s.slowDouse && mCurrent == Reflex::Flee && s.melee <= mCfg.douseMeleeClear;
+        mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s) && !caught;
         mBlocking     = block && !mSurfacing;
         mCreeperBlock = creeper && !mSurfacing;
         return mSurfacing ? Reflex::Surface : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : onLand;

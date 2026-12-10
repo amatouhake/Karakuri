@@ -1159,6 +1159,19 @@ Over fr31 to fr63 a bot that got to dig was safe (148 dig-ins, median 2.3 s, hal
 seven douses that took the body from a flee ended dead within 8 s: one left the hole it had just dug for a
 cauldron outside, one stopped running with a wither skeleton in reach.
 
+With a wither skeleton raced at 3.5 blocks a second and no flee dropped for a cauldron with a monster within 6
+blocks, nor a hole left for one (`d076e881…` before, `de445eb8…` after, first lab, 10 trials, alive): `wither_low`
+(one wither skeleton at a bot down to 9 health) 10, 10; `wither_low2` (two) 6, 10; `nether_wither` 4, 6;
+`nether_blaze_hunt` 10, 9.
+
+Going back for what it dropped (`kr recover`, `b3b68375…`, at the fortress, put back at the start with a spare
+iron kit 30 s after each death): rl2 picked up 249 items 86 s after its first death and 331 after its second,
+three and four rods among them, and died on the way to the third pile; 4 lives and 17.3 min, four rods held
+at most. rl1 had 7 rods in its first life (10.1 min).
+
+Striking the blazes over the cap of a hole from inside it (a patch not kept; `nether_blaze_hole`): 3 and 2 of
+10 alive (`0598fe26…`, `c5c02dfe…`), against 8 to 10 without.
+
 Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
 bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
 no number of monsters too many, 1 alive: they fought wither skeletons hand to hand and died in 10 s. Not

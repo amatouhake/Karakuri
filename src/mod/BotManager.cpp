@@ -831,6 +831,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp)) ||
                              (!s.submerged && hasItem(sp, "minecraft:water_bucket") && fillableCauldronNear(sp, kCauldronWalk).has_value());
             if (mTick < bot.noDouseUntil) s.canDouse = false;
+            // Not out of a hole with something outside it: in one the way into a cauldron breaks the cap, and
+            // a bot that had just dug in walked out to the one it had set down and died beside it.
+            if (nether && seen.enclosed && !seen.monsters.empty()) s.canDouse = false;
+            s.slowDouse = nether;
             // A potion of fire resistance puts an end to it anywhere, lava included: the douse takes it first.
             if (fireResistanceSlot(sp, &potion) >= 0) s.canDouse = true;
         }
