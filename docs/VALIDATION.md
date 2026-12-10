@@ -958,10 +958,10 @@ fr6 and fr16 died alike: each had dug in while fleeing beside the spawner 53 and
 was sent again at 20 health, and among 4 to 7 blazes within 3 blocks fled without moving off its
 cell (only jumping) while blazes struck every second, 20 to dead in 5 to 8 s.
 
-From (0, 64, 0) in the Nether (the reset world's portal there is the one bots standing at about
-(0, 65, 0) in the Nether went through to the Overworld's (0, 65, 0)), `locate` gives a warped forest at
-(-96, 32, -32), 101 blocks off (the pearl probes' forest start is on its nylium), and a fortress at
-(-288, 480), 559 blocks off. `locate` does not give the nearest: from (100, 15, 180) it gave a warped
+Bots that went through portals they built by the Overworld's spawn came out in the Nether at
+(5, 46, -2) and (-4, 39, 12) (ee15 and ee16, 2026-12-08). From (0, 64, 0) there, `locate` gives a
+warped forest at (-96, 32, -32), 101 blocks off (the pearl probes' forest start is on its nylium), and
+a fortress at (-288, 480), 559 blocks off. `locate` does not give the nearest: from (100, 15, 180) it gave a warped
 forest at (4, 64, 84) and before that (12, 67, 76), about 84 and 77 blocks from (0, 0).
 
 Lava pools with one drinkable potion of fire resistance in the pack (5 trials each, first lab):
