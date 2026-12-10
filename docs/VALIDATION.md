@@ -1080,6 +1080,16 @@ changes above, not in the repository; what is there builds `570f374b…`, not ru
 Pearls from the portal's place (`probe_g.py`, (5, 46, -2), `d076e881…`, second lab, 25 min): eg201 12 in 12.4 min,
 no death; eg202 dead at 10.0 min with none, as above; eg203 stopped by hand at about 10.5 min, alive.
 
+With the lava wall (`f687987a…`, first lab, 25 min): eg211 dead at 15.7 min with none: beside lava for an
+angered enderman across it, hit from 16 to 9, in the lava, then burning, its three cauldrons used up; eg212 12
+in 22.3 min and eg213 12 in 8.2 min, no death; eg214 dead at 4.5 min with none, among magma cubes (up to 18
+monsters within 16 blocks) at (30, 32, 52), hit from 16 to dead in 8 s while it fled.
+
+Stepping back from lava for an angered monster across it and waiting there (not kept; `f687987a…` before,
+`77f905c6…` with it, second lab, 10 trials, alive): `nether_enderman_shore` 9, 9; `nether_enderman_moat` 10, 10;
+`nether_enderman_ledge` 10, 10; `hunt_enderman_iron` 10 (job done in all), 10 (done in 6); `enderman_angry` 6, 6.
+None of them makes a bot die as eg211 did.
+
 **Beside the spawner, 2026-12-10 (all figures 10 trials unless said).** Reflex cases, alive,
 `f783d235…` then `9617243d…` (a capped hole tried again when the bot is thrown up into it, the climb out
 of lava; second lab): `spider_armed` 10, 10; `zombies3_iron` 10, 10; `zombies4_iron` 10, 10;

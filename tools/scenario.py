@@ -300,6 +300,13 @@ SCENARIOS = {
                                         "summon enderman {x+8} {y} {z}", "summon enderman {x-8} {y} {z+6}"],
                                  monsters=[], seconds=90, after=[(1.0, "kr hunt {bot} enderman ender_pearl 2")], job=True, nether=True,
                                  count="minecraft:ender_pearl"),
+    # One angered across a strip of lava beside the bot, and one more on the bot's side: a bot stood at the
+    # lava's edge for the one it had hit, was knocked in and died.
+    "nether_enderman_shore": dict(setup=[*NETHER_KIT, "fill {x+2} {y-2} {z-8} {x+5} {y-1} {z+8} lava",
+                                         "summon enderman {x+8} {y} {z}", "summon enderman {x+9} {y} {z+5}"],
+                                  monsters=[], seconds=90, job=True, nether=True, count="minecraft:ender_pearl",
+                                  after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}"),
+                                         (1.5, "kr hunt {bot} enderman ender_pearl 2")]),
     # The same from a shelf: the bot 5 blocks up on netherrack, lava two deep at the shelf's foot and
     # the enderman on the floor past it. Bots in a warped forest went from y 37 into the lava sea at
     # 31 within a second of an attack starting.
