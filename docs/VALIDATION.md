@@ -996,6 +996,70 @@ five of its attacks there ended "target down" (the target dead or gone after a h
 under a ghast's fireballs and its attacks timed out. eg192 to eg194 never had nylium or an enderman in
 sight. At y 15 the spiral's length, not the height, spent the pickaxe.
 
+From a walled pocket at (5, 46, -2), where ee15's portal came out (`probe_g.py`, 25 minutes, three
+cauldrons, no gold, first lab), on `f783d235…`: eg205 to eg208 all lived and ended with 2, 6, 0 and 12
+pearls. The forest is at hand: eg205 and eg207 found warped nylium in sight at (3, 31, 14) and
+(-25, 51, -8), and all four met endermen. The misses were attacks that "timed out" at 60 s each (13,
+8, 12 and 6 a run; eg207 spent its last 15 minutes on them, 7 to 12 blocks from endermen it never hit;
+one plan up to such a one had eight ascending steps) and endermen let go for the lava before them. On
+`01925715…` (the chase below): eg209, eg210 and eg211 died at 1.9, 0.9 and 0.6 min with none, eg212
+had 12 at 15.8 min. So 12 pearls in 1 of 4 before and 1 of 4 after, with no death before and three
+after. eg209 died of a ghast's fireballs. eg210 went down into lava at (-8, 35, 22) two seconds into a
+goto to (-11, 32, 26) that followed a kill (by the order of the job, the collect going for the drop,
+some 15 blocks down); eg211 was in the lava at (-1, 31, 19) after nine attacks stopped by lava
+ahead, the last at an enderman 3 blocks off. Whether the new chase had a part in it is not
+known: it ran once in those three (eg210, on a climb that ended in a kill 12 s later). What killed
+eg210 and eg211 once in was the climb out (below).
+
+A hunt's chase that gets no nearer for 8 s now goes by the bot's own path. `hunt_ledge_pig` (a pig in a
+pen five blocks up, 150 s): the pork in 0 of 5 trials on `f783d235…`, 3 of 5 on `99834b5d…` (the climb
+ended 3.5 blocks off, under the pen), 10 of 10 on `90b4f5b3…` (it ends 2.5 off), 5 of 5 on
+`01925715…` (a target that teleports starts the watch over). `hunt_search_cow` 5 of 5 on
+all; `hunt_enderman_iron` a pearl in 5, 2 and 4 of 5 on `f783d235…`, `99834b5d…` and `01925715…` (the
+misses on `99834b5d…` killed three or more and no pearl fell).
+
+**A hunt in a hole with a crowd at its mouth.** The server log of fr6 (2026-12-10) shows what
+killed it: dug in beside the spawner, sent again, 26 arrows with no clear shot, then "walking nearer"
+broke its cap among 13 monsters. `nether_blaze_hole` repeats it: eight angry blazes round the mouth of
+a capped shaft three deep, the hunt sent six times at 30 s, 180 s. Alive of 10, and rods in all:
+
+| Build | Alive | Rods |
+|---|---|---|
+| `f783d235…` | 1 | 3 |
+| `c208d689…` (out by a tunnel) | 5 | 6 |
+| `8433d686…` (and closed in up to 144 cells, not 48: in its second tunnel the flee had taken the bot up through the roof) | 8 | 7 |
+| `fb2ced20…` (and on the same way, not round in its own tunnels) | 9 | 7 |
+
+(An earlier form of the case, the rock only 3 blocks round the shaft and the hunt sent every 15 s,
+gave 3 alive of 10 on `f783d235…` and 3 on `8a259936…`, a flee that capped a shaft at once with blazes
+at hand and did not start its path over for the same goal: no difference, not kept.)
+
+At the fortress it made none: fr17 to fr22 on `fb2ced20…` (as fr1 to fr4: (208, 70, 496), three
+cauldrons, no potions, second lab) had all six rods in 1 of 6 (fr18, 5.1 min); the other five died at
+4.9, 5.4, 2.2, 1.6 and 6.4 min having held 3, 2, 0, 1 and 5. fr17 came out of a hole with a blaze 7
+blocks off and nine monsters round it, wither skeletons and skeletons with them (the tunnel counted
+only blazes then; it counts all monsters since, from `1b933bb2…`); fr19 withered and then was shot;
+fr20 failed to cap its hole under three fireballs ("the bot is standing in that spot") with 11
+monsters about; fr21 stood 45 s behind its shield while two threats became six, failed to cap its hole
+the same way, and was struck down in it by blazes, the flee starting a path to the same place over
+each half second as in fr6; fr22 died to zombie pigmen.
+
+**Out of lava.** A douse that climbed out of lava ended "climbed out" at the top of a jump, stopped, and
+the bot fell back in: eg211 five times over, a block from the shore. And in lava deeper than it stands
+a simulated player sinks: over 60 ticks (`/kr debug rise*`, two blocks up in a pool six deep) 0.04
+blocks a tick with no input or with jumps (a jump lifts it 0.8 off the floor), held level by
+`simulateWorldMove` straight up at either speed, and up 0.04 a tick with 0.04 added to its vertical
+velocity each tick, what the douse does now (DESIGN 8.1). Alive of 5:
+
+| Case | `f783d235…` | `d189c0dd…` (ends on ground, shore up to 5 off) | `215a4c06…` (and swims up) |
+|---|---|---|---|
+| `nether_lava_hole` | 5 | 5 | 5 |
+| `nether_lava_pool` | 5 | 5 | 5 |
+| `nether_lava_pool4` (two deep, the shore 4 blocks off) | 0 | 0 | 5 |
+| `nether_lava_pool6` (6 off) | 0 | 0 | 0 |
+
+Six blocks is past what 20 health lasts at this pace (2 health each half second).
+
 Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
 `portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
 `swim_across`, `fill_pit`, `clear_pit`, `shelter_ledge`, `obtain_stone_pickaxe`: all 10/10 alive and
