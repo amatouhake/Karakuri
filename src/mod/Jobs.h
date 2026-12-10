@@ -63,6 +63,11 @@ protected:
 std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaffold = false);
 // To a cell at the height of `target` or above it, within `range` of it: the walk back up of a job that dug down.
 std::unique_ptr<Job> makePathClimb(BlockPos target, float range);
+// Straight up the column of `target` to it, from the column's foot.
+std::unique_ptr<Job> makePathStraightUp(BlockPos target);
+// From under the Nether's lava sea up over it near `target` (x, z), to its height: along a tunnel to a column
+// of rock, and up in that (core/WayUp.h).
+std::unique_ptr<Job> makeComeUp(BlockPos target);
 // The same never higher than `maxY` on the way: a tunnel, from a hole whose mouth is watched.
 std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY);
 // Moves until `block` is within `reach` of the eyes.

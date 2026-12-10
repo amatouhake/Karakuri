@@ -16,12 +16,12 @@ agents. This file is the working manual for coding agents.
   build. A server result goes there with the DLL hash.
 - `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation
   and the threat table, the closed-in check, the pathfinder search, craft
-  planning, the next skill toward an item, the order a box is cleared and filled in, armor pieces by slot, what a
+  planning, the next skill toward an item, the order a box is cleared and filled in, the column of rock a bot comes up in from under the lava sea, armor pieces by slot, what a
   field's cell needs, the block a closed-in bot breaks to make room for a station, the cells open to a gathering bot, where a shelter goes, whether a bot can walk back to the height a job started at, names typed into a form, the scaffold policy, inventory diffs) without game types, tested in
   `tests/` (the pathfinder and the closed-in check on ASCII maps).
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`
   (L1 skills, path execution), `Crafting` (craft, smelt, chests, obtain), `Area` (clear and fill a
-  box), `Farm` (tend a field), `Social` (follow, give), `Hunt` (kill animals or monsters for their drops), `Survival` (sleep, shelter, dig in), `World` (block classification for the
+  box), `Farm` (tend a field), `Social` (follow, give), `Hunt` (kill animals or monsters for their drops), `Survival` (sleep, shelter, dig in), `ComeUp` (up to a fortress from under the lava sea), `World` (block classification for the
   pathfinder, block search), `Commands`, `Menu` (`/kr menu`, the forms), `Debug` (`/kr debug` probes), `Mcp`
   (the MCP server and its tools), `DecisionLog` (the JSONL log evaluation
   reads), `Game` (helpers, and `observe`, which fills the observation).

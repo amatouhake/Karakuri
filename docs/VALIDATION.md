@@ -145,13 +145,30 @@ to 25 (eo11, eo14, eo21; eo21 died later). What was over those three
 was not read; at ea1, stopped the same way at (173, 21, 411) (`f687987a…`), lava lay from y 23 on. Rock to come
 up in there is: within 40 blocks of seven such places at y 15, four of them fortresses' own points, 66 to 571
 columns went up to y 33 past no lava or water (the same to y 48, but for a few), the nearest 1 to 22 blocks off
-(`93557a8d…`). The three deaths on the way up began on
+(`93557a8d…`). The three deaths on the way up (of the gotos) began on
 the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse for a fireball's
 fire began and the bot was 7 blocks lower a second later, with no line on the cauldron between. Not
 kept (`cad5069b…`): no cauldron begun in the Nether where a step beside the bot drops more than 3
 blocks or into lava. On a ledge of two blocks four high over lava with a blaze 8 off
 (`nether_ledge_blaze`, not kept either) the build before survived 10 of 10 (8 unhurt) and that one 10
 of 10 (5 unhurt): the case did not make a bot fall, so what threw eo22 off is not known.
+
+Up inside a column of rock (`kr comeup <bot> x 60 z` from a walled pocket at y 15 by eight places, seven of them
+within 100 blocks of a fortress, then the obtain for 4 min): on `b85254fa…` up alive in 7 of 8, 6 of them with hall
+bricks in sight (the goto above: 2 of 8). eu1 and eu4 were stopped by a dig-in at y 50 and 54, beside the bricks;
+eu8 left its column on a ledge at y 49, was struck by a wither skeleton and died in the lava sea; eu2 was shot by
+skeletons in a cave beside its column. After it, with one life: eu1 3 rods, eu5 and eu7 1 each, eu3 0 (no bricks in
+sight of where it came up), alive; eu2, eu4 and eu6 dead. Columns with rock at their sides preferred (`aeb7dd21…`):
+three up of three started, ev2 only to y 39, shot from 20 to 8 from a cave.
+Straight up it, the open sides walled as it goes: no more than that in the first two builds (`b0c1aca9…`, ew1: a
+fight put it out of the column at y 52 and it went down to y 15 for the next; `2041964b…`, ex1: up into the middle
+of a hall, seven to nine monsters, dead in four seconds). With a climb taken up again after a fight and a wait in
+the rock under two monsters or more (`6b7fccc5…`): ey1 up at y 60 with 20 health, then 3 rods and alive; ey2 up at
+57 with 20, then thrown off a bridge in a fight and dead. `26a95c84…`: ez2 up at 60 with 20 health in 79 s, then killed by
+blazes; ez1 waited under seven monsters at three columns and was not up after 6 min, then was, with 1 rod, alive.
+A step of 8 blocks up takes 7 s (15 s while a bot off the middle of its cell waited a second before each jump).
+`nether_up_cave` (a cave with skeletons across the column, third lab, 6 trials) does not show the walls: unhurt 6 of
+6 on `aeb7dd21…` and on `26a95c84…`.
 
 At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
 from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had

@@ -8,6 +8,7 @@
 #include "core/Niche.h"
 #include "core/Obtain.h"
 #include "core/Prospect.h"
+#include "core/WayUp.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
@@ -839,7 +840,8 @@ public:
                         logger().info("{} obtain {}: {} at ({},{},{})", sp.getRealName(), shortName(mItem), mLast, x, y, z);
                         return JobStep::running();
                     }
-            if (r.state == JobState::Done && mLast.starts_with("prospect nether_brick"))
+            // Not from under the lava sea: the hunt's turn comes up to it first.
+            if (r.state == JobState::Done && mLast.starts_with("prospect nether_brick") && !underLavaSea(sp))
                 for (auto const& [key, value] : r.facts)
                     if (int x, y, z; key == "found" && std::sscanf(value.c_str(), "%d,%d,%d", &x, &y, &z) == 3) {
                         mLast  = "walk to the fortress";
@@ -965,6 +967,14 @@ public:
                     mInner = makeProspect("nether_brick*", kProspectLegs);
                     break;
                 }
+                // In a tunnel under the sea (its pillars in sight): no blaze is down there.
+                if (underLavaSea(sp) && mComeUps < 2) {
+                    ++mComeUps;
+                    auto at = findBlocks(sp, BlockPattern("nether_brick*"), 48, 1).front().pos;
+                    mLast   = "come up to the fortress";
+                    mInner  = makeComeUp(BlockPos{at.x, kFortressHeight, at.z});
+                    break;
+                }
             }
             // Endermen in the Nether: in its warped forests, looked for first by their nylium. Not again
             // after a look that found none: then the hunt looks where the bot is.
@@ -986,6 +996,10 @@ public:
     }
 
 private:
+    static bool underLavaSea(SimulatedPlayer& sp) { return (int)sp.getDimensionId() == 1 && sp.getFeetPos().y < kOverLavaSea; }
+
+    static constexpr int kFortressHeight = 60; // its halls lie at about 48 to 75
+    int                  mComeUps{0};
     static constexpr int kMaxSteps     = 60;
     static constexpr int kProspectLegs = 8;
 

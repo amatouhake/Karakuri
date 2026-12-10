@@ -383,6 +383,14 @@ std::vector<Tool> const& tools() {
          "Replaces the current job.",
          obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePathGoto(blockArg(a)); }); }},
+        {"come_up",
+         "In the Nether, from a tunnel under the lava sea (y 15 is a safe height to cross at), up to height y near "
+         "(x,z), e.g. y 60 at a fortress whose pillars are in sight: finds a column of rock within 40 blocks of (x,z) "
+         "that goes up past no lava, tunnels to its foot and climbs inside it, walling off the caves it passes and "
+         "waiting in the rock while monsters crowd the place it would come out in. It takes 1 to 5 minutes and about "
+         "50 plain blocks. obtain blaze_rod does this by itself. Replaces the current job.",
+         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeComeUp(blockArg(a)); }); }},
         {"mine",
          "Break block (x,y,z), walking within reach first, with the best tool in the hotbar. The drop stays on the "
          "ground unless the bot stands on it: call collect_items afterwards. Replaces the current job.",

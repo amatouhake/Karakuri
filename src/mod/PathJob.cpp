@@ -268,7 +268,10 @@ private:
                         auto mid = floorCenter(s.from);
                         auto at  = sp.getFeetPos();
                         if (std::max(std::abs(at.x - mid.x), std::abs(at.z - mid.z)) > 0.15f && mStepTicks <= 20) {
-                            sp.simulateMoveToLocation(mid, 1.0f, true);
+                            // A block past the middle: sent to the middle itself from a third of a block
+                            // off, bots stood still for the whole second.
+                            float dx = mid.x - at.x, dz = mid.z - at.z, d = std::hypot(dx, dz);
+                            sp.simulateMoveToLocation({mid.x + dx / d, mid.y, mid.z + dz / d}, 0.5f, true);
                             return JobStep::running();
                         }
                         sp.simulateStopMoving();
@@ -279,7 +282,10 @@ private:
                         return JobStep::running();
                     }
                     if (sp.getFeetPos().y < target.y + 1.0f - 0.01f) {
-                        if (mStepTicks > 20) return replan(sp, feet, "pillar jump did not rise");
+                        if (mStepTicks > 20) {
+                            auto at = sp.getFeetPos();
+                            return replan(sp, feet, fmt::format("pillar jump did not rise (from {:.2f},{:.2f},{:.2f})", at.x, at.y, at.z));
+                        }
                         return JobStep::running();
                     }
                 }
@@ -440,6 +446,12 @@ std::unique_ptr<Job> makePathClimb(BlockPos target, float range) {
         path::Goal{{target.x, target.y, target.z}, range, false, target.y},
         fmt::format("climb to ({},{},{})", target.x, target.y, target.z)
     );
+}
+
+std::unique_ptr<Job> makePathStraightUp(BlockPos target) {
+    path::Goal goal{{target.x, target.y, target.z}, 0.4f};
+    goal.within = 0;
+    return std::make_unique<PathGotoJob>(goal, fmt::format("straight up to ({},{},{})", target.x, target.y, target.z));
 }
 
 std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY) {

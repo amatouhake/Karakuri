@@ -76,6 +76,8 @@ struct Goal {
                              // around a cell also holds the cell under it)
     int   maxY{100000};      // the feet never higher than this, on the way either (a tunnel out of a hole
                              // whose mouth is watched)
+    int   within{-1};        // no farther to the side of the target than this many columns, after the start (a
+                             // climb straight up: free to look round, the search spent 20000 nodes on 20 blocks)
 };
 
 struct Options {

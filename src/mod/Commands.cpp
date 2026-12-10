@@ -205,6 +205,12 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makePathGoto(pos)), "goto started");
         }
     );
+    cmd.overload<BotAt>().text("comeup").required("bot").required("pos").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
+            auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
+            reply(out, start(origin, bots, p.bot, makeComeUp(pos)), "comeup started");
+        }
+    );
     cmd.overload<BotAt>().text("mine").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
