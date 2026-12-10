@@ -102,6 +102,12 @@ SCENARIOS = {
     "hunt_search_cow": dict(setup=["kill @e[type=cow,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "tp {bot} {x-30}.5 {y} {z}.5",
                                    "summon cow {x+20} {y} {z}"],
                             monsters=[], seconds=120, after=[(1.0, "kr hunt {bot} cow beef 1")], job=True),
+    # One where the attack's own navigation cannot get: a pig in a pen on a block of stone five high (bots
+    # in a warped forest stood under endermen on ledges for minutes).
+    "hunt_ledge_pig": dict(setup=["kill @e[type=pig,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "give {bot} diamond_pickaxe", "give {bot} cobblestone 32",
+                                  "fill {x+5} {y} {z-2} {x+9} {y+6} {z+2} stone", "fill {x+6} {y+5} {z-1} {x+8} {y+6} {z+1} air",
+                                  "summon pig {x+7} {y+5} {z}"],
+                           monsters=[], seconds=150, after=[(1.0, "kr hunt {bot} pig porkchop 1")], job=True),
     # A portal built and gone through (task E) where the full runs met trouble: flat ground, a 2-high
     # tunnel through rock (the place has to be dug), lava beside the bot, and a ledge with a drop.
     "portal_flat":   dict(setup=PORTAL_KIT, monsters=[], seconds=75, after=PORTAL_AFTER, job=True),

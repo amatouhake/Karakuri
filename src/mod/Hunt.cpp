@@ -150,6 +150,26 @@ public:
                 auto level = ll::service::getLevel();
                 target     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
                 if (target && target->isAlive()) mLastPos = target->getPosition();
+                // The attack's navigation cannot get to it (it stands on a ledge, or across a gap):
+                // up to it by the bot's own way, which digs and builds; passed over after two of those.
+                if (!mShooting && target && target->isAlive() && mChase.tick(target->getPosition().distanceTo(sp.getPosition()))) {
+                    mInner->cancel(sp);
+                    mInner.reset();
+                    mAttacking = false;
+                    if (++mClimbs[mTargetKey] > 2) {
+                        logger().info("{} hunt: let the {} go, no way to it", sp.getRealName(), shortName(mType));
+                        mSkipped.insert(mTargetKey);
+                        return JobStep::running();
+                    }
+                    auto p = target->getPosition();
+                    mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, 1.5f);
+                    mApproaching   = true;
+                    mApproachStop  = kChaseReach - 0.3f; // short of it, the attack would stall again where the climb ended
+                    mApproachSight = false;
+                    logger().info("{} hunt: no nearer the {} for a while, {:.0f} blocks off: making a way to it", sp.getRealName(),
+                                  shortName(mType), p.distanceTo(sp.getPosition()));
+                    return JobStep::running();
+                }
             }
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
@@ -286,6 +306,7 @@ public:
         }
         mInner    = mShooting ? makeShoot(shortName(mType), mRadius, {.target = best->getOrCreateUniqueID()}) : makeAttack(best->getOrCreateUniqueID(), mRadius);
         mAttacking = true;
+        mChase     = {};
         logger().info("{} hunt: after the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
         return JobStep::running();
     }
@@ -336,7 +357,8 @@ private:
     int                  mCount;
     float                mRadius;
     bool                 mStarted{false}, mAttacking{false}, mShooting{false}, mWalking{false}, mApproaching{false};
-    std::map<int64_t, int> mApproaches;
+    std::map<int64_t, int> mApproaches, mClimbs;
+    ChaseWatch           mChase; // the attack running: is it getting nearer?
     float                mApproachStop{kNear}; // the walk up to a target ends this near
     bool                 mSwept{false};          // looked for drops lying near once none was in sight
     bool                 mApproachSight{false}; // ...or where it sees the bot (a walk to get a shot)

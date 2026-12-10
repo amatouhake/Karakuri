@@ -1109,6 +1109,24 @@ void huntGround() {
     check(huntWaitsInHole(15, true), "sent again in its hole at 15: heals first");
     check(!huntWaitsInHole(18, true), "at 18: out");
     check(!huntWaitsInHole(9, false), "in the open: the hunt goes on (going to ground is the other rule)");
+
+    ChaseWatch under; // below a ledge: as near as the game's navigation gets
+    bool       stalled = false;
+    for (int i = 0; i < kChaseStall; ++i) stalled = under.tick(9.0f);
+    check(!stalled, "8 s at 9 blocks, the first of them new: not yet");
+    check(under.tick(8.8f), "a moment more and hardly nearer: the chase is getting nowhere");
+    ChaseWatch nearing;
+    stalled = false;
+    for (int i = 0; i < 400; ++i) stalled = stalled || nearing.tick(45.0f - 0.1f * i);
+    check(!stalled, "getting nearer all the time: goes on");
+    ChaseWatch blows;
+    stalled = false;
+    for (int i = 0; i < 600; ++i) stalled = stalled || blows.tick(i % 100 < 5 ? 2.5f : 6.0f);
+    check(!stalled, "in reach every 5 s: goes on");
+    ChaseWatch gone;
+    stalled = false;
+    for (int i = 0; i < 400; ++i) stalled = stalled || gone.tick(i < 100 ? 9.0f : 26.0f - 0.05f * (i - 100));
+    check(!stalled, "teleported off after 5 s, then nearer again: goes on");
 }
 
 int main() {
