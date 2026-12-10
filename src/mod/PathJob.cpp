@@ -76,6 +76,13 @@ public:
             return JobStep::done(fmt::format("{} replans", mReplans));
         }
         if (mNeedPlan) {
+            // Not from the top of a jump: a plan from the cell in the air began a step up from where the bot landed
+            // (seen: jumps at that step for four seconds, over and over).
+            if (!sp.isOnGround() && !sp.isInWater() && mAirTicks++ < 15) {
+                if (mAirTicks == 1) sp.simulateStopMoving();
+                return JobStep::running();
+            }
+            mAirTicks = 0;
             if (auto r = startPlan(sp, feet); r.finished()) return r;
         }
         if (mSearch) return continuePlan(sp);
@@ -447,6 +454,7 @@ private:
     int                         mReplans{0};
     int                         mNoProgress{0};
     float                       mBestDist{1e30f};
+    int                         mAirTicks{0}; // waited to land before a plan
     int                         mScaffold{0};
     int                         mHeldBack{0};
     bool                        mAnyScaffold{false};
