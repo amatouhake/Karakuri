@@ -300,6 +300,11 @@ SCENARIOS = {
                                         "summon enderman {x+8} {y} {z}", "summon enderman {x-8} {y} {z+6}"],
                                  monsters=[], seconds=90, after=[(1.0, "kr hunt {bot} enderman ender_pearl 2")], job=True, nether=True,
                                  count="minecraft:ender_pearl"),
+    # No blaze in sight and a spawner 20 above: waited for beside it (a hunt at y 53 of a fortress missed its
+    # spawner at 70; the bot ends within 8 blocks of it, at about y + 14).
+    "nether_spawner_up": dict(setup=[*NETHER_KIT, "fill {x-8} {y+9} {z-8} {x+16} {y+24} {z+8} netherrack", "fill {x+9} {y+19} {z-1} {x+11} {y+21} {z+1} air",
+                                     "setblock {x+10} {y+20} {z} mob_spawner"],
+                              monsters=[], seconds=75, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
     # One angered across a strip of lava beside the bot, and one more on the bot's side: a bot stood at the
     # lava's edge for the one it had hit, was knocked in and died.
     "nether_enderman_shore": dict(setup=[*NETHER_KIT, "fill {x+2} {y-2} {z-8} {x+5} {y-1} {z+8} lava",

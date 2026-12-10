@@ -28,6 +28,14 @@ namespace {
 
 std::string shortName(std::string const& name) { return name.rfind("minecraft:", 0) == 0 ? name.substr(10) : name; }
 
+// A block search sees 16 blocks up and down: a hunt at y 53 of a fortress missed its spawner at 70 by one.
+std::optional<BlockPos> nearestSpawner(SimulatedPlayer& sp) {
+    auto c = feetCell(sp);
+    for (int dy : {0, 33, -33})
+        if (auto found = findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern("mob_spawner"), 64, 1); !found.empty()) return found[0].pos;
+    return std::nullopt;
+}
+
 class HuntJob final : public Job {
 public:
     HuntJob(std::string type, std::string item, int count, float radius)
@@ -231,13 +239,14 @@ public:
             }
             // Blazes keep to their fortress and come from its spawner, while a player is within 16
             // blocks of it, a few at a time every 10 to 40 s: waited for there, up to 2 minutes, rather
-            // than given up on (a bot shot the two in sight, found none and the obtain ended).
+            // than given up on (a bot shot the two in sight, found none and the obtain ended). From as far as
+            // blocks are looked for: bots 30 to 55 blocks off it, led away by the fight, sat out the rest of
+            // a 20-minute probe one rod short.
             if (mType == "minecraft:blaze" && mSpawnerWaits < kSpawnerWaits) {
-                auto found = findBlocks(sp, BlockPattern("mob_spawner"), 24, 1);
-                if (!found.empty()) {
+                if (auto found = nearestSpawner(sp)) {
                     ++mSpawnerWaits;
-                    auto at = found[0].pos;
-                    if (found[0].distance > 12.0f) {
+                    auto at = *found;
+                    if (Vec3{at.x + 0.5f, (float)at.y, at.z + 0.5f}.distanceTo(sp.getFeetPos()) > 12.0f) {
                         logger().info("{} hunt: walking to the blaze spawner at ({},{},{})", sp.getRealName(), at.x, at.y, at.z);
                         mInner   = makePathGoto(at, 8.0f);
                         mWalking = true;

@@ -1206,6 +1206,14 @@ Diamond armor or iron at the fortress (`3c29cc1f…`, second lab, one life, 20 m
 two): diamond no six rods in 3 (dead at 10.8, 20.0 and 11.6 min with 3, 3 and 5 at most), iron 1 of 2 (6 at
 13.8 min; dead at 13.5 min with 4). Too few to tell them apart.
 
+A hunt with no blaze in sight looks for the spawner 64 blocks off and 49 up and down (it was 24 off and 16 up and
+down, and then 64 off: `414c8182…`). `nether_spawner_up` (a spawner 10 blocks off and 20 up, third lab, 6 trials):
+before (`aeb7dd21…`, 64 off) all six hunts ended at once with no blaze, after (`26a95c84…`) all six climbed to it and
+waited there. At the fortress (`414c8182…`, as rl1 to rl6 above): six rods in 6 of 6 with lives, rm2 (4.7 min) and rm4
+(6.6) without a death, rm3 (21.1), rm5 (17.5) in their second life and rm1 (17.2), rm6 (17.8) in their third. None of them walked to the
+spawner for it (rm5 waited at it, from near), so the six do not show the change; in rm3 a hunt ended at y 53 with
+the spawner at 70, which the 16 up missed.
+
 Striking the blazes over the cap of a hole from inside it (a patch not kept; `nether_blaze_hole`): 3 and 2 of
 10 alive (`0598fe26…`, `c5c02dfe…`), against 8 to 10 without.
 
