@@ -1074,7 +1074,8 @@ still in it, "no ground beside the fire to step onto"): 0 alive on `de445eb8…`
 the lava) and `b0b71308…` (to a cell away from it): through lava a bot walked a block a second and the lava came
 faster. On `f687987a…`, which puts blocks in the lava beside it and waits for the rest to run off (2 s): 10, 16 to
 18 health left. `nether_lava_shore`, `nether_lava_pool`, `nether_lava_pool4`, `nether_lava_hole` and
-`nether_burn_hall_carry` 10 each on it.
+`nether_burn_hall_carry` 10 each on it. (`3c29cc1f…`, `b0b71308…` and `f687987a…` also hold the two blaze
+changes above, not in the repository; what is there builds `570f374b…`, not run on these.)
 
 Pearls from the portal's place (`probe_g.py`, (5, 46, -2), `d076e881…`, second lab, 25 min): eg201 12 in 12.4 min,
 no death; eg202 dead at 10.0 min with none, as above; eg203 stopped by hand at about 10.5 min, alive.
