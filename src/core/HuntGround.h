@@ -23,6 +23,32 @@ inline bool huntWaitsInHole(float health, bool enclosed) { return enclosed && he
 // Whether a hunt in its hole comes out: health back, or it has waited long enough (no food, say).
 inline bool huntComesOut(float health, int waited) { return health >= kHuntResumeAt || waited >= kHuntWaitTicks; }
 
+// A hunt in its hole with a crowd of monsters at the mouth (blazes over the cap: "no clear shot",
+// and the walk for one dug the cap out; all eight came in and the bot was dead in 6 s) leaves by a
+// tunnel: this far, to come out with them on one side and a bow's shot off.
+inline constexpr int   kHuntCrowd   = 3;
+inline constexpr float kHuntCrowdIn = 8.0f; // blocks
+inline constexpr int   kHuntTunnel  = 16;   // blocks
+inline constexpr int   kHuntTunnels = 4;    // tries in one hunt
+
+inline bool huntTunnelsOut(int crowd, bool enclosed, int tried) {
+    return enclosed && crowd >= kHuntCrowd && tried < kHuntTunnels;
+}
+
+// Which way (dx, dz) the `nth` try goes: the axis leading most away from the crowd first. (awayX,
+// awayZ) is the bot's place less the crowd's middle.
+struct TunnelWay {
+    int dx, dz;
+};
+inline TunnelWay huntTunnelWay(float awayX, float awayZ, int nth) {
+    TunnelWay x{awayX >= 0 ? 1 : -1, 0}, z{0, awayZ >= 0 ? 1 : -1};
+    bool      xFirst  = awayX * awayX >= awayZ * awayZ;
+    TunnelWay ways[4] = {xFirst ? x : z, xFirst ? z : x, {}, {}};
+    ways[2]           = {-ways[1].dx, -ways[1].dz};
+    ways[3]           = {-ways[0].dx, -ways[0].dz};
+    return ways[nth & 3];
+}
+
 // Whether a chase on foot gets nearer its target. The attack follows it by the game's own navigation,
 // which neither digs nor builds: under an enderman on a ledge, bots stood 7 to 12 blocks off through
 // 60 s an attack, four attacks in a row, without a blow.

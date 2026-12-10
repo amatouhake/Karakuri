@@ -269,6 +269,27 @@ public:
             return JobStep::running();
         }
         mSwept     = false;
+        // In a hole with a crowd at its mouth: out by a tunnel, not through them.
+        if (hostileTo(*best, sp) && sp.isOnGround() && mTunnels < kHuntTunnels) {
+            Vec3 middle{};
+            // Whatever is after it counts: at a fortress bots came out to nine, blazes, skeletons and
+            // wither skeletons, with a blaze or two of them near.
+            int  crowd = huntedNear(sp, kHuntCrowdIn, &middle, true);
+            if (huntTunnelsOut(crowd, enclosed(sp), mTunnels)) {
+                auto f = sp.getFeetPos();
+                // On the same way while it leads on, and the next where it did not: a way chosen anew
+                // each time led the bot round in its own tunnels.
+                if (mTunnels++ == 0) mTunnelAway = f - middle;
+                else if (f.distanceTo(mTunnelFrom) < kHuntTunnel / 2) ++mTunnelWay;
+                mTunnelFrom = f;
+                auto way = huntTunnelWay(mTunnelAway.x, mTunnelAway.z, mTunnelWay);
+                int  y   = (int)std::floor(f.y + 0.01f);
+                BlockPos to{(int)std::floor(f.x) + way.dx * kHuntTunnel, y, (int)std::floor(f.z) + way.dz * kHuntTunnel};
+                logger().info("{} hunt: {} monsters at the hole's mouth, tunnelling to ({},{},{})", sp.getRealName(), crowd, to.x, to.y, to.z);
+                mInner = makePathTunnel(to, 2.0f, y);
+                return JobStep::running();
+            }
+        }
         mTargetKey = best->getOrCreateUniqueID().rawID;
         mLastPos   = best->getPosition();
         // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
@@ -336,13 +357,18 @@ private:
         return best;
     }
 
-    // How many of the hunted, if they are after the bot's kind (monsters), are within `r` of it.
-    int huntedNear(SimulatedPlayer& sp, float r) {
+    // How many of the hunted, if they are after the bot's kind (monsters), are within `r` of it, and the
+    // middle of them; with `any`, of all monsters.
+    int huntedNear(SimulatedPlayer& sp, float r, Vec3* middle = nullptr, bool any = false) {
         auto f = sp.getFeetPos();
         AABB box{f - Vec3{r, r, r}, f + Vec3{r, r, r}};
         int  n = 0;
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
-            if (a && a->isAlive() && a->getTypeName() == mType && hostileTo(*a, sp) && a->getPosition().distanceTo(f) <= r) ++n;
+            if (a && a->isAlive() && (any || a->getTypeName() == mType) && hostileTo(*a, sp) && a->getPosition().distanceTo(f) <= r) {
+                ++n;
+                if (middle) *middle += a->getPosition();
+            }
+        if (middle && n > 0) *middle = *middle / (float)n;
         return n;
     }
 
@@ -366,7 +392,8 @@ private:
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
     int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
-    int                  mSpawnerWaits{0};
+    int                  mSpawnerWaits{0}, mTunnels{0}, mTunnelWay{0};
+    Vec3                 mTunnelAway{}, mTunnelFrom{}; // off the crowd at the first tunnel, and where the last began
     bool                 mHiding{false}, mHid{false}; // digging in, dug in and waiting to heal
     int                  mHidAt{0}, mGroundAgainAt{0};
     int64_t              mTargetKey{0};

@@ -108,7 +108,7 @@ bool  Search::reached(Pos p) const { return goalReached(p, mGoal); }
 float Search::h(Pos p) const { return std::max(0.0f, distanceToGoal(p, mGoal) - mGoal.range) * Costs::walk; }
 
 void Search::relax(Pos from, Step step, float cost, int scaffold) {
-    if (scaffold > mOpt.scaffoldBlocks) return;
+    if (scaffold > mOpt.scaffoldBlocks || step.to.y > mGoal.maxY) return;
     float g2 = mNodes[from].g + cost;
     auto  it = mNodes.find(step.to);
     if (it != mNodes.end() && (it->second.closed || it->second.g <= g2)) return;

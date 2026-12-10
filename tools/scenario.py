@@ -159,6 +159,16 @@ SCENARIOS = {
     # it as well (arrows took 11 hits off one of them).
     "nether_blaze_hunt":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
+    # Where fr6 and fr16 died beside a fortress's spawner: in the shaft its flee dug and capped, with
+    # blazes crowding round its mouth, and sent to hunt again every 30 s.
+    "nether_blaze_hole":  dict(setup=["fill {x-20} {y-7} {z-20} {x+20} {y-1} {z+20} netherrack", *NETHER_KIT,
+                                      "fill {x} {y-3} {z} {x} {y-1} {z} air"],
+                               monsters=[("blaze", 2, 0), ("blaze", -2, 0), ("blaze", 0, 2), ("blaze", 0, -2),
+                                         ("blaze", 2, 2), ("blaze", -2, -2), ("blaze", 3, -2), ("blaze", -3, 2)],
+                               seconds=180, after=[(0.0, "setblock {x} {y-1} {z} netherrack"),
+                                                   (0.5, "damage @e[type=blaze,x={x},y={y},z={z},r=8] 1 entity_attack entity {bot}"),
+                                                   *[(3.0 + 30 * i, "kr hunt {bot} blaze blaze_rod 6") for i in range(6)]],
+                               job=True, nether=True, count="minecraft:blaze_rod"),
     # With two water buckets more: the cauldron is packed up after a douse to be set down at the next fire.
     "nether_blaze_water": dict(setup=[*NETHER_KIT, "give {bot} water_bucket", "give {bot} water_bucket"],
                                monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,

@@ -63,6 +63,8 @@ protected:
 std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaffold = false);
 // To a cell at the height of `target` or above it, within `range` of it: the walk back up of a job that dug down.
 std::unique_ptr<Job> makePathClimb(BlockPos target, float range);
+// The same never higher than `maxY` on the way: a tunnel, from a hole whose mouth is watched.
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY);
 // Moves until `block` is within `reach` of the eyes.
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach);
 // Breaks `pos`. With `needDrop`, refuses blocks the hotbar cannot harvest (they would drop nothing).

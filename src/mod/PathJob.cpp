@@ -442,6 +442,13 @@ std::unique_ptr<Job> makePathClimb(BlockPos target, float range) {
     );
 }
 
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY) {
+    return std::make_unique<PathGotoJob>(
+        path::Goal{{target.x, target.y, target.z}, range, false, -100000, maxY},
+        fmt::format("tunnel to ({},{},{})", target.x, target.y, target.z)
+    );
+}
+
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach) {
     return std::make_unique<PathGotoJob>(
         path::Goal{{block.x, block.y, block.z}, reach, true},

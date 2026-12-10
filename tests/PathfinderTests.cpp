@@ -160,6 +160,20 @@ void climbToHeight() {
     check(held.state == SearchState::Found && held.path.back().to.y == 3, "climb: the lowest height is kept");
 }
 
+// Out of a capped hole by a tunnel: no way over the top, though that breaks less.
+void tunnelOut() {
+    MapWorld w({corridor("BBBBBBB"), corridor(".######"), corridor(".######"), corridor("#######"), corridor("......."), corridor(".......")});
+    auto     top = run(w, {0, 1, 1}, {{6, 2, 1}, 1.5f}, {.scaffoldBlocks = 5});
+    check(top.state == SearchState::Found, "tunnel: the way out is found with no limit");
+    auto held = run(w, {0, 1, 1}, {{6, 1, 1}, 1.0f, false, -100000, 1}, {.scaffoldBlocks = 5});
+    check(held.state == SearchState::Found && breaks(held.path) >= 10, "tunnel: two blocks broken for each step of it");
+    bool under = true;
+    for (auto const& s : held.path) under = under && s.to.y <= 1;
+    check(under, "tunnel: never over the height given");
+    auto over = run(w, {0, 1, 1}, {{6, 4, 1}, 0.0f, false, -100000, 1}, {.scaffoldBlocks = 5});
+    check(over.state != SearchState::Found, "tunnel: a goal over that height is not reached");
+}
+
 // A step that stands on what an earlier step of the same path broke is where the path ends.
 void standsOnItsOwnBreak() {
     std::vector<Step> path{
@@ -354,6 +368,7 @@ void pathfinderTests() {
     bedrockWall();
     pillarUp();
     climbToHeight();
+    tunnelOut();
     standsOnItsOwnBreak();
     bridgeGap();
     bridgeOverLava();

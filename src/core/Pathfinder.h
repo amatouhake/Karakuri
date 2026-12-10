@@ -74,6 +74,8 @@ struct Goal {
     bool  fromEyes{false};   // measure from eye height (for "within reach of a block")
     int   minY{-100000};     // and the feet no lower than this (for "back up to a height": a range of 1
                              // around a cell also holds the cell under it)
+    int   maxY{100000};      // the feet never higher than this, on the way either (a tunnel out of a hole
+                             // whose mouth is watched)
 };
 
 struct Options {

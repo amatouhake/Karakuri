@@ -1110,6 +1110,17 @@ void huntGround() {
     check(!huntWaitsInHole(18, true), "at 18: out");
     check(!huntWaitsInHole(9, false), "in the open: the hunt goes on (going to ground is the other rule)");
 
+    check(huntTunnelsOut(3, true, 0), "three at the mouth of its hole: out by a tunnel");
+    check(!huntTunnelsOut(2, true, 0), "two: fought at the mouth");
+    check(!huntTunnelsOut(8, false, 0), "in the open: no hole to tunnel from");
+    check(!huntTunnelsOut(8, true, kHuntTunnels), "tried enough");
+    auto way = huntTunnelWay(-5, 2, 0);
+    check(way.dx == -1 && way.dz == 0, "the crowd to the east: west first");
+    way = huntTunnelWay(-5, 2, 1);
+    check(way.dx == 0 && way.dz == 1, "then the other axis, away");
+    way = huntTunnelWay(-5, 2, 3);
+    check(way.dx == 1 && way.dz == 0, "toward them last");
+
     ChaseWatch under; // below a ledge: as near as the game's navigation gets
     bool       stalled = false;
     for (int i = 0; i < kChaseStall; ++i) stalled = under.tick(9.0f);
