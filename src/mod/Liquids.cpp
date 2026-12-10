@@ -419,7 +419,7 @@ private:
             mAtRim = std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f;
             if (!sp.isOnFire() || mTicks - mAt > 100) {
                 sp.simulateStopMoving();
-                if (sp.isOnFire()) return JobStep::fail("still burning beside the cauldron");
+                if (sp.isOnFire()) return JobStep::fail(fmt::format("still burning beside the cauldron, at {:.2f} {:.2f} {:.2f} from its middle", f.x - mid.x, f.y - mid.y, f.z - mid.z));
                 // Its water lasts (one bot put itself out six times in one) but cannot be taken back
                 // once a body has been in it, and a fight takes the bot past where it goes back to one:
                 // with another water bucket carried, the cauldron is packed up to set down where the
@@ -435,13 +435,36 @@ private:
             }
             // A way to one a few blocks off; the last steps and the jump over its rim straight.
             if (std::hypot(f.x - mid.x, f.z - mid.z) > 2.0f) {
-                if (!mWalk) mWalk = makeApproach(cell, 1.5f);
+                if (!mWalk) mWalk = makeApproach(cell, 2.0f); // from the eyes: at 1.5 the cell beside it did not do, and the path dug down
                 auto r = mWalk->step(sp);
                 if (!r.finished()) return JobStep::running();
                 mWalk.reset();
                 if (r.state == JobState::Failed) return JobStep::fail("could not reach the cauldron: " + r.reason);
             }
-            sp.simulateMoveToLocation(mid, 1.0f, true);
+            // Over the rim takes a jump, three high over the bot's cell and the cauldron's: in a passage two
+            // high the bot jumped against the roof until the fire had burned out (40 of 40).
+            if (!mHeadTried && f.y < cell.y + 0.9f) {
+                mHeadTried = true;
+                BlockWorld w(region, sp);
+                // It jumps where its body meets the cauldron's side.
+                float d = std::max(0.01f, std::hypot(f.x - mid.x, f.z - mid.z));
+                int   x = (int)std::floor(mid.x + (f.x - mid.x) / d * 0.8f), z = (int)std::floor(mid.z + (f.z - mid.z) / d * 0.8f);
+                for (auto p : {path::Pos{cell.x, cell.y + 2, cell.z}, path::Pos{x, cell.y + 2, z}})
+                    if (auto c = w.cell(p); c.kind == path::CellKind::Solid && path::canBreak(c) && c.breakTicks <= 20) mHead.push_back(BlockPos{p.x, p.y, p.z});
+            }
+            if (!mHead.empty()) {
+                if (!mDig) mDig = makeMine(mHead.back(), false);
+                auto r = mDig->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mDig.reset();
+                mHead.pop_back();
+                return JobStep::running();
+            }
+            // Over its rim, slower the nearer the middle: the hollow is 0.75 wide and a body 0.6, and at full speed
+            // the bot went to and fro over it and stood on the rim until the fire had burned out, 40 times of 40.
+            float off = std::hypot(f.x - mid.x, f.z - mid.z);
+            if (f.y > cell.y + 0.9f && off < 0.06f) sp.simulateStopMoving();
+            else sp.simulateMoveToLocation(mid, f.y > cell.y + 0.9f ? std::clamp(off * 1.5f, 0.1f, 1.0f) : 1.0f, true);
             // Below the rim's top: a jump (seen: a bot on soul sand, 0.125 under the rim of one a cell lower,
             // waited beside it without one).
             if (std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f && f.y < cell.y + 1.0f && sp.isOnGround()) sp.simulateJump();
@@ -586,6 +609,8 @@ private:
     std::unique_ptr<Job> mWalk, mDig;
     std::optional<BlockPos> mLavaTo; // the cell it climbs out of lava to
     std::vector<BlockPos> mRoom; // the blocks of a cell beside it to break for the cauldron
+    bool                 mHeadTried{false};
+    std::vector<BlockPos> mHead; // the roof over the rim, broken for the jump
     bool                 mRoomTried{false};
     bool                 mAtRim{false};  // within reach of a jump into the cauldron
     int                  mPickWait{0};

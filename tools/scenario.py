@@ -28,6 +28,17 @@ PILLBOX = ["fill {x-1} {y} {z-1} {x+1} {y+1} {z-1} cobblestone", "fill {x-1} {y}
 NETHER_R = 20
 IN_NETHER = "execute in nether run "
 
+def burning(*layout, carried=False):
+    # A bot in the Nether set alight eight times over, 16 s apart, healed and put back between: where its water
+    # cauldron is (`layout`), or one carried. What it took by the burn is in the server's log (FireTick).
+    back, alight = ["effect {bot} instant_health 1 4", "fill {x-9} {y} {z-2} {x+9} {y+3} {z+2} air replace cauldron", "fill {x-9} {y} {z-2} {x+9} {y+3} {z+2} air replace fire",
+                    "kill @e[type=item]", *layout, IN_NETHER + "tp {bot} {x}.5 {y} {z}.5",
+                    *(["clear {bot} cauldron", "clear {bot} water_bucket", "give {bot} cauldron", "give {bot} water_bucket"] if carried else
+                      ["clear {bot} cauldron", "clear {bot} water_bucket"])], "setblock {x} {y} {z} fire"
+    return [(t + d, c) for t in range(1, 129, 16) for d, c in [*[(0.0, c) for c in back], (2.0, alight)]]
+BURN_HALL = ["fill {x-8} {y} {z-2} {x+8} {y+3} {z+2} netherrack", "fill {x-6} {y} {z} {x+6} {y+1} {z} air"]  # one wide and two high
+WATER = 'cauldron ["fill_level"=6]'
+
 # setup: commands before the monsters; monsters: (type, dx, dz); after: (delay s, command).
 # In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height; {x+3}
 # and the like are offsets from it. A case may build under the arena, down to y UNDER_Y within
@@ -236,6 +247,16 @@ SCENARIOS = {
     "nether_fire_hole": dict(setup=["give {bot} iron_sword", "give {bot} cauldron", "give {bot} water_bucket", "give {bot} diamond_pickaxe",
                                     "fill {x-2} {y-1} {z-2} {x+2} {y+3} {z+2} nether_brick", "fill {x} {y} {z} {x} {y+2} {z} air",
                                     "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=25, nether=True),
+    # How long a burn lasts with a cauldron of water two blocks off, six off, up a step, along a tunnel two
+    # high, carried in the open and in the tunnel, and none. At a fortress 14 of 51 of them took as long as the fire burns.
+    "nether_burn_none":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning()),
+    "nether_burn_near":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning("setblock {x+2} {y} {z} " + WATER)),
+    "nether_burn_far":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning("setblock {x+6} {y} {z+1} " + WATER)),
+    "nether_burn_step":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
+                               after=burning("fill {x+2} {y} {z} {x+4} {y} {z} netherrack", "setblock {x+4} {y+1} {z} " + WATER)),
+    "nether_burn_hall":   dict(setup=[*NETHER_KIT, *BURN_HALL], monsters=[], seconds=132, nether=True, after=burning("setblock {x+3} {y} {z} " + WATER)),
+    "nether_burn_carry":  dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning(carried=True)),
+    "nether_burn_hall_carry": dict(setup=[*NETHER_KIT, *BURN_HALL], monsters=[], seconds=132, nether=True, after=burning(*BURN_HALL, carried=True)),
     # Fallen into lava one block under the ground beside it, as at the end of a crossing's leg (a bot
     # burned there from 20 to dead in 5 s): out by jumping. Then the middle of a 3x3 pool, the ground
     # two cells off and a block up.
@@ -642,7 +663,7 @@ def run_batch(name, sc, batch, lanes):
         x, y, z = lane(k)
         send(*[placed(f"summon {m} {x + dx} {y} {z + dz}", nether) for m, dx, dz in sc["monsters"]], wait=0.05)
     t0 = time.time()
-    for delay, c in sorted(sc.get("after", [])):
+    for delay, c in sorted(sc.get("after", []), key=lambda a: a[0]):
         time.sleep(max(0.0, t0 + delay - time.time()))
         for k, b in enumerate(bots):
             x, y, z = lane(k)
