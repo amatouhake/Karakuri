@@ -1172,6 +1172,11 @@ at most. rl1 had 7 rods in its first life (10.1 min).
 Striking the blazes over the cap of a hole from inside it (a patch not kept; `nether_blaze_hole`): 3 and 2 of
 10 alive (`0598fe26…`, `c5c02dfe…`), against 8 to 10 without.
 
+A flee that holds its dig-in back for blazes at hand for 3 s at most, and a hunt that shoots at a blaze in sight
+before a nearer one that is not (`de445eb8…` before, `3c29cc1f…` after, first lab, 10 trials, alive, rods in all):
+`nether_blaze_hole` 8 (22 rods in 4 trials), 10 (1 in 1, six still dug in at the end); `nether_blaze_close` 10 (2),
+10 (1); `nether_blaze_hunt` 8 (7), 9 (12).
+
 Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
 bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
 no number of monsters too many, 1 alive: they fought wither skeletons hand to hand and died in 10 s. Not
