@@ -1060,6 +1060,63 @@ velocity each tick, what the douse does now (DESIGN 8.1). Alive of 5:
 
 Six blocks is past what 20 health lasts at this pace (2 health each half second).
 
+At the top of a hop over the lava the douse turned to a cauldron on the shore (three of ten sank on the way
+there). `nether_lava_shore` (10 trials): `f783d235…` 0 alive, `215a4c06…` 7, `9617243d…` (no cauldron begun
+while climbing out) 6, its four deaths under the top of a left-over cauldron two blocks over the lava that
+it took for the shore. On `9617243d…` `nether_lava_hole` and `nether_lava_pool` 10 and 10;
+`nether_lava_pool4` on `215a4c06…` 10 (0 of 5 on `f783d235…`).
+
+**Beside the spawner, 2026-12-10 (all figures 10 trials unless said).** Reflex cases, alive,
+`f783d235…` then `9617243d…` (a capped hole tried again when the bot is thrown up into it, the climb out
+of lava; second lab): `spider_armed` 10, 10; `zombies3_iron` 10, 10; `zombies4_iron` 10, 10;
+`skeleton_close` 10, 10; `cave_hall_unarmed` 6, 4; `hunt_enderman_iron` 10, 10; `enderman_angry` 4, 5;
+`zombie_cave` 10, 10; `digin_zombie_3` 10, 9; `camped` 7, 10; `rest_hurt_goto` 10, 10;
+`blaze_pack_pillbox` 8, 10; `nether_blaze_hunt` 9, 9; `nether_fire_pit` 10, 10; `nether_enderman_moat`
+10, 9. On `9617243d…`, first lab: `nether_blaze_hole` 8 and then 10, `hunt_ledge_pig` the pork in 8.
+
+`9f5c4dc2…` adds a limit on blocking fireballs (5 s, then 4 s without; fr20 and fr21 had spent 84 of 125 s
+and 69 of 90 s of their lives blocking), a flee from 12 health rather than 8 with a blaze, zombie pigman or
+wither skeleton about, and a fight begun with a wither skeleton that comes, before it hits. Against
+`9617243d…`, first lab: `nether_wither` 6 alive against 7, rods in 2 trials against 3; `nether_blaze_hole`
+10 against 10, rods in 1 against 3; `nether_blaze_hunt` 9 against 8, rods in 0 against 6 (it fled at 12 and
+dug in; the case does not send the hunt again).
+
+Fortress probes as fr17 to fr22 ((208, 70, 496), three cauldrons, no potions): on `9617243d…` fr23 and
+fr24 died at 10.8 and 10.9 min to wither skeletons, having held 3 and 2. On `9f5c4dc2…`:
+
+| Run | End | Rods held | Run | End | Rods held |
+|---|---|---|---|---|---|
+| fr31 | dead 4.1 min | 0 | fr41 | dead 4.1 min | 2 |
+| fr32 | dead 12.4 | 5 | fr42 | dead 4.4 | 2 |
+| fr33 | alive 12.0 | 6 | fr43 | dead 14.0 | 5 |
+| fr34 | alive 20.1 | 3 | fr44 | alive 13.4 | 7 |
+| fr35 | alive 16.0 | 6 | fr45 | dead 15.7 | 4 |
+| fr36 | dead 1.5 | 3 | fr46 | dead 4.1 | 0 |
+
+All six in 3 of 12, alive 4 of 12, against 1 of 6 on `fb2ced20…`: no difference these counts can show.
+Burning was the most of five of the eight deaths (fr32, fr36, fr41, fr42, fr46). A cauldron did not help
+there as the counts of "put the fire out in a cauldron" say: over 46 such douses nine took 4.9 s or more,
+which is as long as the burn lasts by itself (1 health a second), and five more ended "still burning beside
+the cauldron" after 5 s; the median is 1.6 s.
+
+Fought from the dead end of a corridor one wide and two high (`nether_corridor`: three blazes in front, two
+wither skeletons and a skeleton behind, the hunt sent again every 30 s, 150 s; third lab):
+
+| Build | Alive | Rods |
+|---|---|---|
+| `9617243d…` | 8 | 8, in 6 trials |
+| `c20d31ea…` (the hunt stays in and comes back to it) | 7 | 5, in 3 trials |
+| `940ea1b4…` (and the fight reflex does not walk out) | 9 | 3, in 2 trials |
+
+Bots in it were unhurt until they walked out. From the same dead end with a cauldron of water to stand in
+(`nether_nest`, `abcde9cf…`) 10 alive, six unhurt, and one rod in all: the blazes drew off to 20 blocks and
+the bow had no clear shot out of the corridor. Safe cover has so far always been cover without a shot.
+
+Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
+bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
+no number of monsters too many, 1 alive: they fought wither skeletons hand to hand and died in 10 s. Not
+kept.
+
 Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
 `portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
 `swim_across`, `fill_pit`, `clear_pit`, `shelter_ledge`, `obtain_stone_pickaxe`: all 10/10 alive and
