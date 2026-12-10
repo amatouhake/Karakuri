@@ -927,6 +927,61 @@ reflex set on `2ca22497…` alone: `spider_armed` 10, 0; `zombies3_iron` 10, 0; 
 `nether_lava_pool` 10, 4: within what `03486fcf…` gave over its two batches above, but for `camped`
 and `blaze_pack_pillbox` one death each, where it had none.
 
+**The fortress again, and fire** (`probe_f.py` from (208, 70, 496) beside the spawner, three
+cauldrons, on `2ca22497…`, first lab): fr1 to fr4 all died, at 4.5, 14.5, 4.1 and 1.9 min, holding at
+most 1, 4, 3 and 0 rods (the probe had printed the count after the respawn; it now prints the most
+held). Of their hurts 73 were FireTick and 12 Fire, against 21 blaze fireballs, 23 arrows (fr2) and a
+few blaze blows and Wither: no change from the rate of the builds before (about a quarter with all
+six). Then the same four with `effect <bot> fire_resistance` given by a command for the whole run
+(a debug ceiling test, not something a bot can do): fr5 had 7 rods at 17.8 min, fr7 6 at 11.0 and fr8
+6 at 4.5, alive; fr6 died at 3.4 min holding 4, struck by blazes (7 blows) and a wither skeleton. No
+fireball hit any of them. Burning kills there first; then wither skeletons, arrows and blaze blows. Piglins barter a potion of fire resistance (3
+minutes; drinkable or splash, each weight 8 of 469 in the server's `piglin_barter` table, so about one
+in 29 gold ingots).
+
+With potions in the pack (two drinkable, two splash, fire resistance for 3 minutes, as bartered),
+taken by the hunt once a blaze is within 24 blocks and by the douse before anything else: on
+`b5631375…` fr10 had 8 rods at 4.3 min (2 potions) and fr11 7 at 15.5 (4); fr12 died at 2.7 min to 21
+skeleton arrows (1 potion, 1 rod); fr9 sat 9 minutes in holes at 7 health and got none: the potion
+brought to the hotbar had taken the food's place, so it could not eat and with hunger 17 did not heal
+(2cba5fd; fr15 ate four times after a potion). On `c7217fbd…` (2cba5fd's code) fr13 had 6 at 6.9 min (3 potions); fr14 (1.3 min, 3
+held), fr15 (12.0 min, 5 held, 4 potions) and fr16 (2.8 min, 3 held) died: fr14 and fr15 of the Wither
+in a hole their flee dug (21 Wither hurts and 11 blows by wither skeletons on fr15), fr16 struck by
+blazes among six monsters. With potions, all six in 3 of 8, against 3 of 4 under the command's effect
+and about a quarter with neither, not a difference these counts show; but deaths fell, 5 of 12
+under the effect either way against about three in four from ef25 to fr4, and burning killed none.
+The three that got all six took 2, 3 and 4 potions, about one for each 3 minutes at the fortress:
+at one potion in about 29 gold ingots bartered, some 90 ingots a run.
+
+Lava pools with one drinkable potion of fire resistance in the pack (5 trials each, first lab):
+`nether_lava_pool_potion` 5/5 alive on both `3206036c…` (2cba5fd) and `f783d235…` (the douse drinks no
+potion in lava and a bot under the effect counts as burning there); `nether_lava_pool4_potion` (two
+deep, 200 s) 0/5 on both, dead when the 3 minutes ran out: on `3206036c…` the reflexes let the bot be
+once the effect was on, on `f783d235…` the douse tried to step out and found no ground beside it, as
+without a potion. In both the potion was taken as the bot came down into the lava, before its feet
+were in it.
+
+The reflex set on `3206036c…` (2cba5fd), second lab, 10 trials (survived, unhurt): `spider_armed` 10,
+1; `zombies3_iron` 10, 0; `cave_hall_unarmed` 4, 2; `enderman_angry` 2, 2; `camped` 9, 3;
+`rest_hurt_goto` 10, 10; `blaze_pack_pillbox` 10, 2; `nether_blaze_hunt` 7, 1; `nether_lava_pool` 10,
+4; `nether_piglin_gold` 10, 10. The two lower than on `2ca22497…` again, paired: `cave_hall_unarmed`
+4 on `2ca22497…` and 7 on `3206036c…`, `nether_blaze_hunt` 10 and 9: chance.
+
+From the walled pocket at (100, 70, 180), 135 blocks from the nearest warped forest, on `2ca22497…`
+(second lab, three cauldrons): eg181 to eg184 all died on the way, prospecting for warped nylium, at
+13.2, 10.0, 12.3 and 4.8 min: three among magma cubes (50 blows in all; eg181 climbed out of lava and
+burned, eg183 burned fleeing them), eg182 fell to its death from 18 health after one (the prospect's
+legs keep to the bot's height, y 75 there, and bridged 6 to 10 blocks a leg over open drops), eg184
+under a ghast's fireballs. 0 of 4, as before.
+
+The same pocket 55 blocks lower, at (100, 15, 180), on `f783d235…` (lab server): eg191 to eg194 all
+lived 25 minutes and held no pearl. The legs at y 15 run through solid netherrack and the path digs
+them: each bot broke some 1555 netherrack and wore out its diamond pickaxe. eg191 found the forest after
+7.9 min (in sight from (36, 15, 116)) and killed five endermen in it with no pearl picked up (lava all
+round: "let the enderman go, lava on the way" 20 times), then, with no pickaxe, dug in under a ghast's
+fireballs and timed out after the rest. eg192 to eg194 never had nylium in sight. Legs at y 15 trade the
+deaths for the pickaxe: no rule made of it.
+
 Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
 `portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
 `swim_across`, `fill_pit`, `clear_pit`, `shelter_ledge`, `obtain_stone_pickaxe`: all 10/10 alive and
