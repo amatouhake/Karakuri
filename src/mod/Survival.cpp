@@ -468,7 +468,8 @@ public:
                 auto r = mInner->step(sp);
                 if (!r.finished()) return JobStep::running();
                 mInner.reset();
-                if (!isSolid(region, cap))
+                // Thrown up into the cap's cell while it was placed: again once the bot is down.
+                if (!isSolid(region, cap) && !(inCapCell(sp, cap) && mCloseTries <= 2))
                     return JobStep::fail("could not close the top: " + (r.reason.empty() ? std::string("nothing placed") : r.reason));
             }
             if (isSolid(region, cap)) {
@@ -478,6 +479,10 @@ public:
                 logger().info("{} dug in at ({},{},{})", sp.getRealName(), f.x, f.y, f.z);
                 return JobStep::done(fmt::format("dug in at ({},{},{})", f.x, f.y, f.z));
             }
+            // A fireball throws the bot up in the hole, and no block goes where its head is: two bots at a
+            // fortress gave the hole up at that, and died in it. It comes down within a second.
+            if (inCapCell(sp, cap) && ++mUp < 30) return JobStep::running();
+            mUp = 0;
             if (mCloseTries++ > 2) return JobStep::fail("could not close the top");
             int slot = cheapScaffoldSlot(sp);
             if (slot < 0) {
@@ -494,8 +499,11 @@ public:
     }
 
 private:
+    static bool inCapCell(SimulatedPlayer& sp, BlockPos const& cap) { return cellOverHead(sp.getFeetPos().y) > cap.y; }
+
     enum class Phase { Start, Dig, Drop, Close };
     Phase                mPhase{Phase::Start};
+    int                  mUp{0}; // ticks the bot has been up in the cap's cell
     BlockPos             mTop;      // the cell on the ground's top: the hole is the three below it
     int                  mFrom{0};  // the feet's height when the dig started (above mTop when perched)
     int                  mWait{0};
