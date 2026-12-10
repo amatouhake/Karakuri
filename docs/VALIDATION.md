@@ -976,11 +976,14 @@ under a ghast's fireballs. 0 of 4, as before.
 
 The same pocket 55 blocks lower, at (100, 15, 180), on `f783d235…` (lab server): eg191 to eg194 all
 lived 25 minutes and held no pearl. The legs at y 15 run through solid netherrack and the path digs
-them: each bot broke some 1555 netherrack and wore out its diamond pickaxe. eg191 found the forest after
-7.9 min (in sight from (36, 15, 116)) and killed five endermen in it with no pearl picked up (lava all
-round: "let the enderman go, lava on the way" 20 times), then, with no pickaxe, dug in under a ghast's
-fireballs and timed out after the rest. eg192 to eg194 never had nylium in sight. Legs at y 15 trade the
-deaths for the pickaxe: no rule made of it.
+them: each bot broke some 1555 netherrack and wore out its diamond pickaxe. In eg191 the prospect ended
+after 7.9 min with "no warped_nylium in sight after 8 legs of 32 blocks at y 15" (eight legs of 32 to
+128 blocks, some 640 blocks dug, the first six east and south of a forest north-west); the hunt that
+followed walked its search legs through the rock, saw an enderman 43 blocks off after 9 min more, and
+five of its attacks there ended "target down" (the target dead or gone after a hit) with no pearl held
+(lava all round: "let the enderman go, lava on the way" 20 times); then, its pickaxe gone, it dug in
+under a ghast's fireballs and its attacks timed out. eg192 to eg194 never had nylium or an enderman in
+sight. At y 15 the spiral's length, not the height, spent the pickaxe.
 
 Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
 `portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
