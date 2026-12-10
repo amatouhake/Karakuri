@@ -187,6 +187,13 @@ into the sea two or three seconds after a blow, two in the fight. `ledge_pillar`
 `pillar_offcentre` is as before:
 10 of 10 unhurt on both.
 
+The whole way from the portal's place to rods, with up to four lives (`26a95c84…`, second lab; the fortress at
+(208, 496) is given; a dead bot is put back at (5, 46, -2) with a spare kit by command): fw1 walked its tunnel at y 15
+to under the fortress in 10 min, and in 4.5 to 7.5 min in each life after by the tunnel it had dug, and came up at y 60
+every time (four of four), but held no rod in 75 min. It died among four to six blazes, between a wither
+skeleton and a hoglin, and under a zombified piglin's blows where its path kept failing to place a block; in
+the fourth life the hunt ended seven times with no blaze within 48 blocks.
+
 Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
 lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,
 `wither_low2` 10 and 9.
@@ -1127,6 +1134,9 @@ in 22.3 min and eg213 12 in 8.2 min, no death; eg214 dead at 4.5 min with none, 
 monsters within 16 blocks) at (30, 32, 52), hit from 16 to dead in 8 s while it fled. eg215 dead at 2.5 min with
 none, at (32, 32, 45), by a ghast's fireballs and then magma cubes; eg216 12 in 8.6 min, no death. Twelve in
 3 of 6. Blows from magma cubes 62 in the first five, from endermen 29.
+
+With up to four lives (`c1bc71ec…`, third lab; a dead bot is put back at (5, 46, -2) with a spare kit by command, goes
+for what it dropped and takes the obtain up again): gl1 12 in 18.3 min and gl2 12 in 16.3 min, both in one life.
 
 Stepping back from lava for an angered monster across it and waiting there (not kept; `f687987a…` before,
 `77f905c6…` with it, second lab, 10 trials, alive): `nether_enderman_shore` 9, 9; `nether_enderman_moat` 10, 10;
