@@ -1083,7 +1083,9 @@ no death; eg202 dead at 10.0 min with none, as above; eg203 stopped by hand at a
 With the lava wall (`f687987a…`, first lab, 25 min): eg211 dead at 15.7 min with none: beside lava for an
 angered enderman across it, hit from 16 to 9, in the lava, then burning, its three cauldrons used up; eg212 12
 in 22.3 min and eg213 12 in 8.2 min, no death; eg214 dead at 4.5 min with none, among magma cubes (up to 18
-monsters within 16 blocks) at (30, 32, 52), hit from 16 to dead in 8 s while it fled.
+monsters within 16 blocks) at (30, 32, 52), hit from 16 to dead in 8 s while it fled. eg215 dead at 2.5 min with
+none, at (32, 32, 45), by a ghast's fireballs and then magma cubes; eg216 12 in 8.6 min, no death. Twelve in
+3 of 6. Blows from magma cubes 62 in the first five, from endermen 29.
 
 Stepping back from lava for an angered monster across it and waiting there (not kept; `f687987a…` before,
 `77f905c6…` with it, second lab, 10 trials, alive): `nether_enderman_shore` 9, 9; `nether_enderman_moat` 10, 10;
@@ -1204,6 +1206,10 @@ A flee that holds its dig-in back for blazes at hand for 3 s at most, and a hunt
 before a nearer one that is not (`de445eb8…` before, `3c29cc1f…` after, first lab, 10 trials, alive, rods in all):
 `nether_blaze_hole` 8 (22 rods in 4 trials), 10 (1 in 1, six still dug in at the end); `nether_blaze_close` 10 (2),
 10 (1); `nether_blaze_hunt` 8 (7), 9 (12).
+Each alone (third lab, 10 trials, alive, rods in all; without either `570f374b…`, the hold-back `b91473f7…`, the
+sight `1ca35926…`): `nether_blaze_hole` 8 (7), 9 (3), 10 (13); `nether_blaze_hunt` 10 (13), 9 (10), 10 (9). Attacks
+that ended with no clear shot did not fall with the sight (150 such lines in 97 attacks without, 140 in 89 with).
+Neither kept.
 
 Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
 bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
