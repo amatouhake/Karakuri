@@ -2,6 +2,7 @@
 
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
+#include "core/Deaths.h"
 #include "core/Events.h"
 #include "core/HuntGround.h"
 #include "core/Danger.h"
@@ -389,6 +390,22 @@ void reflexDouse() {
     s.burning = s.canDouse = s.submerged = true;
     s.air = 100;
     check(a.choose(s) == Reflex::Surface, "douse: air first");
+}
+
+void deathSpots() {
+    std::vector<DeathSpot> d;
+    noteDeath(d, {1, 2, 3, 0, 0, 10});
+    check(d.empty(), "a death with nothing on the bot is not gone back to");
+    noteDeath(d, {1, 2, 3, 1, 90, 10});
+    noteDeath(d, {5, 2, 3, 1, 4, 20});
+    check(deathToRecover(d, 1)->items == 90, "the pile with the most in it, not the latest");
+    noteDeath(d, {9, 2, 3, 0, 7, 30});
+    check(deathToRecover(d, 0)->items == 7, "one in this dimension first");
+    check(deathToRecover(d, 2)->items == 90, "with none here, the one with the most");
+    forgetDeaths(d, 2, 2, 3, 1, 16);
+    check(d.size() == 1 && deathToRecover(d, 0)->items == 7, "picked up: both piles by it are done with");
+    for (int i = 0; i < 9; ++i) noteDeath(d, {0, 0, 0, 0, 1 + i, i});
+    check(d.size() == kDeathsKept, "a few are kept");
 }
 
 void reflexBlock() {
@@ -1153,6 +1170,7 @@ int main() {
     reflexYield();
     reflexDouse();
     reflexBlock();
+    deathSpots();
     shotAtBot();
     shooterArc();
     reflexSurface();

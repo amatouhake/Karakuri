@@ -78,6 +78,7 @@ The intended users are server operators and their players.
 | `kr shelter <bot>` | Wall the bot in with blocks and wait there |
 | `kr digin <bot>` | Dig a 1x1 hole three blocks down, drop in and close the top |
 | `kr collect <bot>` | Walk over dropped items nearby to pick them up |
+| `kr recover <bot>` | Go back to where the bot died with the most on it and pick up what it dropped (in the dimension it died in) |
 | `kr craft <bot> <item> [count]` | Craft from the inventory with the game's recipes; 3x3 recipes use a crafting table nearby (or place one from the hotbar) |
 | `kr smelt <bot> <item> [count]` | Smelt in a furnace nearby (or place one), with fuel from the inventory |
 | `kr chest <bot> put\|take <item\|all> [count]` | Move items between the inventory and the nearest chest |
@@ -109,7 +110,7 @@ claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 
 Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `mine`,
 `gather`, `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`,
-`collect_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `say`, `stop`,
+`collect_items`, `recover_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `say`, `stop`,
 `set_reflexes`, `set_scaffold`, `find_blocks`, `nearby_entities`, `get_block`,
 `wait_for_event`.
 

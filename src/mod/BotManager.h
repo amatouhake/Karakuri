@@ -17,6 +17,8 @@
 
 #include <cstdint>
 #include <deque>
+#include "core/Deaths.h"
+
 #include <map>
 #include <optional>
 #include <memory>
@@ -71,6 +73,7 @@ struct Bot {
     bool                 surfacing{false}; // swimming up because the head is under water
     // Where the bot ran from a pack or died lately (core/Danger.h): its gathers look elsewhere.
     std::vector<DangerSpot> danger;
+    std::vector<DeathSpot>  deaths; // where it died with things on it (core/Deaths.h)
     mutable Observation  seen;             // this tick's observation...
     mutable int64_t      seenTick{-1};     // ...and the tick it was made in
 };
@@ -109,6 +112,9 @@ public:
     Observation const&       observation(SimulatedPlayer& sp);
     // Whether `p` is near where the bot ran from a pack or died lately (core/Danger.h).
     bool                     nearDanger(SimulatedPlayer& sp, BlockPos const& p);
+    // Where the bot died with the most on it (core/Deaths.h), and that place done with.
+    std::optional<DeathSpot> deathToRecover(SimulatedPlayer& sp);
+    void                     forgetDeath(SimulatedPlayer& sp, DeathSpot const& d);
 
     void tick(Level& level);
     // `byEntity`: an attack (feeds the fight reflex); `cause`: a readable damage cause.

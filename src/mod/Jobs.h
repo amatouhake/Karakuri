@@ -186,6 +186,8 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // `leaveOn`: a block pattern; items lying on such a block over the bot's head are left (a gather is
 // about to break it).
 // `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
+// Goes back to where the bot died with the most on it and picks up what it dropped (core/Deaths.h).
+std::unique_ptr<Job> makeRecover();
 std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
 // Kills entities of `type` (cow, chicken, spider, enderman, blaze, ...) within `radius`, nearest
 // first, picking up what they drop, until `count` more of `item` are in the inventory.

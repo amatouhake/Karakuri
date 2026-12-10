@@ -372,6 +372,11 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeCollect()), "collect started");
         }
     );
+    cmd.overload<OneBot>().text("recover").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeRecover()), "recover started");
+        }
+    );
     cmd.overload<OneBot>().text("attack").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeAttack(std::nullopt)), "attack started");

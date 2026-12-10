@@ -380,6 +380,64 @@ private:
 // nearest to the bot (core/BlockMatch.h, nextToGather): the block under a bot's feet is always its
 // nearest, so a search that followed the bot dug a shaft (seen: 16 stone, 15 blocks down; 130 stone
 // asked for at the surface, the bot at y 1).
+// Back to where the bot died, for what it dropped there.
+class RecoverJob final : public Job {
+public:
+    std::string          describe() const override { return "recover what it dropped"; }
+    std::unique_ptr<Job> again() const override { return std::make_unique<RecoverJob>(); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (!mSpot) {
+            mSpot = BotManager::instance().deathToRecover(sp);
+            if (!mSpot) return JobStep::fail("it has not died with anything on it since it last went back");
+            mHad = total(sp);
+        }
+        auto where = fmt::format("({:.0f},{:.0f},{:.0f})", mSpot->x, mSpot->y, mSpot->z);
+        if ((int)sp.getDimensionId() != mSpot->dimension)
+            return JobStep::fail(fmt::format("what it dropped lies at {} in {}: go there first", where, dimensionName(mSpot->dimension)))
+                .with("dropped_at", fmt::format("{:.0f},{:.0f},{:.0f}", mSpot->x, mSpot->y, mSpot->z));
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mCollecting) {
+                if (r.state == JobState::Failed) return JobStep::fail("picking up at " + where + ": " + r.reason);
+                BotManager::instance().forgetDeath(sp, *mSpot);
+                int got = total(sp) - mHad;
+                if (got <= 0) return JobStep::fail("nothing left to pick up at " + where);
+                return JobStep::done(fmt::format("picked up {} of the {} items it died with at {}", got, mSpot->items, where))
+                    .with("picked_up", std::to_string(got));
+            }
+            if (r.state == JobState::Failed && ++mFails >= 4) return JobStep::fail("could not get to " + where + ": " + r.reason);
+        }
+        if (sp.getFeetPos().distanceTo(Vec3{mSpot->x, mSpot->y, mSpot->z}) > 5.0f) {
+            mInner = makePathGoto(BlockPos{(int)std::floor(mSpot->x), (int)std::floor(mSpot->y + 0.1f), (int)std::floor(mSpot->z)}, 3.0f);
+        } else {
+            mCollecting = true;
+            mInner      = makeCollect(16.0f);
+        }
+        return JobStep::running();
+    }
+
+private:
+    static int total(SimulatedPlayer& sp) {
+        int n = 0;
+        for (auto const& [item, count] : inventoryCounts(sp)) n += count;
+        return n;
+    }
+    static char const* dimensionName(int d) { return d == 0 ? "the Overworld" : d == 1 ? "the Nether" : "the End"; }
+
+    std::optional<DeathSpot> mSpot;
+    std::unique_ptr<Job>     mInner;
+    bool                     mCollecting{false};
+    int                      mFails{0}, mHad{0};
+};
+
 class GatherJob final : public Job {
 public:
     GatherJob(std::string pattern, int count, int radius, std::string item = {}, bool stay = false)
@@ -1171,6 +1229,7 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_un
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeFireResistance() { return std::make_unique<FireResistanceJob>(); }
+std::unique_ptr<Job> makeRecover() { return std::make_unique<RecoverJob>(); }
 std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
     return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
 }

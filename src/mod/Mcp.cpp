@@ -481,6 +481,13 @@ std::vector<Tool> const& tools() {
          [](json const& a) {
              return startJob(a, [](json const& a) { return makeCollect((float)std::clamp(optInt(a, "radius", 8), 1, 16)); });
          }},
+        {"recover_items",
+         "Go back to where the bot died with the most on it and pick up what it dropped there. A dropped item lasts 5 "
+         "minutes, counted only while something is near enough to load that place, so it usually still lies there after a "
+         "respawn far off. The bot must be in the dimension it died in: go through the portal first (the failure says "
+         "where the items lie). Bring armor and a weapon: what killed the bot may still be there.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeRecover(); }); }},
         {"craft",
          "Craft items by name (e.g. oak_planks, stick, crafting_table, wooden_pickaxe, furnace, iron_pickaxe) from "
          "the inventory, using the game's recipes. 3x3 recipes need a crafting table within reach: the bot walks to one "

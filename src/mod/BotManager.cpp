@@ -101,6 +101,15 @@ bool BotManager::nearDanger(SimulatedPlayer& sp, BlockPos const& p) {
     return bot && karakuri::nearDanger(bot->danger, p.x, p.y, p.z, mTick, (int)sp.getDimensionId());
 }
 
+std::optional<DeathSpot> BotManager::deathToRecover(SimulatedPlayer& sp) {
+    auto* bot = find(sp.getRealName());
+    return bot ? karakuri::deathToRecover(bot->deaths, (int)sp.getDimensionId()) : std::nullopt;
+}
+
+void BotManager::forgetDeath(SimulatedPlayer& sp, DeathSpot const& d) {
+    if (auto* bot = find(sp.getRealName())) forgetDeaths(bot->deaths, d.x, d.y, d.z, d.dimension, 16);
+}
+
 nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {
     auto s      = decisions::snapshot(sp, observe(bot, sp));
     s["job"]    = bot.job ? nlohmann::json(bot.job->describe()) : nlohmann::json(nullptr);
@@ -506,6 +515,9 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     {
         auto f = sp.getFeetPos();
         noteDanger(bot->danger, (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z), mTick, (int)sp.getDimensionId());
+        int items = 0;
+        for (auto const& [item, n] : inventoryCounts(sp)) items += n;
+        noteDeath(bot->deaths, {f.x, f.y, f.z, (int)sp.getDimensionId(), items, mTick});
     }
     if (bot->job) {
         bot->job->cancel(sp);
