@@ -141,8 +141,11 @@ bar set before: up alive with hall bricks in sight). Up in 2 of 8: eo13 (96 shor
 50 hall bricks in sight, the nearest 23 blocks off, then died on its first hunt; eo23 (96 short of
 (-288, 480)) with none in sight, then died walking to the fortress. Three died on the way up, in the
 lava sea at y 25 to 32 (eo12, eo22, eo24); three found no path within 20 000 nodes and stood at y 23
-to 25 (eo11, eo14, eo21; eo21 died later). The rock under the fortresses is not solid from y 15 to the
-halls (a guess: what is over eo11, eo14 and eo21 was not read). The three deaths on the way up began on
+to 25 (eo11, eo14, eo21; eo21 died later). What was over those three
+was not read; at ea1, stopped the same way at (173, 21, 411) (`f687987a…`), lava lay from y 23 on. Rock to come
+up in there is: within 40 blocks of seven such places at y 15, four of them fortresses' own points, 66 to 571
+columns went up to y 33 past no lava or water (the same to y 48, but for a few), the nearest 1 to 22 blocks off
+(`93557a8d…`). The three deaths on the way up began on
 the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse for a fireball's
 fire began and the bot was 7 blocks lower a second later, with no line on the cauldron between. Not
 kept (`cad5069b…`): no cauldron begun in the Nether where a step beside the bot drops more than 3
@@ -1091,6 +1094,10 @@ Stepping back from lava for an angered monster across it and waiting there (not 
 `77f905c6…` with it, second lab, 10 trials, alive): `nether_enderman_shore` 9, 9; `nether_enderman_moat` 10, 10;
 `nether_enderman_ledge` 10, 10; `hunt_enderman_iron` 10 (job done in all), 10 (done in 6); `enderman_angry` 6, 6.
 None of them makes a bot die as eg211 did.
+
+Magma cubes fought rather than run from when there are many (counted like silverfish; not kept): five of any size
+round the bot (`nether_magma_pack`, first lab, 10 trials, alive) 10 without (`570f374b…`, nine dug in at the end),
+8 with (`a2f6e068…`).
 
 **Beside the spawner, 2026-12-10 (all figures 10 trials unless said).** Reflex cases, alive,
 `f783d235…` then `9617243d…` (a capped hole tried again when the bot is thrown up into it, the climb out
