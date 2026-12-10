@@ -1065,6 +1065,9 @@ there). `nether_lava_shore` (10 trials): `f783d235…` 0 alive, `215a4c06…` 7,
 while climbing out) 6, its four deaths under the top of a left-over cauldron two blocks over the lava that
 it took for the shore. On `9617243d…` `nether_lava_hole` and `nether_lava_pool` 10 and 10;
 `nether_lava_pool4` on `215a4c06…` 10 (0 of 5 on `f783d235…`).
+With only a shore at most a block over the lava's top headed for (`1cc581b1…`, third lab):
+`nether_lava_shore` 10, `nether_lava_hole`, `nether_lava_pool` and `nether_lava_pool4` 10 each,
+`digin_zombie_3` and `camped` 10 each.
 
 **Beside the spawner, 2026-12-10 (all figures 10 trials unless said).** Reflex cases, alive,
 `f783d235…` then `9617243d…` (a capped hole tried again when the bot is thrown up into it, the climb out

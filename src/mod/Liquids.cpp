@@ -249,7 +249,9 @@ public:
             mCauldron.reset();
             mStage = 0;
         }
-        if (mCauldron || mDig || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && (hasItem(sp, "minecraft:cauldron") || fillableCauldronNear(sp, kCauldronWalk))))))
+        // Not on the way out of lava: at the top of a hop over it the bot turned to a cauldron on the shore, and
+        // sank on its path there (three of ten).
+        if (mCauldron || mDig || (nether && !lava && !mLavaTo && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && (hasItem(sp, "minecraft:cauldron") || fillableCauldronNear(sp, kCauldronWalk))))))
             return stepCauldron(sp);
         // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.
         if (mWalk || mLavaTo || (!mPoured && (lava || nether || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
@@ -479,15 +481,19 @@ private:
         // iron, and a crossing bot in a pool one block lower than the ground beside it burned from 20
         // to dead in 5 s while its paths out ended at the cell's edge or waited to land.
         if (mLavaTo) {
-            if (!touchesLava(sp)) {
+            // On ground, not only over the lava at the top of a jump: ended there the bot stopped, fell
+            // back in and began again, five times over, and burned to death a block from the shore.
+            if (!touchesLava(sp) && sp.isOnGround()) {
                 sp.simulateStopMoving();
                 return JobStep::done("climbed out of the lava");
             }
-            if (++mOutTicks > 60) {
+            if (++mOutTicks > 100) {
                 sp.simulateStopMoving();
                 return JobStep::fail("could not climb out of the lava");
             }
-            sp.simulateMoveToLocation(Vec3{mLavaTo->x + 0.5f, (float)mLavaTo->y, mLavaTo->z + 0.5f}, 1.0f, true);
+            Vec3 to{mLavaTo->x + 0.5f, (float)mLavaTo->y, mLavaTo->z + 0.5f};
+            if (touchesLava(sp)) holdJumpInLiquid(sp);
+            sp.simulateMoveToLocation(to, 1.0f, true);
             sp.simulateJump();
             return JobStep::running();
         }
@@ -522,20 +528,46 @@ private:
         auto       open = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable; };
         std::optional<BlockPos> best;
         float                   bestD = 1e9f;
-        for (int dy : {0, 1, -1})
-            for (int dx = -2; dx <= 2; ++dx)
-                for (int dz = -2; dz <= 2; ++dz) {
-                    if (dx == 0 && dz == 0) continue;
-                    path::Pos c{feet.x + dx, feet.y + dy, feet.z + dz};
-                    if (!open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
-                    float d = std::hypot((float)dx, (float)dz) + std::abs(dy) * 0.5f;
-                    if (d < bestD) {
-                        bestD = d;
-                        best  = BlockPos{c.x, c.y, c.z};
+        bool                    lava  = touchesLava(sp);
+        // Out of lava the bot goes straight, so nothing solid may stand on the line (one pushed at the
+        // corner of a block between it and a cell two off until it died).
+        auto clear = [&](path::Pos c) {
+            float tx = c.x + 0.5f - f.x, tz = c.z + 0.5f - f.z;
+            int   n  = (int)std::ceil(std::hypot(tx, tz) * 4);
+            for (int i = 0; i < n; ++i)
+                for (int y : {std::max(c.y, feet.y), std::max(c.y, feet.y) + 1})
+                    for (float ox : {-0.25f, 0.25f})
+                        for (float oz : {-0.25f, 0.25f}) {
+                            path::Pos p{(int)std::floor(f.x + tx * i / n + ox), y, (int)std::floor(f.z + tz * i / n + oz)};
+                            auto      k = w.cell(p).kind;
+                            if (k != path::CellKind::Air && k != path::CellKind::Passable && k != path::CellKind::Danger) return false;
+                        }
+            return true;
+        };
+        // From the lava's top a bot gets onto what is one block up, not two (four of ten died under the top
+        // of a cauldron on the shore).
+        int top = feet.y;
+        while (lava && top < feet.y + 8 && blockName(sp.getDimensionBlockSource(), {feet.x, top + 1, feet.z}).find("lava") != std::string::npos) ++top;
+        // In the middle of a pool the shore is worth swimming for; with no clear line, whatever is near.
+        auto look = [&](int far, int high, bool straight) {
+            for (int dy = -1; dy <= high; ++dy)
+                for (int dx = -far; dx <= far; ++dx)
+                    for (int dz = -far; dz <= far; ++dz) {
+                        path::Pos c{feet.x + dx, feet.y + dy, feet.z + dz};
+                        if ((dx == 0 && dz == 0) || (lava && c.y > top + 1)) continue;
+                        if (!open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
+                        if (straight && !clear(c)) continue;
+                        float d = std::hypot((float)dx, (float)dz) + std::abs(dy) * 0.5f;
+                        if (d < bestD) {
+                            bestD = d;
+                            best  = BlockPos{c.x, c.y, c.z};
+                        }
                     }
-                }
+        };
+        if (lava) look(5, 3, true); // up to 3 over the feet: from the bottom of a pool two deep
+        if (!best) look(2, 1, false);
         if (!best) return JobStep::fail("no ground beside the fire to step onto");
-        if (touchesLava(sp)) {
+        if (lava) {
             logger().info("{} climbs out of the lava at ({},{},{}) to ({},{},{})", sp.getRealName(), feet.x, feet.y, feet.z, best->x, best->y, best->z);
             mLavaTo    = best;
             mOutTicks  = 0;

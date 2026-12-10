@@ -244,6 +244,8 @@ bool enclosed(Player& p) {
     return true;
 }
 
+void holdJumpInLiquid(SimulatedPlayer& sp) { sp.mBuiltInComponents->mStateVectorComponent->mPosDelta->y += 0.04f; }
+
 bool monsterInside(Player& p, float margin) {
     auto f = p.getFeetPos();
     int  x = (int)std::floor(f.x), y = (int)std::floor(f.y), z = (int)std::floor(f.z);

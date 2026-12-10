@@ -60,6 +60,11 @@ Pocket pocketOf(Player& p);
 // Whether the bot is closed in with no monster in there with it (a finished shelter, a dug-in
 // hole, also one widened from inside): monsters outside cannot reach it.
 bool enclosed(Player& p);
+
+// What a player's held jump key does in a liquid: up by 0.04 blocks a tick each tick. A simulated
+// player's jump only leaves the ground, and in lava deeper than it stands it sank, whatever it did
+// (docs/VALIDATION.md, /kr debug rise*). One call a tick, in a liquid only.
+void holdJumpInLiquid(SimulatedPlayer& sp);
 // A hostile monster in the bot's own column (a hole it shares with the bot), or within `margin`
 // blocks of it.
 bool monsterInside(Player& p, float margin = 0.0f);

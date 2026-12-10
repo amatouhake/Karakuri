@@ -242,6 +242,10 @@ SCENARIOS = {
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
     "nether_lava_pool6": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+8} {y-1} {z+8} netherrack", "fill {x-5} {y-2} {z-5} {x+5} {y-1} {z+5} lava",
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
+    # In the lava sea a step from its shore, too deep to stand in (two bots after pearls burned to death
+    # there, up and back in five times over).
+    "nether_lava_shore": dict(setup=[*NETHER_KIT, "fill {x-6} {y-6} {z-6} {x+6} {y-1} {z+6} netherrack", "fill {x} {y-5} {z-4} {x+5} {y-1} {z+4} lava",
+                                     "execute in nether run tp {bot} {x}.8 {y-1} {z}.5"], monsters=[], seconds=20, nether=True),
     # The same two with a potion of fire resistance (the drinkable kind, 3 minutes) in the pack: out of
     # the lava before the effect runs out, and no standing in it for the drink.
     "nether_lava_pool_potion":  dict(setup=[*NETHER_KIT, "give {bot} potion 1 12", "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack",
