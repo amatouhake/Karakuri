@@ -200,10 +200,19 @@ from its column at (300, 60, 495) into the lava sea seven seconds into the walk 
 Placing a block right after another use (`3b44fe76…`; the engine refuses a use within 10 ticks of the last, and the
 refused ones were counted as tries): `nether_up_caves` (a climb through two caves, its sides walled as it goes),
 first lab, 10 trials: up in all ten before and after, with "placing failed" 40 times and "pillar jump did not rise"
-20 times before (`4f4ebbb8…`), none after, in 32 s against 35. On it the whole way above: fw4 had its 6 rods in
-19.9 min from the portal's place, in one life, the first run to get them. fw5 stood in its first life from 12 to
-27 min, when it was stopped, in the fight reflex over a ledge, by a blaze two blocks below that it took for out of
-reach and that did not hurt it.
+20 times before (`4f4ebbb8…`), none after, in 32 s against 35. Of two runs of the whole way on
+it, fw4 had its 6 rods in 19.9 min from the portal's place, in one life (the first to get them; fw2 had no such
+"placing failed" either, so the change is not shown to be why). fw5 stood in its first life from 12 to 27 min, when
+it was stopped, in the fight reflex: on a cauldron in a slot one block wide, at (218.5, 69, 497.2), by a blaze in
+the next room at (218.5, 68.2, 499.0), the lip of the room's ceiling between their eyes. From its eyes to the blaze's
+feet was 3.0 and it strikes from 2.8; it did not walk nearer, and the blaze did not hurt it.
+
+A hole dug beside another one, open to that side. fw6 (`3b44fe76…`, the whole way above) died in its first life at
+12 min on the way: at (205, 28, 473), with skeletons about, it dug in eight times in 32 s, each time beside its own
+last hole, took the hole for open and left it again, and was shot down between. With the open sides walled after the
+cap (`632241fa…`; `88c67904…` before), second lab: `digin_beside_hole` closed in at the end 0 and 10 of 10;
+`digin_zombie_3`, `_6`, `_9` and `digin_cauldron` all alive both ways, `nether_blaze_hole` alive 8 and 10 of 10,
+`pack_unarmed` 25 and 24 of 30. fw6 was then stopped in its second life, as the build was known to be at fault.
 
 Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
 lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,

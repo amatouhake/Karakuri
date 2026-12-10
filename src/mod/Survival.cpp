@@ -364,6 +364,7 @@ public:
         mPhase      = Phase::Start;
         mWait       = 0;
         mCloseTries = 0;
+        mSides.clear();
     }
 
     JobStep step(SimulatedPlayer& sp) override {
@@ -471,11 +472,27 @@ public:
                 auto r = mInner->step(sp);
                 if (!r.finished()) return JobStep::running();
                 mInner.reset();
+                if (!mSides.empty() && isSolid(region, cap)) return JobStep::running(); // a side's block
                 // Thrown up into the cap's cell while it was placed: again once the bot is down.
                 if (!isSolid(region, cap) && !(inCapCell(sp, cap) && mCloseTries <= 2))
                     return JobStep::fail("could not close the top: " + (r.reason.empty() ? std::string("nothing placed") : r.reason));
             }
             if (isSolid(region, cap)) {
+                // Dug beside another hole or a tunnel it is open to that side: a bot dug in eight times beside its
+                // own last hole, each time taken for open and left again, and was shot in between until it died.
+                if (!enclosed(sp)) {
+                    for (int y : {mTop.y - 3, mTop.y - 2})
+                        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                            BlockPos side{mTop.x + dx, y, mTop.z + dz};
+                            if (isSolid(region, side) || std::find(mSides.begin(), mSides.end(), side) != mSides.end()) continue;
+                            int slot = cheapScaffoldSlot(sp);
+                            if (slot < 0) break;
+                            mSides.push_back(side);
+                            sp.setSelectedSlot(slot);
+                            mInner = makePlace(side);
+                            return JobStep::running();
+                        }
+                }
                 if (mPrevSlot >= 0) sp.setSelectedSlot(mPrevSlot); // back to what it held (the sword)
                 if (monsterInside(sp)) return JobStep::fail("closed the top, but a monster is in the hole with the bot");
                 auto f = feetBlock(sp);
@@ -511,6 +528,7 @@ private:
     int                  mFrom{0};  // the feet's height when the dig started (above mTop when perched)
     int                  mWait{0};
     int                  mCloseTries{0};
+    std::vector<BlockPos> mSides; // the cells beside the hole a block was tried in
     int                  mPrevSlot{-1};
     std::unique_ptr<Job> mInner;
 };

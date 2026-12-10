@@ -376,6 +376,11 @@ SCENARIOS = {
     "digin_zombie_6":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 6, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     # A dig-in from inside the water cauldron of a douse, on nether brick (a bot dug under one four
     # times and never dropped).
+    # Beside two holes already there: the side of its own is open to them (one dug in so eight times, each time
+    # taken for open and left, and was shot in between until it died).
+    "digin_beside_hole": dict(setup=["give {bot} diamond_pickaxe", "give {bot} cobblestone 16", "fill {x+1} {y-3} {z} {x+1} {y-1} {z} air",
+                                     "fill {x} {y-3} {z+1} {x} {y-1} {z+1} air", "tp {bot} {x}.5 {y} {z}.5"],
+                              monsters=[], seconds=20, after=[(1.0, "kr digin {bot}")]),
     "digin_cauldron":  dict(setup=["give {bot} diamond_pickaxe", "give {bot} cobblestone 16", "fill {x-2} {y-4} {z-2} {x+2} {y-1} {z+2} nether_brick",
                                    'setblock {x} {y} {z} cauldron ["fill_level"=6,"cauldron_liquid"="water"]'],
                             monsters=[], seconds=30, nether=True, after=[(1.0, "kr digin {bot}")]),
