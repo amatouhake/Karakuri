@@ -187,6 +187,14 @@ SCENARIOS = {
                                                                      ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # The fight of nether_wither from the dead end of a corridor one wide and two high in the rock, which
+    # a wither skeleton does not fit into and which shows the bot only to what is in front of its mouth.
+    "nether_corridor":    dict(setup=[*NETHER_KIT, "fill {x-7} {y} {z-2} {x+1} {y+3} {z+2} netherrack", "fill {x-5} {y} {z} {x+1} {y+1} {z} air",
+                                      "execute in nether run tp {bot} {x-4}.5 {y} {z}.5 facing {x+9} {y+1} {z}"],
+                               monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
+                                         ("wither_skeleton", -9, 5), ("wither_skeleton", -9, -5), ("skeleton", -8, 8)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
     # Wither skeletons walking in from behind as in a fortress's halls (they strike, and wither), with
     # a skeleton and the blazes: the hunt sent again every 30 s.
     "nether_wither":      dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
