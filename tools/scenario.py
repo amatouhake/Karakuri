@@ -307,6 +307,12 @@ SCENARIOS = {
                                   "summon skeleton {x+5} {y+10} {z}", "summon skeleton {x-5} {y+10} {z+3}", "summon skeleton {x} {y+10} {z-5}",
                                   "summon skeleton {x+3} {y+10} {z+6}"],
                            monsters=[], seconds=90, job=True, nether=True, after=[(1.0, "kr comeup {bot} {x} {y+20} {z}")]),
+    # The same up through two caves with nothing in them: its sides are walled a row at a time, and a block placed
+    # right after a wall's is refused (item use has a cooldown). Count "placing failed" in the server's log.
+    "nether_up_caves": dict(setup=[*NETHER_KIT, "fill {x-8} {y} {z-8} {x+8} {y+23} {z+8} netherrack", "fill {x-41} {y+5} {z-41} {x+41} {y+8} {z+41} air",
+                                   "fill {x-41} {y+13} {z-41} {x+41} {y+16} {z+41} air", "fill {x} {y} {z} {x} {y+1} {z} air",
+                                   "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
+                            monsters=[], seconds=90, job=True, nether=True, after=[(1.0, "kr comeup {bot} {x} {y+20} {z}")]),
     # No blaze in sight and a spawner 20 above: waited for beside it (a hunt at y 53 of a fortress missed its
     # spawner at 70; the bot ends within 8 blocks of it, at about y + 14).
     "nether_spawner_up": dict(setup=[*NETHER_KIT, "fill {x-8} {y+9} {z-8} {x+16} {y+24} {z+8} netherrack", "fill {x+9} {y+19} {z-1} {x+11} {y+21} {z+1} air",

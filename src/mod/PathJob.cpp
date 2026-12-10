@@ -185,6 +185,8 @@ private:
         mBreakTicks = 0;
         mStepTicks  = 0;
         mPlaceTries = 0;
+        mRefused    = 0;
+        mJumpAgain  = false;
         mJumped     = false;
         mMoving     = false;
         mBlocked    = 0;
@@ -288,6 +290,13 @@ private:
                         return JobStep::running();
                     }
                     if (sp.getFeetPos().y < target.y + 1.0f - 0.01f) {
+                        // Down again with the block refused all the way (below): another jump.
+                        if (mJumpAgain && sp.isOnGround()) {
+                            mJumpAgain = false;
+                            mJumped    = false;
+                            mStepTicks = 1;
+                            return JobStep::running();
+                        }
                         if (mStepTicks > 20) {
                             auto at = sp.getFeetPos();
                             return replan(sp, feet, fmt::format("pillar jump did not rise (from {:.2f},{:.2f},{:.2f})", at.x, at.y, at.z));
@@ -304,7 +313,18 @@ private:
                     mSneaked = true;
                     return JobStep::running();
                 }
-                if (++mPlaceTries > 4) return replan(sp, feet, "placing failed");
+                if (mPlaceTries >= 4 || mRefused > 12) {
+                    auto at = sp.getFeetPos();
+                    return replan(
+                        sp, feet,
+                        fmt::format(
+                            "placing failed ({} {} against {} at ({},{},{}), {} there, from {:.2f} {:.2f} {:.2f}{}{}{})", path::toString(s.move),
+                            sp.getSelectedItem().getTypeName(), blockName(region, toBlock(support)), target.x, target.y, target.z,
+                            blockName(region, toBlock(target)), at.x, at.y, at.z, sp.getStatusFlag(ActorFlags::Usingitem) ? ", using an item" : "",
+                            sp.isSneaking() ? ", sneaking" : "", sp.isOnGround() ? "" : ", in the air"
+                        )
+                    );
+                }
                 Vec3 hit{
                     0.5f + (target.x - support.x) * 0.5f,
                     0.5f + (target.y - support.y) * 0.5f,
@@ -312,7 +332,13 @@ private:
                 };
                 sp.setSelectedSlot(slot);
                 sp.simulateLookAt(center(target), sim::LookDuration::Instant);
-                sp.simulateUseItemInSlotOnBlock(slot, toBlock(support), faceFromTo(support, target), hit);
+                // A use within 10 ticks of the last (a wall's block, a click) is refused and no try: counted as one,
+                // a pillar after a wall gave up in the air on its first jump.
+                if (sp.simulateUseItemInSlotOnBlock(slot, toBlock(support), faceFromTo(support, target), hit)) ++mPlaceTries;
+                else {
+                    ++mRefused;
+                    mJumpAgain = true;
+                }
                 return JobStep::running(); // checked on the next tick
             }
         }
@@ -431,6 +457,8 @@ private:
     int    mBreakTicks{0};
     int    mStepTicks{0};
     int    mPlaceTries{0};
+    int    mRefused{0};       // uses the engine refused this step
+    bool   mJumpAgain{false}; // in this jump
     bool   mSneaked{false}; // sneaking to place against a block that a click would use
     bool   mJumped{false};
     bool   mMoving{false};
