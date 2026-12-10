@@ -173,6 +173,11 @@ A step of 8 blocks up takes 7 s (15 s while a bot off the middle of its cell wai
 `nether_up_cave` (a cave with skeletons across the column, third lab, 6 trials) does not show the walls: unhurt 6 of
 6 on `aeb7dd21…` and on `26a95c84…`.
 
+A walk in place of a sprint where the body carried on 3 cells past the end of a straight run would meet a drop of more
+than 3 or lava was not kept (`46ffe02e…` against `c1bc71ec…`, `nether_ledge_run`: five wither skeletons after the bot
+along a walkway over lava with a step and two corners, first lab, 20 trials each): alive 8 before, 4 after. Every fall
+into the lava in both came within 1.5 s of a blow, so this case shows bots knocked off, not ones running off.
+
 Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
 lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,
 `wither_low2` 10 and 9.

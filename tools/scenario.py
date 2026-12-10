@@ -312,6 +312,14 @@ SCENARIOS = {
     "nether_spawner_up": dict(setup=[*NETHER_KIT, "fill {x-8} {y+9} {z-8} {x+16} {y+24} {z+8} netherrack", "fill {x+9} {y+19} {z-1} {x+11} {y+21} {z+1} air",
                                      "setblock {x+10} {y+20} {z} mob_spawner"],
                               monsters=[], seconds=75, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # A run from five wither skeletons along a walkway over lava, up a step and round two corners: at a fortress
+    # bots fleeing with 20 health went off such ways into the lava sea.
+    "nether_ledge_run": dict(setup=[*NETHER_KIT, "fill {x-12} {y+3} {z-2} {x-7} {y+3} {z+2} nether_brick", "fill {x-7} {y+3} {z} {x+3} {y+3} {z} nether_brick",
+                                    "execute in nether run tp {bot} {x}.5 {y+4} {z}.5", "fill {x-20} {y-1} {z-20} {x+20} {y-1} {z+20} lava",
+                                    "fill {x+4} {y+4} {z} {x+4} {y+4} {z+4} nether_brick", "fill {x+4} {y+4} {z+4} {x+9} {y+4} {z+4} nether_brick",
+                                    "fill {x+9} {y+4} {z-4} {x+9} {y+4} {z+4} nether_brick", "fill {x+9} {y+4} {z-1} {x+12} {y+4} {z+1} nether_brick",
+                                    *[f"summon wither_skeleton {{x-8}} {{y+4}} {{z{d:+d}}}" for d in (-2, -1, 0, 1, 2)]],
+                             monsters=[], seconds=30, nether=True),
     # Magma cubes of any size from every side, as in a basalt delta by the portal: two of five pearl probes
     # died among them at one place, on a flee.
     "nether_magma_pack": dict(setup=[*NETHER_KIT], monsters=[("magma_cube", 6, 0), ("magma_cube", -5, 4), ("magma_cube", 2, -7), ("magma_cube", -6, -5),
