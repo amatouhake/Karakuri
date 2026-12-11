@@ -2,6 +2,7 @@
 // y 15, in a wide square spiral, until its bricks show.
 
 #include "core/Prospect.h"
+#include "core/ToolChoice.h"
 #include "core/WayUp.h"
 #include "mod/Game.h"
 #include "mod/Jobs.h"
@@ -9,8 +10,12 @@
 #include "mod/World.h"
 
 #include "mc/server/SimulatedPlayer.h"
+#include "mc/world/actor/player/Inventory.h"
+#include "mc/world/item/ItemStack.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <optional>
 
@@ -39,9 +44,33 @@ public:
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
         if (mInner) mInner->pause(sp);
+        if (mCraft) mCraft->pause(sp);
     }
 
     JobStep step(SimulatedPlayer& sp) override {
+        if (mCraft) {
+            auto r = mCraft->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mCraft.reset();
+            // The table taken along again: it is wanted every few hundred blocks, and a pillar on it fails.
+            BlockPos t{};
+            auto     at = std::find_if(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "table"; });
+            if (at != r.facts.end() && r.facts.end() != std::find_if(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "table_placed"; })
+                && std::sscanf(at->second.c_str(), "%d,%d,%d", &t.x, &t.y, &t.z) == 3) {
+                mCraft  = makeMine(t, true);
+                mPickUp = true;
+                return JobStep::running();
+            }
+            if (mPickUp) {
+                mPickUp = false;
+                mCraft  = makeCollect(4.0f, {}, {}, true);
+                return JobStep::running();
+            }
+            if (r.state == JobState::Failed) {
+                mNoCraft = true;
+                logger().info("{} made no stone pickaxe: {}", sp.getRealName(), r.reason);
+            }
+        }
         if (mDown) return goDown(sp);
         if ((int)sp.getDimensionId() != 1) return JobStep::fail("fortresses are in the Nether: take the bot through a portal first");
         if (mInner) {
@@ -81,12 +110,31 @@ public:
             s         = {};
             return JobStep::fail(fmt::format("no fortress in sight on {} legs of {} blocks from ({},{}); asked again it looks around where the bot is", kLegs, kLeg, from.x, from.z));
         }
-        if (!hasPickaxe(sp)) return JobStep::fail("no pickaxe left to tunnel with");
         if (feet.y > kOverLavaSea) {
             mDown.emplace(path::Pos{feet.x, kDepth, feet.z}, feet.y, kDownRadius);
             mDoing = "down into the rock";
             return JobStep::running();
         }
+        // Room in the pack: full of rubble it had none for the table taken up again (seen: the third pickaxes' table
+        // was left behind). Thrown the way it came, so that it is not walked over.
+        if (packCrowded(sp) && sp.isOnGround()) {
+            auto to = s.seen ? *s.seen : spiralLeg(*s.start, s.leg + mSkipped, kLeg);
+            float dx = (float)(at.x - to.x), dz = (float)(at.z - to.z), d = std::max(1.0f, std::hypot(dx, dz));
+            auto p = sp.getPosition();
+            sp.simulateLookAt(Vec3{p.x + 4 * dx / d, p.y, p.z + 4 * dz / d}, sim::LookDuration::Instant);
+            if (int n = dropRubble(sp, 4); n > 0) logger().info("{} threw {} stacks of rubble away", sp.getRealName(), n);
+        }
+        // A stone pickaxe goes through netherrack nearly as fast as a diamond one: made as the last wears out, from
+        // what is in the pack, so that the good ones last (two blocks a step, some 15000 for all the legs).
+        if (int slot = cheapPickaxe(sp); slot >= 0) {
+            slotToHotbar(sp, slot);
+        } else if (int n = mNoCraft ? 0 : stonePickaxes(carried(sp, "stick"), carried(sp, "cobblestone") + carried(sp, "blackstone"));
+                   n > 0 && (carried(sp, "crafting_table") > 0 || !hasPickaxe(sp))) {
+            logger().info("{} makes {} stone pickaxes to tunnel with", sp.getRealName(), n);
+            mCraft = makeCraft("minecraft:stone_pickaxe", n);
+            return JobStep::running();
+        }
+        if (!hasPickaxe(sp)) return JobStep::fail("no pickaxe left to tunnel with (a crafting table, sticks and cobblestone in the pack would make stone ones)");
         int  leg = s.leg + mSkipped;
         auto to  = s.seen ? *s.seen : spiralLeg(*s.start, leg, kLeg);
         auto on  = std::abs(feet.y - kDepth) > 3 ? at : strideToward(at, to, kStride);
@@ -139,6 +187,23 @@ private:
         return false;
     }
 
+    static int carried(SimulatedPlayer& sp, std::string const& item) {
+        int n = 0;
+        for (auto const& [name, count] : carriedCounts(sp))
+            if (name == "minecraft:" + item) n += count;
+        return n;
+    }
+    static int cheapPickaxe(SimulatedPlayer& sp) {
+        auto& inv = sp.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); ++i) {
+            auto const& it = inv.getItem(i);
+            if (it.isNull()) continue;
+            auto n = it.getTypeName();
+            if (n == "minecraft:stone_pickaxe" || n == "minecraft:wooden_pickaxe" || n == "minecraft:golden_pickaxe") return i;
+        }
+        return -1;
+    }
+
     static constexpr int   kDepth = 15;  // rock with next to no air or lava in it (VALIDATION.md, "Rock by height")
     static constexpr int   kLook  = 64;
     static constexpr int   kLeg   = 256; // of the patterns scored on a map of fortresses, the one that found most
@@ -153,6 +218,8 @@ private:
     size_t                               mAt{0};
     std::string          mWhy, mDoing;
     std::unique_ptr<Job> mInner;
+    std::unique_ptr<Job> mCraft; // stone pickaxes
+    bool                 mNoCraft{false}, mPickUp{false};
 };
 
 } // namespace

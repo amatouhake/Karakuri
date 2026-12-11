@@ -237,7 +237,7 @@ private:
                 if (++mBreakTicks > 20 * 30) return replan(sp, feet, "could not break a block");
                 if (!mBreaking) {
                     if (!withinReach(sp, center(b))) return replan(sp, feet, "block out of reach");
-                    sp.setSelectedSlot(bestToolSlot(sp, region.getBlock(bp)));
+                    sp.setSelectedSlot(thriftyToolSlot(sp, region.getBlock(bp)));
                     sp.simulateLookAt(center(b), sim::LookDuration::Instant);
                     if (!sp.simulateDestroyBlock(bp, faceToward(bp, sp.getEyePos())))
                         return replan(sp, feet, "engine refused to break");

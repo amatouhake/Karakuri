@@ -16,7 +16,7 @@ agents. This file is the working manual for coding agents.
   build. A server result goes there with the DLL hash.
 - `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation
   and the threat table, the closed-in check, the pathfinder search, craft
-  planning, the next skill toward an item, the order a box is cleared and filled in, the column of rock a bot comes up in from under the lava sea, armor pieces by slot, what a
+  planning, the next skill toward an item, the order a box is cleared and filled in, the column of rock a bot comes up in from under the lava sea, armor pieces by slot, the tool a way is dug with, what a
   field's cell needs, the block a closed-in bot breaks to make room for a station, the cells open to a gathering bot, where a shelter goes, whether a bot can walk back to the height a job started at, names typed into a form, the scaffold policy, inventory diffs) without game types, tested in
   `tests/` (the pathfinder and the closed-in check on ASCII maps).
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`

@@ -39,18 +39,25 @@ inline bool isRubble(std::string_view item) {
     return std::find(kRubble.begin(), kRubble.end(), item) != kRubble.end();
 }
 
+// What stone tools are made from.
+inline bool isToolStone(std::string_view item) {
+    return item == "minecraft:cobblestone" || item == "minecraft:blackstone" || item == "minecraft:cobbled_deepslate";
+}
+
 inline bool packCrowded(size_t slotsHeld) { return kPackSlots - (int)slotsHeld < kPackRoom; }
 
 // The slots to drop: none while there is room, else all rubble but kRubbleKept stacks (those in the
 // hotbar first, where a path takes its blocks from, then the fullest). At fortresses bots had some
-// 1000 netherrack in a full pack from the way there, killed blaze after blaze, and got no rod.
-inline std::vector<int> rubbleToDrop(std::vector<PackSlot> held) {
+// 1000 netherrack in a full pack from the way there, killed blaze after blaze, and got no rod. `stone`: as many stacks
+// of what tools are made from are kept besides.
+inline std::vector<int> rubbleToDrop(std::vector<PackSlot> held, int stone = 0) {
     if (!packCrowded(held.size())) return {};
     std::erase_if(held, [](PackSlot const& s) { return !isRubble(s.item); });
     std::stable_sort(held.begin(), held.end(), [](PackSlot const& a, PackSlot const& b) {
         bool ha = a.slot < 9, hb = b.slot < 9;
         return ha != hb ? ha : a.count > b.count;
     });
+    std::erase_if(held, [&](PackSlot const& s) { return isToolStone(s.item) && stone-- > 0; });
     std::vector<int> out;
     for (size_t i = kRubbleKept; i < held.size(); ++i) out.push_back(held[i].slot);
     return out;

@@ -57,6 +57,8 @@ path::CellKind classify(Block const& b);
 // The hotbar slot whose item breaks `b` fastest (the selected slot when nothing is better).
 float toolSpeed(ItemStack const& it, Block const& b);
 int bestToolSlot(Player const& p, Block const& b);
+// The same, but a cheaper tool that is hardly slower (core/ToolChoice.h): for digging a long way.
+int thriftyToolSlot(Player const& p, Block const& b);
 // The item name of the best tool outside the hotbar that gets this block's drop, or empty.
 std::string packedHarvestTool(Player const& p, Block const& b);
 // Ticks to break `b` with the best hotbar tool; < 0 when it cannot be broken.

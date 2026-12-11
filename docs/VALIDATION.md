@@ -237,6 +237,8 @@ slower than the fastest; one diamond pickaxe, sticks, a crafting table and cobbl
 at a time three times in its first 13 min and still had its diamond one when it died at some 15 min, in a pack of
 magma cubes. The table, taken up after each making, was left behind the third time: the pack was full. Its second life's kit had two diamond
 pickaxes and neither sticks nor table, and the second wore out after 23 min; stopped, no fortress seen.
+Other digging is as it was (first lab, 10 trials each, `468ad317…` and `bf5978e0…`): `obtain_iron_pickaxe`, `obtain_deep`, `shaft_goto` and
+`portal_tunnel` all done on both (the iron pickaxe in 78 to 91 s before, 80 to 96 after), `nether_dig_fences` 10 and 10 alive.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as

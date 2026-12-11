@@ -1,5 +1,7 @@
 #include "mod/World.h"
 
+#include "core/ToolChoice.h"
+
 #include "mc/world/actor/AreaEffectCloud.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
@@ -98,6 +100,22 @@ int bestToolSlot(Player const& p, Block const& b) {
         }
     }
     return best;
+}
+
+int thriftyToolSlot(Player const& p, Block const& b) {
+    auto&                inv = p.getInventory();
+    std::vector<DigTool> tools;
+    bool                 any = !b.getBlockType().mRequiresCorrectToolForDrops;
+    for (int i = 0; i < 9; ++i) {
+        auto const& it   = inv.getItem(i);
+        Item const* item = it.isNull() ? nullptr : it.mItem.get();
+        if (!item || !it.isDamageableItem()) continue;
+        int uses = item->getMaxDamage();
+        tools.push_back({i, toolSpeed(it, b), any || item->canDestroySpecial(b), uses, uses - it.getDamageValue()});
+    }
+    // Block::getDestroySpeed is the block's hardness (see toolSpeed).
+    int slot = thriftyTool(tools, b.getDestroySpeed(inv.getItem(p.getSelectedItemSlot())));
+    return slot >= 0 ? slot : bestToolSlot(p, b);
 }
 
 float breakTicks(Player& p, Block const& b) {

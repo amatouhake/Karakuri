@@ -1,5 +1,6 @@
 // Unit tests for the pure core (no game types). Run: xmake build KarakuriTests && xmake run KarakuriTests
 
+#include "core/ToolChoice.h"
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Deaths.h"
@@ -403,6 +404,17 @@ void reflexKeepsUp() {
     a.reset();
     s.threats = 3;
     check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
+}
+
+// The tool a way is dug with.
+void toolChoice() {
+    std::vector<DigTool> t{{0, 8, true, 1561, 900}, {1, 4, true, 131, 100}, {2, 4, true, 131, 20}, {3, 1, true, 251, 251}};
+    check(thriftyTool(t, 0.4f) == 2, "tools: netherrack with the stone pickaxe nearest its end (3 ticks against 2)");
+    check(thriftyTool(t, 1.5f) == 0, "tools: blackstone with the diamond one (6 ticks against 12)");
+    check(thriftyTool({{3, 1, true, 251, 251}}, 0.4f) == -1, "tools: a sword is none");
+    check(thriftyTool({}, 0.4f) == -1, "tools: none");
+    check(stonePickaxes(64, 64) == 4 && stonePickaxes(4, 64) == 2 && stonePickaxes(64, 37) == 1 && stonePickaxes(64, 20) == 0 && stonePickaxes(0, 99) == 0,
+          "tools: as many stone pickaxes as the sticks and the stone allow, four at most");
 }
 
 // Milk against the Wither.
@@ -1278,6 +1290,9 @@ void packRoom() {
     check(std::find(drop.begin(), drop.end(), 4) == drop.end(), "...the one in the hotbar is kept, however small");
     check(std::find(drop.begin(), drop.end(), 20) == drop.end(), "...and the fullest");
     for (int s : drop) check(s >= 9, "...and nothing but rubble goes");
+    std::vector<PackSlot> mixed;
+    for (int i = 0; i < 36; ++i) mixed.push_back({i, i < 6 ? "minecraft:cobblestone" : "minecraft:netherrack", 64});
+    check(rubbleToDrop(mixed).size() == 34 && rubbleToDrop(mixed, 4).size() == 30, "...and four stacks of stone for tools besides, when asked");
     std::vector<PackSlot> full;
     for (int i = 0; i < 36; ++i) full.push_back({i, "minecraft:water_bucket", 1});
     check(rubbleToDrop(full).empty(), "a pack full of other things keeps them");
@@ -1297,6 +1312,7 @@ int main() {
     reflexKeepsUp();
     reflexYield();
     reflexDouse();
+    toolChoice();
     reflexDrink();
     reflexBlock();
     deathSpots();

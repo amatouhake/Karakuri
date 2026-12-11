@@ -395,8 +395,9 @@ std::vector<Tool> const& tools() {
          "In the Nether: digs down to y 15 and tunnels through the rock there, in a square spiral of 256-block legs "
          "around where it was first called, until a fortress's bricks show (64 blocks off at most), and on to them. A "
          "call again after a stop or a death takes the search up where it was, or goes straight back to the fortress "
-         "already seen. About a block a second and two pickaxe uses a block: take two diamond pickaxes or more, and "
-         "food. Then come_up to y 60 there. obtain blaze_rod does all of this by itself. Replaces the current job.",
+         "already seen. About a block a second and two pickaxe uses a block: take two diamond pickaxes or more, or "
+         "one with a crafting table, two stacks of sticks and some cobblestone, from which it makes stone pickaxes on "
+         "the way; and food. Then come_up to y 60 there. obtain blaze_rod does all of this by itself. Replaces the current job.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeFindFortress(); }); }},
         {"mine",

@@ -343,10 +343,10 @@ std::vector<PackSlot> packOf(Player const& p) {
 
 bool packCrowded(Player const& p) { return packCrowded(packOf(p).size()); }
 
-int dropRubble(SimulatedPlayer& sp) {
+int dropRubble(SimulatedPlayer& sp, int stone) {
     int   dropped = 0;
     auto& inv     = sp.getInventory();
-    for (int slot : rubbleToDrop(packOf(sp))) {
+    for (int slot : rubbleToDrop(packOf(sp), stone)) {
         ItemStack out = inv.getItem(slot);
         if (!sp.drop(out, false)) continue;
         inv.removeItem(slot, out.mCount);
