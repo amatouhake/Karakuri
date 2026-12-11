@@ -841,7 +841,7 @@ public:
                         return JobStep::running();
                     }
             // Not from under the lava sea: the hunt's turn comes up to it first.
-            if (r.state == JobState::Done && mLast.starts_with("prospect nether_brick") && !underLavaSea(sp))
+            if (r.state == JobState::Done && mLast == "find a fortress" && !underLavaSea(sp))
                 for (auto const& [key, value] : r.facts)
                     if (int x, y, z; key == "found" && std::sscanf(value.c_str(), "%d,%d,%d", &x, &y, &z) == 3) {
                         mLast  = "walk to the fortress";
@@ -960,11 +960,10 @@ public:
                 if ((int)sp.getDimensionId() != 1) return end(sp, "blazes are only in a Nether fortress: take the bot through a portal first");
                 // No fortress found: not a blind hunt across the Nether (one walked off a ledge
                 // after a magma cube 8 s into it), but the answer, for the caller to move the bot.
-                if (mFailed.starts_with("prospect nether_brick"))
-                    return end(sp, fmt::format("no Nether fortress found ({}); move the bot and ask again", mWhy));
+                if (mFailed == "find a fortress") return end(sp, fmt::format("no Nether fortress found ({}); move the bot and ask again", mWhy));
                 if (findBlocks(sp, BlockPattern("nether_brick*"), 48, 1).empty()) {
-                    mLast  = "prospect nether_brick* (a fortress)";
-                    mInner = makeProspect("nether_brick*", kProspectLegs);
+                    mLast  = "find a fortress";
+                    mInner = makeFindFortress();
                     break;
                 }
                 // In a tunnel under the sea (its pillars in sight): no blaze is down there.

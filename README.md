@@ -67,6 +67,7 @@ The intended users are server operators and their players.
 | `kr remove <bot>` / `kr list` | Remove a bot / list bots |
 | `kr status <bot>` | Position, health, hunger, current job, last result, inventory |
 | `kr goto <bot> <pos>` | Go to a position, digging, bridging and pillaring when needed (scaffold blocks such as dirt or cobblestone must be in the hotbar) |
+| `kr fortress <bot>` | In the Nether: tunnel at y 15 in a wide spiral until a fortress's bricks show, and on to them; again after a stop or a death, on from there |
 | `kr comeup <bot> <pos>` | In the Nether, from a tunnel under the lava sea: up to that height inside a column of rock near there |
 | `kr scaffold <bot> <keep> [on\|off]` | How many scaffold blocks paths hold back, and whether they may place planks (off by default) |
 | `kr mine <bot> <pos>` | Walk within reach and break a block with the best tool in the hotbar |
@@ -109,7 +110,7 @@ another folder:
 claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 ```
 
-Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `come_up`, `mine`,
+Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `come_up`, `find_fortress`, `mine`,
 `gather`, `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`,
 `collect_items`, `recover_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `say`, `stop`,
 `set_reflexes`, `set_scaffold`, `find_blocks`, `nearby_entities`, `get_block`,

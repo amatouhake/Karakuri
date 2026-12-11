@@ -197,6 +197,14 @@ and died burning at 58 min (dug in with the fire on it, no water at hand), four 
 burning under skeletons' arrows and among magma cubes, and in the last life, with 20 health and no blow, off the way
 from its column at (300, 60, 495) into the lava sea seven seconds into the walk for what it had dropped.
 
+The fortress looked for by the bot itself (`find_fortress` in the obtain, nothing given from `locate`; second lab, a
+walled pocket at (0, 46, 300), chosen so that the spiral's second leg passes the fortress at (208, 496)): fq1
+(`248ef998…`) went nowhere, as the pocket lies over the lava sea and no path straight down was found in 20000 nodes. fq2
+(`3216bc6e…`, down in a column of rock) was going down at (27, 284) after 1.7 min, saw bricks at (306, 22, 466) from
+(255, 15, 439) after 7.0, and was up at (307, 60, 467) after 8.6, with no death. There the hunts ended at once with no
+blaze within 48 blocks, again and again, until it was stopped. From where portals come out, (5, -2), the same spiral
+passes its first known fortress after about 3400 blocks; nobody has run that.
+
 Placing a block right after another use (`3b44fe76…`; the engine refuses a use within 10 ticks of the last, and the
 refused ones were counted as tries): `nether_up_caves` (a climb through two caves, its sides walled as it goes),
 first lab, 10 trials: up in all ten before and after, with "placing failed" 40 times and "pillar jump did not rise"

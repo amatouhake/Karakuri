@@ -211,6 +211,11 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeComeUp(pos)), "comeup started");
         }
     );
+    cmd.overload<OneBot>().text("fortress").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeFindFortress()), "looking for a fortress");
+        }
+    );
     cmd.overload<BotAt>().text("mine").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));

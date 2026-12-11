@@ -21,7 +21,7 @@ agents. This file is the working manual for coding agents.
   `tests/` (the pathfinder and the closed-in check on ASCII maps).
 - `src/mod`: game glue: `BotManager` (per-tick driver), `Jobs` and `PathJob`
   (L1 skills, path execution), `Crafting` (craft, smelt, chests, obtain), `Area` (clear and fill a
-  box), `Farm` (tend a field), `Social` (follow, give), `Hunt` (kill animals or monsters for their drops), `Survival` (sleep, shelter, dig in), `ComeUp` (up to a fortress from under the lava sea), `World` (block classification for the
+  box), `Farm` (tend a field), `Social` (follow, give), `Hunt` (kill animals or monsters for their drops), `Survival` (sleep, shelter, dig in), `Fortress` (the way to one through the Nether), `ComeUp` (up to it from under the lava sea), `World` (block classification for the
   pathfinder, block search), `Commands`, `Menu` (`/kr menu`, the forms), `Debug` (`/kr debug` probes), `Mcp`
   (the MCP server and its tools), `DecisionLog` (the JSONL log evaluation
   reads), `Game` (helpers, and `observe`, which fills the observation).

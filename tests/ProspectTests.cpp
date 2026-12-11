@@ -17,6 +17,8 @@ void prospectTests() {
 
     ColumnXZ s{10, -4};
     check(spiralLeg(s, 0, 32) == s, "prospect: leg 0 is the start");
+    check(strideToward({0, 0}, {30, -40}, 48) == ColumnXZ{29, -38}, "prospect: a stride along a long way");
+    check(strideToward({0, 0}, {30, -30}, 48) == ColumnXZ{30, -30}, "prospect: the last stride ends at the end");
     check(spiralLeg(s, 1, 32) == ColumnXZ{42, -4}, "prospect: first east");
     check(spiralLeg(s, 2, 32) == ColumnXZ{42, 28}, "prospect: then south");
     check(spiralLeg(s, 3, 32) == ColumnXZ{-22, 28}, "prospect: then west twice as far");
