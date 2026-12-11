@@ -11,6 +11,7 @@
 #include "core/Inventory.h"
 #include "core/Job.h"
 #include "core/Observation.h"
+#include "core/Pack.h"
 #include "core/Reflex.h"
 #include "core/Scaffold.h"
 
@@ -1196,7 +1197,24 @@ void huntGround() {
     check(!stalled, "teleported off after 5 s, then nearer again: goes on");
 }
 
+void packRoom() {
+    std::vector<PackSlot> held;
+    for (int i = 9; i < 36; ++i) held.push_back({i, "minecraft:netherrack", i == 20 ? 64 : 60});
+    check(rubbleToDrop(held).empty(), "nine slots free: nothing is dropped");
+    for (int i = 0; i < 9; ++i) held.push_back({i, i == 4 ? "minecraft:cobblestone" : "minecraft:diamond_sword", 1});
+    auto drop = rubbleToDrop(held);
+    check(drop.size() == 26, "a full pack lets go of all its rubble but two stacks");
+    check(std::find(drop.begin(), drop.end(), 4) == drop.end(), "...the one in the hotbar is kept, however small");
+    check(std::find(drop.begin(), drop.end(), 20) == drop.end(), "...and the fullest");
+    for (int s : drop) check(s >= 9, "...and nothing but rubble goes");
+    std::vector<PackSlot> full;
+    for (int i = 0; i < 36; ++i) full.push_back({i, "minecraft:water_bucket", 1});
+    check(rubbleToDrop(full).empty(), "a pack full of other things keeps them");
+    check(!isRubble("minecraft:blaze_rod") && !isRubble("minecraft:obsidian"), "a rod is no rubble");
+}
+
 int main() {
+    packRoom();
     progressWatch();
     cooldown();
     reflexEat();

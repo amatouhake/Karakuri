@@ -4,6 +4,7 @@
 #include "core/Ledge.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "core/Pack.h"
 #include "core/Prospect.h"
 #include "core/Reflex.h"
 #include "mod/BotManager.h"
@@ -16,6 +17,7 @@
 #include "mc/scripting/modules/gametest/ScriptNavigationResult.h"
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
+#include "mc/world/actor/item/ItemActor.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/BlockSource.h"
@@ -270,8 +272,8 @@ private:
 
 class CollectJob final : public Job {
 public:
-    explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {})
-    : mRadius(radius), mLeaveOn(leaveOn), mAround(std::move(around)) {}
+    explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {}, bool leaveRubble = false)
+    : mRadius(radius), mLeaveOn(leaveOn), mAround(std::move(around)), mLeaveRubble(leaveRubble) {}
 
     std::string describe() const override { return fmt::format("collect items within {:.0f}", mRadius); }
 
@@ -331,8 +333,10 @@ private:
         AABB  box{c - Vec3{mRadius, mRadius, mRadius}, c + Vec3{mRadius, mRadius, mRadius}};
         Actor* best  = nullptr;
         float  bestD = mRadius;
+        bool   crowded = mLeaveRubble && packCrowded(sp);
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
             if (!a || a->getTypeName() != "minecraft:item") continue;
+            if (crowded && isRubble(static_cast<ItemActor*>(a)->item().getTypeName())) continue;
             auto id = a->getOrCreateUniqueID();
             if (std::find(mSkipped.begin(), mSkipped.end(), id) != mSkipped.end()) continue;
             if (!mAround.empty()) {
@@ -367,6 +371,7 @@ private:
     // (two blocks around it and down to eight under it). Empty: every item in the radius (seen: a
     // dig for stone, and seven blocks pillared out of the pit to saplings a tree had shed).
     std::vector<BlockPos>      mAround;
+    bool                       mLeaveRubble;
     int                        mPicked{0};
     int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
@@ -1287,8 +1292,8 @@ std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::mak
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeFireResistance() { return std::make_unique<FireResistanceJob>(); }
 std::unique_ptr<Job> makeRecover() { return std::make_unique<RecoverJob>(); }
-std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
-    return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
+std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around, bool leaveRubble) {
+    return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around), leaveRubble);
 }
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item, bool stay) {
     return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item), stay);

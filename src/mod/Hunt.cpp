@@ -78,6 +78,9 @@ public:
             }
         }
         mGot = std::max(0, have - mFrom);
+        // What the hunted drop needs a place in the pack: without one it stays on the ground.
+        if (++mAge % 60 == 1 && sp.isOnGround() && !enclosed(sp))
+            if (int n = dropRubble(sp); n > 0) logger().info("{} hunt: the pack is full, {} stacks of rubble thrown away", sp.getRealName(), n);
         if (!mStart) mStart = ColumnXZ{(int)std::floor(sp.getPosition().x), (int)std::floor(sp.getPosition().z)};
         // Gone to ground while there is more than a hit left, and out again with health back
         // (core/HuntGround.h): the hole is sealed, so the rest of the hunt waits in it.
@@ -198,7 +201,7 @@ public:
                     mMisses = 0;
                     // The drops fall where it died: beside the bot after a sword, under the target after arrows.
                     BlockPos at{(int)std::floor(mLastPos.x), (int)std::floor(mLastPos.y), (int)std::floor(mLastPos.z)};
-                    mInner = mShooting ? makeCollect(24.0f, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
+                    mInner = mShooting ? makeCollect(24.0f, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}, true) : makeCollect(6.0f, {}, {}, true);
                     return JobStep::running();
                 }
                 // Shot at from behind a wall (a fortress's pillars, the rock a bot came through):
@@ -240,7 +243,7 @@ public:
             // a bot and the hunt ended with neither's rods picked up. Each time the last in sight is gone.
             if (!mSwept) {
                 mSwept = true;
-                mInner = makeCollect(16.0f);
+                mInner = makeCollect(16.0f, {}, {}, true);
                 return JobStep::running();
             }
             // Blazes keep to their fortress and come from its spawner, while a player is within 16
@@ -437,7 +440,7 @@ private:
     std::optional<ColumnXZ> mStart;
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
-    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
+    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mAge{0}, mWaitUntil{0};
     int                  mSpawnerWaits{0}, mRoams{0}, mTunnels{0}, mTunnelWay{0};
     Vec3                 mTunnelAway{}, mTunnelFrom{}; // off the crowd at the first tunnel, and where the last began
     bool                 mHiding{false}, mHid{false}; // digging in, dug in and waiting to heal

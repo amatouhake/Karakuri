@@ -1,6 +1,7 @@
 #include "mod/Game.h"
 
 #include "core/Armor.h"
+#include "core/Pack.h"
 
 #include "core/Reflex.h"
 #include "mod/World.h"
@@ -325,6 +326,31 @@ int hotbarSlotOf(Player const& p, std::string const& name) {
     for (int i = 0; i < 9; ++i)
         if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) return i;
     return -1;
+}
+
+namespace {
+std::vector<PackSlot> packOf(Player const& p) {
+    std::vector<PackSlot> held;
+    auto&                 inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); ++i)
+        if (auto const& it = inv.getItem(i); !it.isNull()) held.push_back({i, it.getTypeName(), it.mCount});
+    return held;
+}
+} // namespace
+
+bool packCrowded(Player const& p) { return packCrowded(packOf(p).size()); }
+
+int dropRubble(SimulatedPlayer& sp) {
+    int   dropped = 0;
+    auto& inv     = sp.getInventory();
+    for (int slot : rubbleToDrop(packOf(sp))) {
+        ItemStack out = inv.getItem(slot);
+        if (!sp.drop(out, false)) continue;
+        inv.removeItem(slot, out.mCount);
+        ++dropped;
+    }
+    if (dropped > 0) sp.sendInventory(false);
+    return dropped;
 }
 
 bool hasItem(Player const& p, std::string const& name) {

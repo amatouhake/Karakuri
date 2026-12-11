@@ -183,6 +183,9 @@ SCENARIOS = {
     # it as well (arrows took 11 hits off one of them).
     "nether_blaze_hunt":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
+    # The same with a pack full of what was dug on the way there.
+    "nether_blaze_full":  dict(setup=[*NETHER_KIT, *["give {bot} netherrack 64"] * 30], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
     # Where fr6 and fr16 died beside a fortress's spawner: in the shaft its flee dug and capped, with
     # blazes crowding round its mouth, and sent to hunt again every 30 s.
     "nether_blaze_hole":  dict(setup=["fill {x-20} {y-7} {z-20} {x+20} {y-1} {z+20} netherrack", *NETHER_KIT,

@@ -222,6 +222,16 @@ was placed. It was stopped in its fourth life. fq4 (`92d056f1…`, the same star
 one rod at most and was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
 passes its first known fortress after about 3400 blocks; nobody has run that.
 
+A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
+fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
+fw10 but with eight water buckets and three cauldrons a life, which filled it sooner) died at 26.1 and 14.2 min without a
+rod, fw15 after twelve kills or more of one monster or another, and were stopped in their second lives. Over each 10 min
+out of a hole with a blaze or a wither skeleton within 32 blocks, the runs begun at the fortress with an empty pack (rl, rm
+above) picked up 13 rods and died 1.5 and 2.3 times, the whole ways 4 rods (second lab) and none (third) and died 1.6 and
+1.8 times. A hunt with fewer than four slots free now throws all its rubble but two stacks away, and leaves it lying
+(`1dfa32a9…` before, `5fd60f8b…` after, second lab, 10 trials): in `nether_blaze_full` (four blazes, the pack full of netherrack) 5
+rods in 3 trials before, 17 in all ten after, all alive on both.
+
 A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
 `0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
 `skeletons_pen` (two skeletons in a pen of fences), 10 trials: all alive on both, at a median of 9 health and ten
@@ -233,7 +243,11 @@ no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a medi
 `wither_low2` 18 of 20 (20 of 20 without). Three blocks of reach in place of 2.8, a shield raised between blows, and a
 flee from 12 health with a blaze or a ghast about: no difference in 10 trials each of three or four cases. A hunt
 that shoots the blazes in sight before nearer ones behind walls (`4000e4ea…`): in `nether_blaze_unseen` no trial of 10 with
-two rods, against 3 (`fd8e2737…`).
+two rods, against 3 (`fd8e2737…`). A hunt that gives a blaze out of sight up after 5 ticks, not 60 (`faa4a92b…`, against `0fcc28c3…`; alive,
+10 trials): `skeletons_pen` 10, 10; `nether_blaze_unseen` 9, 9; `nether_blaze_hunt` 9, 8 (two rods in 6, 2, and in 7 on
+`92d056f1…`). Fighting from an open shaft three deep, reflexes off (`0fcc28c3…`, `pit_*`, 5 trials): alive in 15 of 15 when told to
+attack every 2 s, against 9 of 15, but with some ten kills among 45 monsters, and no arrow or fireball hit even without
+attacks, so it says nothing of those; not built.
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind

@@ -196,7 +196,8 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
 // Goes back to where the bot died with the most on it and picks up what it dropped (core/Deaths.h).
 std::unique_ptr<Job> makeRecover();
-std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
+// `leaveRubble`: with the pack nearly full, rock lying about is left (core/Pack.h).
+std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {}, bool leaveRubble = false);
 // Kills entities of `type` (cow, chicken, spider, enderman, blaze, ...) within `radius`, nearest
 // first, picking up what they drop, until `count` more of `item` are in the inventory.
 std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius = 48.0f);

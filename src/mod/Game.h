@@ -77,6 +77,9 @@ bool withinReach(Player const& p, Vec3 const& target, float reach = kReach);
 std::string describe(SimulatedPlayer& sp);
 std::string inventorySummary(Player const& p);
 ItemCounts  inventoryCounts(Player const& p);
+// Few slots free (core/Pack.h), and the stacks of rubble thrown away for it: how many.
+bool packCrowded(Player const& p);
+int  dropRubble(SimulatedPlayer& sp);
 // The inventory, the armor worn and the off hand: what obtain plans from (worn armor and a held
 // shield are had).
 ItemCounts  carriedCounts(Player const& p);
