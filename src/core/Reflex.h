@@ -222,14 +222,20 @@ public:
             return mCurrent = Reflex::Fight;
         }
 
-        bool toHeal = s.health < mCfg.healEatHealth && !s.threatNear && !s.jobEats && s.hunger < mCfg.healHunger;
+        // A rest goes on after the meal in the middle of it: half of those at a fortress ended with the
+        // meal, at 10 to 13 health, and the bot went back out among the monsters so.
+        if (s.threatNear || !s.working || s.health >= mCfg.restUntil) mResting = false;
+        bool toHeal = s.health < (mResting ? mCfg.restUntil : mCfg.healEatHealth) && !s.threatNear && !s.jobEats && s.hunger < mCfg.healHunger;
         if (mCurrent == Reflex::Eat) {
             if (s.hasFood && (s.hunger < mCfg.eatStopHunger || toHeal)) return mCurrent;
         } else if (s.hasFood && (s.hunger <= mCfg.eatStartHunger || toHeal)) {
             return mCurrent = Reflex::Eat;
         }
         bool canRest = s.working && !s.threatNear && !s.jobEats && s.hunger >= mCfg.healHunger;
-        if (mCurrent == Reflex::Rest ? canRest && s.health < mCfg.restUntil : canRest && s.health < mCfg.restHealth) return mCurrent = Reflex::Rest;
+        if (canRest && s.health < (mResting ? mCfg.restUntil : mCfg.restHealth)) {
+            mResting = true;
+            return mCurrent = Reflex::Rest;
+        }
         return mCurrent = Reflex::None;
     }
 
@@ -273,6 +279,7 @@ public:
         mShotQuiet = 1 << 20;
         mBlockSpent = false;
         mBlockTicks = 0;
+        mResting    = false;
     }
 
 private:
@@ -290,6 +297,7 @@ private:
     int          mShotQuiet{1 << 20};  // ticks since a fireball was last seen coming
     bool         mBlockSpent{false}; // blocked as long as it may: run from that creeper instead
     int          mBlockTicks{0};
+    bool         mResting{false}; // a rest is not over: not for a meal either
 };
 
 // A dig-in takes its digging time plus about 25 ticks to step to the middle, drop and cap, and a

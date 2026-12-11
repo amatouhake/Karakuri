@@ -128,6 +128,11 @@ void reflexEat() {
     check(r.choose(low) == Reflex::Rest, "rest below 10 at full hunger");
     low.health = 15;
     check(r.choose(low) == Reflex::Rest, "...until 16");
+    low.hunger  = 17;
+    low.hasFood = true;
+    check(r.choose(low) == Reflex::Eat, "a rest is broken off for a meal");
+    low.hunger = 20;
+    check(r.choose(low) == Reflex::Rest, "...and goes on after it");
     low.health = 16;
     check(r.choose(low) == Reflex::None, "back to the job at 16");
     low.health = 12;
