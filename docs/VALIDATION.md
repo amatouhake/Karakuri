@@ -304,6 +304,10 @@ hurt in all ten before, at 17 health, unhurt in all ten after. `wither_far` (two
 6 and 10; `nether_blaze_hunt` 19 and 20, with a rod in 16 and 19. Alive in 10: `nether_pillars` 10, 10; `wither_low2` 9, 9;
 `nether_magma_pack` 10, 10.
 
+A blaze come to hand while the hunt's bow is drawn gets the sword (`26a1ef49…` before, `80bb9953…` after; 10 trials). fs9's second
+death is the case it is for: twelve seconds with the bow up and three blazes beside it, no arrow loosed. `nether_blaze_opens` (the wall
+between the bot and two blazes opened once the bow is drawn): all alive on both, unhurt in 0 and 4, hurt 18 times and 10.
+
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
 no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a median of 8 health (9 without, 18 of 20),

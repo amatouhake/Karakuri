@@ -167,6 +167,20 @@ public:
                 auto level = ll::service::getLevel();
                 target     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
                 if (target && target->isAlive()) mLastPos = target->getPosition();
+                // One has come to hand while the bow was drawn on it or another: the sword. A bot stood twelve
+                // seconds with its bow up and three blazes beside it, no arrow loosed, until they set it alight.
+                if (mShooting && mAge % 5 == 0)
+                    if (auto* m = nearestMonster(sp, kSwordReach, false, mType); m && m->canSee(sp.getEyePos(), ShapeType::Collision)) {
+                        mInner->cancel(sp);
+                        sp.simulateStopUsingItem();
+                        target     = m;
+                        mTargetKey = m->getOrCreateUniqueID().rawID;
+                        mLastPos   = m->getPosition();
+                        mShooting  = false;
+                        mChase     = {};
+                        mInner     = makeAttack(m->getOrCreateUniqueID(), mRadius);
+                        logger().info("{} hunt: a {} at hand, the sword", sp.getRealName(), shortName(mType));
+                    }
                 // The attack's navigation cannot get to it (it stands on a ledge, or across a gap):
                 // up to it by the bot's own way, which digs and builds; passed over after two of those.
                 if (!mShooting && target && target->isAlive() && mChase.tick(target->getPosition().distanceTo(sp.getPosition()))) {
