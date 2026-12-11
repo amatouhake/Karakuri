@@ -312,6 +312,9 @@ death is the case it is for: twelve seconds with the bow up and three blazes bes
 between the bot and two blazes opened once the bow is drawn): all alive on both, unhurt in 0 and 4, hurt 18 times and 10.
 Also in that pair `nether_blaze_close` 10 and 10 alive, `nether_pillars` 10 and 8; the build after held a longer flee before a
 douse as well, not kept (below).
+On the build with the sword alone (`4cf20265…`, the one the whole ways below were next run on) against `26a1ef49…`, 20 trials:
+`nether_blaze_opens` 20 and 20 alive, hurt 28 times before and 24 after, with a rod in 10 and 17; `nether_pillars` 18 and 17 alive;
+`nether_blaze_hunt` 19 and 18 alive, with a rod in 19 and 18.
 
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
