@@ -297,6 +297,13 @@ no rod: three blows at a wither skeleton in all, nothing else came down. A place
 A flee that runs out of sight of those that shoot before it digs in (`d1489017…` before, `4f3f5ca0…` after, 10 trials; it
 ran so 34 times): `nether_pillars`, `nether_wither`, `nether_blaze_hunt` 9, 9, 9 alive before and 9, 8, 9 after, at a median of
 18, 17, 20 health and 15, 16, 14, with 6, 7, 16 rods and 12, 6, 14.
+Three ways of hitting back that the deaths of fx1 and fx5 asked for, and whose cases showed nothing for it. At what strikes the
+bot in the hole it is digging (`e736731d…` before, `0cdcf8a8…` after): it came up twice in 30 trials of `nether_blaze_close`,
+`nether_pillars` and `nether_wither` (10, 9, 9 alive before; 10, 8, 10 after). At a blaze in reach from behind the shield
+(`3cabaffa…`, `58c45dad…`; it came up in 11 blocks): `blaze_one_shield`, `nether_blaze_close`, `nether_pillars`,
+`nether_blaze_hunt` 10, 10, 8, 10 alive before and 10, 10, 9, 10 after, 19 rods and 19. On the way to a cauldron
+(`58c45dad…`, `8a32b675…`; 13 blows): `nether_burn_cube` (a magma cube at a bot six blocks from its cauldron) 20 of 20 alive on
+both, at a median of 20 health.
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind

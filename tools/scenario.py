@@ -289,6 +289,10 @@ SCENARIOS = {
     "nether_burn_far":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning("setblock {x+6} {y} {z+1} " + WATER)),
     "nether_burn_step":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
                                after=burning("fill {x+2} {y} {z} {x+4} {y} {z} netherrack", "setblock {x+4} {y+1} {z} " + WATER)),
+    # The cauldron six blocks off and a magma cube at the bot as it burns.
+    "nether_burn_cube":   dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "clear {bot} cauldron", "setblock {x+6} {y} {z} " + WATER],
+                               monsters=[("magma_cube", -3, 0)], seconds=30, nether=True,
+                               after=[(1.0, "setblock {x} {y} {z} fire"), (1.5, "setblock {x} {y} {z} air")]),
     # The cauldron on the lip of a hole one deep, and behind the corner of two blocks.
     "nether_burn_lip":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
                                after=burning("fill {x-1} {y} {z-1} {x+1} {y} {z+1} netherrack", "setblock {x} {y} {z} air", "setblock {x+1} {y+1} {z} " + WATER)),
