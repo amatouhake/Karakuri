@@ -271,6 +271,9 @@ skeletons twice (once with an arrow last, once a zombified piglin), burning amon
 the way back, three piglins and a skeleton.
 fs2 (six at 19.4 min) and fs3 (eight at 19.2 min, none put away) did it without a death, fs5 in its second life (seven at 26.3 min). fs2
 put three away in two chests and fetched them, fs5 two in one.
+fs8 did it in 20.5 min without a death. fs6 put four away in its third life and died four times by 49 min, two rods short: burning among
+blazes twice at (205, 67, 495), under magma cubes and a wither skeleton in the hall at (239, 67, 519), and withered after two
+blows of one it did not see come and a fall.
 fs7 is not counted: piglins killed it in the tunnel on the way at 9 min, and after that the probe, which should take it
 to the fortress, took it to where it had died, and up 115 blocks short (it fell 20 blocks down a cliff there, its second death, and was cut).
 
