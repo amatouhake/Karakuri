@@ -249,6 +249,11 @@ SCENARIOS = {
                                monsters=[("blaze", 2, 1), ("blaze", -2, 1), ("blaze", 1, -2), ("blaze", 0, 3), ("blaze", -2, -2)], seconds=60,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # Four blazes round a bot in a hall of nether brick with pillars in it: places out of their sight a few steps off.
+    "nether_pillars":     dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-16} {y-4} {z-16} {x+16} {y-1} {z+16} nether_brick",
+                                      *["fill {x%+d} {y} {z%+d} {x%+d} {y+4} {z%+d} nether_brick" % (a, b, a + 2, b + 2) for a in (-6, 4) for b in (-6, 4)]],
+                               monsters=[("blaze", 9, 1), ("blaze", -9, 1), ("blaze", 1, 9), ("blaze", 1, -9)], seconds=90,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0)], job=True, nether=True, count="minecraft:blaze_rod"),
     # Hoglins (animals to the game, but they attack on sight): two walking in, nothing else.
     # Piglins round a bot that carries a golden helmet (worn in the Nether): they leave it alone unless
     # it strikes one; and the same with no gold, when they are after it.

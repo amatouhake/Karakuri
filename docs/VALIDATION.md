@@ -278,6 +278,9 @@ attack every 2 s, against 9 of 15, but with some ten kills among 45 monsters, an
 attacks, so it says nothing of those; not built. From a niche beside the foot of such a shaft, by a probe that strikes
 what comes in reach (`8c3c4103…`, three mixes of blazes and skeletons, 5 trials of 2 min each): unhurt in 15 of 15, and
 no rod: three blows at a wither skeleton in all, nothing else came down. A place to heal, not to hunt from; not built.
+A flee that runs out of sight of those that shoot before it digs in (`d1489017…` before, `4f3f5ca0…` after, 10 trials; it
+ran so 34 times): `nether_pillars`, `nether_wither`, `nether_blaze_hunt` 9, 9, 9 alive before and 9, 8, 9 after, at a median of
+18, 17, 20 health and 15, 16, 14, with 6, 7, 16 rods and 12, 6, 14.
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind
