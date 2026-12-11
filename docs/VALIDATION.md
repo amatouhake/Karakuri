@@ -220,7 +220,14 @@ two rods on it the second time, and at about 30.4 min to an arrow. That last tim
 with a blaze 3 blocks off: a flee with nowhere to run but up was begun anew every half second, and no block of its pillar
 was placed. It was stopped in its fourth life. fq4 (`92d056f1…`, the same start) died at 14.3, 25.6 and 34.3 min with
 one rod at most and was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
-passes its first known fortress after about 3400 blocks; nobody has run that.
+passes its first known fortress after about 3400 blocks.
+
+That search run (`4cf20265…`, four diamond pickaxes, second lab; a new life was put back near the place of the last death): gq1 and gq5,
+both from (5, 46, -2), saw the same fortress, at (320, 24, 496), on the spiral's leg 7, after 59 and 47 min, each
+in its second life. gq1's first life ended at 33 min beside a delta at (494, 15, -258), by a ghast's fireballs; gq5's a few
+blocks from there, in a crowd of more than ten magma cubes. gq1's hour was over 2 s after it saw the bricks. gq4, from (400, 46, 0), had worn out
+all four pickaxes after some 48 min and 6244 broken blocks (about two a block walked) with no fortress in sight. gq3, from
+(-300, 46, -300), over the lava sea, never got down to the search: four columns of rock tried, no path to any.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
