@@ -274,6 +274,8 @@ put three away in two chests and fetched them, fs5 two in one.
 fs8 did it in 20.5 min without a death. fs6 put four away in its third life and died four times by 49 min, two rods short: burning among
 blazes twice at (205, 67, 495), under magma cubes and a wither skeleton in the hall at (239, 67, 519), and withered after two
 blows of one it did not see come and a fall.
+fs9 had seven at 46 min in its fourth life, after three deaths among the blazes at the spawner (196, 70, 494), in two of them
+with a flee and a douse taking turns. Six of eight so.
 fs7 is not counted: piglins killed it in the tunnel on the way at 9 min, and after that the probe, which should take it
 to the fortress, took it to where it had died, and up 115 blocks short (it fell 20 blocks down a cliff there, its second death, and was cut).
 
