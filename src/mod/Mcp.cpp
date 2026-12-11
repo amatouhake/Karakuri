@@ -393,8 +393,9 @@ std::vector<Tool> const& tools() {
          [](json const& a) { return startJob(a, [](json const& a) { return makeComeUp(blockArg(a)); }); }},
         {"find_fortress",
          "In the Nether: digs down to y 15 and tunnels through the rock there, in a square spiral of 256-block legs "
-         "around where it was first called, until a fortress's bricks show (64 blocks off at most), and on to them. A "
-         "call again after a stop or a death takes the search up where it was, or goes straight back to the fortress "
+         "around where it was first called, until a fortress's bricks show (64 blocks off at most), and on under the "
+         "fortress to below a blaze spawner (`found` is then the spawner's place; its bricks' when no spawner showed). A "
+         "call again after a stop or a death takes the search up where it was, or goes straight back to the place "
          "already seen. About a block a second and two pickaxe uses a block: take two diamond pickaxes or more, or "
          "one with a crafting table, two stacks of sticks and some cobblestone, from which it makes stone pickaxes on "
          "the way; and food. Then come_up to y 60 there. obtain blaze_rod does all of this by itself. Replaces the current job.",

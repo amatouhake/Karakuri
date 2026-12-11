@@ -1,6 +1,7 @@
 // The way from where a portal comes out to a Nether fortress (docs/DESIGN.md 8.3, task F): through the rock at
-// y 15, in a wide square spiral, until its bricks show.
+// y 15, in a wide square spiral, until its bricks show; and on under its halls to the spawner its blazes come from.
 
+#include "core/HuntGround.h"
 #include "core/Prospect.h"
 #include "core/ToolChoice.h"
 #include "core/WayUp.h"
@@ -18,6 +19,8 @@
 #include <cstdio>
 #include <map>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace karakuri {
 
@@ -28,7 +31,10 @@ namespace {
 struct FortressSearch {
     std::optional<ColumnXZ> start;
     int                     leg{1};
-    std::optional<ColumnXZ> seen; // a brick
+    std::optional<ColumnXZ> seen;    // a brick, and then what it goes to under the fortress
+    std::optional<BlockPos> spawner;
+    std::vector<ColumnXZ>   looked;  // under the fortress, looking for its spawner
+    std::vector<ColumnXZ>   bricks;  // all that were in sight from there, one to every 8 blocks
 };
 std::map<std::string, FortressSearch>& searches() {
     static std::map<std::string, FortressSearch> m;
@@ -85,15 +91,45 @@ public:
         ColumnXZ at{feet.x, feet.z};
         if (!s.start) s.start = at;
 
-        auto hits = findBlocks(sp, BlockPattern("nether_brick*"), kLook, 1);
-        if (!hits.empty()) {
-            auto b = hits.front().pos;
-            if (!s.seen) logger().info("{} sees a fortress: ({},{},{}), on leg {}", sp.getRealName(), b.x, b.y, b.z, s.leg);
-            s.seen = ColumnXZ{b.x, b.z};
-            if (apart(at, *s.seen) <= kNear)
-                return JobStep::done(fmt::format("a fortress's bricks at ({},{},{})", b.x, b.y, b.z)).with("found", fmt::format("{},{},{}", b.x, b.y, b.z));
-        } else if (s.seen && apart(at, *s.seen) <= 8) {
-            s.seen.reset(); // not there after all
+        if (!s.spawner) {
+            if (auto found = sighted(sp, "mob_spawner", {0, 33, 50}, 1); !found.empty()) {
+                s.spawner = found.front();
+                s.seen    = ColumnXZ{s.spawner->x, s.spawner->z};
+                logger().info("{} sees a fortress's spawner: ({},{},{}), on leg {}", sp.getRealName(), s.spawner->x, s.spawner->y, s.spawner->z, s.leg);
+            }
+        }
+        if (s.spawner && apart(at, *s.seen) <= kNear)
+            return JobStep::done(fmt::format("a fortress's spawner at ({},{},{})", s.spawner->x, s.spawner->y, s.spawner->z))
+                .with("found", fmt::format("{},{},{}", s.spawner->x, s.spawner->y, s.spawner->z));
+        if (!s.spawner && s.looked.empty()) {
+            if (auto hits = findBlocks(sp, BlockPattern("nether_brick*"), kLook, 1); !hits.empty()) {
+                auto b = hits.front().pos;
+                if (!s.seen) logger().info("{} sees a fortress: ({},{},{}), on leg {}", sp.getRealName(), b.x, b.y, b.z, s.leg);
+                s.seen = ColumnXZ{b.x, b.z};
+            } else if (s.seen && apart(at, *s.seen) <= 8) {
+                s.seen.reset(); // not there after all
+            }
+        }
+        // At the bricks, and no spawner in sight: on under the fortress, to bricks not looked from yet. The blazes are
+        // by the spawners (VALIDATION.md, "By place": five rods a death there, one in six deaths at the end a search came to).
+        if (!s.spawner && s.seen && (apart(at, *s.seen) <= kNear || (!s.looked.empty() && mFails >= 3))) {
+            if (mFails >= 3) s.looked.push_back(*s.seen); // no way there
+            mFails = 0;
+            s.looked.push_back(at);
+            auto bricks = sighted(sp, "nether_brick*", {0, 33, 50}, 20000);
+            for (auto const& b : bricks)
+                if (std::none_of(s.bricks.begin(), s.bricks.end(), [&](ColumnXZ c) { return c.x >> 3 == b.x >> 3 && c.z >> 3 == b.z >> 3; })) s.bricks.push_back({b.x, b.z});
+            // Those out of sight by now too: gone to the nearest, a side wing, it lost the halls it had seen the other way.
+            std::sort(s.bricks.begin(), s.bricks.end(), [&](ColumnXZ l, ColumnXZ r) { return apart(at, l) < apart(at, r); });
+            auto next = s.looked.size() < kLooks ? newGround(s.bricks, s.looked, kFollow) : std::nullopt;
+            if (!next) {
+                if (bricks.empty()) return JobStep::fail("the fortress's bricks are out of sight, and none of its spawners was seen");
+                auto b = bricks.front();
+                return JobStep::done(fmt::format("a fortress's bricks at ({},{},{}); none of its spawners in sight", b.x, b.y, b.z))
+                    .with("found", fmt::format("{},{},{}", b.x, b.y, b.z));
+            }
+            s.seen = s.bricks[*next];
+            logger().info("{} follows the fortress to ({},{}), no spawner in sight yet", sp.getRealName(), s.seen->x, s.seen->z);
         }
 
         if (mFails >= 3) {
@@ -138,7 +174,7 @@ public:
         int  leg = s.leg + mSkipped;
         auto to  = s.seen ? *s.seen : spiralLeg(*s.start, leg, kLeg);
         auto on  = std::abs(feet.y - kDepth) > 3 ? at : strideToward(at, to, kStride);
-        mDoing   = s.seen ? fmt::format("to the bricks at ({},{})", to.x, to.z) : fmt::format("leg {} of {}, to ({},{})", leg, kLegs, to.x, to.z);
+        mDoing   = s.seen ? fmt::format("to the {} at ({},{})", s.spawner ? "spawner" : "bricks", to.x, to.z) : fmt::format("leg {} of {}, to ({},{})", leg, kLegs, to.x, to.z);
         mInner   = makePathTunnel(BlockPos{on.x, kDepth, on.z}, 2.0f);
         return JobStep::running();
     }
@@ -180,6 +216,22 @@ private:
         return JobStep::running();
     }
 
+    // Blocks within 64 of the bot, nearest first: a block search sees 16 up and down, and a fortress's halls are 30
+    // to 60 over the rock the bot goes through.
+    static std::vector<BlockPos> sighted(SimulatedPlayer& sp, char const* pattern, std::vector<int> const& over, int limit) {
+        auto                                    c = feetCell(sp);
+        std::vector<std::pair<float, BlockPos>> found;
+        for (int dy : over)
+            for (auto const& h : findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern(pattern), kLook, limit)) {
+                float dx = (float)(h.pos.x - c.x), dy2 = (float)(h.pos.y - c.y), dz = (float)(h.pos.z - c.z);
+                if (float d = std::sqrt(dx * dx + dy2 * dy2 + dz * dz); d <= (float)kLook) found.emplace_back(d, h.pos);
+            }
+        std::sort(found.begin(), found.end(), [](auto const& l, auto const& r) { return l.first < r.first; });
+        std::vector<BlockPos> out;
+        for (auto const& f : found) out.push_back(f.second);
+        return out;
+    }
+
     static float apart(ColumnXZ a, ColumnXZ b) { return std::hypot((float)(a.x - b.x), (float)(a.z - b.z)); }
     static bool  hasPickaxe(SimulatedPlayer& sp) {
         for (auto const& [item, n] : carriedCounts(sp))
@@ -211,6 +263,8 @@ private:
     static constexpr int   kStride = 48; // as far as a path is planned well
     static constexpr int   kDownRadius = 40, kColumnsPerTick = 100;
     static constexpr float kNear  = 24;  // `come_up` looks for its column within 40
+    static constexpr int   kFollow = 28; // from where it looked to the next place, under a fortress
+    static constexpr size_t kLooks = 16;
 
     int                  mFails{0}, mSkipped{0};
     std::optional<ColumnSearch>          mDown; // on the way down from over the lava sea
