@@ -250,6 +250,19 @@ gq1, gq5 and gq9 ended: hurt 16 times and dead, and 5 times, on `14aa3c69…`; n
 that line: never in two runs on `d83e5e8c…` and two on `339360a9…`. But na2 (`d83e5e8c…`, from (400, 46, 0)) came out in that delta
 from the west at 12 health and died there after 26 min. A leg of 48 blocks takes about 36 s, its whole way found at once.
 
+On `339360a9…`, the whole way with the place not given: nb1 from (5, 46, -2) saw the bricks at (320, 24, 496) after 42 min and nb2
+after about 43, neither hurt on the way. No rod was kept. nb1 died there three times, 34 s to 5 min into the hunt (a rod in hand once): struck
+by a wither skeleton at (306, 68, 489), where it stood shooting a block over the deck, down 18 blocks; struck by one at (307, 64, 463), 33
+blocks down into the lava sea; and off the edge while dousing, 16 blocks. It was stopped in its fourth life. nb2 died once by then: the
+attack walked it off its own pillar, 18 blocks over the lava sea, which it looks for 8 blocks down; and once more, its arrows shot off, to the
+blazes' fireballs round its cauldron on the bridge. nb3, from (400, 46, 0), saw the bricks after 49 min and **had its six rods after 55.5 min in its
+first life**, the first time with the place not given: 46 s of coming up and 4 min 34 s of hunt, every rod picked up at x 221 to 260, where the
+blazes it was after took it along the bridges.
+
+By place (all the probes at this fortress of the five days before, on many builds): at x 150 to 250, round the spawner at (196, 70, 494) where
+the runs with the place given are sent, 303 rods and 58 deaths in 424 min, 3 of the deaths by a fall; at x 300 to 350, where the search
+comes to it, 1 rod and 6 deaths in 18 min, 4 by a fall. That is one place, seen six times.
+
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
 fw10 but with eight water buckets and three cauldrons a life, which filled it sooner) died at 26.1 and 14.2 min without a
