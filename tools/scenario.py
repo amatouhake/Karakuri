@@ -236,6 +236,10 @@ SCENARIOS = {
     # The same at full health and no flee to begin with: how much of a fight each swing and block is worth.
     "wither_two":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
                                seconds=40, nether=True),
+    # From farther off, with room to shoot them as they come; and one.
+    "wither_far":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 13, 2), ("wither_skeleton", 13, -2)],
+                               seconds=40, nether=True),
+    "wither_far1":        dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 13, 0)], seconds=40, nether=True),
     # Three skeletons with bows, the same way.
     "skeletons_three":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("skeleton", 9, 0), ("skeleton", 9, 4), ("skeleton", 9, -4)],
                                seconds=60, nether=True),

@@ -109,7 +109,7 @@ std::pair<int, int> angryEndermen(Player& p, float radius) {
     return {angry, after};
 }
 
-Actor* nearestMonster(Player& p, float radius, bool creepers) {
+Actor* nearestMonster(Player& p, float radius, bool creepers, std::string_view only) {
     auto   center = p.getPosition();
     AABB   box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
     Actor* best   = nullptr;
@@ -118,6 +118,7 @@ Actor* nearestMonster(Player& p, float radius, bool creepers) {
         if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
         if (!creepers && a->getTypeName() == "minecraft:creeper") continue;
         std::string_view type = a->getTypeName();
+        if (!only.empty() && type != only) continue;
         if (profileOf(type.substr(type.starts_with("minecraft:") ? 10 : 0)).ownJob) continue;
         float d2 = a->getPosition().distanceToSqr(center);
         if (d2 <= bestD2) {
@@ -153,6 +154,7 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     o.hasFood        = hasFood(sp);
     o.armed          = hasWeapon(sp);
     o.armor          = sp.getArmorValue();
+    o.bow            = hasItem(sp, "minecraft:bow") && hasItem(sp, "minecraft:arrow");
     o.enclosed       = sp.isAlive() && enclosed(sp);
     o.ticksSinceHurt = ticksSinceHurt;
     auto eye = sp.getPosition(); // a player's position is its eyes

@@ -181,6 +181,16 @@ void reflexFight() {
     check(b.choose(t) == Reflex::None, "and not again until it hurts");
     t.ticksSinceHurt = 1;
     check(b.choose(t) == Reflex::Fight, "hurt again: fight again");
+
+    ReflexArbiter c;
+    BodyState     u;
+    u.toShoot = true;
+    check(c.choose(u) == Reflex::Fight, "one that only strikes, coming at a bot with a bow: shot before it has hurt the bot");
+    u.threatNear = true;
+    check(c.choose(u) == Reflex::Fight, "...and fought once it is there, with no blow taken yet");
+    u.toShoot = false, u.threatNear = false;
+    for (int i = 0; i < 50; ++i) c.choose(u);
+    check(c.choose(u) == Reflex::None, "...and no longer once it is gone");
 }
 
 void events() {
@@ -632,6 +642,22 @@ void shotAtBot() {
         check(fleeView(w).pursuer < digInRoom(23), "a wither skeleton 7 off is too near to dig in from");
         w.monsters[0].x = 12;
         check(fleeView(w).pursuer > digInRoom(23), "...and one 12 off is not");
+    }
+    {
+        Observation w;
+        w.armed = w.bow = true;
+        w.monsters      = {{"wither_skeleton", 12, 0, 0}};
+        auto& m         = w.monsters.front();
+        m.sees = m.after = true;
+        check(bodyState(w).toShoot && !bodyState(w).threatNear, "a wither skeleton 12 blocks off, after the bot and in sight: shot");
+        w.bow = false;
+        check(!bodyState(w).toShoot, "...not without a bow");
+        w.bow = true, m.after = false;
+        check(!bodyState(w).toShoot, "...nor one that is not after the bot");
+        m.after = true, m.x = 15;
+        check(!bodyState(w).toShoot, "...nor from farther");
+        m.x = 12, m.type = "zombie";
+        check(!bodyState(w).toShoot, "...nor a zombie");
     }
     check(!profileOf("wither_skeleton").ranged && profileOf("skeleton").ranged && profileOf("stray").ranged, "the wither skeleton alone strikes");
 }

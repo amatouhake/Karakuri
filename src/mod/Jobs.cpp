@@ -762,6 +762,9 @@ public:
             // Never a creeper: in reach is in its blast, and the creeper reflex pulls the bot away first.
             auto* m = nearestMonster(sp, mRadius, false);
             if (!m) return JobStep::fail("no monster nearby (creepers are not attacked: the bot keeps away from them)");
+            // A wither skeleton on its way, before what shoots from farther off than a hand reaches: it is shot as it comes.
+            if (hasBow(sp) && m->getTypeName() != "minecraft:wither_skeleton" && sp.getPosition().distanceTo(m->getPosition()) > 4)
+                if (auto* w = nearestMonster(sp, mRadius, false, "minecraft:wither_skeleton"); w && w->canSee(sp.getEyePos(), ShapeType::Collision)) m = w;
             mTarget = m->getOrCreateUniqueID();
         }
         auto  level = ll::service::getLevel();
@@ -791,7 +794,13 @@ public:
         mCooldown.tick();
         // Out of reach and no nearer for a second and a half: the bow. Four arrows came in from a skeleton on a ledge
         // four blocks off while a bot stood under it, its bow in the pack. Not a blaze, which comes by itself.
-        if (mShoot && dist <= 2.8f) drop(sp);
+        bool const comes = t->getTypeName() == "minecraft:wither_skeleton"; // shot as it comes: it strikes hard, and only in hand
+        if (mShoot && dist <= (comes ? 3.5f : 2.8f)) drop(sp);
+        if (!mShoot && comes && dist > 5.0f && mTicks >= mShootAt && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
+            logger().info("{} shoots a {} {:.1f} off as it comes", sp.getRealName(), t->getTypeName(), dist);
+            sp.simulateStopMoving();
+            mShoot = makeShoot("", mRadius + 8, {.target = *mTarget});
+        }
         if (!mShoot && dist > 2.8f && mStill > 30 && mTicks >= mShootAt && t->getTypeName() != "minecraft:blaze" && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
             logger().info("{} cannot get at a {} {:.1f} off: shooting it", sp.getRealName(), t->getTypeName(), dist);
             sp.simulateStopMoving();

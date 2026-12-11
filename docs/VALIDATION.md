@@ -297,6 +297,13 @@ A target out of the sword's reach and no nearer for a second and a half is shot,
 dug in before, 16 and one after. In `nether_blaze_unseen` 8 of 10 alive before, 9 after. In
 `nether_blaze_hunt` 29 of 30 alive before and 28 after, with two rods in 21 and 14, so blazes are no longer shot so.
 
+A wither skeleton after the bot, in sight and within 14 blocks, is shot as it comes and struck at once when it is there, where
+the bot first fought back once struck (`8f9d1b7a…` before, `26a1ef49…` after). `wither_far1` (one from 13 blocks off), 10 trials:
+hurt in all ten before, at 17 health, unhurt in all ten after. `wither_far` (two): all alive on both, at a median of 9 and 14.
+`wither_two` (from 7 blocks) the same on both. Alive in 20 trials: `nether_wither` 15 and 16, at a median of 14 and 19, with a rod in
+6 and 10; `nether_blaze_hunt` 19 and 20, with a rod in 16 and 19. Alive in 10: `nether_pillars` 10, 10; `wither_low2` 9, 9;
+`nether_magma_pack` 10, 10.
+
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
 no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a median of 8 health (9 without, 18 of 20),

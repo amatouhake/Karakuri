@@ -45,7 +45,7 @@ bool hostileTo(Actor const& monster, Player const& p);
 std::pair<int, int> angryEndermen(Player& p, float radius);
 
 // Nearest living monster hostile to the player within `radius`, or nullptr.
-Actor* nearestMonster(Player& p, float radius, bool creepers = true);
+Actor* nearestMonster(Player& p, float radius, bool creepers = true, std::string_view only = {}); // of one type, if given
 // The eyes are in water: the air supply runs down. One test for the observation, the surface
 // reflex and the idle bot's swimming up.
 bool eyesUnderWater(Player& p);

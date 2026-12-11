@@ -38,6 +38,7 @@ struct BodyState {
     float shotArc{360.0f};        // the arc (degrees, sideways) the threats are in when all shoot from out of reach; 360 otherwise
     bool  onlyShooters{false};    // every threat is one that shoots (a blaze come close too): none can be outrun
     bool  onlyArchers{false};     // every threat is a skeleton with a bow
+    bool  toShoot{false};         // one that only strikes is coming for a bot with a bow: shot on its way, not let strike first
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block };
@@ -217,10 +218,10 @@ public:
         }
 
         // Fighting wins over eating: eating takes 1.6 s with no defense.
-        bool provoked = s.threatNear && s.ticksSinceHurt <= mCfg.fightAfterHurt;
+        bool provoked = s.toShoot || (s.threatNear && s.ticksSinceHurt <= mCfg.fightAfterHurt);
         if (mCurrent == Reflex::Fight) {
-            mCalm = s.threatNear ? 0 : mCalm + 1;
-            if (mCalm < mCfg.fightCalmTicks && (!s.threatNear || s.ticksSinceHurt <= mCfg.fightStaleTicks)) return mCurrent;
+            mCalm = s.threatNear || s.toShoot ? 0 : mCalm + 1;
+            if (mCalm < mCfg.fightCalmTicks && (!s.threatNear || s.toShoot || s.ticksSinceHurt <= mCfg.fightStaleTicks)) return mCurrent;
         } else if (provoked) {
             mCalm = 0;
             return mCurrent = Reflex::Fight;

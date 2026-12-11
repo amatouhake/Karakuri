@@ -39,6 +39,8 @@ struct ThreatProfile {
     bool shootsFire{false};
     // Only shoots arrows, and dies to three blows (a skeleton): one near is better struck than run from.
     bool archer{false};
+    // Hits hard and only in hand, and walks up to do it (a wither skeleton): shot as it comes.
+    bool shotFirst{false};
     float pace{kWalkPace}; // blocks a second it closes at
 };
 
@@ -59,6 +61,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.ownJob   = type == "ender_dragon";
     p.weak     = type == "silverfish" || type == "endermite";
     p.shootsFire = type == "blaze" || type == "ghast";
+    p.shotFirst = type == "wither_skeleton";
     p.archer   = type == "skeleton" || type == "stray" || type == "bogged";
     return p;
 }
@@ -94,6 +97,7 @@ struct Observation {
     float hunger{20};
     bool  hasFood{false};
     bool  armed{false};
+    bool  bow{false};              // a bow, and arrows for it
     int   armor{0};                // armor points worn (20: all diamond, 15: all iron)
     bool  enclosed{false};         // closed in with no monster inside: nothing can reach the bot
     int   ticksSinceHurt{100000};  // by an entity
@@ -304,6 +308,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         // comes down to about 2 in diamond), and in the End, where endermen are everywhere, running
         // from every angry one left no time to fight.
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
+        if (p.shotFirst && o.bow && m.after && m.sees && d <= s.ranged) b.toShoot = true;
         // One that shoots, from farther than a hand reaches only if it sees the bot: three skeletons
         // in the stronghold's next halls, behind stone, made a bot in diamond armor run at full health.
         if (d > (p.ranged && m.sees ? (o.armed ? s.rangedArmed : s.ranged) : s.melee)) continue;
