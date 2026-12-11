@@ -282,6 +282,13 @@ else is new against the two of four on `e736731d…` is that no life was spent g
 fs7 is not counted: piglins killed it in the tunnel on the way at 9 min, and after that the probe, which should take it
 to the fortress, took it to where it had died, and up 115 blocks short (it fell 20 blocks down a cliff there, its second death, and was cut).
 
+Whole ways on the next build (`4cf20265…`, the code of `a8da9f7`) with the same probe and a golden helmet in both kits: three things
+changed at once (a wither skeleton shot as it comes, a blaze come to hand struck, the helmet), and none is told apart. ga1 had eight
+at 14.3 min without a death; ga4 six at 43.9 min in its third life; ga2 seven at 52.7 min in its fourth; ga3 six at 52.1 min in its third.
+ga5 had all six at 20.8 min in its first life, one of them in a chest, and died with the other five on the way to that one, in a hall of
+skeletons; it died three times more by 58 min without getting back to them.
+Here the chests did it: of the four, ga2, ga3 and ga4 held fewer than six without what a death had passed over in one.
+
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
 block in between, the bot jumped at its side until the fire had burned out; it now goes by a planned way to the cell over it
