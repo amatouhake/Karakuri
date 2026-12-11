@@ -222,7 +222,7 @@ was placed. It was stopped in its fourth life. fq4 (`92d056f1…`, the same star
 one rod at most and was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
 passes its first known fortress after about 3400 blocks.
 
-That search run (`4cf20265…`, four diamond pickaxes, second lab; a new life was put back near the place of the last death): gq1 and gq5,
+That search run (`4cf20265…`, four diamond pickaxes, second lab; a new life was put back at its start): gq1 and gq5,
 both from (5, 46, -2), saw the same fortress, at (320, 24, 496), on the spiral's leg 7, after 59 and 47 min, each
 in its second life. gq1's first life ended at 33 min beside a delta at (494, 15, -258), by a ghast's fireballs; gq5's a few
 blocks from there, in a crowd of more than ten magma cubes. gq1's hour was over 2 s after it saw the bricks. gq4, from (400, 46, 0), had worn out
