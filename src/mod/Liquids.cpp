@@ -215,6 +215,7 @@ public:
         Job::pause(sp);
         if (mWalk) mWalk->pause(sp);
         if (mDig) mDig->pause(sp);
+        if (mOver) mOver->pause(sp);
     }
 
     JobStep step(SimulatedPlayer& sp) override {
@@ -244,8 +245,10 @@ public:
         if (lava && !mLavaTo && (mCauldron || mDig)) {
             if (mWalk) mWalk->cancel(sp);
             if (mDig) mDig->cancel(sp);
+            if (mOver) mOver->cancel(sp);
             mWalk.reset();
             mDig.reset();
+            mOver.reset();
             mCauldron.reset();
             mStage = 0;
         }
@@ -418,6 +421,8 @@ private:
             auto f = sp.getFeetPos();
             mAtRim = std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f;
             if (!sp.isOnFire() || mTicks - mAt > 100) {
+                if (mOver) mOver->cancel(sp);
+                mOver.reset();
                 sp.simulateStopMoving();
                 if (sp.isOnFire()) return JobStep::fail(fmt::format("still burning beside the cauldron, at {:.2f} {:.2f} {:.2f} from its middle", f.x - mid.x, f.y - mid.y, f.z - mid.z));
                 // Its water lasts (one bot put itself out six times in one) but cannot be taken back
@@ -440,6 +445,29 @@ private:
                 if (!r.finished()) return JobStep::running();
                 mWalk.reset();
                 if (r.state == JobState::Failed) return JobStep::fail("could not reach the cauldron: " + r.reason);
+            }
+            // From a block lower no jump clears the rim, and a block in between stops the straight way: a planned one
+            // to the cell over it (a bot burned from 15 to 10 jumping at one, three times in a run).
+            if (!mOver && mOvers < 2 && f.y < cell.y + 0.9f && std::hypot(f.x - mid.x, f.z - mid.z) <= 2.0f) {
+                float off = std::hypot(f.x - mid.x, f.z - mid.z);
+                if (off < mNearest - 0.1f || mDig) {
+                    mNearest = off;
+                    mNoNearer = 0;
+                } else if (++mNoNearer > 20 || (sp.isOnGround() && f.y < cell.y - 0.3f)) {
+                    ++mOvers;
+                    mNearest  = 1e9f;
+                    mNoNearer = 0;
+                    mHead.clear();
+                    mOver = makePathGoto(BlockPos{cell.x, cell.y + 1, cell.z}, 0.0f, true);
+                    logger().info("{} cannot jump into the cauldron at ({},{},{}) from ({:.1f},{:.1f},{:.1f}): a way over it", sp.getRealName(), cell.x, cell.y,
+                                  cell.z, f.x, f.y, f.z);
+                }
+            }
+            if (mOver) {
+                auto r = mOver->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mOver.reset();
+                if (r.state == JobState::Failed) logger().info("{} found no way over the cauldron: {}", sp.getRealName(), r.reason);
             }
             // Over the rim takes a jump, three high over the bot's cell and the cauldron's: in a passage two
             // high the bot jumped against the roof until the fire had burned out (40 of 40).
@@ -740,6 +768,9 @@ private:
     std::vector<BlockPos> mHead; // the roof over the rim, broken for the jump
     bool                 mRoomTried{false};
     bool                 mAtRim{false};  // within reach of a jump into the cauldron
+    std::unique_ptr<Job> mOver;          // the way to the cell over it when no jump gets in
+    int                  mOvers{0}, mNoNearer{0};
+    float                mNearest{1e9f};
     int                  mPickWait{0};
     bool                 mPicked{false};
 

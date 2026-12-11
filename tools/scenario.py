@@ -281,6 +281,11 @@ SCENARIOS = {
     "nether_burn_far":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning("setblock {x+6} {y} {z+1} " + WATER)),
     "nether_burn_step":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
                                after=burning("fill {x+2} {y} {z} {x+4} {y} {z} netherrack", "setblock {x+4} {y+1} {z} " + WATER)),
+    # The cauldron on the lip of a hole one deep, and behind the corner of two blocks.
+    "nether_burn_lip":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
+                               after=burning("fill {x-1} {y} {z-1} {x+1} {y} {z+1} netherrack", "setblock {x} {y} {z} air", "setblock {x+1} {y+1} {z} " + WATER)),
+    "nether_burn_corner": dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
+                               after=burning("fill {x+1} {y} {z} {x+1} {y+1} {z} netherrack", "fill {x} {y} {z+1} {x} {y+1} {z+1} netherrack", "setblock {x+1} {y} {z+1} " + WATER)),
     "nether_burn_hall":   dict(setup=[*NETHER_KIT, *BURN_HALL], monsters=[], seconds=132, nether=True, after=burning("setblock {x+3} {y} {z} " + WATER)),
     "nether_burn_carry":  dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning(carried=True)),
     "nether_burn_hall_carry": dict(setup=[*NETHER_KIT, *BURN_HALL], monsters=[], seconds=132, nether=True, after=burning(*BURN_HALL, carried=True)),

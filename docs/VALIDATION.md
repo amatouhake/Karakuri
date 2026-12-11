@@ -240,6 +240,13 @@ cauldron with a blaze 4 blocks off). fw21 spent its four lives
 what it had dropped, struck by a wither skeleton as it dug in, and run from four skeletons into their arrows from 16
 health.
 
+A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
+beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
+block in between, the bot jumped at its side until the fire had burned out; it now goes by a planned way to the cell over it
+(`4f3f5ca0…` before, `553d0b6c…` after, first lab, 3 bots set alight 8 times each): `nether_burn_lip` (the cauldron on the lip of
+a hole) 24 of 24 still burning before, 0 of 24 after, 7 ticks of fire damage a burn before and 3 after; `nether_burn_corner`
+(behind a corner) 24 and 0, 7 and 4. All alive on both.
+
 A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
 `0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
 `skeletons_pen` (two skeletons in a pen of fences), 10 trials: all alive on both, at a median of 9 health and ten
