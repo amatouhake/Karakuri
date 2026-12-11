@@ -790,9 +790,9 @@ public:
 
         mCooldown.tick();
         // Out of reach and no nearer for a second and a half: the bow. Four arrows came in from a skeleton on a ledge
-        // four blocks off while a bot stood under it, its bow in the pack.
+        // four blocks off while a bot stood under it, its bow in the pack. Not a blaze, which comes by itself.
         if (mShoot && dist <= 2.8f) drop(sp);
-        if (!mShoot && dist > 2.8f && mStill > 30 && mTicks >= mShootAt && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
+        if (!mShoot && dist > 2.8f && mStill > 30 && mTicks >= mShootAt && t->getTypeName() != "minecraft:blaze" && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
             logger().info("{} cannot get at a {} {:.1f} off: shooting it", sp.getRealName(), t->getTypeName(), dist);
             sp.simulateStopMoving();
             mShoot = makeShoot("", mRadius + 8, {.target = *mTarget, .maxArrows = 3});

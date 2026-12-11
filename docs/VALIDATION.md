@@ -235,7 +235,8 @@ rods in 3 trials before, 17 in all ten after, all alive on both.
 A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
 `0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
 `skeletons_pen` (two skeletons in a pen of fences), 10 trials: all alive on both, at a median of 9 health and ten
-dug in before, 16 and one after. In `nether_blaze_unseen` 8 of 10 alive before, 9 after.
+dug in before, 16 and one after. In `nether_blaze_unseen` 8 of 10 alive before, 9 after. In
+`nether_blaze_hunt` 29 of 30 alive before and 28 after, with two rods in 21 and 14, so blazes are no longer shot so.
 
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
