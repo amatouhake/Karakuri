@@ -235,7 +235,10 @@ rods in 3 trials before, 17 in all ten after, all alive on both.
 Whole ways on that build (`5fd60f8b…`; from the portal's place to the fortress, whose place was given, and six rods
 there; a life starts with three cauldrons and four water buckets, a spare one with three and three, four lives at most; second
 and third lab): fw22 seven rods at 16.0 min with no death, fw24 six at 36.0 min with one (at 2 rods, burning beside a
-cauldron with a blaze 4 blocks off). fw21 died at about 20, 32 and 47 min, at most three rods held, and is still going.
+cauldron with a blaze 4 blocks off). fw21 spent its four lives
+(at about 20, 32, 47 and 57 min, three rods at most): burning with no cauldron left, under four blazes on the way to
+what it had dropped, struck by a wither skeleton as it dug in, and run from four skeletons into their arrows from 16
+health.
 
 A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
 `0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
