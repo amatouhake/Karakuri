@@ -271,6 +271,8 @@ skeletons twice (once with an arrow last, once a zombified piglin), burning amon
 the way back, three piglins and a skeleton.
 fs2 (six at 19.4 min) and fs3 (eight at 19.2 min, none put away) did it without a death, fs5 in its second life (seven at 26.3 min). fs2
 put three away in two chests and fetched them, fs5 two in one.
+fs7 is not counted: piglins killed it in the tunnel on the way at 9 min, and after that the probe, which should take it
+to the fortress, took it to where it had died, and up 115 blocks short (it fell 20 blocks down a cliff there, its second death, and was cut).
 
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
@@ -316,6 +318,11 @@ both, at a median of 20 health.
 Blows at what is within three blocks of the eyes, as a player's reach, in place of 2.8 from the feet (`e736731d…` before, `e6b88e94…`
 after, 20 trials): `wither_two` 19 and 20 alive, at a median of 9 health on both, `nether_wither` 16 and 15. More kills (19 and
 40 in all), no fewer blows taken (99 and 110), fewer rods (15 and 10).
+A fence in the side of a hole not counted as a wall, dug out and a block put there (`8f9d1b7a…` before, `478f3c39…` after; second
+death of fx1; 10 trials, alive, unhurt): `nether_hole_fence` (two angry blazes behind it) 9, 6 and 10, 0;
+`nether_hole_fence_low` (at 7 health) 9, 6 and 10, 1; `nether_blaze_close` 10, 9 both; `nether_pillars` 9, 1 both;
+`nether_dig_fences` (a layer of fences under the floor it digs in) 7, 0 and 3, 0. The digging out never came up. Blazes
+behind stairs (`nether_hole_stairs`) did not hurt the bot on either build.
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind

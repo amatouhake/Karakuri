@@ -371,6 +371,19 @@ SCENARIOS = {
     "nether_blaze_shut": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+2} {y} {z-2} {x+6} {y+4} {z+2} nether_brick hollow",
                                      *["summon blaze {x+%d} {y+1} {z%+d}" % (a, b) for a in (3, 4) for b in (-1, 1)]],
                               monsters=[], seconds=60, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # In a closed shaft in nether brick, with a fence (joined on one side, as one at a fortress was) or stairs in one side at head
+    # height and two blazes in the room behind it.
+    **{f"nether_hole_{n}": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-8} {y} {z-8} {x+8} {y+5} {z+8} nether_brick",
+                                       "fill {x+2} {y} {z-2} {x+6} {y+3} {z+2} air", "fill {x} {y} {z} {x} {y+1} {z} air",
+                                       "setblock {x+1} {y+1} {z+1} air", "setblock {x+1} {y+1} {z} " + b, "execute in nether run tp {bot} {x}.5 {y} {z}.5", *more],
+                                monsters=[], seconds=60, nether=True, after=[(0.5, "summon blaze {x+3} {y} {z+1}"), (0.5, "summon blaze {x+3} {y} {z+2}"),
+                                                                           (1.5, "damage @e[type=blaze,x={x+3},y={y},z={z},r=8] 1 entity_attack entity {bot}")])
+       for n, b, *more in (("fence", "nether_brick_fence"), ("fence_low", "nether_brick_fence", "damage {bot} 13"),
+                           ("stairs", 'nether_brick_stairs ["weirdo_direction"=2]'))},
+    # A floor with a layer of fences in it, where a bot run from a fight digs its hole: fences on all its sides.
+    "nether_dig_fences": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-12} {y-4} {z-12} {x+12} {y-1} {z+12} nether_brick",
+                                     "fill {x-12} {y-2} {z-12} {x+12} {y-2} {z+12} nether_brick_fence", "damage {bot} 13"],
+                              monsters=[("wither_skeleton", 7, 2), ("blaze", 9, -2)], seconds=60, nether=True),
     # Three rods put away in a chest: in a closed shaft in nether brick, and in the open (it digs in first).
     "nether_stash":      dict(setup=[*NETHER_KIT, "give {bot} blaze_rod 3", "give {bot} chest 2", "fill {x-4} {y} {z-4} {x+4} {y+4} {z+4} nether_brick",
                                      "fill {x} {y} {z} {x} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
