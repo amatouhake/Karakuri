@@ -247,7 +247,7 @@ Those searches lost their health in the open: over gq1, gq4, gq5 and gq7 to gq9 
 dug (0.14 a minute) and 90 times in 45 min of ways that mostly walked (2.0). A way that keeps to the rock: each step that digs nothing costs
 40 ticks more (`d83e5e8c…`), then 100 (`339360a9…`). Fourteen minutes from (261, 15, -258), through the delta by (491, 7, -248) where
 gq1, gq5 and gq9 ended: hurt 16 times and dead, and 5 times, on `14aa3c69…`; never in two runs on `d83e5e8c…`. Six blocks north of
-that line: never in one run on `d83e5e8c…` and two on `339360a9…`. But na2 (`d83e5e8c…`, from (400, 46, 0)) came out in that delta
+that line: never in two runs on `d83e5e8c…` and two on `339360a9…`. But na2 (`d83e5e8c…`, from (400, 46, 0)) came out in that delta
 from the west at 12 health and died there after 26 min. A leg of 48 blocks takes about 36 s, its whole way found at once.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
