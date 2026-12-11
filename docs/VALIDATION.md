@@ -263,6 +263,13 @@ by dying; `kr stash` (`stash_items`) puts an item into a chest set into the wall
 third lab, 10 trials each): `nether_stash` (in a closed shaft) and `nether_stash_open` (on netherrack, dug in first) all twenty
 with the three rods in the chest, in 1.2 to 2.5 s.
 
+Whole ways with it (`8f9d1b7a…`, the code of `1337ae9`, otherwise that of `e736731d…`; a probe that puts rods away whenever the
+bot has dug in, does not go back for what a death dropped, and has eight chests in the kit and the spare kit; not to be counted with the runs before). fs4 had six rods in
+the pack, alive, at 52 min in its third life (two put away, one of them fetched by then), and eleven at 58; the probe missed the sixth
+and was stopped by hand. fs1 put five away at 15 min, in its first life, and died four times by 51 min without a sixth: wither
+skeletons twice (once with an arrow last, once a zombified piglin), burning among blazes with a wither skeleton at hand, and, in the tunnel on
+the way back, three piglins and a skeleton.
+
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
 block in between, the bot jumped at its side until the fire had burned out; it now goes by a planned way to the cell over it
@@ -304,6 +311,9 @@ bot in the hole it is digging (`e736731d…` before, `0cdcf8a8…` after): it ca
 `nether_blaze_hunt` 10, 10, 8, 10 alive before and 10, 10, 9, 10 after, 19 rods and 19. On the way to a cauldron
 (`58c45dad…`, `8a32b675…`; 13 blows): `nether_burn_cube` (a magma cube at a bot six blocks from its cauldron) 20 of 20 alive on
 both, at a median of 20 health.
+Blows at what is within three blocks of the eyes, as a player's reach, in place of 2.8 from the feet (`e736731d…` before, `e6b88e94…`
+after, 20 trials): `wither_two` 19 and 20 alive, at a median of 9 health on both, `nether_wither` 16 and 15. More kills (19 and
+40 in all), no fewer blows taken (99 and 110), fewer rods (15 and 10).
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind
