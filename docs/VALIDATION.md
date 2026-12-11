@@ -248,7 +248,9 @@ two rods, against 3 (`fd8e2737…`). A hunt that gives a blaze out of sight up a
 10 trials): `skeletons_pen` 10, 10; `nether_blaze_unseen` 9, 9; `nether_blaze_hunt` 9, 8 (two rods in 6, 2, and in 7 on
 `92d056f1…`). Fighting from an open shaft three deep, reflexes off (`0fcc28c3…`, `pit_*`, 5 trials): alive in 15 of 15 when told to
 attack every 2 s, against 9 of 15, but with some ten kills among 45 monsters, and no arrow or fireball hit even without
-attacks, so it says nothing of those; not built.
+attacks, so it says nothing of those; not built. From a niche beside the foot of such a shaft, by a probe that strikes
+what comes in reach (`8c3c4103…`, three mixes of blazes and skeletons, 5 trials of 2 min each): unhurt in 15 of 15, and
+no rod: three blows at a wither skeleton in all, nothing else came down. A place to heal, not to hunt from; not built.
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind
