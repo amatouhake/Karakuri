@@ -986,7 +986,9 @@ public:
         // within 3 blocks, 9 of 10 dig-ins begun 2.2 from the nearest failed (knocked off the column,
         // out of reach of the block, a blaze in the hole). Run until they are a few blocks off first;
         // an enderman still means digging where the bot stands.
-        bool shootersAtHand = body.onlyShooters && !body.deadly && nearest < kShooterDigGap;
+        // Only blazes in sight, and five seconds of it: a bot with four of them 3 blocks off behind walls ran to
+        // and fro for 20 minutes.
+        bool shootersAtHand = body.onlyShooters && !body.deadly && view.blaze < kShooterDigGap && (!mHeldBack || mTicks - mHeldFrom < kHoldTicks);
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
         auto tryDigIn = [&](bool cornered, bool noWayOut = false) {
@@ -997,7 +999,8 @@ public:
             // hole under a cloud's edge).
             if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen, 3.0f) || (view.monsters == 0 && !noOutrunning)) return false;
             if (shootersAtHand && !noWayOut) {
-                if (!mHeldBack) logger().info("{} flee: blazes at hand ({:.1f} off), running before digging in", sp.getRealName(), nearest);
+                if (!mHeldBack) logger().info("{} flee: blazes at hand ({:.1f} off), running before digging in", sp.getRealName(), view.blaze);
+                if (!mHeldBack) mHeldFrom = mTicks;
                 mHeldBack = true;
                 return false;
             }
@@ -1171,6 +1174,8 @@ private:
     static constexpr float kShooterDigGap = 5; // blocks from the nearest blaze before digging in
     bool                   mPillar{false};   // the walk is straight up
     bool                   mHeldBack{false}; // a dig-in held back for blazes at hand (logged once)
+    int                    mHeldFrom{0};     // ...since
+    static constexpr int   kHoldTicks = 100; // ...this long at most
     static constexpr float kStrikeReach = 3.0f; // a player's attack reach
 
     Cooldown             mStrike{10};

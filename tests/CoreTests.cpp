@@ -861,6 +861,12 @@ void observation() {
     archer.sees = true;
     o.monsters.push_back(archer);
     check(std::abs(fleeView(o).pursuer - 10) < 1e-3f && std::abs(fleeView(o).nearest - 4) < 1e-3f, "one that shoots is no race: it need not arrive");
+    check(fleeView(o).blaze > 100, "a skeleton at hand is no blaze: it does not strike");
+    auto blaze = at("blaze", 4, 0, 0);
+    o.monsters.push_back(blaze);
+    check(fleeView(o).blaze > 100, "nor is a blaze behind a wall at hand");
+    o.monsters.back().sees = true;
+    check(std::abs(fleeView(o).blaze - 4) < 1e-3f, "one in sight is");
 }
 
 void reflexPursued() {

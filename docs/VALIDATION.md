@@ -238,7 +238,14 @@ and third lab): fw22 seven rods at 16.0 min with no death, fw24 six at 36.0 min 
 cauldron with a blaze 4 blocks off). fw21 spent its four lives
 (at about 20, 32, 47 and 57 min, three rods at most): burning with no cauldron left, under four blazes on the way to
 what it had dropped, struck by a wither skeleton as it dug in, and run from four skeletons into their arrows from 16
-health.
+health. fw23 spent its four too (the last at 55.6 min, five rods at most), two of them on the way to what it had dropped.
+fw25 ran to and fro on one spot from about 17 min on, unhurt at 20 health, and was stopped after 20 minutes of it: two of
+five got their rods.
+
+That flee held its dig-in back for four blazes within 5 blocks that did not see it, and chose its way anew every half
+second. Only blazes in sight hold a dig-in back now, and for five seconds at most (`69476c72…` before, `e736731d…` after,
+third lab, 10 trials): in `nether_blaze_shut` (four blazes shut in a room 3 blocks off) 12 dig-ins held back before and nine
+dug in at the end, none and ten after, nobody hurt on either; none of the ten stood as long as fw25 did.
 
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a

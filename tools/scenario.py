@@ -358,6 +358,10 @@ SCENARIOS = {
     "nether_blaze_unseen": dict(setup=[*NETHER_KIT, "fill {x+4} {y} {z-2} {x+8} {y+4} {z+2} nether_brick hollow", "summon blaze {x+6} {y+1} {z}"],
                                 monsters=[("blaze", -14, -3), ("blaze", -14, 3)], seconds=60, job=True, nether=True, count="minecraft:blaze_rod",
                                 after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # Four blazes shut in a room 3 blocks off.
+    "nether_blaze_shut": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+2} {y} {z-2} {x+6} {y+4} {z+2} nether_brick hollow",
+                                     *["summon blaze {x+%d} {y+1} {z%+d}" % (a, b) for a in (3, 4) for b in (-1, 1)]],
+                              monsters=[], seconds=60, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
     # Two skeletons in a pen of fences, shooting out of it where the bot cannot get at them, and no job to leave for.
     "skeletons_pen":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+4} {y} {z-4} {x+12} {y} {z+4} nether_brick_fence",
                                     "fill {x+5} {y} {z-3} {x+11} {y} {z+3} air"],
