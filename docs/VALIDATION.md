@@ -247,6 +247,10 @@ second. Only blazes in sight hold a dig-in back now, and for five seconds at mos
 third lab, 10 trials): in `nether_blaze_shut` (four blazes shut in a room 3 blocks off) 12 dig-ins held back before and nine
 dug in at the end, none and ten after, nobody hurt on either; none of the ten stood as long as fw25 did.
 
+The same on `e736731d…` (that flee, the cauldrons, the skeletons and the rests of the next passages in it): fx4 six rods at
+38.3 min with two deaths, at 15 min (three blows of wither skeletons in two seconds) and 27 (arrows, then one blow and the
+wither). Its rests in a hole went on past their meals, to 16 health.
+
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
 block in between, the bot jumped at its side until the fire had burned out; it now goes by a planned way to the cell over it
