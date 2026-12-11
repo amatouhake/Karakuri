@@ -269,6 +269,8 @@ the pack, alive, at 52 min in its third life (two put away, one of them fetched 
 and was stopped by hand. fs1 put five away at 15 min, in its first life, and died four times by 51 min without a sixth: wither
 skeletons twice (once with an arrow last, once a zombified piglin), burning among blazes with a wither skeleton at hand, and, in the tunnel on
 the way back, three piglins and a skeleton.
+fs2 (six at 19.4 min) and fs3 (eight at 19.2 min, none put away) did it without a death, fs5 in its second life (seven at 26.3 min). fs2
+put three away in two chests and fetched them, fs5 two in one.
 
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
