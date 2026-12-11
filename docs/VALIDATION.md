@@ -216,7 +216,7 @@ walled pocket at (0, 46, 300), chosen so that the spiral's second leg passes the
 (255, 15, 439) after 7.0, and was up at (307, 60, 467) after 8.6, with no death. There the hunts ended at once with no
 blaze within 48 blocks, again and again, until it was stopped. fq3 (`f961b98f…`, from the same place, its hunts walking on through the fortress) came to it in each of its first two
 lives; the walks on found blazes, and it died there at 9.6 and 23.0 min to wither skeletons, arrows and a hoglin,
-with no rod by then. From where portals come out, (5, -2), the same spiral
+two rods on it the second time. From where portals come out, (5, -2), the same spiral
 passes its first known fortress after about 3400 blocks; nobody has run that.
 
 Placing a block right after another use (`3b44fe76…`; the engine refuses a use within 10 ticks of the last, and the
