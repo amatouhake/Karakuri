@@ -276,6 +276,9 @@ blazes twice at (205, 67, 495), under magma cubes and a wither skeleton in the h
 blows of one it did not see come and a fall.
 fs9 had seven at 46 min in its fourth life, after three deaths among the blazes at the spawner (196, 70, 494), in two of them
 with a flee and a douse taking turns. Six of eight so.
+Three of the eight did it in their first life, which is what counts where nobody hands out a spare kit. The chests gave little of it: of
+the six, only fs4 had a rod among its first six that a death had passed over, and both that failed left theirs in the chests. What
+else is new against the two of four on `e736731d…` is that no life was spent going back for what a death dropped.
 fs7 is not counted: piglins killed it in the tunnel on the way at 9 min, and after that the probe, which should take it
 to the fortress, took it to where it had died, and up 115 blocks short (it fell 20 blocks down a cliff there, its second death, and was cut).
 
@@ -301,12 +304,14 @@ A wither skeleton after the bot, in sight and within 14 blocks, is shot as it co
 the bot first fought back once struck (`8f9d1b7a…` before, `26a1ef49…` after). `wither_far1` (one from 13 blocks off), 10 trials:
 hurt in all ten before, at 17 health, unhurt in all ten after. `wither_far` (two): all alive on both, at a median of 9 and 14.
 `wither_two` (from 7 blocks) the same on both. Alive in 20 trials: `nether_wither` 15 and 16, at a median of 14 and 19, with a rod in
-6 and 10; `nether_blaze_hunt` 19 and 20, with a rod in 16 and 19. Alive in 10: `nether_pillars` 10, 10; `wither_low2` 9, 9;
+6 and 10 (and in 10 trials before that 9 and 9, with a rod in 7 and 3); `nether_blaze_hunt` 19 and 20, with a rod in 16 and 19. Alive in 10: `nether_pillars` 10, 10; `wither_low2` 9, 9;
 `nether_magma_pack` 10, 10.
 
 A blaze come to hand while the hunt's bow is drawn gets the sword (`26a1ef49…` before, `80bb9953…` after; 10 trials). fs9's second
 death is the case it is for: twelve seconds with the bow up and three blazes beside it, no arrow loosed. `nether_blaze_opens` (the wall
 between the bot and two blazes opened once the bow is drawn): all alive on both, unhurt in 0 and 4, hurt 18 times and 10.
+Also in that pair `nether_blaze_close` 10 and 10 alive, `nether_pillars` 10 and 8; the build after held a longer flee before a
+douse as well, not kept (below).
 
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
