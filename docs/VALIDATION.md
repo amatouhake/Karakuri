@@ -339,6 +339,9 @@ death of fx1; 10 trials, alive, unhurt): `nether_hole_fence` (two angry blazes b
 `nether_hole_fence_low` (at 7 health) 9, 6 and 10, 1; `nether_blaze_close` 10, 9 both; `nether_pillars` 9, 1 both;
 `nether_dig_fences` (a layer of fences under the floor it digs in) 7, 0 and 3, 0. The digging out never came up. Blazes
 behind stairs (`nether_hole_stairs`) did not hurt the bot on either build.
+A flee that a blaze at hand keeps from a cauldron for a second and a half after it is off (`26a1ef49…` before, `80bb9953…` after;
+fs9's first death, 13 turns of flee and douse): in `nether_burn_blazes` (alight at 9 health, three blazes at hand, a cauldron three blocks
+off) the two took turns 76 times before and 54 after in 30 trials, 24 and 26 alive.
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind

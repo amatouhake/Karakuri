@@ -395,6 +395,10 @@ SCENARIOS = {
                                monsters=[], seconds=60, job=True, nether=True, count="minecraft:blaze_rod",
                                after=[(0.5, "summon blaze {x+2} {y} {z-1}"), (0.5, "summon blaze {x+3} {y} {z+1}"), (1.0, "kr hunt {bot} blaze blaze_rod 2"),
                                       (2.0, "fill {x+1} {y} {z} {x+1} {y+1} {z} air")]),
+    # Alight at 9 health with three blazes at hand and a cauldron of water three blocks off.
+    "nether_burn_blazes": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "clear {bot} cauldron", "setblock {x+3} {y} {z} " + WATER, "damage {bot} 11"],
+                               monsters=[("blaze", 2, 3), ("blaze", 4, -2), ("blaze", -2, 2)], seconds=40, nether=True,
+                               after=[(1.0, "setblock {x} {y} {z} fire"), (1.5, "setblock {x} {y} {z} air")]),
     # Three rods put away in a chest: in a closed shaft in nether brick, and in the open (it digs in first).
     "nether_stash":      dict(setup=[*NETHER_KIT, "give {bot} blaze_rod 3", "give {bot} chest 2", "fill {x-4} {y} {z-4} {x+4} {y+4} {z+4} nether_brick",
                                      "fill {x} {y} {z} {x} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
