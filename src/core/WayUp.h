@@ -10,12 +10,20 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <optional>
 #include <utility>
 #include <vector>
 
 namespace karakuri {
 
 inline constexpr int kOverLavaSea = 34; // the Nether's lava sea lies to y 31
+
+// The height a bot comes up to at a fortress: y 60, its halls lying at about 48 to 75, but under a spawner
+// that is lower. A bot that came up at 60 five blocks from a spawner at 56 was among 13 monsters, two of them
+// wither skeletons, and dead 10 s after it left the hole; under spawners at 70 the bots came out on open
+// ground below them and shot the blazes from there.
+inline constexpr int kFortressHeight = 60;
+inline int fortressComeUpHeight(std::optional<int> spawnerY) { return spawnerY ? std::min(kFortressHeight, *spawnerY - 10) : kFortressHeight; }
 
 struct UpColumn {
     int  x, z;

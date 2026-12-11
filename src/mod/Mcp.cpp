@@ -398,7 +398,7 @@ std::vector<Tool> const& tools() {
          "call again after a stop or a death takes the search up where it was, or goes straight back to the place "
          "already seen. About a block a second and two pickaxe uses a block: take two diamond pickaxes or more, or "
          "one with a crafting table, two stacks of sticks and some cobblestone, from which it makes stone pickaxes on "
-         "the way; and food. Then come_up to y 60 there. obtain blaze_rod does all of this by itself. Replaces the current job.",
+         "the way; and food. Then come_up there, to y 60, or 10 below the spawner when it is lower. obtain blaze_rod does all of this by itself. Replaces the current job.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeFindFortress(); }); }},
         {"mine",
