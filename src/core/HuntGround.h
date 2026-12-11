@@ -2,7 +2,27 @@
 // getting nowhere (no game types).
 #pragma once
 
+#include "core/Prospect.h"
+
+#include <cstddef>
+#include <optional>
+#include <vector>
+
 namespace karakuri {
+
+// Where a hunt with none in sight looks next: the first of `places` (nearest first) at least `apart` from
+// all it has looked from, nothing when there is none.
+inline std::optional<size_t> newGround(std::vector<ColumnXZ> const& places, std::vector<ColumnXZ> const& seen, int apart) {
+    for (size_t i = 0; i < places.size(); ++i) {
+        bool fresh = true;
+        for (auto const& s : seen) {
+            int dx = places[i].x - s.x, dz = places[i].z - s.z;
+            if (dx * dx + dz * dz < apart * apart) fresh = false;
+        }
+        if (fresh) return i;
+    }
+    return std::nullopt;
+}
 
 // At a fortress the bots that died had nearly all fought in the open down to the flee reflex's 8 and
 // run from there with a hit to spare (a fireball and its burn take about 7 through iron), often

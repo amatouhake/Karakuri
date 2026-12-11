@@ -1161,6 +1161,11 @@ void huntGround() {
     check(!huntWaitsInHole(18, true), "at 18: out");
     check(!huntWaitsInHole(9, false), "in the open: the hunt goes on (going to ground is the other rule)");
 
+    std::vector<ColumnXZ> bricks{{5, 0}, {20, 0}, {40, 0}, {0, 45}};
+    check(newGround(bricks, {{0, 0}}, 32) == std::optional<size_t>{2}, "none in sight: on to the nearest ground not looked from");
+    check(newGround(bricks, {{0, 0}, {36, 2}}, 32) == std::optional<size_t>{3}, "nor what the last walk saw");
+    check(!newGround(bricks, {{0, 0}, {36, 2}, {0, 40}}, 32), "all of it looked from");
+
     check(huntTunnelsOut(3, true, 0), "three at the mouth of its hole: out by a tunnel");
     check(!huntTunnelsOut(2, true, 0), "two: fought at the mouth");
     check(!huntTunnelsOut(8, false, 0), "in the open: no hole to tunnel from");

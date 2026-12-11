@@ -36,6 +36,12 @@ std::optional<BlockPos> nearestSpawner(SimulatedPlayer& sp) {
     return std::nullopt;
 }
 
+// Where each bot looked for blazes lately, by its name: a hunt is sent again after every stop.
+std::vector<ColumnXZ>& looked(std::string const& bot) {
+    static std::map<std::string, std::vector<ColumnXZ>> m;
+    return m[bot];
+}
+
 class HuntJob final : public Job {
 public:
     HuntJob(std::string type, std::string item, int count, float radius)
@@ -257,6 +263,34 @@ public:
                     return JobStep::running();
                 }
             }
+            // No spawner in sight either: on through the fortress, to bricks not looked from yet (a bot came up
+            // at a fortress's edge, and each hunt ended at once with "no blaze within 48 blocks").
+            if (mType == "minecraft:blaze" && mRoams < kRoams) {
+                auto  f    = feetCell(sp);
+                auto& seen = looked(sp.getRealName());
+                seen.push_back({f.x, f.z});
+                if (seen.size() > kRemembered) seen.erase(seen.begin());
+                std::vector<BlockPos> halls;
+                std::vector<ColumnXZ> at;
+                for (auto const& h : findBlocks(sp, BlockPattern("nether_brick*"), 64, 20000))
+                    if (h.pos.y >= kHalls) {
+                        halls.push_back(h.pos);
+                        at.push_back({h.pos.x, h.pos.z});
+                    }
+                if (!halls.empty()) {
+                    ++mRoams;
+                    if (auto i = newGround(at, seen, 32)) {
+                        auto to = halls[*i];
+                        logger().info("{} hunt: no blaze in sight, on through the fortress to ({},{},{})", sp.getRealName(), to.x, to.y + 1, to.z);
+                        mInner   = makePathGoto(BlockPos{to.x, to.y + 1, to.z}, 4.0f);
+                        mWalking = true;
+                    } else { // all of it seen: blazes may have come since
+                        seen.clear();
+                        mWaitUntil = mTicks + 20 * 20;
+                    }
+                    return JobStep::running();
+                }
+            }
             // A walk across the Nether looking for one is not a hunt.
             if (mLeg >= kLegs || mType == "minecraft:blaze")
                 return end(JobStep::fail(fmt::format(
@@ -343,6 +377,9 @@ public:
 
 private:
     static constexpr int kSpawnerWaits = 6; // 20 s each
+    static constexpr int kRoams = 10;
+    static constexpr size_t kRemembered = 12;
+    static constexpr int kHalls = 45; // a fortress's bricks from here up are its halls and bridges, under it its pillars
     static constexpr float kSwordReach = 3.0f; // blocks: a blaze this near is struck, not shot
     static constexpr int kLegs = 8;  // about 1.5 km of walking, inside the 10 minutes
     static constexpr int kLeg  = 48; // the distance the bot looks for one
@@ -401,7 +438,7 @@ private:
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
     int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
-    int                  mSpawnerWaits{0}, mTunnels{0}, mTunnelWay{0};
+    int                  mSpawnerWaits{0}, mRoams{0}, mTunnels{0}, mTunnelWay{0};
     Vec3                 mTunnelAway{}, mTunnelFrom{}; // off the crowd at the first tunnel, and where the last began
     bool                 mHiding{false}, mHid{false}; // digging in, dug in and waiting to heal
     int                  mHidAt{0}, mGroundAgainAt{0};
