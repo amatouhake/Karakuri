@@ -250,6 +250,9 @@ dug in at the end, none and ten after, nobody hurt on either; none of the ten st
 The same on `e736731d…` (that flee, the cauldrons, the skeletons and the rests of the next passages in it): fx4 six rods at
 38.3 min with two deaths, at 15 min (three blows of wither skeletons in two seconds) and 27 (arrows, then one blow and the
 wither). Its rests in a hole went on past their meals, to 16 health.
+fx1 was stopped at 75 min in its fourth life, five rods at most: struck dead by one blaze in the hole it was digging (13.5
+min), shot dead in a hole with a nether brick fence in two of its sides, which counted as walls (45 min, at five rods), and
+on the way to what it had dropped, behind its shield half a minute with a blaze two blocks off (55 min).
 
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
