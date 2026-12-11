@@ -287,7 +287,8 @@ changed at once (a wither skeleton shot as it comes, a blaze come to hand struck
 at 14.3 min without a death; ga4 six at 43.9 min in its third life; ga2 seven at 52.7 min in its fourth; ga3 six at 52.1 min in its third.
 ga5 had all six at 20.8 min in its first life, one of them in a chest, and died with the other five on the way to that one, in a hall of
 skeletons; it died three times more by 58 min without getting back to them.
-Here the chests did it: of the four, ga2, ga3 and ga4 held fewer than six without what a death had passed over in one.
+ga6 had six at 41.9 min in its second life. Five of six so, one in the first life.
+Here the chests did it: of the five, ga2, ga3 and ga4 held fewer than six without what a death had passed over in one.
 
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
