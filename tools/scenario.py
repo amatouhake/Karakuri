@@ -230,6 +230,12 @@ SCENARIOS = {
     "wither_low":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 0)], seconds=40, nether=True),
     "wither_low2":        dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
                                seconds=40, nether=True),
+    # The same at full health and no flee to begin with: how much of a fight each swing and block is worth.
+    "wither_two":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
+                               seconds=40, nether=True),
+    # Three skeletons with bows, the same way.
+    "skeletons_three":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("skeleton", 9, 0), ("skeleton", 9, 4), ("skeleton", 9, -4)],
+                               seconds=60, nether=True),
     # Five blazes within 3 blocks of the bot on a fortress's nether brick (the hall's whole floor, as on
     # a bridge: a run ends on brick too), as at the spawner where three of eight probes died in their
     # first minute: the hunt sent at once and again 30 s on.
@@ -337,6 +343,14 @@ SCENARIOS = {
                                        "execute in nether run tp {bot} {x}.5 {y+4} {z}.5", "fill {x-20} {y-1} {z-20} {x+20} {y-1} {z+20} lava",
                                        *[f"summon wither_skeleton {{x-5}} {{y+4}} {{z{d:+d}}}" for d in (-2, -1, 0, 1, 2)]],
                                 monsters=[], seconds=25, nether=True),
+    # A flee in a slot in rock too hard to dig, a blaze behind bars beside it, no harm done to the bot: up is the only
+    # way (at a fortress one hopped in its slot for 43 s, its pillar begun anew every half second, and was shot dead).
+    "nether_slot_blaze": dict(setup=[*NETHER_KIT, "clear {bot} cauldron", "gamerule naturalregeneration false", "effect {bot} fire_resistance 60 0 true",
+                                     "fill {x-12} {y-1} {z-12} {x+12} {y+4} {z+12} obsidian", "fill {x} {y} {z} {x} {y+4} {z+1} air",
+                                     "fill {x+1} {y+1} {z} {x+2} {y+1} {z} iron_bars", "fill {x+3} {y} {z} {x+3} {y+1} {z} iron_bars",
+                                     "fill {x+4} {y} {z} {x+4} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5",
+                                     "damage {bot} 23", "effect {bot} resistance 60 255 true"],
+                              monsters=[("blaze", 4, 0)], seconds=15, nether=True, after=[(14.0, "gamerule naturalregeneration true")]),
     # A run from five wither skeletons along a walkway over lava, up a step and round two corners: at a fortress
     # bots fleeing with 20 health went off such ways into the lava sea.
     "nether_ledge_run": dict(setup=[*NETHER_KIT, "fill {x-12} {y+3} {z-2} {x-7} {y+3} {z+2} nether_brick", "fill {x-7} {y+3} {z} {x+3} {y+3} {z} nether_brick",

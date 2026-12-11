@@ -214,10 +214,17 @@ walled pocket at (0, 46, 300), chosen so that the spiral's second leg passes the
 (`248ef998…`) went nowhere, as the pocket lies over the lava sea and no path straight down was found in 20000 nodes. fq2
 (`3216bc6e…`, down in a column of rock) was going down at (27, 284) after 1.7 min, saw bricks at (306, 22, 466) from
 (255, 15, 439) after 7.0, and was up at (307, 60, 467) after 8.6, with no death. There the hunts ended at once with no
-blaze within 48 blocks, again and again, until it was stopped. fq3 (`f961b98f…`, from the same place, its hunts walking on through the fortress) came to it in each of its first two
+blaze within 48 blocks, again and again, until it was stopped. fq3 (`f961b98f…`, from the same place, its hunts walking on through the fortress) came to it in each of its first three
 lives; the walks on found blazes, and it died there at 9.6 and 23.0 min to wither skeletons, arrows and a hoglin,
-two rods on it the second time. From where portals come out, (5, -2), the same spiral
+two rods on it the second time, and at about 30.4 min to an arrow. That last time it had hopped in one cell for 43 s
+with a blaze 3 blocks off: a flee with nowhere to run but up was begun anew every half second, and no block of its pillar
+was placed. It was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
 passes its first known fortress after about 3400 blocks; nobody has run that.
+
+A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
+second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind
+bars, up the only way), 5 trials: alive in all; before, each got out with a pillar and ran in the open at 1 health, after,
+each was walled in. `nether_ledge_pillar` 10 of 10 alive on both, `nether_blaze_hole` 10 of 10 on both.
 
 Placing a block right after another use (`3b44fe76…`; the engine refuses a use within 10 ticks of the last, and the
 refused ones were counted as tries): `nether_up_caves` (a climb through two caves, its sides walled as it goes),

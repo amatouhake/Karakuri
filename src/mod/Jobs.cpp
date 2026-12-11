@@ -908,7 +908,9 @@ public:
         }
         strike(sp);
         if (!mDigging && escapeCloud(sp)) return JobStep::running();
-        if (mWalk && (mDigging || mTicks < mReplanAt)) {
+        // Not begun anew in the air over the cell a pillar goes in: a bot with blazes at hand in a slot hopped
+        // there for 43 s, its pillar dropped every half second, and was shot dead.
+        if (mWalk && (mDigging || mTicks < mReplanAt || (mPillar && !sp.isOnGround() && mTicks < mReplanAt + 40))) {
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
             mWalk.reset();
@@ -1000,14 +1002,16 @@ public:
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
             if (tryDigIn(true, true)) return JobStep::running();
-            mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
+            mWalk   = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
+            mPillar = true;
         } else {
+            mPillar = false;
             auto const& o = options[*pick];
             mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f, true);
         }
         // Re-aim every two seconds (the monsters move too); every half second while running from
         // blazes at hand, so the dig starts once they are far enough.
-        mReplanAt = mTicks + (shootersAtHand ? 10 : 40);
+        mReplanAt = mTicks + (shootersAtHand && !mPillar ? 10 : 40);
         return JobStep::running();
     }
 
@@ -1121,6 +1125,7 @@ private:
 
     static constexpr int   kQuickDig   = 60;   // ticks: dirt by hand, or stone with a pickaxe
     static constexpr float kShooterDigGap = 5; // blocks from the nearest blaze before digging in
+    bool                   mPillar{false};   // the walk is straight up
     bool                   mHeldBack{false}; // a dig-in held back for blazes at hand (logged once)
     static constexpr float kStrikeReach = 3.0f; // a player's attack reach
 
