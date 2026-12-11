@@ -209,13 +209,14 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     return o;
 }
 
-Pocket pocketOf(Player& p) {
+Pocket pocketOf(Player& p, std::vector<path::Pos> const& taken) {
     auto& region = p.getDimensionBlockSource();
     auto  f      = p.getFeetPos();
     // Standing, round up from a slab or soil top; still dropping into a hole, the feet are in the
     // block they are falling through.
     float up = p.isOnGround() ? 0.5f : 0.0f;
     return findPocket({(int)std::floor(f.x), (int)std::floor(f.y + up), (int)std::floor(f.z)}, [&](path::Pos q) {
+        if (std::find(taken.begin(), taken.end(), q) != taken.end()) return PocketCell::Open;
         BlockPos bp{q.x, q.y, q.z};
         if (!region.getChunkAt(bp)) return PocketCell::Leak;
         auto const& b = region.getBlock(bp);

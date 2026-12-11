@@ -699,6 +699,12 @@ std::vector<Tool> const& tools() {
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return chestJob(a, false); }); }},
+        {"stash_items",
+         "Put all of an item away where a death does not lose it: into a chest within reach, or one from the inventory "
+         "set into the wall of a hole (the bot digs in first). Carry a few chests for it into the Nether, and stash rods "
+         "or pearls as they come. The result's data says which chest (chest: x,y,z); chest_take with x,y,z gets them back.",
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeStash(str(a, "item")); }); }},
         {"sleep",
          "Sleep in a bed within 16 blocks (or place one from the inventory) until morning. Only works at night; "
          "sleeping skips the night. Monsters nearby prevent sleeping.",
@@ -907,7 +913,7 @@ json handle(json const& msg) {
             {"serverInfo", {{"name", "karakuri"}, {"version", "0.1.0"}}},
             {"instructions",
              "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, gather, place, craft, smelt, "
-             "chest_put, chest_take, collect_items, eat, attack; obtain for an item with everything it takes; clear_area, "
+             "chest_put, chest_take, stash_items, collect_items, eat, attack; obtain for an item with everything it takes; clear_area, "
              "fill_area and farm over a box of blocks; follow and give for a player) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Paths place blocks from the hotbar when the way needs it (never planks unless set_scaffold "

@@ -367,6 +367,12 @@ SCENARIOS = {
     "nether_blaze_shut": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+2} {y} {z-2} {x+6} {y+4} {z+2} nether_brick hollow",
                                      *["summon blaze {x+%d} {y+1} {z%+d}" % (a, b) for a in (3, 4) for b in (-1, 1)]],
                               monsters=[], seconds=60, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # Three rods put away in a chest: in a closed shaft in nether brick, and in the open (it digs in first).
+    "nether_stash":      dict(setup=[*NETHER_KIT, "give {bot} blaze_rod 3", "give {bot} chest 2", "fill {x-4} {y} {z-4} {x+4} {y+4} {z+4} nether_brick",
+                                     "fill {x} {y} {z} {x} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
+                              monsters=[], seconds=20, nether=True, after=[(1.0, "kr stash {bot} blaze_rod")], job=True, count="minecraft:blaze_rod"),
+    "nether_stash_open": dict(setup=[*NETHER_KIT, "give {bot} blaze_rod 3", "give {bot} chest 2", "fill {x-6} {y-6} {z-6} {x+6} {y-1} {z+6} netherrack"],
+                              monsters=[], seconds=30, nether=True, after=[(1.0, "kr stash {bot} blaze_rod")], job=True, count="minecraft:blaze_rod"),
     # Two skeletons in a pen of fences, shooting out of it where the bot cannot get at them, and no job to leave for.
     "skeletons_pen":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+4} {y} {z-4} {x+12} {y} {z+4} nether_brick_fence",
                                     "fill {x+5} {y} {z-3} {x+11} {y} {z+3} air"],

@@ -158,6 +158,9 @@ std::unique_ptr<Job> makeSmelt(std::string item, int count);
 // Moves items between the inventory and a chest (the nearest one, or the one at `pos`).
 // An empty `item` means any item; count <= 0 means all.
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos);
+// Puts all of `item` into a chest within reach, or into one from the inventory set into the wall of the hole the
+// bot is closed in (it digs in first). What is put away outlives a death.
+std::unique_ptr<Job> makeStash(std::string item);
 // Tends the field in the box between two corners: takes ripe crops and plants them again, plants
 // bare farmland, and opens dirt and grass with a hoe when there is a seed to go in. `seed` is the
 // item to plant (minecraft:wheat_seeds); empty: whatever seed the inventory has.

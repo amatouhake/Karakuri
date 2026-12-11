@@ -254,6 +254,14 @@ wither). Its rests in a hole went on past their meals, to 16 health.
 fx1 was stopped at 75 min in its fourth life, five rods at most: struck dead by one blaze in the hole it was digging (13.5
 min), shot dead in a hole with a nether brick fence in two of its sides, which counted as walls (45 min, at five rods), and
 on the way to what it had dropped, behind its shield half a minute with a blaze two blocks off (55 min).
+fx5 spent its four lives by 51 min, two rods at most: burning on its way to a cauldron with a magma cube at it, among
+skeletons and a wither skeleton (twice, once on the way to what it had dropped), and burning. The batch was cut there, at two
+of four, for the next change.
+
+What is put away outlives a death. Counted over all lives, fw23 picked up nine rods and fx1 five or six, and both lost them
+by dying; `kr stash` (`stash_items`) puts an item into a chest set into the wall of the hole the bot is closed in (`64bef2bf…`,
+third lab, 10 trials each): `nether_stash` (in a closed shaft) and `nether_stash_open` (on netherrack, dug in first) all twenty
+with the three rods in the chest, in 1.2 to 2.5 s.
 
 A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
 beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a

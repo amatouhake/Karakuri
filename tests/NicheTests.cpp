@@ -88,6 +88,18 @@ void nicheTests() {
     mixed.set({0, 60, 1}, {CellKind::Solid, 60, false});
     check(nicheBeside(mixed, feet) == Pos{0, 60, -1}, "niche: the quickest block to break");
 
+    // A chest: the cell beside the feet and the one over it, with the hole still closed.
+    auto shut = [](std::vector<Pos> const&) { return true; };
+    check(chestNiche(mixed, feet, shut) == Pos{0, 60, -1}, "chest: the side quickest to break");
+    check(chestNiche(mixed, feet, [](std::vector<Pos> const& taken) { return taken[0].x == 1; }) == Pos{1, 60, 0}, "chest: not a side that opens the hole");
+    Ground lid = mixed;
+    lid.set({0, 61, -1}, {CellKind::Solid, -1, false});
+    check(chestNiche(lid, feet, shut)->z != -1, "chest: not under a block that cannot be broken");
+    lid.set({0, 61, -1}, {CellKind::Air});
+    check(chestNiche(lid, feet, shut) == Pos{0, 60, -1}, "chest: the cell over it open already");
+    lid.set({0, 62, -1}, {CellKind::Solid, 15, true});
+    check(chestNiche(lid, feet, shut)->z != -1, "chest: not under gravel");
+
     // What rules a side out.
     Ground one = hole;
     one.set({-1, 60, 0}, {CellKind::Solid, -1, false}); // bedrock

@@ -697,6 +697,77 @@ private:
     int                     mApproached{0};
 };
 
+// Puts an item away where a death does not lose it: in a chest within reach, or one from the inventory set into
+// the wall of the hole the bot is closed in (it digs in first where it is not). What a hunt is for is lost with
+// the bot otherwise: of six whole ways to blaze rods two died with five in the pack.
+class StashJob final : public Job {
+public:
+    explicit StashJob(std::string item) : mItem(fullName(std::move(item))) {}
+
+    std::string describe() const override { return fmt::format("stash {}", shortName(mItem)); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<StashJob>(mItem); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+        mInner.reset(); // looked at again from where the bot is then
+        mPutting = false;
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (++mTicks > 20 * 90) return JobStep::fail("timed out");
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mPutting) {
+                if (mPlaced) r.facts.emplace_back("chest_placed", "true");
+                return r;
+            }
+            if (r.state == JobState::Failed && ++mFailed > 3) return JobStep::fail(r.reason);
+        }
+        if (inventoryCounts(sp)[mItem] == 0) return JobStep::fail(fmt::format("no {} to put away", shortName(mItem)));
+        auto& region = sp.getDimensionBlockSource();
+        auto  feet   = feetCell(sp);
+        // One within reach: its lid needs the cell over it open.
+        if (auto chest = nearestBlock(sp, {"minecraft:chest"}, 4); chest && withinReach(sp, center(*chest))) {
+            BlockPos over{chest->x, chest->y + 1, chest->z};
+            if (isSolid(region, over)) {
+                if (!pocketOf(sp, {{over.x, over.y, over.z}}).sealed) return JobStep::fail("the chest has a block over it");
+                mInner = makeMine(over, false);
+                return JobStep::running();
+            }
+            mPutting = true;
+            mInner   = makeChest(true, mItem, 0, *chest);
+            return JobStep::running();
+        }
+        if (!hasItem(sp, "minecraft:chest")) return JobStep::fail("no chest within reach or in the inventory");
+        if (!enclosed(sp)) {
+            if (mDigIns++ > 2) return JobStep::fail("could not close itself in");
+            mInner = makeDigIn();
+            return JobStep::running();
+        }
+        BlockWorld world(region, sp);
+        path::Pos  at{feet.x, feet.y, feet.z};
+        auto       niche = chestNiche(world, at, [&](std::vector<path::Pos> const& taken) { return pocketOf(sp, taken).sealed; });
+        if (!niche) return JobStep::fail("no side of the hole a chest can go in");
+        for (auto q : {niche->up(), *niche})
+            if (isSolid(region, {q.x, q.y, q.z})) {
+                mInner = makeMine({q.x, q.y, q.z}, false);
+                return JobStep::running();
+            }
+        mPlaced = true;
+        mInner  = makePlace({niche->x, niche->y, niche->z}, "minecraft:chest");
+        return JobStep::running();
+    }
+
+private:
+    std::string          mItem;
+    std::unique_ptr<Job> mInner;
+    bool                 mPutting{false}, mPlaced{false};
+    int                  mDigIns{0}, mFailed{0};
+};
+
 // "Have `count` of `item`", from whatever the bot has (docs/DESIGN.md 5.2, L3): asks
 // core/Obtain.h for the next skill, runs it, and asks again with the inventory as it is then.
 // Shears on a pumpkin: the game carves only a placed one. Each is put down beside the bot, carved
@@ -1070,6 +1141,7 @@ std::unique_ptr<Job> makeCraft(std::string item, int count, bool ingredients) {
     return std::make_unique<CraftJob>(std::move(item), count, ingredients);
 }
 std::unique_ptr<Job> makeSmelt(std::string item, int count) { return std::make_unique<SmeltJob>(std::move(item), count); }
+std::unique_ptr<Job> makeStash(std::string item) { return std::make_unique<StashJob>(std::move(item)); }
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos) {
     return std::make_unique<ChestJob>(put, std::move(item), count, pos);
 }

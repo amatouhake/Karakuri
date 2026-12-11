@@ -56,7 +56,7 @@ int airSupply(Player const& p);
 Observation observe(SimulatedPlayer& sp, int ticksSinceHurt);
 
 // The open space the bot stands in, when walls close it on every side (core/Pocket.h).
-Pocket pocketOf(Player& p);
+Pocket pocketOf(Player& p, std::vector<path::Pos> const& taken = {}); // ...with the blocks at `taken` out
 // Whether the bot is closed in with no monster in there with it (a finished shelter, a dug-in
 // hole, also one widened from inside): monsters outside cannot reach it.
 bool enclosed(Player& p);
