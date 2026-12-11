@@ -76,8 +76,9 @@ struct ReflexConfig {
     float eatStartHunger{6};    // start eating at or below this (a full bar is 20)
     float eatStopHunger{17};    // keep eating until at least this
     // ...or, below this health with nothing in reach, until the hunger that heals: health comes back
-    // only at 18 or more (seen: a bot dug in at 8 health with hunger 15 sat there unhealed).
-    float healEatHealth{14};
+    // only at 18 or more (seen: a bot dug in at 8 health with hunger 15 sat there unhealed; one at 14 with hunger 17
+    // tunnelled on so for 14 minutes, into the pack that killed it). One meal does it.
+    float healEatHealth{18};
     float healHunger{18};
     // Below this with nothing in reach and the hunger that heals, dig in and wait to this before the job
     // goes on: an obtain that went on at 9 after a creeper's blast walked into two skeletons and died.

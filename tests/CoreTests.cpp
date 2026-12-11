@@ -112,8 +112,11 @@ void reflexEat() {
     h.threatNear = true;
     check(b.choose(h) != Reflex::Eat, "not with a monster in reach");
     h.threatNear = false;
-    h.health     = 16;
-    check(b.choose(h) == Reflex::None, "nor at 16 health: food is not spent on a scratch");
+    h.health     = 14;
+    check(b.choose(h) == Reflex::Eat, "at 14 too: the way on is long");
+    b.reset();
+    h.health = 18;
+    check(b.choose(h) == Reflex::None, "nor at 18 health: food is not spent on a scratch");
     h.health  = 8;
     h.jobEats = true;
     check(b.choose(h) == Reflex::None, "nor when the job eats for itself (the dragon fight)");
