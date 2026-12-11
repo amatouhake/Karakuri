@@ -228,6 +228,15 @@ in its second life. gq1's first life ended at 33 min beside a delta at (494, 15,
 blocks from there, in a crowd of more than ten magma cubes. gq1's hour was over 2 s after it saw the bricks. gq4, from (400, 46, 0), had worn out
 all four pickaxes after some 48 min and 6244 broken blocks (about two a block walked) with no fortress in sight. gq3, from
 (-300, 46, -300), over the lava sea, never got down to the search: four columns of rock tried, no path to any.
+gq5 came to the fortress in each of its last three lives and died there at some 53, 70 and 80 min, with no rod held at any time:
+to skeletons' arrows while burning, off the fortress into the lava with two blazes by it, and of the Wither after two wither skeletons'
+blows, each time with no water bucket left (its spare kit has one, and one cauldron, and no golden helmet).
+
+With stone pickaxes made on the way (`bf5978e0…`, third lab; netherrack dug with the tool that lasts least of those no more than a tick
+slower than the fastest; one diamond pickaxe, sticks, a crafting table and cobblestone in the pack): gq7, from (400, 46, 0), made four
+at a time three times in its first 13 min and still had its diamond one when it died at some 15 min, in a pack of
+magma cubes. The table, taken up after each making, was left behind the third time: the pack was full. Its second life's kit had two diamond
+pickaxes and neither sticks nor table, and the second wore out after 23 min; stopped, no fortress seen.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
