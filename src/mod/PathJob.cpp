@@ -56,10 +56,11 @@ ScriptModuleMinecraft::ScriptFacing faceFromTo(Pos support, Pos target) {
 
 class PathGotoJob final : public Job {
 public:
-    PathGotoJob(path::Goal goal, std::string label, bool anyScaffold = false)
+    PathGotoJob(path::Goal goal, std::string label, bool anyScaffold = false, bool tunnel = false)
     : mGoal(goal),
       mLabel(std::move(label)),
-      mAnyScaffold(anyScaffold) {}
+      mAnyScaffold(anyScaffold),
+      mTunnel(tunnel) {}
 
     std::string describe() const override { return mLabel; }
 
@@ -105,6 +106,12 @@ private:
         if (mReplans > 60) return JobStep::fail("too many replans");
         path::Options opt;
         opt.allowDig       = true;
+        if (mTunnel) {
+            // A dug step costs about 20: a way round through five times as much rock rather than a cave. The weight
+            // near that cost too, or the search looks at all the rock around (20000 nodes for 30 blocks).
+            opt.openCost        = 100;
+            opt.heuristicWeight = 3.5f;
+        }
         // Blocks below the hotbar are no use to a path: an agent found its bot with 145 blocks and
         // none it could place after shears, seeds and a bow had filled the hotbar.
         if (auto up = scaffoldBelowHotbar(sp, reserved(sp)); !up.empty()) bringToHotbar(sp, up);
@@ -458,6 +465,7 @@ private:
     int                         mScaffold{0};
     int                         mHeldBack{0};
     bool                        mAnyScaffold{false};
+    bool                        mTunnel{false};
 
     Phase  mPhase{Phase::Break};
     size_t mBreakIdx{0};
@@ -480,6 +488,15 @@ std::unique_ptr<Job> makePathGoto(BlockPos target, float range, bool anyScaffold
         path::Goal{{target.x, target.y, target.z}, range, false},
         fmt::format("goto ({},{},{})", target.x, target.y, target.z),
         anyScaffold
+    );
+}
+
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range) {
+    return std::make_unique<PathGotoJob>(
+        path::Goal{{target.x, target.y, target.z}, range, false},
+        fmt::format("goto ({},{},{})", target.x, target.y, target.z),
+        false,
+        true
     );
 }
 

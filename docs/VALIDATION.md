@@ -239,6 +239,16 @@ magma cubes. The table, taken up after each making, was left behind the third ti
 pickaxes and neither sticks nor table, and the second wore out after 23 min; stopped, no fortress seen.
 Other digging is as it was (first lab, 10 trials each, `468ad317…` and `bf5978e0…`): `obtain_iron_pickaxe`, `obtain_deep`, `shaft_goto` and
 `portal_tunnel` all done on both (the iron pickaxe in 78 to 91 s before, 80 to 96 after), `nether_dig_fences` 10 and 10 alive.
+With room made in the pack (`a26805d0…`), from (5, 46, -2) with one diamond pickaxe: gq8 made 36 stone ones and saw the fortress at
+(320, 24, 496) after 65 min in its first life (it died up there 4 min later), gq9 died after 34 min. na1 (the same code, `14aa3c69…`)
+from (400, 46, 0) died after 16 min where gq7 had. Both deaths, like gq5's and gq7's, were in packs of magma cubes.
+
+Those searches lost their health in the open: over gq1, gq4, gq5 and gq7 to gq9 they were hurt 29 times in 211 min of ways that mostly
+dug (0.14 a minute) and 90 times in 45 min of ways that mostly walked (2.0). A way that keeps to the rock: each step that digs nothing costs
+40 ticks more (`d83e5e8c…`), then 100 (`339360a9…`). Fourteen minutes from (261, 15, -258), through the delta by (491, 7, -248) where
+gq1, gq5 and gq9 ended: hurt 16 times and dead, and 5 times, on `14aa3c69…`; never in two runs on `d83e5e8c…`. Six blocks north of
+that line: never in one run on `d83e5e8c…` and two on `339360a9…`. But na2 (`d83e5e8c…`, from (400, 46, 0)) came out in that delta
+from the west at 12 health and died there after 26 min. A leg of 48 blocks takes about 36 s, its whole way found at once.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
@@ -1687,6 +1697,9 @@ blocks lower too (`9f40f27`); a path brings blocks up to the hotbar when there a
 bringing an item up never takes the slot of a tool, a weapon or the bow (`8bf7a00`).
 Below 14 health, under 18 hunger and with nothing in reach, the bot eats until 18, except in a job
 that eats for itself, the dragon fight (`e42c01f`).
+
+Now below 18 health: na2 (above) had tunnelled for 14 minutes at 14, with hunger 17 and less. Third lab, 20 trials, `d83e5e8c…` and
+`339360a9…`: `heal_hungry` 20 and 20 alive, `nether_pillars` 16 and 20 (a rod in 5 and 5), `nether_blaze_hunt` 20 and 20 (a rod in 20 and 19).
 
 | Case (10 trials) | `6d1162c9…` | `3d972385…` |
 |---|---|---|

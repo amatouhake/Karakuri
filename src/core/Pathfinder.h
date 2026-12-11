@@ -86,6 +86,7 @@ struct Options {
     int   maxFall{3};
     int   maxWaterFall{20}; // falls into water do no damage
     float heuristicWeight{1.2f};
+    float openCost{0}; // more for a step that breaks nothing, so that the way keeps to the rock
 };
 
 // Cost unit: ticks (walking one block takes about 4.6 ticks).

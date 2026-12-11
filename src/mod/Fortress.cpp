@@ -139,7 +139,7 @@ public:
         auto to  = s.seen ? *s.seen : spiralLeg(*s.start, leg, kLeg);
         auto on  = std::abs(feet.y - kDepth) > 3 ? at : strideToward(at, to, kStride);
         mDoing   = s.seen ? fmt::format("to the bricks at ({},{})", to.x, to.z) : fmt::format("leg {} of {}, to ({},{})", leg, kLegs, to.x, to.z);
-        mInner  = makePathGoto(BlockPos{on.x, kDepth, on.z}, 2.0f);
+        mInner   = makePathTunnel(BlockPos{on.x, kDepth, on.z}, 2.0f);
         return JobStep::running();
     }
 

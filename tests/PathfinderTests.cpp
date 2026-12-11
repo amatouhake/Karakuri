@@ -245,6 +245,15 @@ void noDigNextToLava() {
     check(r.state != SearchState::Found, "no digging into a block next to lava");
 }
 
+void keepsToTheRock() {
+    std::vector<std::string> const bedrock{"BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB"}, way{"BBBBBBBB", ".######.", "........", "BBBBBBBB"};
+    MapWorld                       w({bedrock, way, way, bedrock});
+    auto                           r = run(w, {0, 1, 1}, {{7, 1, 1}});
+    check(r.state == SearchState::Found && breaks(r.path) == 0, "open cost: without it, by the cave");
+    r = run(w, {0, 1, 1}, {{7, 1, 1}}, {.heuristicWeight = 3.5f, .openCost = 100});
+    check(r.state == SearchState::Found && breaks(r.path) == 12, "open cost: with it, through the rock beside");
+}
+
 void noDigUnderSand() {
     // A sand column over the wall reaching past the top of the map: every block of it has sand
     // or unknown space above, so none of it may be broken.
@@ -375,6 +384,7 @@ void pathfinderTests() {
     lavaDetour();
     noDigNextToLava();
     noDigUnderSand();
+    keepsToTheRock();
     reachGoal();
     unreachableAndBudget();
     unknownIsImpassable();

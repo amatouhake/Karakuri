@@ -61,6 +61,8 @@ protected:
 // what the bot's scaffold policy allows (core/Scaffold.h); with `anyScaffold` every scaffold block in
 // the hotbar, for a flee.
 std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaffold = false);
+// The same, but through the rock where it can: a long way in the Nether, whose monsters are in the open.
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range = 0);
 // To a cell at the height of `target` or above it, within `range` of it: the walk back up of a job that dug down.
 std::unique_ptr<Job> makePathClimb(BlockPos target, float range);
 // Straight up the column of `target` to it, from the column's foot.
