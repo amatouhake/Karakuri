@@ -405,6 +405,28 @@ void reflexKeepsUp() {
     check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
 }
 
+// Milk against the Wither.
+void reflexDrink() {
+    ReflexArbiter a;
+    BodyState     s;
+    s.health = 6, s.withered = true;
+    check(a.choose(s) == Reflex::Drink && a.current() == Reflex::Drink, "drink: withered at 6 with milk in the pack");
+    s.threatNear = true, s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "drink: not with a monster near");
+    s.threatNear = false, s.threats = 0, s.pursued = true;
+    check(a.choose(s) == Reflex::Flee, "drink: nor with one coming");
+    s.pursued = false;
+    check(a.choose(s) == Reflex::Drink, "drink: in a flee that has dug in, with none near");
+    s.health = 13;
+    check(a.choose(s) == Reflex::Drink, "drink: finished as health comes back");
+    s.burning = s.canDouse = true;
+    check(a.choose(s) == Reflex::Douse, "drink: the fire first");
+    s.burning = false, s.health = 15;
+    check(a.choose(s) != Reflex::Drink, "drink: not at 15");
+    s.health = 6, s.withered = false;
+    check(a.choose(s) != Reflex::Drink, "drink: nor with no Wither on");
+}
+
 // Drowning: the air supply is the game's (300 ticks full, damage at 0).
 void reflexDouse() {
     ReflexArbiter a;
@@ -1275,6 +1297,7 @@ int main() {
     reflexKeepsUp();
     reflexYield();
     reflexDouse();
+    reflexDrink();
     reflexBlock();
     deathSpots();
     shotAtBot();

@@ -270,6 +270,44 @@ private:
     int  mTicks{0}, mRefusals{0};
 };
 
+// A milk bucket drunk against the Wither, done once the effect is off (32 ticks).
+class MilkJob final : public Job {
+public:
+    std::string describe() const override { return "drink milk"; }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (!sp.getEffect(20u)) {
+            sp.simulateStopUsingItem();
+            return JobStep::done("the Wither is off");
+        }
+        if (++mTicks > 60) {
+            sp.simulateStopUsingItem();
+            return JobStep::fail("the milk took no effect");
+        }
+        if (mStarted) return JobStep::running();
+        auto& inv  = sp.getInventory();
+        int   slot = -1;
+        for (int i = 0; i < inv.getContainerSize() && slot < 0; ++i)
+            if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == "minecraft:milk_bucket") slot = i;
+        slot = slotToHotbar(sp, slot);
+        if (slot < 0) return JobStep::fail("no milk");
+        sp.simulateStopMoving();
+        sp.setSelectedSlot(slot);
+        if (!sp.simulateUseItem()) {
+            sp.simulateStopUsingItem();
+            // Refused for the first quarter of a second after a dig-in, six times of ten.
+            if (++mRefusals > 25) return JobStep::fail("engine refused to drink");
+            return JobStep::running();
+        }
+        mStarted = true;
+        return JobStep::running();
+    }
+
+private:
+    bool mStarted{false};
+    int  mTicks{0}, mRefusals{0};
+};
+
 class CollectJob final : public Job {
 public:
     explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {}, bool leaveRubble = false)
@@ -1305,6 +1343,7 @@ std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_un
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
 std::unique_ptr<Job> makeFireResistance() { return std::make_unique<FireResistanceJob>(); }
+std::unique_ptr<Job> makeMilk() { return std::make_unique<MilkJob>(); }
 std::unique_ptr<Job> makeRecover() { return std::make_unique<RecoverJob>(); }
 std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around, bool leaveRubble) {
     return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around), leaveRubble);

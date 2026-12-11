@@ -46,6 +46,8 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeDouse();
     case Reflex::Block:
         return makeBlock();
+    case Reflex::Drink:
+        return makeMilk();
     default:
         return makeEat();
     }
@@ -818,6 +820,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         bool inLava = blockName(sp.getDimensionBlockSource(), feetAt).find("lava") != std::string::npos ||
                       blockName(sp.getDimensionBlockSource(), BlockPos{feetAt.x, feetAt.y + 1, feetAt.z}).find("lava") != std::string::npos;
         s.burning = sp.isOnFire() && (!fireResistant(sp) || inLava);
+        // Milk ends every effect, a potion's too.
+        s.withered = sp.getEffect(20u) && hasItem(sp, "minecraft:milk_bucket") && !fireResistant(sp);
         bool potion = false;
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
@@ -897,7 +901,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : now == Reflex::Block ? "shield" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : now == Reflex::Block ? "shield" : now == Reflex::Drink ? "wither" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";

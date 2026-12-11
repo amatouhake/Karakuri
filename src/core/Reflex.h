@@ -29,6 +29,7 @@ struct BodyState {
     bool  jobEats{false};         // the job eats for itself: no eating for health from the reflexes
     bool  working{false};         // a job is running (or paused under a reflex): only then is there a reason to rest
     bool  burning{false};         // on fire
+    bool  withered{false};        // the Wither is on it, with milk in the pack to end it
     bool  canDouse{false};        // ...with a water bucket, out of lava and water, where water stays (not the Nether)
     bool  slowDouse{false};       // ...but only in a cauldron (the Nether): seconds of walking and filling, not a pour
     bool  inFire{false};          // standing in fire or lava: a step out is the least to do
@@ -41,7 +42,7 @@ struct BodyState {
     bool  toShoot{false};         // one that only strikes is coming for a bot with a bow: shot on its way, not let strike first
 };
 
-enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block };
+enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block, Drink };
 
 inline char const* toString(Reflex r) {
     switch (r) {
@@ -61,11 +62,17 @@ inline char const* toString(Reflex r) {
         return "douse";
     case Reflex::Block:
         return "block";
+    case Reflex::Drink:
+        return "drink";
     }
     return "?";
 }
 
 struct ReflexConfig {
+    // Milk against the Wither at or below this health: one blow's takes about 5 over ten seconds, in a hole as
+    // well (a bot that had dug in at 3 died of it there). Only with nothing near or coming: it takes 1.6 s, and drunk
+    // with two wither skeletons five blocks off it left 20 of 20 bots dead where 18 had lived.
+    float drinkHealth{12};
     float eatStartHunger{6};    // start eating at or below this (a full bar is 20)
     float eatStopHunger{17};    // keep eating until at least this
     // ...or, below this health with nothing in reach, until the hunger that heals: health comes back
@@ -172,13 +179,15 @@ public:
         // ticks, seven times in 1.4 s, and the bot neither ran nor put the fire out.
         mCaught  = s.slowDouse && s.burning && mCurrent == Reflex::Flee && s.melee <= mCfg.douseMeleeClear * (mCaught ? 2 : 1);
         mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s) && !mCaught;
-        mBlocking     = block && !mSurfacing;
+        mDrinking = !mSurfacing && s.withered && (mDrinking || s.health <= mCfg.drinkHealth) && !s.inCloud && !s.inFire && !(s.burning && s.canDouse) &&
+                    !creeperClose(s) && !s.threatNear && !s.pursued && !s.fireball;
+        mBlocking     = block && !mSurfacing && !mDrinking;
         mCreeperBlock = creeper && !mSurfacing;
-        return mSurfacing ? Reflex::Surface : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : onLand;
+        return mSurfacing ? Reflex::Surface : mDrinking ? Reflex::Drink : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : onLand;
     }
 
     [[nodiscard]] Reflex current() const {
-        return mSurfacing ? Reflex::Surface : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : mCurrent;
+        return mSurfacing ? Reflex::Surface : mDrinking ? Reflex::Drink : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : mCurrent;
     }
 
     // Flee, fight or eat: what the bot does while it has air.
@@ -279,6 +288,7 @@ public:
         mCloud     = false;
         mSurfacing = false;
         mDousing   = false;
+        mDrinking  = false;
         mAirTicks  = 0;
         mBlocking  = false;
         mCreeperBlock = false;
@@ -296,6 +306,7 @@ private:
     bool         mCloud{false};     // ...or because of a cloud that hurts
     bool         mSurfacing{false};
     bool         mDousing{false};
+    bool         mDrinking{false};
     bool         mCaught{false}; // burning in a flee, with a monster too near to leave it for a cauldron
     int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
     bool         mBlocking{false};

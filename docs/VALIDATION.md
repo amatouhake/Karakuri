@@ -324,6 +324,13 @@ On the build with the sword alone (`4cf20265…`, the one the whole ways below w
 `nether_blaze_opens` 20 and 20 alive, hurt 28 times before and 24 after, with a rod in 10 and 17; `nether_pillars` 18 and 17 alive;
 `nether_blaze_hunt` 19 and 18 alive, with a rod in 19 and 18.
 
+Milk drunk against the Wither at 12 health or below, with nothing near or coming (20 trials, a milk bucket in the pack on every
+build; `4cf20265…` twice without it, `468ad317…` with it). `withered_milk` (the Wither for 20 s and no monsters): 10 and 10 health at
+the end without, 18 with. `wither_low2_milk`: 18 and 19 alive without, 18 with; `nether_wither_milk`: 16 and 17 without, 18 with, a rod
+in 10 and 10, and 9. So it costs nothing in a fight; what it saves there (a bot dug in at 3 to 5 health with the Wither on) is too
+little to count. Drunk with a wither skeleton 4 blocks off or more (`917a5b58…`), `wither_low2_milk` had none of 20 alive. The first
+quarter of a second after a dig-in the engine refuses the drink, six times of ten.
+
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
 no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a median of 8 health (9 without, 18 of 20),

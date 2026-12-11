@@ -87,6 +87,7 @@ std::unique_ptr<Job> makeFillArea(BlockPos a, BlockPos b, std::string item);
 std::unique_ptr<Job> makeEat();
 // Drinks (or throws at its feet, a splash one) a potion of fire resistance from the inventory.
 std::unique_ptr<Job> makeFireResistance();
+std::unique_ptr<Job> makeMilk(); // a milk bucket drunk, against the Wither
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
 // within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the
 // recipe lacks is crafted from the inventory first (and a crafting table, when none is around).

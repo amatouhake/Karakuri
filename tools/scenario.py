@@ -233,6 +233,15 @@ SCENARIOS = {
     "wither_low":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 0)], seconds=40, nether=True),
     "wither_low2":        dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
                                seconds=40, nether=True),
+    # The same with milk in the pack against the Wither; with blazes and a skeleton too; and the Wither alone.
+    "wither_low2_milk":   dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "give {bot} milk_bucket", "damage {bot} 11"],
+                               monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)], seconds=40, nether=True),
+    "nether_wither_milk": dict(setup=[*NETHER_KIT, "give {bot} milk_bucket"], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
+                                                           ("wither_skeleton", -8, 3), ("wither_skeleton", -8, -3), ("skeleton", -8, 8)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
+    "withered_milk":      dict(setup=[*NETHER_KIT, "give {bot} milk_bucket", "damage {bot} 12"], monsters=[], seconds=30, nether=True,
+                               after=[(1.0, "effect {bot} wither 20 0 true")]),
     # The same at full health and no flee to begin with: how much of a fight each swing and block is worth.
     "wither_two":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
                                seconds=40, nether=True),
