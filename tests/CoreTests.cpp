@@ -287,6 +287,10 @@ void reflexFlee() {
     s.threatNear = true;
     s.health     = 12;
     check(a.choose(s) == Reflex::Fight, "recovered with a threat: fight again");
+    s.health  = 11;
+    s.hardHit = true;
+    check(a.choose(s) == Reflex::Flee, "one that hits hard in reach: flee sooner");
+    s.hardHit = false;
 
     ReflexArbiter b(cfg);
     BodyState     u;
@@ -695,6 +699,10 @@ void shotAtBot() {
         check(!bodyState(w).toShoot, "...nor from farther");
         m.x = 12, m.type = "zombie";
         check(!bodyState(w).toShoot, "...nor a zombie");
+        m.x = 2, m.type = "wither_skeleton";
+        check(bodyState(w).hardHit, "a wither skeleton in reach hits hard");
+        m.x = 5;
+        check(!bodyState(w).hardHit, "...not out of reach");
     }
     check(!profileOf("wither_skeleton").ranged && profileOf("skeleton").ranged && profileOf("stray").ranged, "the wither skeleton alone strikes");
 }

@@ -263,6 +263,14 @@ By place (all the probes at this fortress of the five days before, on many build
 the runs with the place given are sent, 303 rods and 58 deaths in 424 min, 3 of the deaths by a fall; at x 300 to 350, where the search
 comes to it, 1 rod and 6 deaths in 18 min, 4 by a fall. That is one place, seen six times.
 
+Running sooner from a wither skeleton in reach: at 12 health rather than 8. Two of its blows took bots at the spawner from 15 to 4 and
+from 17 to 7, about a second each, and one of them died before its dig-in was done (nb4, nb6 above). Lab 2, 20 trials each, `7a7216c4…`
+→ `8aebb01b…`: wither_two survived 19 → 20 (deaths 2 → 0, median end health 9 → 14), wither_low2 19 → 20 (8 → 11), nether_wither 15 → 17
+(rods in 11 → 7 trials). The same build had 16 of 20 in nether_wither an hour before, so that row is within its noise.
+
+Not kept: a flee under fireballs not broken off for a cauldron (`1ef2d56f…` against `7a7216c4…`, 20 each): nether_blaze_close 20 → 20,
+nether_pillars 20 → 17 (rods in 5 → 9 trials), nether_wither 16 → 16.
+
 The search goes on to a spawner now. From (366, 15, 500), on `2afbb107…`: ns4 went from brick to brick under the fortress and ended at the
 spawner at (238, 70, 428), 219 s after its start. (Two builds before ended by the first bricks: one did not look for bricks over y 64, where the
 bridges are, and the next forgot those it had seen from farther back.)

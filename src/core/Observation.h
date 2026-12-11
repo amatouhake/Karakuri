@@ -41,6 +41,8 @@ struct ThreatProfile {
     bool archer{false};
     // Hits hard and only in hand, and walks up to do it (a wither skeleton): shot as it comes.
     bool shotFirst{false};
+    // ...and two of its blows take 10 through iron: run from sooner when it is in reach.
+    bool hitsHard{false};
     float pace{kWalkPace}; // blocks a second it closes at
 };
 
@@ -62,6 +64,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.weak     = type == "silverfish" || type == "endermite";
     p.shootsFire = type == "blaze" || type == "ghast";
     p.shotFirst = type == "wither_skeleton";
+    p.hitsHard  = type == "wither_skeleton";
     p.archer   = type == "skeleton" || type == "stray" || type == "bogged";
     return p;
 }
@@ -316,6 +319,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (p.weak) continue;
         allRanged = allRanged && p.ranged;
         allArchers = allArchers && p.archer;
+        if (p.hitsHard && d <= kInHand) b.hardHit = true;
         if (!p.ranged || d <= kInHand) {
             b.melee  = std::min(b.melee, d);
             allShoot = false;

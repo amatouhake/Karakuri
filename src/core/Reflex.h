@@ -39,6 +39,7 @@ struct BodyState {
     float shotArc{360.0f};        // the arc (degrees, sideways) the threats are in when all shoot from out of reach; 360 otherwise
     bool  onlyShooters{false};    // every threat is one that shoots (a blaze come close too): none can be outrun
     bool  onlyArchers{false};     // every threat is a skeleton with a bow
+    bool  hardHit{false};         // one that hits hard (a wither skeleton) is in reach
     bool  toShoot{false};         // one that only strikes is coming for a bot with a bow: shot on its way, not let strike first
 };
 
@@ -91,6 +92,9 @@ struct ReflexConfig {
     int   fightStaleTicks{300};
     float fleeHealth{8};        // run from a nearby threat at or below this health (20 = full; a zombie hits for 3)
     float fleeHealthUnarmed{14}; // ...or this, without a weapon
+    // ...or this with one that hits hard in reach: wither skeletons took bots at a spawner from 15 to 4 and from 17 to 7
+    // in two blows, about a second, both dead before their dig-in was done.
+    float fleeHealthHard{12};
     float fleeStopHealth{12};   // ...until health is back to this (at least 2 above the start), or
     int   fleeCalmTicks{100};   // ...no threat has been near for this long
     int   outnumberedArmed{3};   // run from this many monsters at once, at any health...
@@ -254,7 +258,7 @@ public:
         return mCurrent = Reflex::None;
     }
 
-    [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
+    [[nodiscard]] float  fleeStart(BodyState const& s) const { return !s.armed ? mCfg.fleeHealthUnarmed : s.hardHit ? mCfg.fleeHealthHard : mCfg.fleeHealth; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
     // Not by those that shoot from one side of a shield: it faces them all (four blazes in front of a bot
     // made it dig in at once, and no blaze was killed).
