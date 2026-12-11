@@ -197,6 +197,14 @@ and died burning at 58 min (dug in with the fire on it, no water at hand), four 
 burning under skeletons' arrows and among magma cubes, and in the last life, with 20 health and no blow, off the way
 from its column at (300, 60, 495) into the lava sea seven seconds into the walk for what it had dropped.
 
+The whole way again on `632241fa…` (the fortress's place given): fw10 had its rods (7) in 24.7 min with one death. fw8
+used its four lives in 69.5 min, held 3 at most and none at the end. fw12 died once, without a rod, at 17.3 min, and
+was stopped in its second life. Of the six deaths five came burning: in fw12's, and for two seconds in fw10's (which a
+wither skeleton ended), flee and douse took turns, about twenty times in six seconds in fw12, as monsters stepped in and out of the
+6 blocks in which a flee is not left for a cauldron, and the bot burned from 11 to 5 without getting into one; fw8's
+burned in a hole it had just dug, behind its shield with fire at its feet, beside its cauldron ("still burning
+beside the cauldron") and from fireballs, after arrows or a wither skeleton's blows had taken part of its health.
+
 The fortress looked for by the bot itself (`find_fortress` in the obtain, nothing given from `locate`; second lab, a
 walled pocket at (0, 46, 300), chosen so that the spiral's second leg passes the fortress at (208, 496)): fq1
 (`248ef998…`) went nowhere, as the pocket lies over the lava sea and no path straight down was found in 20000 nodes. fq2
