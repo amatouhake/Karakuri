@@ -1041,15 +1041,8 @@ public:
                 if (underLavaSea(sp) && mComeUps < 2) {
                     ++mComeUps;
                     auto at = findBlocks(sp, BlockPattern("nether_brick*"), 48, 1).front().pos;
-                    std::optional<int> spawnerY;
-                    auto c = feetCell(sp);
-                    for (int dy : {33, 50})
-                        if (auto s = findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern("mob_spawner"), 48, 1); !s.empty() && !spawnerY) {
-                            at       = s[0].pos;
-                            spawnerY = at.y;
-                        }
-                    mLast  = "come up to the fortress";
-                    mInner = makeComeUp(BlockPos{at.x, fortressComeUpHeight(spawnerY), at.z});
+                    mLast   = "come up to the fortress";
+                    mInner  = makeComeUp(BlockPos{at.x, kFortressHeight, at.z});
                     break;
                 }
             }
@@ -1075,6 +1068,7 @@ public:
 private:
     static bool underLavaSea(SimulatedPlayer& sp) { return (int)sp.getDimensionId() == 1 && sp.getFeetPos().y < kOverLavaSea; }
 
+    static constexpr int kFortressHeight = 60; // its halls lie at about 48 to 75
     int                  mComeUps{0};
     static constexpr int kMaxSteps     = 60;
     static constexpr int kProspectLegs = 8;

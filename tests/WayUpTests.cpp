@@ -37,9 +37,6 @@ std::vector<UpColumn> found(Sea const& w, Pos at, int top = 48, int radius = 20)
 } // namespace
 
 void wayUpTests() {
-    check(fortressComeUpHeight(std::nullopt) == 60, "way up: to y 60 at a fortress's bricks");
-    check(fortressComeUpHeight(70) == 60, "way up: ...and under a spawner at 70");
-    check(fortressComeUpHeight(56) == 46, "way up: under a lower one, 10 below it");
     {
         Sea w;
         check(columnGoesUp(w, 0, 0, 15, 48), "way up: rock all the way");
