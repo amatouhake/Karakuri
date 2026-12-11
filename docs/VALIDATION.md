@@ -267,10 +267,10 @@ The search goes on to a spawner now. From (366, 15, 500), on `2afbb107…`: ns4 
 spawner at (238, 70, 428), 219 s after its start. (Two builds before ended by the first bricks: one did not look for bricks over y 64, where the
 bridges are, and the next forgot those it had seen from farther back.)
 
-Whole ways on that build's commit (`7a7216c4…`), from (5, 46, -2), the place not given, four lives each: nb6 and nb7 saw the spawner at
-(196, 70, 494) after about 48 min and **had their six rods after 80.8 min (one death, its three rods stashed and fetched) and 51.2 min (no
-death)**; nb4 saw it as soon, died there four times and ended without rods after 88 min (two wither skeleton blows from 15 to 4; twice
-among blazes, going to and from its cauldron; burning after a ghast's fireball at y 83, among skeletons). nb5 is not done. Two runs in one world from one place are not two draws: their way there
+Whole ways on that build's commit (`7a7216c4…`), from (5, 46, -2), the place not given, four lives each: nb5, nb6 and nb7 saw the spawner at
+(196, 70, 494) after about 47 min and **had their six rods after 58.2 min (one death, burning by a blaze at 4 health, two rods lost),
+80.8 min (one death, its three rods stashed and fetched) and 51.2 min (no death)**; nb4 saw it as soon, died there four times and ended without rods after 88 min (two wither skeleton blows from 15 to 4; twice
+among blazes, going to and from its cauldron; burning after a ghast's fireball at y 83, among skeletons). Three of four, one in its first life. Two runs in one world from one place are not two draws: their way there
 was the same block for block.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
