@@ -247,7 +247,8 @@ second. Only blazes in sight hold a dig-in back now, and for five seconds at mos
 third lab, 10 trials): in `nether_blaze_shut` (four blazes shut in a room 3 blocks off) 12 dig-ins held back before and nine
 dug in at the end, none and ten after, nobody hurt on either; none of the ten stood as long as fw25 did.
 
-The same on `e736731d…` (that flee, the cauldrons, the skeletons and the rests of the next passages in it): fx4 six rods at
+The same on `e736731d…` (that flee, the cauldrons, the skeletons and the rests of the next passages in it): fx2 six rods at
+24.9 min with no death, fx4 six at
 38.3 min with two deaths, at 15 min (three blows of wither skeletons in two seconds) and 27 (arrows, then one blow and the
 wither). Its rests in a hole went on past their meals, to 16 health.
 fx1 was stopped at 75 min in its fourth life, five rods at most: struck dead by one blaze in the hole it was digging (13.5
