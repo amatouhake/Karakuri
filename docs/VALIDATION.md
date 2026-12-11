@@ -269,8 +269,8 @@ bridges are, and the next forgot those it had seen from farther back.)
 
 Whole ways on that build's commit (`7a7216c4…`), from (5, 46, -2), the place not given, four lives each: nb6 and nb7 saw the spawner at
 (196, 70, 494) after about 48 min and **had their six rods after 80.8 min (one death, its three rods stashed and fetched) and 51.2 min (no
-death)**; nb4 saw it as soon, died there four times and ended without rods after 88 min (two wither skeleton blows from 15 to 4; three
-times among blazes, going to and from its cauldron). nb5 is not done. Two runs in one world from one place are not two draws: their way there
+death)**; nb4 saw it as soon, died there four times and ended without rods after 88 min (two wither skeleton blows from 15 to 4; twice
+among blazes, going to and from its cauldron; burning after a ghast's fireball at y 83, among skeletons). nb5 is not done. Two runs in one world from one place are not two draws: their way there
 was the same block for block.
 
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
