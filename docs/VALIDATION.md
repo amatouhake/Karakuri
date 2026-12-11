@@ -218,8 +218,17 @@ blaze within 48 blocks, again and again, until it was stopped. fq3 (`f961b98f…
 lives; the walks on found blazes, and it died there at 9.6 and 23.0 min to wither skeletons, arrows and a hoglin,
 two rods on it the second time, and at about 30.4 min to an arrow. That last time it had hopped in one cell for 43 s
 with a blaze 3 blocks off: a flee with nowhere to run but up was begun anew every half second, and no block of its pillar
-was placed. It was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
+was placed. It was stopped in its fourth life. fq4 (`92d056f1…`, the same start) died at 14.3, 25.6 and 34.3 min with
+one rod at most and was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
 passes its first known fortress after about 3400 blocks; nobody has run that.
+
+Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
+blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
+no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a median of 8 health (9 without, 18 of 20),
+`wither_low2` 18 of 20 (20 of 20 without). Three blocks of reach in place of 2.8, a shield raised between blows, and a
+flee from 12 health with a blaze or a ghast about: no difference in 10 trials each of three or four cases. A hunt
+that shoots the blazes in sight before nearer ones behind walls (`4000e4ea…`): in `nether_blaze_unseen` no trial of 10 with
+two rods, against 3 (`fd8e2737…`).
 
 A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
 second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind
