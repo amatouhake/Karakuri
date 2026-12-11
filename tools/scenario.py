@@ -239,6 +239,9 @@ SCENARIOS = {
     # Three skeletons with bows, the same way.
     "skeletons_three":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("skeleton", 9, 0), ("skeleton", 9, 4), ("skeleton", 9, -4)],
                                seconds=60, nether=True),
+    # Four round a bot at 16 health on nether brick, as where it ran from them into the line of their arrows.
+    "skeletons_four":     dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 4", "fill {x-9} {y-3} {z-9} {x+9} {y-1} {z+9} nether_brick"],
+                               monsters=[("skeleton", 5, 1), ("skeleton", -5, 1), ("skeleton", 1, 6), ("skeleton", -1, -6)], seconds=60, nether=True),
     # Five blazes within 3 blocks of the bot on a fortress's nether brick (the hall's whole floor, as on
     # a bridge: a run ends on brick too), as at the spawner where three of eight probes died in their
     # first minute: the hunt sent at once and again 30 s on.

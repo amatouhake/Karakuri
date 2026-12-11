@@ -37,6 +37,7 @@ struct BodyState {
     float melee{1e9f};            // distance to the nearest threat that hits in hand: one that does not shoot, or any within 3
     float shotArc{360.0f};        // the arc (degrees, sideways) the threats are in when all shoot from out of reach; 360 otherwise
     bool  onlyShooters{false};    // every threat is one that shoots (a blaze come close too): none can be outrun
+    bool  onlyArchers{false};     // every threat is a skeleton with a bow
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block };
@@ -113,6 +114,9 @@ struct ReflexConfig {
     // Nor a flee dropped for a cauldron with a monster this close: all seven douses that took a flee's
     // body among wither skeletons ended dead within 8 s.
     float douseMeleeClear{6};
+    // Skeletons alone are too many only from here for a bot in armor: one that ran from four a few blocks
+    // off and dug in among them took ten arrows, from 16 to dead.
+    int   outnumberedArchers{7};
     float shieldArc{60};      // shooters all within this arc (degrees) are faced behind a shield, however many
 };
 
@@ -245,6 +249,7 @@ public:
     // made it dig in at once, and no blaze was killed).
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
         if (s.shield && s.shotArc <= mCfg.shieldArc) return false;
+        if (s.armed && s.armored && s.onlyArchers && s.threats < mCfg.outnumberedArchers) return false;
         return s.threats >= (!s.armed ? mCfg.outnumberedUnarmed : s.armored ? mCfg.outnumberedArmored : mCfg.outnumberedArmed);
     }
     // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so

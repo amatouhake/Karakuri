@@ -247,6 +247,11 @@ block in between, the bot jumped at its side until the fire had burned out; it n
 a hole) 24 of 24 still burning before, 0 of 24 after, 7 ticks of fire damage a burn before and 3 after; `nether_burn_corner`
 (behind a corner) 24 and 0, 7 and 4. All alive on both.
 
+Skeletons alone are fought by an armed bot in armor up to six of them, where it ran from four (`553d0b6c…` before, `b0244f26…`
+after, first lab, 10 trials; fw21's last life is the case it is for). `skeletons_four` (four round a bot at 16 health on nether
+brick): all alive on both; before, ten dug in and no skeleton killed, after, 38 of 40 killed and one dug in, at a median of 17
+health and with 54 arrows taken to 8. `skeletons_three`, which neither runs from, the same on both.
+
 A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
 `0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
 `skeletons_pen` (two skeletons in a pen of fences), 10 trials: all alive on both, at a median of 9 health and ten

@@ -37,6 +37,8 @@ struct ThreatProfile {
     // Shoots fireballs a raised shield stops, and shows when it is about to (a blaze, a ghast): the
     // shield goes up while one that sees the bot charges.
     bool shootsFire{false};
+    // Only shoots arrows, and dies to three blows (a skeleton): one near is better struck than run from.
+    bool archer{false};
     float pace{kWalkPace}; // blocks a second it closes at
 };
 
@@ -57,6 +59,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.ownJob   = type == "ender_dragon";
     p.weak     = type == "silverfish" || type == "endermite";
     p.shootsFire = type == "blaze" || type == "ghast";
+    p.archer   = type == "skeleton" || type == "stray" || type == "bogged";
     return p;
 }
 
@@ -281,7 +284,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 
     float nearest = 1e30f;
     std::vector<float> shooters; // the directions of those counted that shoot from out of reach
-    bool               allShoot = true, allRanged = true;
+    bool               allShoot = true, allRanged = true, allArchers = true;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
         if (p.ownJob) continue;
@@ -307,6 +310,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         b.threatNear = true;
         if (p.weak) continue;
         allRanged = allRanged && p.ranged;
+        allArchers = allArchers && p.archer;
         if (!p.ranged || d <= kInHand) {
             b.melee  = std::min(b.melee, d);
             allShoot = false;
@@ -321,6 +325,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     }
     if (allShoot && !shooters.empty()) b.shotArc = arcSpan(shooters);
     b.onlyShooters = allRanged && b.threats > 0;
+    b.onlyArchers  = allArchers && b.threats > 0;
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;

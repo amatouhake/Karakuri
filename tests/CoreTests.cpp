@@ -354,6 +354,17 @@ void reflexOutnumbered() {
     t.threats = 4;
     check(c.choose(t) == Reflex::Flee, "...against four: flee");
     c.reset();
+    t.onlyArchers = true;
+    check(c.choose(t) == Reflex::Fight, "...against four skeletons: fight");
+    t.threats = 7;
+    check(c.choose(t) == Reflex::Flee, "...against seven: flee");
+    c.reset();
+    t.threats = 4;
+    t.health  = cfg.fleeHealth;
+    check(c.choose(t) == Reflex::Flee, "...at low health: flee");
+    t.health      = 20;
+    t.onlyArchers = false;
+    c.reset();
     t.armed   = false;
     t.threats = 2;
     check(c.choose(t) == Reflex::Flee, "armor without a weapon: outnumbered by two as before");
@@ -609,6 +620,7 @@ void shotAtBot() {
     o.monsters = {{"skeleton", 2.5f, 64, 0.5f}, {"wither_skeleton", 0.5f, 64, 2.5f}};
     o.monsters[1].after = true;
     check(!bodyState(o).onlyShooters, "a wither skeleton beside a skeleton: not only shooters (it strikes)");
+    check(!bodyState(o).onlyArchers, "...nor only archers");
     check(fleeView(o).pursuer < 3, "a wither skeleton after the bot is raced for room to dig in");
     {
         Observation w;
