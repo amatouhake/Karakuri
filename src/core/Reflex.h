@@ -163,8 +163,10 @@ public:
         // second (seen: a bot set alight in a fight by a lava lake burned from 9 to 0). Not in a
         // cloud or by a creeper: those are run from first.
         // Without the water, out of the fire it stands in (seen: bots stood in a fire block until dead).
-        bool caught = s.slowDouse && mCurrent == Reflex::Flee && s.melee <= mCfg.douseMeleeClear;
-        mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s) && !caught;
+        // Until it is twice as far: with one stepping in and out of reach flee and douse took turns every few
+        // ticks, seven times in 1.4 s, and the bot neither ran nor put the fire out.
+        mCaught  = s.slowDouse && s.burning && mCurrent == Reflex::Flee && s.melee <= mCfg.douseMeleeClear * (mCaught ? 2 : 1);
+        mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s) && !mCaught;
         mBlocking     = block && !mSurfacing;
         mCreeperBlock = creeper && !mSurfacing;
         return mSurfacing ? Reflex::Surface : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : onLand;
@@ -281,6 +283,7 @@ private:
     bool         mCloud{false};     // ...or because of a cloud that hurts
     bool         mSurfacing{false};
     bool         mDousing{false};
+    bool         mCaught{false}; // burning in a flee, with a monster too near to leave it for a cauldron
     int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
     bool         mBlocking{false};
     bool         mCreeperBlock{false}; // ...for a creeper (its own hysteresis and time limit)

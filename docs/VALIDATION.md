@@ -205,6 +205,10 @@ wither skeleton ended), flee and douse took turns, about twenty times in six sec
 burned in a hole it had just dug, behind its shield with fire at its feet, beside its cauldron ("still burning
 beside the cauldron") and from fireballs, after arrows or a wither skeleton's blows had taken part of its health.
 
+With a flee kept from the cauldron until the nearest is 12 blocks off, once one within 6 has (`634a258e…` before, `248ef998…`
+after; third lab, 10 trials each): flee, douse and flee again within a second 2 and 0 times; alive in `nether_wither` 7 and 7,
+`nether_magma_pack` 10, 10, `nether_blaze_close` 10, 10, `nether_blaze_hole` 8, 10, `nether_corridor` 10, 9.
+
 The fortress looked for by the bot itself (`find_fortress` in the obtain, nothing given from `locate`; second lab, a
 walled pocket at (0, 46, 300), chosen so that the spiral's second leg passes the fortress at (208, 496)): fq1
 (`248ef998…`) went nowhere, as the pocket lies over the lava sea and no path straight down was found in 20000 nodes. fq2

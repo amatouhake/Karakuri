@@ -398,8 +398,12 @@ void reflexDouse() {
     s.burning = s.slowDouse = true;
     s.melee = 3;
     check(a.choose(s) == Reflex::Flee, "douse: a flee is not dropped for a cauldron with a monster in reach");
-    s.melee = 9;
+    s.melee = 7;
+    check(a.choose(s) == Reflex::Flee, "douse: nor as that monster steps in and out of reach");
+    s.melee = 13;
     check(a.choose(s) == Reflex::Douse, "douse: with none in reach it is");
+    s.melee = 7;
+    check(a.choose(s) == Reflex::Douse, "douse: and goes on until one is in reach");
     s = {};
     s.burning = s.canDouse = true;
     s.creeper = 3;
