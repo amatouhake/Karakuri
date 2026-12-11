@@ -343,6 +343,23 @@ SCENARIOS = {
                                        "execute in nether run tp {bot} {x}.5 {y+4} {z}.5", "fill {x-20} {y-1} {z-20} {x+20} {y-1} {z+20} lava",
                                        *[f"summon wither_skeleton {{x-5}} {{y+4}} {{z{d:+d}}}" for d in (-2, -1, 0, 1, 2)]],
                                 monsters=[], seconds=25, nether=True),
+    # A blaze shut in a room 5 blocks off and two in sight beyond it.
+    "nether_blaze_unseen": dict(setup=[*NETHER_KIT, "fill {x+4} {y} {z-2} {x+8} {y+4} {z+2} nether_brick hollow", "summon blaze {x+6} {y+1} {z}"],
+                                monsters=[("blaze", -14, -3), ("blaze", -14, 3)], seconds=60, job=True, nether=True, count="minecraft:blaze_rod",
+                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # Two skeletons in a pen of fences, shooting out of it where the bot cannot get at them, and no job to leave for.
+    "skeletons_pen":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+4} {y} {z-4} {x+12} {y} {z+4} nether_brick_fence",
+                                    "fill {x+5} {y} {z-3} {x+11} {y} {z+3} air"],
+                             monsters=[("skeleton", 8, -1), ("skeleton", 8, 1)], seconds=45, nether=True),
+    # In an open shaft three deep in a fortress's floor, reflexes off: what reaches the bot there, and (_a) what it reaches.
+    **{f"pit_{n}{a}": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-12} {y} {z-12} {x+12} {y+2} {z+12} nether_brick", "fill {x} {y} {z} {x} {y+2} {z} air",
+                                  "execute in nether run tp {bot} {x}.5 {y} {z}.5", "kr reflexes {bot} off"],
+                           monsters=[], seconds=40, nether=True,
+                           after=[*[(0.0, "summon %s {x%+d} {y+3} {z%+d}" % (m, dx, dz)) for m, dx, dz in mobs],
+                                  *([(t + 0.5, "kr attack {bot}") for t in range(1, 38, 2)] if a else [])])
+       for n, mobs in {"blazes": [("blaze", 4, 2), ("blaze", -4, 2), ("blaze", 3, -4), ("blaze", -3, -3)],
+                       "withers": [("wither_skeleton", 4, 2), ("wither_skeleton", -4, 2), ("wither_skeleton", 3, -4)],
+                       "skels": [("skeleton", 5, 2), ("skeleton", -5, 2)]}.items() for a in ("", "_a")},
     # A flee in a slot in rock too hard to dig, a blaze behind bars beside it, no harm done to the bot: up is the only
     # way (at a fortress one hopped in its slot for 43 s, its pillar begun anew every half second, and was shot dead).
     "nether_slot_blaze": dict(setup=[*NETHER_KIT, "clear {bot} cauldron", "gamerule naturalregeneration false", "effect {bot} fire_resistance 60 0 true",
@@ -723,7 +740,7 @@ def placed(command, nether):
 
 def run_batch(name, sc, batch, lanes):
     bots = [f"s{k}" for k in range(lanes)]
-    send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
+    send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=hoglin]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
     nether = sc.get("nether", False)
     for k in range(lanes):
         send(*build_arena(k), wait=0.3)
@@ -739,6 +756,8 @@ def run_batch(name, sc, batch, lanes):
             x, y, z = lane(k)
             send(IN_NETHER + f"tp {b} {x}.5 {y} {z}.5", wait=0.3)
         time.sleep(3.0)
+        # What an earlier run left there, only now loaded (a run's hoglins were in the next one's fights).
+        send("kill @e[family=monster]", "kill @e[type=hoglin]", "kill @e[type=item]", wait=0.5)
     for k, b in enumerate(bots):
         x, y, z = lane(k)
         send(*[placed(fill_in(c, b, x, y, z), nether) for c in sc["setup"]], wait=0.1)

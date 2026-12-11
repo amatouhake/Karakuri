@@ -222,6 +222,11 @@ was placed. It was stopped in its fourth life. fq4 (`92d056f1…`, the same star
 one rod at most and was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
 passes its first known fortress after about 3400 blocks; nobody has run that.
 
+A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
+`0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
+`skeletons_pen` (two skeletons in a pen of fences), 10 trials: all alive on both, at a median of 9 health and ten
+dug in before, 16 and one after. In `nether_blaze_unseen` 8 of 10 alive before, 9 after.
+
 Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
 blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
 no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a median of 8 health (9 without, 18 of 20),

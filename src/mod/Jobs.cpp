@@ -747,6 +747,11 @@ public:
 
     std::string describe() const override { return mTarget ? "attack target" : "attack nearest monster"; }
 
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        drop(sp);
+    }
+
     JobStep step(SimulatedPlayer& sp) override {
         if (!mTarget) {
             // Never a creeper: in reach is in its blast, and the creeper reflex pulls the bot away first.
@@ -779,6 +784,24 @@ public:
         }
 
         mCooldown.tick();
+        // Out of reach and no nearer for a second and a half: the bow. Four arrows came in from a skeleton on a ledge
+        // four blocks off while a bot stood under it, its bow in the pack.
+        if (mShoot && dist <= 2.8f) drop(sp);
+        if (!mShoot && dist > 2.8f && mStill > 30 && mTicks >= mShootAt && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
+            logger().info("{} cannot get at a {} {:.1f} off: shooting it", sp.getRealName(), t->getTypeName(), dist);
+            sp.simulateStopMoving();
+            mShoot = makeShoot("", mRadius + 8, {.target = *mTarget, .maxArrows = 3});
+        }
+        if (mShoot) {
+            auto r = mShoot->step(sp);
+            if (!r.finished()) return JobStep::running();
+            for (auto const& [key, value] : r.facts)
+                if (key == "arrows" && value != "0") mStill = 31; // it did something: not given up yet
+            logger().info("{} shooting the target: {}", sp.getRealName(), r.reason);
+            mShootAt = mTicks + (r.state == JobState::Done ? 0 : 60);
+            drop(sp);
+            return JobStep::running();
+        }
         if (dist > 2.8f) {
             // Not after it onto lava: the game's navigation walked four bots into the Nether's lava
             // sea within seconds of an attack starting. The way the bot moves, or toward the target
@@ -818,6 +841,22 @@ public:
     }
 
 private:
+    static bool hasBow(SimulatedPlayer& sp) {
+        auto have = inventoryCounts(sp);
+        return have["minecraft:bow"] > 0 && have["minecraft:arrow"] > 0;
+    }
+
+    void drop(SimulatedPlayer& sp) {
+        if (!mShoot) return;
+        mShoot->cancel(sp);
+        sp.simulateStopUsingItem();
+        mShoot.reset();
+        mArmed   = false;
+        mStarted = false;
+    }
+
+    std::unique_ptr<Job>         mShoot;      // at a target it cannot get at
+    int                          mShootAt{0}; // not before this tick
     std::optional<ActorUniqueID> mTarget;
     float                        mRadius;
     int                          mHits{0};
