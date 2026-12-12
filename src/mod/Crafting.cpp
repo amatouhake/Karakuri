@@ -919,9 +919,11 @@ public:
                         return JobStep::running();
                     }
             // Not from under the lava sea: the hunt's turn comes up to it first.
-            if (r.state == JobState::Done && mLast == "find a fortress" && !underLavaSea(sp))
+            if (r.state == JobState::Done && mLast == "find a fortress")
                 for (auto const& [key, value] : r.facts)
                     if (int x, y, z; key == "found" && std::sscanf(value.c_str(), "%d,%d,%d", &x, &y, &z) == 3) {
+                        mFortress = BlockPos{x, y, z};
+                        if (underLavaSea(sp)) break;
                         mLast  = "walk to the fortress";
                         mInner = makePathGoto(BlockPos{x, y + 1, z}, 3.0f);
                         mSteps.push_back(mLast);
@@ -1041,17 +1043,19 @@ public:
                 // No fortress found: not a blind hunt across the Nether (one walked off a ledge
                 // after a magma cube 8 s into it), but the answer, for the caller to move the bot.
                 if (mFailed == "find a fortress") return end(sp, fmt::format("no Nether fortress found ({}); move the bot and ask again", mWhy));
-                if (findBlocks(sp, BlockPattern("nether_brick*"), 48, 1).empty()) {
-                    mLast  = "find a fortress";
-                    mInner = makeFindFortress();
-                    break;
-                }
-                // In a tunnel under the sea (its pillars in sight): no blaze is down there.
-                if (underLavaSea(sp) && mComeUps < 2) {
+                // In a tunnel under the sea, with its pillars in sight or under the spawner the search found (higher
+                // than bricks are seen from down there): no blaze is down there.
+                auto bricks = findBlocks(sp, BlockPattern("nether_brick*"), 48, 1);
+                if (underLavaSea(sp) && mComeUps < 2 && (!bricks.empty() || mFortress)) {
                     ++mComeUps;
-                    auto at = findBlocks(sp, BlockPattern("nether_brick*"), 48, 1).front().pos;
+                    auto at = bricks.empty() ? *mFortress : bricks.front().pos;
                     mLast   = "come up to the fortress";
                     mInner  = makeComeUp(BlockPos{at.x, kFortressHeight, at.z});
+                    break;
+                }
+                if (bricks.empty()) {
+                    mLast  = "find a fortress";
+                    mInner = makeFindFortress();
                     break;
                 }
             }
@@ -1079,6 +1083,7 @@ private:
 
     static constexpr int kFortressHeight = 60; // its halls lie at about 48 to 75
     int                  mComeUps{0};
+    std::optional<BlockPos> mFortress; // the spawner a fortress search found
     static constexpr int kMaxSteps     = 60;
     static constexpr int kProspectLegs = 8;
 
