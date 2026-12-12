@@ -458,11 +458,18 @@ public:
             mInner.reset();
             if (mCollecting) {
                 if (r.state == JobState::Failed) return JobStep::fail("picking up at " + where + ": " + r.reason);
-                BotManager::instance().forgetDeath(sp, *mSpot);
+                // Kept while anything was left there (out of reach, or no room in the pack): sent again, the bot
+                // goes back for it.
+                int left = 0;
+                for (auto const& [k, v] : r.facts)
+                    if (k == "left_behind") left = std::atoi(v.c_str());
+                if (left == 0) BotManager::instance().forgetDeath(sp, *mSpot);
                 int got = total(sp) - mHad;
-                if (got <= 0) return JobStep::fail("nothing left to pick up at " + where);
-                return JobStep::done(fmt::format("picked up {} of the {} items it died with at {}", got, mSpot->items, where))
-                    .with("picked_up", std::to_string(got));
+                if (got <= 0)
+                    return JobStep::fail(left ? fmt::format("picked up nothing at {}: {} item stacks left there", where, left) : "nothing left to pick up at " + where);
+                auto done = JobStep::done(fmt::format("picked up {} of the {} items it died with at {}", got, mSpot->items, where)).with("picked_up", std::to_string(got));
+                if (left) done = std::move(done).with("left_behind", std::to_string(left));
+                return done;
             }
             if (r.state == JobState::Failed && ++mFails >= 4) return JobStep::fail("could not get to " + where + ": " + r.reason);
         }
