@@ -36,6 +36,10 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
     if (item == mc("iron_pickaxe")) return one(1, true, {{{mc("iron_ingot")}, 3}, {{mc("stick")}, 2}});
     if (item == mc("iron_ingot")) return one(9, false, {{{mc("iron_block")}, 1}});
     if (item == mc("iron_block")) return one(1, true, {{{mc("iron_ingot")}, 9}});
+    if (item == mc("diamond_pickaxe")) return one(1, true, {{{mc("diamond")}, 3}, {{mc("stick")}, 2}});
+    if (item == mc("bucket")) return one(1, true, {{{mc("iron_ingot")}, 3}});
+    if (item == mc("flint_and_steel")) return one(1, false, {{{mc("iron_ingot")}, 1}, {{mc("flint")}, 1}});
+    if (item == mc("shears")) return one(1, false, {{{mc("iron_ingot")}, 2}});
     if (item == mc("torch")) return one(4, false, {{{mc("coal"), mc("charcoal")}, 1}, {{mc("stick")}, 1}});
     return {};
 }
@@ -45,13 +49,13 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
 struct World {
     ItemCounts inv;
     Nearby     near;
-    int        gathers{0}, crafts{0}, smelts{0};
+    int        gathers{0}, crafts{0}, smelts{0}, fills{0}, carves{0};
     std::vector<std::string> log;
     bool       shortGather{false}; // every gather comes back one block short
 
     bool run(ObtainStep const& s) {
         RecipeLookup recipes = recipesOf;
-        log.push_back((s.kind == ObtainStep::Kind::Gather ? "gather " : s.kind == ObtainStep::Kind::Craft ? "craft " : "smelt ") + s.item + " x"
+        log.push_back((s.kind == ObtainStep::Kind::Gather ? "gather " : s.kind == ObtainStep::Kind::Craft ? "craft " : s.kind == ObtainStep::Kind::Fill ? "fill " : s.kind == ObtainStep::Kind::Carve ? "carve " : "smelt ") + s.item + " x"
                       + std::to_string(s.count));
         switch (s.kind) {
         case ObtainStep::Kind::Gather: {
@@ -105,6 +109,16 @@ struct World {
                 }
             return false;
         }
+        case ObtainStep::Kind::Carve:
+            ++carves;
+            if (inv[mc("shears")] == 0 || (inv[s.item] -= s.count) < 0) return false;
+            inv[s.toward] += s.count;
+            return true;
+        case ObtainStep::Kind::Fill:
+            ++fills;
+            if (--inv[mc("bucket")] < 0) return false;
+            inv[s.toward] += 1;
+            return true;
         default:
             return false;
         }
@@ -128,7 +142,7 @@ void sources() {
     check(sourceOf(mc("raw_iron")) && sourceOf(mc("raw_iron"))->tier == 2, "obtain: iron ore takes a stone pickaxe");
     check(sourceOf(mc("iron_ingot")) && sourceOf(mc("iron_ingot"))->kind == Source::Kind::Smelt, "obtain: an ingot comes out of a furnace");
     check(!sourceOf(mc("oak_planks")) && !sourceOf(mc("blackstone")), "obtain: planks are crafted; blackstone has no source here");
-    check(pickaxeTier({}) == 0 && pickaxeTier({{mc("stone_pickaxe"), 1}}) == 2 && pickaxeTier({{mc("diamond_pickaxe"), 1}, {mc("wooden_pickaxe"), 1}}) == 3,
+    check(pickaxeTier({}) == 0 && pickaxeTier({{mc("stone_pickaxe"), 1}}) == 2 && pickaxeTier({{mc("diamond_pickaxe"), 1}, {mc("wooden_pickaxe"), 1}}) == 4,
           "obtain: the best pickaxe counts");
     check(fuelIn({{mc("coal"), 1}, {mc("oak_log"), 2}, {mc("dirt"), 64}}) == 11.0f, "obtain: coal smelts 8, a log 1.5, dirt nothing");
 }
@@ -287,7 +301,47 @@ void played() {
 
 } // namespace
 
+void obsidian() {
+    World w;
+    auto  last = w.play(mc("obsidian"), 10, 80);
+    check(last.kind == ObtainStep::Kind::Have, "obtain: obsidian from nothing");
+    bool diamondFirst = false, bucketBeforeFill = false, filled = false;
+    for (auto const& l : w.log) {
+        if (l.rfind("craft minecraft:diamond_pickaxe", 0) == 0) diamondFirst = !filled;
+        if (l.rfind("craft minecraft:bucket", 0) == 0) bucketBeforeFill = !filled;
+        if (l.rfind("fill water", 0) == 0) filled = true;
+    }
+    check(diamondFirst && bucketBeforeFill && filled && w.fills == 1, "obtain: a diamond pickaxe and a bucket of water before the obsidian, one fill");
+    auto step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("water_bucket"), 1}, {mc("stone_sword"), 1}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Gather && step.item == "obsidian", "obtain: with both in hand, obsidian is gathered");
+    Nearby seen;
+    seen.obsidian = true;
+    step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("stone_sword"), 1}}, recipesOf, seen);
+    check(step.kind == ObtainStep::Kind::Gather && step.item == "obsidian", "obtain: obsidian in sight is mined with no water bucket");
+    auto fs = World{};
+    fs.inv = {{mc("iron_ingot"), 1}, {mc("diamond_pickaxe"), 1}};
+    check(fs.play(mc("flint_and_steel"), 1).kind == ObtainStep::Kind::Have, "obtain: flint out of gravel, then flint and steel");
+}
+
+void carvedPumpkin() {
+    World w;
+    auto  last = w.play(mc("carved_pumpkin"), 1, 80);
+    check(last.kind == ObtainStep::Kind::Have, "obtain: a carved pumpkin from nothing");
+    bool shearsFirst = false, pumpkin = false;
+    for (auto const& l : w.log) {
+        if (l.rfind("craft minecraft:shears", 0) == 0) shearsFirst = true;
+        if (l.rfind("gather pumpkin", 0) == 0) pumpkin = true;
+    }
+    check(shearsFirst && pumpkin && w.carves == 1 && w.log.back() == "carve minecraft:pumpkin x1", "obtain: shears and a pumpkin, then one carve");
+    auto step = nextToObtain(mc("carved_pumpkin"), 2, {{mc("shears"), 1}, {mc("pumpkin"), 1}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Gather && step.item == "pumpkin" && step.count >= 1, "obtain: one pumpkin short for two, a pumpkin is gathered first");
+    step = nextToObtain(mc("carved_pumpkin"), 1, {{mc("pumpkin"), 1}, {mc("iron_ingot"), 2}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Craft && step.item == mc("shears"), "obtain: no shears, the shears are made");
+}
+
 void obtainTests() {
+    carvedPumpkin();
+    obsidian();
     sources();
     steps();
     played();

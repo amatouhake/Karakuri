@@ -180,6 +180,9 @@ std::string BotManager::spawn(std::string const& name, Vec3 pos, int dimension) 
     SimulatedPlayer* sp = SimulatedPlayer::create(name, pos, dimension, {0, 0}).as_ptr();
     if (!sp) return "the engine refused to create the bot";
     sp->setPlayerGameType(GameType::Survival);
+    // The End's exit portal shows a player the credits and keeps them out of the level until the
+    // client says they are over; a simulated player has no client, and was left out for good.
+    sp->mHasSeenCredits = true;
 
     auto& bot = mBots[name];
     bot.name  = name;
@@ -422,6 +425,16 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
         logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
+        // Breath that hurts where no cloud is seen: what was seen, to find out why.
+        if (cause.starts_with("Magic by ender_dragon")) {
+            auto const& o = observation(sp);
+            if (!inCloud(o)) {
+                std::string seen;
+                for (auto const& c : o.clouds) seen += fmt::format(" ({:.1f},{:.1f},{:.1f} r{:.1f})", c.x, c.y, c.z, c.radius);
+                logger().info("{} breath where no cloud is seen: feet ({:.1f},{:.1f},{:.1f}), clouds{}", bot->name, o.feetX, o.feetY, o.feetZ,
+                              seen.empty() ? " none" : seen);
+            }
+        }
         emit(*bot, "hurt", fmt::format("hp {} ({})", sp.getHealth(), cause));
     }
 }
@@ -473,9 +486,12 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     } leave{mInListener};
     if (bot->job) {
         bot->job->cancel(sp);
-        bot->lastResult = fmt::format("{}: failed (died)", bot->job->describe());
-        logger().info("{} job {} failed: died", bot->name, bot->job->describe());
-        emit(*bot, "job_finished", bot->job->describe() + ": died", bot->jobId, "failed");
+        // Where the job was when the bot died: agents asked for the dragon's health then.
+        auto doing      = bot->job->doing();
+        auto died       = doing.empty() ? std::string("died") : "died (" + doing + ")";
+        bot->lastResult = fmt::format("{}: failed ({})", bot->job->describe(), died);
+        logger().info("{} job {} failed: {}", bot->name, bot->job->describe(), died);
+        emit(*bot, "job_finished", bot->job->describe() + ": " + died, bot->jobId, "failed");
     }
     dropQueue(*bot, "the bot died");
     bot->job.reset();
@@ -487,7 +503,7 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     bot->lastHurtTick = -100000; // do not respawn straight into a fight with the killer
     // A bot that dies before ever standing still (spawned in mid-air, killed by the landing)
     // gets its respawn point where it landed, if that spot is solid ground and open air.
-    if (!bot->respawnPointSet) {
+    if (!bot->respawnPointSet && (int)sp.getDimensionId() == 0) {
         BlockPos feet{sp.getFeetPos()};
         auto&    region = sp.getDimensionBlockSource();
         if (isAir(region, feet) && isSolid(region, {feet.x, feet.y - 1, feet.z})) {
@@ -558,7 +574,8 @@ void BotManager::finishJob(Bot& bot, std::unique_ptr<Job>& slot, JobStep const& 
                     path::Pos  feet = standingCell(*sp, world);
                     auto t0 = std::chrono::steady_clock::now();
                     facts.emplace_back("level", std::to_string(feet.y - bot.levelAtJobStart));
-                    facts.emplace_back("way_out", toString(wayOut(world, feet, bot.levelAtJobStart)));
+                    // Unsettled says nothing either way, and agents read it as a warning after every fight.
+                    if (auto w = wayOut(world, feet, bot.levelAtJobStart); w != WayOut::Unsettled) facts.emplace_back("way_out", toString(w));
                     // On the server thread, once a job: said when it is more than a fifth of a tick.
                     if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
                         logger().warn("{}: looking for the way out took {:.1f} ms", bot.name, ms);
@@ -620,6 +637,9 @@ static std::optional<Vec3> pendingLook(SimulatedPlayer& sp) {
 }
 
 void BotManager::avertEndermanGaze(Bot& bot, SimulatedPlayer& sp) {
+    // Under a pumpkin a look turns none (seen: no enderman hit in four dragon fights, against 9 to 51
+    // in each without one), and turning the head away only spoils aims.
+    if (wearsPumpkin(sp)) return;
     auto eye     = sp.getEyePos();
     auto view    = sp.getViewVector();
     auto pending = pendingLook(sp);
@@ -662,6 +682,25 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         }
         return;
     }
+    // The End's exit portal takes a player to their respawn point through the client's respawn; a
+    // simulated player was left in the End at the point's coordinates (inside the bedrock under the
+    // portal, or over the void), so the mod finishes the trip.
+    if ((int)sp.getDimensionId() == 2 && mTick - bot.movedHomeAt > 100) {
+        BlockPos feet{sp.getFeetPos()};
+        auto&    region = sp.getDimensionBlockSource();
+        bool     inPortal = blockName(region, feet) == "minecraft:end_portal" || blockName(region, {feet.x, feet.y - 1, feet.z}) == "minecraft:end_portal";
+        if (sp.mRespawningFromTheEnd || inPortal) {
+            auto at = sp.getExpectedSpawnPosition();
+            auto home = sp.getExpectedSpawnDimensionId();
+            if ((int)home == 2) home = DimensionType(0);
+            logger().info("{} left the End (exit portal: {}, respawning flag: {}); moving it to ({},{},{}) in {}", bot.name, inPortal,
+                          (bool)sp.mRespawningFromTheEnd, at.x, at.y, at.z, (int)home);
+            bot.movedHomeAt = mTick;
+            sp.mRespawningFromTheEnd = false;
+            sp.teleport(Vec3{at.x + 0.5f, (float)at.y, at.z + 0.5f}, home);
+            return;
+        }
+    }
     // Keep the head above water. Jumping does not lift a simulated player in deep water (it bobs
     // and sinks); moving straight up does (seen with /kr debug rise*). Also while a job or a reflex
     // has the body: one that does not move it (breaking a block, a path step that digs first) let
@@ -681,6 +720,21 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         sp.simulateStopMoving();
     }
     if (bot.respawnAt >= 0) {
+        // simulateRespawn brings the bot back at its respawn point's coordinates but in the
+        // dimension it died in (seen: dead in the End, back inside its end stone at the Overworld
+        // point's place, and dead again). A player's respawn goes to the point's dimension.
+        auto home = sp.getExpectedSpawnDimensionId();
+        if (sp.getDimensionId() != home && mTick - bot.movedHomeAt <= 100) return; // on its way
+        if (sp.getDimensionId() != home && mTick - bot.movedHomeAt > 100) {
+            auto at = sp.getExpectedSpawnPosition();
+            if (at.y > -1000) {
+                bot.movedHomeAt = mTick;
+                logger().info("{} respawned in dimension {}; moving it to its respawn point in {}", bot.name,
+                              (int)sp.getDimensionId(), (int)home);
+                sp.teleport(Vec3{at.x + 0.5f, (float)at.y, at.z + 0.5f}, home);
+                return;
+            }
+        }
         bot.respawnAt = -1;
         // The respawn point does not move (same rules: only a bed moves it), so it may be where the bot
         // just died: say what waits there.
@@ -692,8 +746,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
 
     // The respawn point defaults to the spawn position, so a bot spawned in mid-air would fall to
     // its death on every respawn (docs/SPIKE-0.md). Pin it the first time the bot stands on solid
-    // ground; the terrain may not be loaded yet when the bot is created.
-    if (!bot.respawnPointSet && sp.isOnGround()) {
+    // ground; the terrain may not be loaded yet when the bot is created. Only in the Overworld: a
+    // player who dies in the Nether or the End comes back at the Overworld spawn, and a point
+    // pinned there brought the bot back in the End.
+    if (!bot.respawnPointSet && sp.isOnGround() && (int)sp.getDimensionId() == 0) {
         BlockPos feet{sp.getFeetPos()};
         sp.setRespawnPosition(feet, sp.getDimensionId());
         bot.respawnPointSet = true;
@@ -742,7 +798,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 }
                 if (bot.job) bot.job->pause(sp);
                 bot.reflex = makeReflexJob(acting);
-            } else if (was == Reflex::Flee && !bot.yielded && bot.job && !protective && enclosed(sp)) {
+            } else if (was == Reflex::Flee && !bot.yielded && bot.job && !protective && !bot.job->traits().outlastsDigIn && enclosed(sp)) {
                 // The flee ended in a hole: resuming the job would walk the bot back out to whatever
                 // chased it in. The agent decides when it is safe.
                 bot.job->cancel(sp);
@@ -778,6 +834,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             } else if (now == Reflex::Flee && s.deadly) {
                 why  = " (an angry enderman)";
                 rule = "deadly";
+            } else if (now == Reflex::Flee && s.inCloud) {
+                rule = "cloud"; // the dragon's breath, or where a fireball lands: "in a cloud" in the line
             }
             emit(
                 bot, "reflex", fmt::format("{} -> {}{}", toString(before), toString(now), why), 0, {}, {},
@@ -792,7 +850,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.hunger,
                 s.threats,
                 std::min(s.creeper, 99.0f),
-                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : ""),
+                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : "") + (s.inCloud ? ", in a cloud" : ""),
                 s.ticksSinceHurt,
                 s.air
             );
@@ -823,9 +881,14 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         if (bot.job) {
             // How far the job walks the bot: the measure of a job that goes back and forth.
             auto at = sp.getFeetPos();
-            if (bot.walkedFrom) bot.walked += at.distanceTo(*bot.walkedFrom);
+            // Not a portal's or a pearl's jump: an agent read 103 blocks walked for 3 into the portal.
+            if (bot.walkedFrom) {
+                float d = at.distanceTo(*bot.walkedFrom);
+                if (d < 4.0f) bot.walked += d;
+            }
             bot.walkedFrom = at;
             auto r = bot.job->step(sp);
+            for (auto& n : bot.job->takeNotes()) emit(bot, "job_note", bot.job->describe() + ": " + n, bot.jobId);
             if (r.finished()) {
                 finishJob(bot, bot.job, r, "job");
                 bot.heldBy = Reflex::None;

@@ -12,6 +12,8 @@
 #include "core/Pocket.h"
 
 #include <string>
+#include <optional>
+#include <utility>
 
 class Actor;
 class BlockSource;
@@ -30,10 +32,15 @@ bool  isFood(Player const& p, int slot);
 std::string blockName(BlockSource& region, BlockPos const& pos);
 bool        isAir(BlockSource& region, BlockPos const& pos);
 bool        isSolid(BlockSource& region, BlockPos const& pos);
+// Whether an arrow stops in this block: anything that collides, iron bars and panes included (the
+// cages round two of the End's crystals).
+bool        stopsArrow(BlockSource& region, BlockPos const& pos);
 
 // A monster that will attack the player: hostile ones always, neutral ones (endermen, zombie
-// pigmen) only once angry or after that player. A calm enderman is no threat and must not be hit.
+// pigmen) only once after that player. A calm enderman is no threat and must not be hit.
 bool hostileTo(Actor const& monster, Player const& p);
+// Endermen within `radius` that are angry (or after the player), and how many of them are after it.
+std::pair<int, int> angryEndermen(Player& p, float radius);
 
 // Nearest living monster hostile to the player within `radius`, or nullptr.
 Actor* nearestMonster(Player& p, float radius, bool creepers = true);
@@ -70,5 +77,14 @@ int hotbarSlotOf(Player const& p, std::string const& name);
 bool hasItem(Player const& p, std::string const& name);
 // Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
 int bringToHotbar(Player& p, std::string const& name);
+
+// A carved pumpkin on the head: endermen do not turn on a player who looks at them wearing one.
+bool wearsPumpkin(Actor const& a);
+// Puts one from the inventory on, the helmet into its slot; returns the helmet's name ("" for none)
+// or nullopt when there is no pumpkin to put on, one is on already, or no slot for the helmet.
+std::optional<std::string> putOnPumpkin(Player& p);
+// Back to the helmet `helmet` names if it is in the inventory, the pumpkin into its slot; with ""
+// any helmet there (a fight started again under the pumpkin does not know which one it was).
+void takeOffPumpkin(Player& p, std::string const& helmet);
 
 } // namespace karakuri

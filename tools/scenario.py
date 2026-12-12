@@ -185,6 +185,9 @@ SCENARIOS = {
     "obtain_iron_pickaxe":  dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} oak_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
                                  monsters=[], seconds=360, after=[(0.0, "kr obtain {bot} iron_pickaxe")], job=True),
+    # Shears out of two ingots, a pumpkin from the ground, placed, carved and picked up again.
+    "obtain_carved_pumpkin": dict(setup=["give {bot} iron_ingot 2", "setblock {x+5} {y} {z+1} pumpkin"],
+                                  monsters=[], seconds=90, after=[(0.0, "kr obtain {bot} carved_pumpkin")], job=True),
     # The same with birch for the tree: nothing on the way may ask for oak by name.
     "obtain_birch":         dict(setup=["fill {x+4} {y} {z-1} {x+4} {y+5} {z} birch_log", "fill {x-7} {y} {z-2} {x-5} {y+2} {z+2} stone",
                                         "fill {x-1} {y} {z+6} {x} {y} {z+7} iron_ore"],
@@ -413,7 +416,7 @@ def work_of(e):
         return None
     return dict(broke=int(d["blocks_broken"]), path=int(d["path_broke"]),
                 placed=sum(int(v) for k, v in d.items() if k.startswith("placed:")),
-                level=int(d["level"]), out=d["way_out"], walked=int(d.get("walked", 0)))
+                level=int(d["level"]), out=d.get("way_out", "unsettled"), walked=int(d.get("walked", 0)))
 
 def span(v):
     return "-" if not v else str(min(v)) if min(v) == max(v) else f"{min(v)} to {max(v)}"

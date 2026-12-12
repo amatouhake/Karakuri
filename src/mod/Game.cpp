@@ -5,6 +5,7 @@
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
+#include "mc/world/actor/AreaEffectCloud.h"
 #include "mc/world/actor/ActorDataIDs.h"
 #include "mc/world/actor/DataItem.h"
 #include "mc/world/actor/SynchedActorData.h"
@@ -16,6 +17,7 @@
 #include "mc/world/attribute/AttributeInstanceConstRef.h"
 #include "mc/world/item/Item.h"
 #include "mc/world/item/ItemStack.h"
+#include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/ShapeType.h"
 #include "mc/world/level/block/Block.h"
@@ -60,11 +62,31 @@ bool isSolid(BlockSource& region, BlockPos const& pos) {
     return !b.isAir() && b.getMaterial().mSolid;
 }
 
+bool stopsArrow(BlockSource& region, BlockPos const& pos) {
+    auto const& b = region.getBlock(pos);
+    return !b.isAir() && b.getMaterial().mBlocksMotion;
+}
+
 bool hostileTo(Actor const& a, Player const& p) {
     if (!a.hasCategory(ActorCategory::Monster)) return false;
     auto const& type = a.getTypeName();
     if (type != "minecraft:enderman" && type != "minecraft:zombie_pigman") return true;
-    return a.isAngry() || a.mTargetId == p.getOrCreateUniqueID();
+    // After this player, not merely angry: an angry one may be after something else, and hitting it
+    // turns it on the bot.
+    return a.mTargetId == p.getOrCreateUniqueID();
+}
+
+std::pair<int, int> angryEndermen(Player& p, float radius) {
+    auto center = p.getPosition();
+    AABB box{center - Vec3{radius, radius, radius}, center + Vec3{radius, radius, radius}};
+    int  angry = 0, after = 0;
+    for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
+        if (!a || !a->isAlive() || a->getTypeName() != "minecraft:enderman") continue;
+        bool mine = a->mTargetId == p.getOrCreateUniqueID();
+        if (a->isAngry() || mine) ++angry;
+        if (mine) ++after;
+    }
+    return {angry, after};
 }
 
 Actor* nearestMonster(Player& p, float radius, bool creepers) {
@@ -75,6 +97,8 @@ Actor* nearestMonster(Player& p, float radius, bool creepers) {
     for (auto* a : p.getDimensionBlockSource().getEntities(box, 0.0f)) {
         if (!a || a == &p || !a->isAlive() || !hostileTo(*a, p)) continue;
         if (!creepers && a->getTypeName() == "minecraft:creeper") continue;
+        std::string_view type = a->getTypeName();
+        if (profileOf(type.substr(type.starts_with("minecraft:") ? 10 : 0)).ownJob) continue;
         float d2 = a->getPosition().distanceToSqr(center);
         if (d2 <= bestD2) {
             bestD2 = d2;
@@ -108,6 +132,7 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     o.hunger         = hunger(sp);
     o.hasFood        = findFoodSlot(sp) >= 0;
     o.armed          = hasWeapon(sp);
+    o.armor          = sp.getArmorValue();
     o.enclosed       = sp.isAlive() && enclosed(sp);
     o.ticksSinceHurt = ticksSinceHurt;
     auto eye = sp.getPosition(); // a player's position is its eyes
@@ -123,7 +148,20 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     Senses senses;
     AABB   box{eye - Vec3{senses.deadly, senses.deadly, senses.deadly}, eye + Vec3{senses.deadly, senses.deadly, senses.deadly}};
     for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
-        if (!a || a == &sp || !a->isAlive() || !hostileTo(*a, sp)) continue;
+        if (!a || a == &sp) continue;
+        if (a->getTypeName() == "minecraft:dragon_fireball") {
+            auto p = a->getPosition();
+            auto v = a->getPosDelta();
+            o.fireballs.push_back({p.x, p.y, p.z, v.x, v.y, v.z});
+            continue;
+        }
+        if (a->getTypeName() == "minecraft:area_effect_cloud") {
+            auto p = a->getPosition();
+            if (std::abs(p.x - feet.x) <= 16 && std::abs(p.y - feet.y) <= 8 && std::abs(p.z - feet.z) <= 16)
+                o.clouds.push_back({p.x, p.y, p.z, static_cast<AreaEffectCloud*>(a)->getEffectiveRadius()});
+            continue;
+        }
+        if (!a->isAlive() || !hostileTo(*a, sp)) continue;
         SeenMonster m;
         std::string const& type = a->getTypeName();
         m.type = type.starts_with("minecraft:") ? type.substr(10) : type;
@@ -274,6 +312,54 @@ int bringToHotbar(Player& p, std::string const& name) {
     inv.setItem(from, b);
     p.sendInventory(false);
     return to;
+}
+
+bool wearsPumpkin(Actor const& a) {
+    auto const& head = a.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
+    return !head.isNull() && head.getTypeName() == "minecraft:carved_pumpkin";
+}
+
+std::optional<std::string> putOnPumpkin(Player& p) {
+    if (wearsPumpkin(p)) return std::nullopt;
+    auto& inv = p.getInventory();
+    int   from = -1, empty = -1;
+    for (int i = 0; i < inv.getContainerSize(); ++i) {
+        auto const& it = inv.getItem(i);
+        if (it.isNull()) empty = empty < 0 ? i : empty;
+        else if (it.getTypeName() == "minecraft:carved_pumpkin") from = i;
+    }
+    if (from < 0) return std::nullopt;
+    ItemStack helmet = p.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
+    ItemStack stack  = inv.getItem(from), one = stack;
+    int       left   = stack.mCount - 1;
+    int       put    = left == 0 ? from : empty;
+    if (!helmet.isNull() && put < 0) return std::nullopt;
+    one.set(1);
+    if (left > 0) stack.set(left);
+    std::string name = helmet.isNull() ? "" : std::string(helmet.getTypeName());
+    if (left == 0) inv.setItem(from, helmet.isNull() ? ItemStack::EMPTY_ITEM() : helmet);
+    else {
+        inv.setItem(from, stack);
+        if (!helmet.isNull()) inv.setItem(put, helmet);
+    }
+    p.setArmor(SharedTypes::Legacy::ArmorSlot::Head, one);
+    p.sendInventory(false);
+    return name;
+}
+
+void takeOffPumpkin(Player& p, std::string const& helmet) {
+    if (!wearsPumpkin(p)) return;
+    auto& inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); ++i) {
+        if (inv.getItem(i).isNull()) continue;
+        auto name = std::string(inv.getItem(i).getTypeName());
+        if (helmet.empty() ? !name.ends_with("_helmet") : name != helmet) continue;
+        ItemStack h = inv.getItem(i), pk = p.getArmor(SharedTypes::Legacy::ArmorSlot::Head);
+        inv.setItem(i, pk);
+        p.setArmor(SharedTypes::Legacy::ArmorSlot::Head, h);
+        p.sendInventory(false);
+        return;
+    }
 }
 
 } // namespace karakuri

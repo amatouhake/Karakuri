@@ -21,6 +21,14 @@ void farmTests();
 void obtainTests();
 void menuTests();
 void nicheTests();
+void prospectTests();
+void portalTests();
+void ballisticsTests();
+void cloudTests();
+void arrowPathTests();
+void highArcTests();
+void cloudHysteresisTests();
+void fireballTests();
 
 namespace {
 int gFailures = 0;
@@ -456,6 +464,22 @@ void observation() {
     check(bodyState(o).deadly && bodyState(o).threats == 0, "an angry enderman 50 blocks off is deadly but not in reach");
     o.monsters = {at("enderman", 70, 0, 0)};
     check(!bodyState(o).deadly, "past 64 blocks it is not");
+    o.monsters = {at("enderman", 10, 0, 0)};
+    o.armor    = 20;
+    check(!bodyState(o).deadly, "in diamond armor an angry enderman is not deadly");
+    o.armor = 0;
+
+    {
+        auto dragon  = at("ender_dragon", 3, 0, 0);
+        dragon.after = true;
+        o.monsters   = {dragon};
+        auto b       = bodyState(o);
+        check(b.threats == 0 && !b.pursued && !b.deadly, "the dragon is left to its own job: no threat to the reflexes");
+        check(fleeView(o).threats.empty() && fleeView(o).monsters == 0, "and nothing to flee from");
+        o.monsters = {dragon, at("zombie", 2, 0, 0), at("zombie", -2, 0, 0)};
+        check(bodyState(o).threats == 2, "it does not make the bot outnumbered");
+        check(fleeView(o).monsters == 2, "the flee counts the zombies");
+    }
 
     o.monsters = {at("zombie", 2, 0, 0), creeper, at("enderman", 10, 0, 0)};
     o.enclosed = true;
@@ -790,6 +814,14 @@ int main() {
     obtainTests();
     menuTests();
     nicheTests();
+    prospectTests();
+    portalTests();
+    ballisticsTests();
+    cloudTests();
+    arrowPathTests();
+    highArcTests();
+    cloudHysteresisTests();
+    fireballTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

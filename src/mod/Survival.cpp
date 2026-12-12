@@ -135,13 +135,6 @@ private:
     int                  mTries{0};
 };
 
-// Clicking one of these uses it instead of placing a block against it.
-bool interactive(std::string const& n) {
-    for (auto const* k : {"bed", "chest", "crafting_table", "furnace", "door", "barrel", "lever", "button", "anvil"})
-        if (n.find(k) != std::string::npos) return true;
-    return false;
-}
-
 // Places a block from `slot` in `cell`, against any solid neighbor of it. False when there is none.
 bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     auto& region = sp.getDimensionBlockSource();

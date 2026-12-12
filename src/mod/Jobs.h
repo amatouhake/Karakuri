@@ -13,6 +13,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 class SimulatedPlayer;
 
@@ -42,9 +44,16 @@ public:
     virtual void pause(SimulatedPlayer& sp);
     virtual void cancel(SimulatedPlayer& sp) { pause(sp); }
 
+    // Milestones of a long job since the last call ("a crystal is down, 7 left"): sent to agents as
+    // job_note events, so a wait for events sees the job move on before it ends.
+    std::vector<std::string> takeNotes() { return std::exchange(mNotes, {}); }
+
 protected:
-    bool mStarted{false};
-    int  mTicks{0};
+    void note(std::string text) { mNotes.push_back(std::move(text)); }
+
+    bool                     mStarted{false};
+    int                      mTicks{0};
+    std::vector<std::string> mNotes;
 };
 
 // Pathfinder movement (src/core/Pathfinder.h): walks, digs, bridges and pillars as needed. It places
@@ -80,6 +89,36 @@ std::unique_ptr<Job> makeObtain(std::string item, int count);
 // inventory has gained `count` of it (any log for a log).
 // `stay`: the gather ends where its work left the bot; whoever runs it sees to the way back up.
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {}, bool stay = false);
+// Looks for blocks matching `pattern` that are not in sight: down to the height their ore is common
+// at (core/Prospect.h), then up to `legs` legs of 32 blocks in a square spiral there. Ends where the
+// first one comes in sight.
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs);
+// Fills an empty bucket from the nearest source of `liquid` ("water", "lava") in sight.
+std::unique_ptr<Job> makeFill(std::string liquid);
+// Pours the water bucket over the nearest lava source in sight with air over it, waits for the
+// obsidian, and takes the water back.
+std::unique_ptr<Job> makeCast();
+// Whether a lava source with air over it is in sight (what makeCast works on).
+bool castableLavaInSight(SimulatedPlayer& sp);
+// Builds a Nether portal frame two blocks in front of the bot (10 obsidian, 4 other blocks for the
+// corners) and lights it with flint and steel.
+std::unique_ptr<Job> makeBuildPortal();
+// Steps into the nearest portal block within 16 and waits there for the other dimension.
+std::unique_ptr<Job> makeEnterPortal();
+// Shoots the bow at the nearest entity of `type` (any monster when empty) within `radius` until it
+// is gone, the arrows run out or two minutes pass. Only along a clear way: fails when the target
+// stays hidden for 3 s.
+struct ShootOptions {
+    std::optional<ActorUniqueID> target; // this one, not the nearest
+    int                          maxArrows{0}; // done after this many (0: no limit)
+};
+std::unique_ptr<Job> makeShoot(std::string type, float radius, ShootOptions opt = {});
+// The point an arrow is aimed at to hit an end crystal standing at `pos`: where it shows, a block up.
+inline Vec3 crystalAim(Vec3 const& pos) { return Vec3{pos.x, pos.y + 1.0f, pos.z}; }
+// Fights the Ender Dragon from the island: shoots the crystals (opening a cage of bars first from a
+// column of blocks), then hits the dragon with the sword while it sits on the portal and shoots it
+// when it flies near, until it is dead. Needs a bow, arrows, a sword, blocks and a pickaxe.
+std::unique_ptr<Job> makeDragonFight(bool openCages = false);
 // Smelts `count` of `item` in a furnace nearby (or one placed from the hotbar), adding fuel from
 // the inventory, and takes the result.
 std::unique_ptr<Job> makeSmelt(std::string item, int count);

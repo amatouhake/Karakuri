@@ -3,6 +3,7 @@
 #include "core/Flee.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "core/Prospect.h"
 #include "core/Reflex.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
@@ -24,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 #include <vector>
 
 namespace karakuri {
@@ -196,7 +198,13 @@ public:
             sp.setSelectedSlot(slot);
             mHunger = hunger(sp);
             mCount  = sp.getSelectedItem().mCount;
-            if (!sp.simulateUseItem()) return JobStep::fail("engine refused to use the item");
+            // Refused the tick a bow is let go or the slot changes (seen in the dragon fight): again
+            // a few ticks on, with nothing else in use.
+            if (!sp.simulateUseItem()) {
+                sp.simulateStopUsingItem();
+                if (++mRefusals > 5) return JobStep::fail("engine refused to use the item");
+                return JobStep::running();
+            }
             mStarted = true;
             mTicks   = 0;
         }
@@ -214,7 +222,7 @@ public:
 
 private:
     float mHunger{0};
-    int   mCount{0};
+    int   mCount{0}, mRefusals{0};
 };
 
 class CollectJob final : public Job {
@@ -708,6 +716,7 @@ public:
             return JobStep::running();
         }
         strike(sp);
+        if (!mDigging && escapeCloud(sp)) return JobStep::running();
         if (mWalk && (mDigging || mTicks < mReplanAt)) {
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
@@ -738,7 +747,10 @@ public:
         auto tryDigIn = [&](bool cornered) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
-            if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap) return false;
+            // Not near a cloud, nor with none but clouds to run from: the hole would be dug where it
+            // hurts, or for nothing (seen: a bot dug in twice beside the breath, then stood in a
+            // hole under a cloud's edge).
+            if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen, 3.0f) || (view.monsters == 0 && !noOutrunning)) return false;
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             // Room from the monsters that are coming (after the bot, or able to see it). One sealed in
@@ -785,6 +797,105 @@ public:
     }
 
 private:
+    // In a cloud of the dragon's breath, or where a fireball is about to land: straight out at a
+    // sprint, re-aimed every second. A path through it was seen to go about a block a second (each
+    // hit knocks the bot back and the path's next step is no longer under it), dead in 4 s.
+    bool escapeCloud(SimulatedPlayer& sp) {
+        auto const& seen = BotManager::instance().observation(sp);
+        if (!inCloud(seen, 0.5f) && !incomingFireball(seen)) {
+            mEscape.reset();
+            mEscapeBlocked.clear();
+            return false;
+        }
+        if (!mEscape && mTicks < mEscapeAt) return false; // no straight way out a moment ago: the path below runs
+        if (!mEscape || mTicks >= mEscapeAt) {
+            auto  f  = sp.getFeetPos();
+            int   fy = (int)std::floor(f.y + 0.5f);
+            // Past where a fireball's cloud will reach, or a cloud's edge.
+            float r  = incomingFireball(seen) ? kFireballCloud + 2 : 4;
+            for (auto const& c : seen.clouds) r = std::max(r, c.radius + 3);
+            BlockWorld w(sp.getDimensionBlockSource(), sp);
+            auto       options = fleeRing(f.x, f.z, std::min(r, 10.0f));
+            // A way that got the bot little way in the last second (the portal's bedrock, a pillar,
+            // each hit knocking it back) is not tried again while it is in this cloud: a sprint
+            // goes 5 blocks a second, and two bots that went 1 to 1.5 kept to their ways and died.
+            if (mEscape && std::hypot(f.x - mEscapeFrom.x, f.z - mEscapeFrom.z) < 2.0f) mEscapeBlocked.insert(mEscapePick);
+            // Walked straight, so the way there is checked a block at a time: ground that goes up or
+            // down at most a block a step, and room for the body (not the portal's pillar).
+            auto open = [](path::Cell c) {
+                // Danger is the cloud itself here (World.h marks it): only the ground counts.
+                return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable || c.kind == path::CellKind::Danger;
+            };
+            std::vector<int> heights(options.size(), fy);
+            for (size_t i = 0; i < options.size(); ++i) {
+                float dx = options[i].x - f.x, dz = options[i].z - f.z, len = std::hypot(dx, dz);
+                int   y  = fy;
+                bool  ok = true;
+                for (float s = 1.0f; s <= len + 0.01f && ok; s += 1.0f) {
+                    int  x = (int)std::floor(f.x + dx / len * s), z = (int)std::floor(f.z + dz / len * s);
+                    bool step = false;
+                    for (int ny : {y, y + 1, y - 1, y - 2}) {
+                        if (open(w.cell({x, ny, z})) && open(w.cell({x, ny + 1, z})) && path::canStandOn(w.cell({x, ny - 1, z}))) {
+                            y    = ny;
+                            step = true;
+                            break;
+                        }
+                    }
+                    ok = step;
+                }
+                heights[i] = y;
+                options[i].usable = ok && !mEscapeBlocked.contains(i) && !acrossPortal(sp, f, options[i]);
+            }
+            auto pick = cloudEscape(seen, options);
+            mEscapeAt = mTicks + 20;
+            if (!pick) {
+                // No straight way out (in a hole, among walls): a path out is left to run. Cancelling
+                // it here before finding none undid it every tick, and a bot stood 150 s in a hole
+                // under the edge of a cloud while the dragon healed.
+                mEscape.reset();
+                return false;
+            }
+            if (mWalk) {
+                mWalk->cancel(sp);
+                mWalk.reset();
+            }
+            mEscape     = Vec3{options[*pick].x, (float)heights[*pick], options[*pick].z};
+            mEscapeFrom = f;
+            mEscapePick = *pick;
+            logger().info("{} flee: out of the breath toward ({:.0f},{:.0f})", sp.getRealName(), mEscape->x, mEscape->z);
+        }
+        sp.setSprinting(hunger(sp) > 6);
+        sp.simulateMoveToLocation(*mEscape, 1.0f, true);
+        // A block up on the way is jumped as the bot comes to it: walked at, it stops the bot dead,
+        // and waiting to see it stopped cost a hit at a step (seen: a block in 25 ticks).
+        auto f = sp.getFeetPos();
+        if (float dx = mEscape->x - f.x, dz = mEscape->z - f.z, len = std::hypot(dx, dz); len > 0.5f && sp.isOnGround()) {
+            BlockWorld w(sp.getDimensionBlockSource(), sp);
+            int        fy    = (int)std::floor(f.y + 0.5f);
+            int        ax    = (int)std::floor(f.x + dx / len * 0.9f), az = (int)std::floor(f.z + dz / len * 0.9f);
+            auto       open  = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable || c.kind == path::CellKind::Danger; };
+            bool       step  = path::canStandOn(w.cell({ax, fy, az})) && open(w.cell({ax, fy + 1, az})) && open(w.cell({ax, fy + 2, az}));
+            if (step) sp.simulateJump();
+        }
+        if (++mEscapeTicks % 5 == 0) {
+            if (std::hypot(f.x - mEscapeLast.x, f.z - mEscapeLast.z) < 0.3f) sp.simulateJump();
+            mEscapeLast = f;
+        }
+        return true;
+    }
+
+    // In the End, a way out that runs over the exit portal's basin and past its pillar: walked
+    // straight, it looked open a block at a time, but a bot that ran into it was stuck against the
+    // rim and the pillar and died in the breath there. Out of the basin is still fine.
+    static bool acrossPortal(SimulatedPlayer& sp, Vec3 const& from, FleeOption const& to) {
+        if ((int)sp.getDimensionId() != 2) return false;
+        float dx = to.x - from.x, dz = to.z - from.z, len2 = dx * dx + dz * dz;
+        float t  = len2 > 0 ? std::clamp(((0.5f - from.x) * dx + (0.5f - from.z) * dz) / len2, 0.0f, 1.0f) : 0.0f;
+        float closest = std::hypot(from.x + dx * t - 0.5f, from.z + dz * t - 0.5f);
+        float now     = std::hypot(from.x - 0.5f, from.z - 0.5f);
+        return closest < 4.0f && closest < now - 0.5f;
+    }
+
     // Hits a monster that has caught up, without stopping: a player running from a pack hits back at
     // whatever is in reach. The knockback opens the gap the run needs, and what the bot hits stays
     // hurt if it dies and comes back (seen: a bot that only ran, with a pack on it from the start,
@@ -809,14 +920,102 @@ private:
     Cooldown             mStrike{10};
     int                  mStrikes{0};
     std::unique_ptr<Job> mWalk;
+    std::optional<Vec3>  mEscape;
+    Vec3                 mEscapeFrom, mEscapeLast;
+    int                  mEscapeTicks{0};
+    size_t               mEscapePick{0};
+    std::set<size_t>     mEscapeBlocked;
+    int                  mEscapeAt{0};
     int                  mReplanAt{0};
     int                  mFailures{0};
     bool                 mDigging{false};
     int                  mDigRetryAt{0};
 };
 
+// Looks for blocks that are not around (core/Prospect.h): goes to the height their ore is common at,
+// then along the legs of a square spiral there, and looks again at the end of every leg. Ends as
+// soon as one is in sight, where it is: the gather that follows takes it from there.
+class ProspectJob final : public Job {
+public:
+    ProspectJob(std::string pattern, int legs) : mText(GatherJob::blocksFor(pattern)), mPattern(mText), mLegs(legs) {}
+
+    std::string describe() const override { return fmt::format("prospect {}", mText); }
+    std::string doing() const override { return fmt::format("leg {} of {}", mLeg, mLegs); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (mPattern.empty()) return JobStep::fail("block is empty");
+        BlockPos feet{sp.getFeetPos()};
+        if (!mStart) {
+            mStart   = ColumnXZ{feet.x, feet.z};
+            auto d   = prospectDepth(mText);
+            mSurface = !d;
+            mDepth   = d.value_or(feet.y);
+        }
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (r.state == JobState::Failed) {
+                mWhy = r.reason;
+                if (++mFails >= 3) return end(JobStep::fail(fmt::format("three legs running failed: {}", mWhy)), sp);
+            } else {
+                mFails = 0;
+            }
+        }
+        auto hits = findBlocks(sp, mPattern, kLook, 1);
+        if (!hits.empty()) {
+            auto h = hits.front().pos;
+            auto r = JobStep::done(fmt::format("{} in sight at ({},{},{}) after {} leg{}", mText, h.x, h.y, h.z, mLeg, mLeg == 1 ? "" : "s"));
+            r.facts.emplace_back("found", fmt::format("{},{},{}", h.x, h.y, h.z));
+            return end(std::move(r), sp);
+        }
+        if (mLeg > mLegs)
+            return end(JobStep::fail(fmt::format("no {} in sight after {} legs of {} blocks at y {}", mText, mLegs, kLeg, mDepth)), sp);
+        auto c = spiralLeg(*mStart, mLeg, kLeg);
+        ++mLeg;
+        // Blocks with no ore height (logs) are looked for on the ground: a fixed height would put the
+        // end of a leg inside a hill or in the air over a valley.
+        int y = mDepth;
+        if (mSurface) {
+            int top = sp.getDimensionBlockSource().getAboveTopSolidBlock(c.x, c.z, false, false);
+            if (top > -64) y = top;
+        }
+        mInner = makePathGoto(BlockPos{c.x, y, c.z}, 2.0f);
+        return JobStep::running();
+    }
+
+private:
+    static constexpr int kLeg  = 32; // twice the distance the bot sees through the ground
+    static constexpr int kLook = 48; // what a gather that `obtain` runs looks over
+
+    JobStep end(JobStep r, SimulatedPlayer& sp) {
+        r.facts.emplace_back("legs", std::to_string(mLeg));
+        r.facts.emplace_back("depth", std::to_string(mDepth));
+        auto f = sp.getFeetPos();
+        r.facts.emplace_back("bot_at", fmt::format("{},{},{}", (int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)));
+        return r;
+    }
+
+    std::string             mText;
+    BlockPattern            mPattern;
+    int                     mLegs;
+    int                     mLeg{0};
+    int                     mDepth{0};
+    int                     mFails{0};
+    bool                    mSurface{false};
+    std::string             mWhy;
+    std::optional<ColumnXZ> mStart;
+    std::unique_ptr<Job>    mInner;
+};
+
 } // namespace
 
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs) { return std::make_unique<ProspectJob>(std::move(pattern), legs); }
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }

@@ -1,5 +1,6 @@
 #include "mod/World.h"
 
+#include "mc/world/actor/AreaEffectCloud.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/item/Item.h"
@@ -8,6 +9,7 @@
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/block/BlockType.h"
 #include "mc/world/level/material/Material.h"
+#include "mc/world/phys/AABB.h"
 
 #include <algorithm>
 #include <array>
@@ -30,6 +32,8 @@ constexpr std::array kDanger{
     "minecraft:fire",          "minecraft:soul_fire",   "minecraft:magma",          "minecraft:cactus",
     "minecraft:sweet_berry_bush", "minecraft:powder_snow", "minecraft:wither_rose",   "minecraft:campfire",
     "minecraft:soul_campfire", "minecraft:web",         "minecraft:pointed_dripstone",
+    // Not harmful, but a step in sends the bot to another dimension: only on purpose (enter_portal).
+    "minecraft:portal",        "minecraft:end_portal",  "minecraft:end_gateway",
 };
 
 // Plain full blocks used for bridging and pillaring.
@@ -298,6 +302,22 @@ PathScaffold pathScaffold(Player const& p, ScaffoldPolicy const& policy, std::ve
     return out;
 }
 
+BlockWorld::BlockWorld(BlockSource& region, Player& player) : mRegion(region), mPlayer(player), mFeet(player.getFeetPos()) {
+    auto c = player.getPosition();
+    AABB box{c - Vec3{48, 16, 48}, c + Vec3{48, 16, 48}};
+    for (auto* a : region.getEntities(box, 0.0f))
+        if (a && a->getTypeName() == "minecraft:area_effect_cloud") {
+            auto p = a->getPosition();
+            float r = static_cast<AreaEffectCloud*>(a)->getEffectiveRadius();
+            // From inside one, the way out goes through it: none are marked then.
+            if (std::hypot(mFeet.x - p.x, mFeet.z - p.z) <= r + 1.5f && std::abs(mFeet.y - p.y) < 3) {
+                mClouds.clear();
+                return;
+            }
+            mClouds.push_back({p.x, p.y, p.z, r});
+        }
+}
+
 path::Cell BlockWorld::cell(path::Pos p) const {
     BlockPos bp{p.x, p.y, p.z};
     if (!mRegion.getChunkAt(bp)) return {};
@@ -307,7 +327,24 @@ path::Cell BlockWorld::cell(path::Pos p) const {
     c.falls = b.getBlockType().mFalling && c.kind == path::CellKind::Solid;
     if (c.kind == path::CellKind::Solid || c.kind == path::CellKind::Partial || c.kind == path::CellKind::Obstacle)
         c.breakTicks = breakTicks(mPlayer, b);
+    // A cloud that hurts fills the cells it lies on, but not the bot's own: the way out starts there.
+    if ((c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable) && !mClouds.empty()) {
+        float cx = p.x + 0.5f, cz = p.z + 0.5f;
+        bool  own = std::abs(cx - mFeet.x) < 1.2f && std::abs(cz - mFeet.z) < 1.2f && std::abs(p.y - mFeet.y) < 2.0f;
+        if (!own)
+            for (auto const& k : mClouds)
+                if (std::hypot(cx - k.x, cz - k.z) <= k.radius + 0.8f && p.y >= k.y - 1.5f && p.y <= k.y + 2.0f) {
+                    c.kind = path::CellKind::Danger;
+                    break;
+                }
+    }
     return c;
+}
+
+bool interactive(std::string const& n) {
+    for (auto const* k : {"bed", "chest", "crafting_table", "furnace", "door", "barrel", "lever", "button", "anvil", "smoker", "hopper", "trapdoor", "gate"})
+        if (n.find(k) != std::string::npos) return true;
+    return false;
 }
 
 } // namespace karakuri

@@ -23,6 +23,8 @@ struct BodyState {
     bool  pursued{false};         // a monster that is coming for the bot is within 16 blocks, not in reach yet
     bool  submerged{false};       // the eyes are under water: the air supply runs down
     int   air{300};               // ticks of air left, as the game counts them: 300 full, drowning damage at 0
+    bool  inCloud{false};         // standing in a cloud that hurts (the dragon's breath)
+    bool  cloudNear{false};       // ...or within 3 blocks of one
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat };
@@ -86,6 +88,18 @@ public:
 
     // Flee, fight or eat: what the bot does while it has air.
     Reflex chooseOnLand(BodyState const& s) {
+        // Out of a cloud that hurts first, at any health: it does 3 a second through any armor.
+        // Until 3 blocks clear of it: stopping at its edge let the job walk straight back in (seen:
+        // flee and none four times a second).
+        if (s.inCloud || (mCloud && s.cloudNear && mCurrent == Reflex::Flee)) {
+            if (mCurrent != Reflex::Flee) {
+                mCalm      = 0;
+                mAnyHealth = false;
+            }
+            mCloud = true;
+            return mCurrent = Reflex::Flee;
+        }
+        mCloud = false;
         // Fleeing wins over the other two: at low health a fight is likely lost.
         if (mCurrent == Reflex::Flee) {
             if (s.creeper < mCfg.creeperStop) return mCurrent;
@@ -146,6 +160,7 @@ public:
         mCurrent     = Reflex::None;
         mCalm        = 0;
         mAnyHealth = false;
+        mCloud     = false;
         mSurfacing = false;
         mAirTicks  = 0;
     }
@@ -155,6 +170,7 @@ private:
     Reflex       mCurrent{Reflex::None}; // flee, fight or eat, also while the bot swims up
     int          mCalm{0};
     bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
+    bool         mCloud{false};     // ...or because of a cloud that hurts
     bool         mSurfacing{false};
     int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
 };

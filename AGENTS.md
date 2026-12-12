@@ -10,6 +10,8 @@ agents. This file is the working manual for coding agents.
   questions. Read it before proposing structure.
 - [docs/SPIKE-0.md](docs/SPIKE-0.md): what `SimulatedPlayer` was seen to do
   on a live server.
+- [docs/SPIKE-1.md](docs/SPIKE-1.md): the same for the way to the Ender Dragon
+  (portals, the End, bow, buckets, eyes of ender, beds).
 - [docs/VALIDATION.md](docs/VALIDATION.md): what the mod was seen to do, per
   build. A server result goes there with the DLL hash.
 - `src/core`: pure logic (jobs, reflex arbitration, the per-tick observation
@@ -39,6 +41,9 @@ agents. This file is the working manual for coding agents.
   for items in a chest, prompt in `tools/chest_prompt.txt`).
 - `tools/help_run.py`: the same for the helper jobs (a stand-in player asks for stone cleared, a pit
   filled, a field tended, to be followed and handed bread; prompt in `tools/help_prompt.txt`).
+- `tools/dragon_run.py`: the same for task I from its prepared start (an equipped bot on the End's
+  main island kills the dragon and comes back through the exit portal; prompt in
+  `tools/dragon_prompt.txt`).
 - `tools/bds_driver.py`: runs a test server and forwards console commands
   from a file.
 - Machine-specific paths: `AGENTS.local.md` if present (gitignored; never

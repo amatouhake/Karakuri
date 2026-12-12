@@ -296,6 +296,46 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeShelter()), "shelter started");
         }
     );
+    cmd.overload<BotBlock>().text("prospect").required("bot").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBlock const& p) {
+            reply(out, start(origin, bots, p.bot, makeProspect(p.block, 8)), "prospect started");
+        }
+    );
+    cmd.overload<BotBlock>().text("fill").required("bot").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBlock const& p) {
+            reply(out, start(origin, bots, p.bot, makeFill(p.block)), "fill started");
+        }
+    );
+    cmd.overload<BotBlock>().text("shoot").required("bot").required("block").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotBlock const& p) {
+            reply(out, start(origin, bots, p.bot, makeShoot(p.block == "any" ? "" : p.block, 48)), "shoot started");
+        }
+    );
+    cmd.overload<OneBot>().text("dragon").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeDragonFight()), "dragon fight started");
+        }
+    );
+    cmd.overload<OneBot>().text("dragon").required("bot").text("cages").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeDragonFight(true)), "dragon fight started (cages opened)");
+        }
+    );
+    cmd.overload<OneBot>().text("cast").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeCast()), "cast started");
+        }
+    );
+    cmd.overload<OneBot>().text("portal").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeBuildPortal()), "portal build started");
+        }
+    );
+    cmd.overload<OneBot>().text("enter").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeEnterPortal()), "enter portal started");
+        }
+    );
     cmd.overload<OneBot>().text("digin").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeDigIn()), "dig in started");

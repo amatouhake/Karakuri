@@ -21,11 +21,12 @@ namespace karakuri {
 
 // Where a raw material comes from.
 struct Source {
-    enum class Kind { Gather, Smelt };
+    enum class Kind { Gather, Smelt, Fill, Carve };
     Kind             kind;
     std::string_view item;    // what it gives; with a leading *, every item whose name ends so
-    std::string_view from;    // Gather: a block pattern for find_blocks; Smelt: the item that goes in
-    int              tier{0}; // Gather: the pickaxe it takes (0 none, 1 wooden, 2 stone, 3 iron)
+    std::string_view from;    // Gather, Fill: a block pattern for find_blocks; Smelt, Carve: the item that goes in
+    int              tier{0}; // Gather: the pickaxe it takes (0 none, 1 wooden, 2 stone, 3 iron, 4 diamond)
+    std::string_view needs{}; // an item the inventory must hold first (Fill: what is filled; Carve: the tool)
 };
 
 inline constexpr Source kSources[] = {
@@ -44,6 +45,18 @@ inline constexpr Source kSources[] = {
     {Source::Kind::Gather, "minecraft:raw_gold", "gold_ore,deepslate_gold_ore", 3},
     {Source::Kind::Gather, "minecraft:redstone", "redstone_ore,deepslate_redstone_ore,lit_redstone_ore,lit_deepslate_redstone_ore", 3},
     {Source::Kind::Gather, "minecraft:diamond", "diamond_ore,deepslate_diamond_ore", 3},
+    // Gravel drops flint one time in ten: a gather that comes back short breaks more, and the next
+    // answer asks again.
+    {Source::Kind::Gather, "minecraft:flint", "gravel", 0},
+    {Source::Kind::Gather, "minecraft:pumpkin", "pumpkin", 0},
+    // Shears on a placed pumpkin: no recipe makes one. Worn, endermen do not turn on whoever looks at
+    // them (the dragon's fight wears it).
+    {Source::Kind::Carve, "minecraft:carved_pumpkin", "minecraft:pumpkin", 0, "minecraft:shears"},
+    // Obsidian in sight is mined; where there is none, the mod makes it out of lava with the water
+    // the bucket holds (task E). Either way it takes a diamond pickaxe.
+    {Source::Kind::Gather, "minecraft:obsidian", "obsidian", 4, "minecraft:water_bucket"},
+    {Source::Kind::Fill, "minecraft:water_bucket", "water", 0, "minecraft:bucket"},
+    {Source::Kind::Fill, "minecraft:lava_bucket", "lava", 0, "minecraft:bucket"},
     {Source::Kind::Smelt, "minecraft:iron_ingot", "minecraft:raw_iron"},
     {Source::Kind::Smelt, "minecraft:copper_ingot", "minecraft:raw_copper"},
     {Source::Kind::Smelt, "minecraft:gold_ingot", "minecraft:raw_gold"},
@@ -63,11 +76,11 @@ inline Source const* sourceOf(std::string_view item) {
 inline constexpr std::string_view kPickaxes[] = {
     "minecraft:wooden_pickaxe", "minecraft:stone_pickaxe", "minecraft:iron_pickaxe", "minecraft:diamond_pickaxe", "minecraft:netherite_pickaxe",
 };
-// The best pickaxe in the inventory as a tier: 0 none, 1 wooden, 2 stone, 3 iron and better.
+// The best pickaxe in the inventory as a tier: 0 none, 1 wooden, 2 stone, 3 iron, 4 diamond and better.
 inline int pickaxeTier(ItemCounts const& inv) {
     int best = 0;
     for (int i = 0; i < 5; ++i)
-        if (auto it = inv.find(std::string(kPickaxes[i])); it != inv.end() && it->second > 0) best = std::min(3, i + 1);
+        if (auto it = inv.find(std::string(kPickaxes[i])); it != inv.end() && it->second > 0) best = std::min(4, i + 1);
     return best;
 }
 
@@ -119,6 +132,7 @@ inline constexpr int kWoodenDig = 32;
 struct Nearby {
     bool furnace{false}; // a furnace within the smelt job's search
     bool table{false};   // a crafting table within the craft job's search
+    bool obsidian{false}; // obsidian in sight: mined as it is, with no water to cast it from lava
 };
 
 // The next skill toward the goal.
@@ -128,6 +142,8 @@ struct ObtainStep {
         Craft,  // craft `count` of `item`, with its ingredients
         Gather, // gather `count` blocks matching `item` (a pattern)
         Smelt,  // smelt `count` of `item`
+        Fill,   // fill a bucket from a block matching `item` (a pattern), `count` times
+        Carve,  // carve `count` of `item` (a pumpkin) with shears
         Stuck,  // no way known: `why`
     };
     Kind        kind{Kind::Stuck};
@@ -161,6 +177,15 @@ struct Obtainer {
         // A raw material with a known source comes from there, also when a recipe makes it too
         // (an ingot out of a block of ingots is no way to get the first one).
         if (auto const* s = sourceOf(item)) {
+            if (s->kind == Source::Kind::Fill) {
+                if (have(std::string(s->needs)) == 0) return need(std::string(s->needs), 1, depth + 1);
+                return {ObtainStep::Kind::Fill, std::string(s->from), 1, {}, item};
+            }
+            if (s->kind == Source::Kind::Carve) {
+                if (have(std::string(s->needs)) == 0) return need(std::string(s->needs), 1, depth + 1);
+                if (have(std::string(s->from)) < more) return need(std::string(s->from), more, depth + 1);
+                return {ObtainStep::Kind::Carve, std::string(s->from), more, {}, item};
+            }
             if (s->kind == Source::Kind::Gather) {
                 // With stone for it in hand the pickaxe to make is a stone one: when there is none, and
                 // before a long dig with a wooden one, which lasts 59 blocks (seen: three wooden
@@ -168,6 +193,8 @@ struct Obtainer {
                 if (s->tier >= 1 && pickaxeTier(inv) < 2 && have("minecraft:cobblestone") >= 3 && (pickaxeTier(inv) == 0 || more >= kWoodenDig))
                     return need("minecraft:stone_pickaxe", 1, depth + 1);
                 if (pickaxeTier(inv) < s->tier) return need(std::string(kPickaxes[s->tier - 1]), 1, depth + 1);
+                bool minedAsItIs = item == "minecraft:obsidian" && nearby.obsidian;
+                if (!s->needs.empty() && have(std::string(s->needs)) == 0 && !minedAsItIs) return need(std::string(s->needs), 1, depth + 1);
                 // Ore is under the ground, where it is dark by day too: not without a weapon (seen: a
                 // bot with the raw iron in its hands, killed by three zombies in the cave it came from).
                 if (s->tier >= 2 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
@@ -325,6 +352,16 @@ inline bool pretend(ObtainStep const& s, ItemCounts& inv, Nearby& near, RecipeLo
         }
         return true;
     }
+    case ObtainStep::Kind::Fill: {
+        auto const* src = sourceOf(s.toward);
+        if (!src || --inv[std::string(src->needs)] < 0) return false;
+        inv[s.toward] += 1;
+        return true;
+    }
+    case ObtainStep::Kind::Carve:
+        if ((inv[s.item] -= s.count) < 0) return false;
+        inv[s.toward] += s.count;
+        return true;
     case ObtainStep::Kind::Smelt: {
         if (!near.furnace) {
             if (--inv["minecraft:furnace"] < 0) return false;

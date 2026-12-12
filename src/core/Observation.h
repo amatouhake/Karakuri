@@ -11,7 +11,9 @@
 #include "core/Flee.h"
 #include "core/Reflex.h"
 
+#include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +25,9 @@ struct ThreatProfile {
     bool explodes{false}; // kept away from, never fought, never counted among the threats (a creeper)
     bool keepsUp{false};  // runs as fast as a sprinting bot: fleeing only trades hits for nothing
     bool deadly{false};   // kills from full health in three hits once it is after the bot (an enderman)
+    // Left to the job made for it: neither run from nor fought by the reflexes (the dragon flies,
+    // so running opens no gap, and the fight reflex chased it until it got away, 13 times in a fight).
+    bool ownJob{false};
 };
 
 // `type` is the entity type without the minecraft: namespace.
@@ -34,6 +39,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.explodes = type == "creeper";
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
+    p.ownJob   = type == "ender_dragon";
     return p;
 }
 
@@ -50,11 +56,24 @@ struct SeenMonster {
     [[nodiscard]] bool coming() const { return after || sees; }
 };
 
+// A lingering cloud that hurts whoever stands in it (the dragon's breath, a lingering potion).
+struct SeenCloud {
+    float x{0}, y{0}, z{0}; // its centre on the ground
+    float radius{3};
+};
+
+// Something flying at the bot that leaves a cloud where it lands (the dragon's fireball).
+struct SeenFireball {
+    float x{0}, y{0}, z{0};
+    float vx{0}, vy{0}, vz{0}; // blocks a tick
+};
+
 struct Observation {
     float health{20};
     float hunger{20};
     bool  hasFood{false};
     bool  armed{false};
+    int   armor{0};                // armor points worn (20: all diamond, 15: all iron)
     bool  enclosed{false};         // closed in with no monster inside: nothing can reach the bot
     int   ticksSinceHurt{100000};  // by an entity
     float eyeX{0}, eyeY{0}, eyeZ{0};
@@ -66,7 +85,103 @@ struct Observation {
     bool  onFire{false};
     float fallDistance{0};
     std::vector<SeenMonster> monsters; // within 64 blocks
+    std::vector<SeenCloud>   clouds;   // within 16 blocks
+    std::vector<SeenFireball> fireballs; // within 64 blocks
 };
+
+// How far a fireball's cloud reaches from where it lands: its radius (6 in all 34 seen) and the
+// margin inCloud gives a cloud. A bot that ran only 4 blocks from the landing was in the cloud once
+// it lay there, and had to run out through it (seen: dead in 4 s from 14 health).
+inline constexpr float kFireballCloud = 7.0f;
+
+// Where a fireball passes closest to the feet within `ticks`, when that is within `reach`: the cloud
+// it leaves lands there. Run from before it lands: inside one, each hit knocks the bot back into it
+// (seen: a block forward and a block back every second, and dead in 4 s through diamond armor).
+struct Incoming {
+    float x{0}, z{0};
+};
+inline std::optional<Incoming> incomingFireball(Observation const& o, float reach = kFireballCloud, int ticks = 60) {
+    std::optional<Incoming> best;
+    float                   bestD = reach;
+    for (auto const& f : o.fireballs) {
+        float v2 = f.vx * f.vx + f.vy * f.vy + f.vz * f.vz;
+        if (v2 < 1e-6f) continue;
+        float dx = o.feetX - f.x, dy = o.feetY + 0.9f - f.y, dz = o.feetZ - f.z;
+        float t  = std::clamp((dx * f.vx + dy * f.vy + dz * f.vz) / v2, 0.0f, (float)ticks);
+        float px = f.x + f.vx * t, py = f.y + f.vy * t, pz = f.z + f.vz * t;
+        float d  = std::sqrt((o.feetX - px) * (o.feetX - px) + (o.feetY + 0.9f - py) * (o.feetY + 0.9f - py) + (o.feetZ - pz) * (o.feetZ - pz));
+        if (t > 0 && d < bestD) {
+            bestD = d;
+            best  = Incoming{px, pz};
+        }
+    }
+    return best;
+}
+
+// Which way out of the clouds, and away from where a fireball is about to land: the usable option
+// farthest clear of all of them, past their edge. Walked straight at, not pathed: every hit knocks
+// the bot about, and a path whose next step is no longer under it is thrown away. Never toward the
+// dragon while another way is open: each hit knocks the bot away from it, back into the cloud. The
+// sitting one breathes away from its body, so the nearest edge is often across the portal under it
+// (seen: four bots held in place there until dead, 3 a hit); and a bot running from a fireball's
+// cloud toward one 24 blocks off and more went a block a second, its way picked anew every second,
+// and died.
+inline std::optional<size_t> cloudEscape(Observation const& o, std::vector<FleeOption> const& options) {
+    struct Area {
+        float x, z, r;
+    };
+    std::vector<Area> areas;
+    for (auto const& c : o.clouds) areas.push_back({c.x, c.z, c.radius + 1.0f});
+    if (auto f = incomingFireball(o)) areas.push_back({f->x, f->z, kFireballCloud});
+    if (areas.empty()) return std::nullopt;
+    SeenMonster const* dragon = nullptr;
+    for (auto const& m : o.monsters)
+        if (profileOf(m.type).ownJob) dragon = &m;
+    std::optional<size_t> best;
+    float                 bestClear = -1e9f;
+    for (size_t i = 0; i < options.size(); ++i) {
+        if (!options[i].usable) continue;
+        float clear = 1e9f;
+        for (auto const& a : areas) clear = std::min(clear, std::hypot(options[i].x - a.x, options[i].z - a.z) - a.r);
+        if (dragon && (options[i].x - o.feetX) * (dragon->x - o.feetX) + (options[i].z - o.feetZ) * (dragon->z - o.feetZ) > 0) clear -= 1000.0f;
+        if (clear > bestClear) {
+            bestClear = clear;
+            best      = i;
+        }
+    }
+    return best;
+}
+
+// Whether a cloud hurts feet at height `y`: well over and under it too. One 4.5 blocks over the
+// feet hurt (five bots in a dip under one, one of them killed), and one 3.5 under them (a bot
+// bridging over one).
+inline bool cloudReaches(SeenCloud const& c, float y) { return y >= c.y - 5.0f && y <= c.y + 4.0f; }
+
+// Whether the feet are in a cloud, or at its edge: it reaches a little farther than its radius
+// (the body is 0.6 wide), and the bot was hurt standing still beside a dragon's breath it did not
+// see (seen: full diamond armor gone in 24 s).
+// `margin` more: near enough that a flee out of it is not over yet.
+inline bool inCloud(Observation const& o, float margin = 0) {
+    for (auto const& c : o.clouds)
+        if (std::hypot(o.feetX - c.x, o.feetZ - c.z) <= c.radius + 1.0f + margin && cloudReaches(c, o.feetY)) return true;
+    return false;
+}
+
+// How far a straight way on the ground from (fx,fz) to (tx,tz) at height y keeps from the edge of
+// every cloud that would hurt there (the margin inCloud gives it included): below 0 when the way
+// crosses one. A walk to a place beside the sitting dragon went straight through its breath.
+inline float cloudClearance(Observation const& o, float fx, float fz, float tx, float tz, float y) {
+    float clear = 1e9f;
+    float dx = tx - fx, dz = tz - fz, len2 = dx * dx + dz * dz;
+    for (auto const& c : o.clouds) {
+        if (!cloudReaches(c, y)) continue;
+        float t = len2 > 1e-6f ? std::clamp(((c.x - fx) * dx + (c.z - fz) * dz) / len2, 0.0f, 1.0f) : 0.0f;
+        clear   = std::min(clear, std::hypot(fx + dx * t - c.x, fz + dz * t - c.z) - (c.radius + 1.0f));
+    }
+    return clear;
+}
+
+inline constexpr int kArmorAgainstDeadly = 15; // all iron
 
 struct Senses {
     float melee{6};    // a monster this close can hurt the bot...
@@ -93,11 +208,15 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.ticksSinceHurt = o.ticksSinceHurt;
     b.submerged      = o.submerged;
     b.air            = o.air;
+    b.inCloud        = inCloud(o);
+    b.cloudNear      = inCloud(o, 3.0f);
+    b.inCloud        = b.inCloud || incomingFireball(o).has_value();
     if (o.enclosed) return b; // a monster outside a closed shelter or hole cannot reach the bot
 
     float nearest = 1e30f;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
+        if (p.ownJob) continue;
         if (p.explodes) {
             float d = detail::dist(o.feetX, o.feetY, o.feetZ, m);
             if (m.sees && d <= s.creeper && d <= b.creeper) {
@@ -107,7 +226,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
             continue;
         }
         float d = detail::dist(o.eyeX, o.eyeY, o.eyeZ, m);
-        if (p.deadly && d <= s.deadly) b.deadly = true;
+        // Deadly to a bot in little armor; all iron or better takes most of each hit (an enderman's 7
+        // comes down to about 2 in diamond), and in the End, where endermen are everywhere, running
+        // from every angry one left no time to fight.
+        if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
         if (d > (p.ranged ? s.ranged : s.melee)) continue;
         ++b.threats;
         if (d < nearest) {
@@ -117,7 +239,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     }
     b.threatNear = b.threats > 0;
     for (auto const& m : o.monsters)
-        if (m.coming() && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
+        if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
 }
 
@@ -127,14 +249,17 @@ struct FleeView {
     float               nearest{1e9f}; // horizontal distance to the nearest
     float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races
     float               creeper{1e9f}; // 3D distance from the feet to the nearest creeper
+    int                 monsters{0};   // of the threats, monsters (not clouds or a fireball's landing)
 };
 
 inline FleeView fleeView(Observation const& o) {
     FleeView v;
     for (auto const& m : o.monsters) {
         if (std::abs(m.x - o.eyeX) > 16 || std::abs(m.y - o.eyeY) > 8 || std::abs(m.z - o.eyeZ) > 16) continue;
+        if (profileOf(m.type).ownJob) continue;
         bool isCreeper = profileOf(m.type).explodes;
         v.threats.push_back({m.x, m.z, isCreeper ? 2.0f : 1.0f});
+        ++v.monsters;
         float flat = std::hypot(o.eyeX - m.x, o.eyeZ - m.z);
         v.nearest  = std::min(v.nearest, flat);
         // One that shoots does not have to arrive: running for room from it only gives it time
@@ -142,6 +267,10 @@ inline FleeView fleeView(Observation const& o) {
         if (m.coming() && !profileOf(m.type).ranged) v.pursuer = std::min(v.pursuer, flat);
         if (isCreeper) v.creeper = std::min(v.creeper, detail::dist(o.feetX, o.feetY, o.feetZ, m));
     }
+    // A cloud is run out of like a creeper is kept away from: the way out keeps clear of it, and of
+    // its edge.
+    for (auto const& c : o.clouds) v.threats.push_back({c.x, c.z, 2.0f});
+    if (auto f = incomingFireball(o)) v.threats.push_back({f->x, f->z, 2.0f});
     return v;
 }
 

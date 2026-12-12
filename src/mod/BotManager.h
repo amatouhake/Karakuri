@@ -61,6 +61,7 @@ struct Bot {
     int64_t              lastHurtEventTick{-100000};
     int64_t              lastAvertLogTick{-100000};
     int64_t              respawnAt{-1};
+    int64_t              movedHomeAt{-100000}; // tick the bot was last sent to its respawn point's dimension
     int64_t              reflexRetryAt{0};
     bool                 respawnPointSet{false};
     int                  traceEvery{0}; // debug: log position every N ticks

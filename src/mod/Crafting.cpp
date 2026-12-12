@@ -7,6 +7,7 @@
 #include "core/Crafting.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "core/Prospect.h"
 #include "mod/BotManager.h"
 #include "mod/Game.h"
 #include "mod/Mod.h"
@@ -520,8 +521,14 @@ private:
         if (!withinReach(sp, center(*mPos))) return JobStep::fail("furnace out of reach");
         auto const& in = c->getItem(0);
         if (!in.isNull() && in.getTypeName() != mItem) return JobStep::fail(fmt::format("the furnace is busy with {}", shortName(in.getTypeName())));
+        // What a smelt before left in the output is taken out first, as a player would (seen: a flee
+        // cut a smelt short, and the obtain sent again failed twice on the ingots it had made).
+        if (auto const& left = c->getItem(2); !left.isNull()) {
+            moveItems(*c, 3, sp.getInventory(), sp.getInventory().getContainerSize(), left.getTypeName(), 64);
+            sp.sendInventory(false);
+        }
         auto const& out = c->getItem(2);
-        if (!out.isNull()) return JobStep::fail(fmt::format("the furnace output holds {}; take it first", shortName(out.getTypeName())));
+        if (!out.isNull()) return JobStep::fail(fmt::format("the furnace output holds {} and the inventory is full", shortName(out.getTypeName())));
 
         auto& inv     = sp.getInventory();
         int   invSize = inv.getContainerSize();
@@ -690,6 +697,93 @@ private:
 
 // "Have `count` of `item`", from whatever the bot has (docs/DESIGN.md 5.2, L3): asks
 // core/Obtain.h for the next skill, runs it, and asks again with the inventory as it is then.
+// Shears on a pumpkin: the game carves only a placed one. Each is put down beside the bot, carved
+// on the side that faces it, broken and picked up; the result is read from the world each time
+// (the block, then the inventory), not from the clicks.
+class CarveJob final : public Job {
+public:
+    explicit CarveJob(int count) : mCount(std::max(1, count)) {}
+
+    std::string describe() const override { return fmt::format("carve {} pumpkin", mCount); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<CarveJob>(mCount); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        std::string const carved = "minecraft:carved_pumpkin", pumpkin = "minecraft:pumpkin";
+        int               have   = inventoryCounts(sp)[carved];
+        if (!mStart) mStart = have;
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (r.state == JobState::Failed && !mCollecting) return JobStep::fail(fmt::format("carved {} of {}: {}", have - *mStart, mCount, r.reason));
+            mCollecting = false;
+        }
+        if (have - *mStart >= mCount) return JobStep::done(fmt::format("carved {} pumpkin", mCount));
+
+        auto& region = sp.getDimensionBlockSource();
+        if (mSpot) {
+            auto const& name = region.getBlock(*mSpot).getTypeName();
+            if (name == pumpkin) {
+                // Item use has a cooldown: a click right after another does nothing.
+                if (++mClicks > 40) return JobStep::fail("the shears on the pumpkin changed nothing");
+                int slot = bringToHotbar(sp, "minecraft:shears");
+                if (slot < 0) return JobStep::fail("no shears in the inventory");
+                sp.setSelectedSlot(slot);
+                auto f  = sp.getFeetPos();
+                auto dx = f.x - (mSpot->x + 0.5f), dz = f.z - (mSpot->z + 0.5f);
+                using F = ScriptModuleMinecraft::ScriptFacing;
+                F    face;
+                Vec3 hit;
+                if (std::abs(dx) >= std::abs(dz)) {
+                    face = dx > 0 ? F::East : F::West;
+                    hit  = {dx > 0 ? 1.0f : 0.0f, 0.5f, 0.5f};
+                } else {
+                    face = dz > 0 ? F::South : F::North;
+                    hit  = {0.5f, 0.5f, dz > 0 ? 1.0f : 0.0f};
+                }
+                sp.simulateLookAt(center(*mSpot), sim::LookDuration::Instant);
+                sp.simulateUseItemInSlotOnBlock(slot, *mSpot, face, hit);
+                return JobStep::running();
+            }
+            if (name == carved) {
+                mClicks = 0;
+                mInner  = makeMine(*mSpot, false);
+                return JobStep::running();
+            }
+            // Broken (or gone): its drop is picked up, then the next one.
+            mInner      = makeCollect(4.0f, {}, {*mSpot});
+            mCollecting = true;
+            mSpot.reset();
+            return JobStep::running();
+        }
+        int slot = bringToHotbar(sp, pumpkin);
+        if (slot < 0) return JobStep::fail(fmt::format("carved {} of {}: no pumpkin left to carve", have - *mStart, mCount));
+        if (!hasItem(sp, "minecraft:shears")) return JobStep::fail("no shears in the inventory");
+        // A pumpkin placed for each one wanted, and a few more: one whose drop was not found again.
+        if (++mPlaced > mCount + 2) return JobStep::fail(fmt::format("carved {} of {} after placing {} pumpkins", have - *mStart, mCount, mPlaced - 1));
+        auto spot = spotNextTo(sp);
+        if (!spot) return JobStep::fail("no free spot beside the bot to put the pumpkin on");
+        sp.setSelectedSlot(slot);
+        mSpot  = *spot;
+        mInner = makePlace(*spot);
+        return JobStep::running();
+    }
+
+private:
+    int                     mCount;
+    std::optional<int>      mStart;
+    std::optional<BlockPos> mSpot;
+    std::unique_ptr<Job>    mInner;
+    bool                    mCollecting{false};
+    int                     mClicks{0};
+    int                     mPlaced{0};
+};
+
 // Gather, craft and smelt do the work; this only strings them together.
 // The game's recipes with what has a source first (core/Obtain.h), worked out once for the server's
 // run and not once a job: the recipes do not change while it runs, and the first answer of every
@@ -744,6 +838,7 @@ public:
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
+        near.obsidian = !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
         auto t0      = std::chrono::steady_clock::now();
         auto next    = nextToObtainKnown(mItem, mCount, inventoryCounts(sp), mKnown, near);
         // Looks ahead through every step to the goal when the next one is a gather: on the server
@@ -759,7 +854,49 @@ public:
             mLast  = fmt::format("craft {} {}", next.count, shortName(next.item));
             mInner = makeCraft(next.item, next.count, true);
             break;
+        case ObtainStep::Kind::Fill:
+            mLast  = fmt::format("fill {}", shortName(next.toward));
+            mInner = makeFill(next.item);
+            break;
         case ObtainStep::Kind::Gather:
+            // No obsidian in sight: made out of lava with the bucket's water, and the lava looked
+            // for where it lies (task E).
+            if (next.toward == "minecraft:obsidian" && findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty()) {
+                if (castableLavaInSight(sp)) {
+                    mLast  = "cast obsidian";
+                    mInner = makeCast();
+                } else {
+                    mLast  = "prospect obsidian,lava";
+                    mInner = makeProspect("obsidian,lava", kProspectLegs);
+                }
+                break;
+            }
+            // An ore that is not in sight is looked for first, at the height it is common at
+            // (task D: no diamond is within reach of the surface).
+            if (prospectDepth(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
+                mLast  = fmt::format("prospect {}", next.item);
+                mInner = makeProspect(next.item, kProspectLegs);
+                break;
+            }
+            // What grows on the surface is not under it: from deep down, back up to the height the
+            // job started at first (seen: the diamonds dug at y -47, one log short for the sticks,
+            // and "no more logs" twice down there).
+            if (!prospectDepth(next.item) && mLevel && mLast.rfind("climb up", 0) != 0) {
+                BlockPos feet{sp.getFeetPos()};
+                if (feet.y < *mLevel - 8 && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
+                    mLast  = fmt::format("climb up for {}", next.item);
+                    mInner = makePathClimb(BlockPos{feet.x, *mLevel, feet.z}, 1.5f);
+                    break;
+                }
+            }
+            // Nothing of it around (seen: no tree left within 48 blocks of the spawn): looked for along
+            // a spiral on the ground, once per item.
+            if (!prospectDepth(next.item) && !mProspected.contains(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
+                mProspected.insert(next.item);
+                mLast  = fmt::format("prospect {}", next.item);
+                mInner = makeProspect(next.item, kProspectLegs);
+                break;
+            }
             mLast  = fmt::format("gather {} {}", next.count, next.item);
             mInner = makeGather(next.item, next.count, 48, next.toward, true);
             // What is gathered here is for the crafts ahead: the paths of this job, the walk out
@@ -771,6 +908,10 @@ public:
             mLast  = fmt::format("smelt {} {}", next.count, shortName(next.item));
             mInner = makeSmelt(next.item, next.count);
             break;
+        case ObtainStep::Kind::Carve:
+            mLast  = fmt::format("carve {} {}", next.count, shortName(next.item));
+            mInner = std::make_unique<CarveJob>(next.count);
+            break;
         }
         if ((int)mSteps.size() >= kMaxSteps) return end(sp, fmt::format("not there after {} steps", kMaxSteps));
         mSteps.push_back(mLast);
@@ -779,7 +920,10 @@ public:
     }
 
 private:
-    static constexpr int kMaxSteps = 60;
+    static constexpr int kMaxSteps     = 60;
+    static constexpr int kProspectLegs = 8;
+
+    std::set<std::string> mProspected; // surface blocks already looked for (logs)
 
     // The last thing an obtain does, as a gather does: back to the height it started at when the
     // bot cannot walk there. Its gathers do not climb back themselves: the stone was dug, climbed

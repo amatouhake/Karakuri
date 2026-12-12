@@ -7,6 +7,7 @@
 #include "core/Pathfinder.h"
 #include "core/Scaffold.h"
 
+#include "mc/deps/core/math/Vec3.h"
 #include "mc/world/level/BlockPos.h"
 
 #include <vector>
@@ -20,12 +21,17 @@ namespace karakuri {
 
 class BlockWorld final : public path::WorldView {
 public:
-    BlockWorld(BlockSource& region, Player& player) : mRegion(region), mPlayer(player) {}
+    BlockWorld(BlockSource& region, Player& player);
     path::Cell cell(path::Pos p) const override;
 
 private:
-    BlockSource& mRegion;
-    Player&      mPlayer;
+    struct Cloud {
+        float x, y, z, radius;
+    };
+    BlockSource&       mRegion;
+    Player&            mPlayer;
+    std::vector<Cloud> mClouds; // that hurt (the dragon's breath): their cells are never entered
+    Vec3               mFeet;
 };
 
 // The cell the bot's feet are in, or the one beside it that holds it up when it stands at the edge
@@ -65,6 +71,10 @@ std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int rad
 std::vector<BlockHit> findBlocksAround(
     Player& p, BlockPos center, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr
 );
+
+// Whether clicking a block of this name uses it instead of placing a block against it (a player
+// sneaks to place against one).
+bool interactive(std::string const& name);
 
 // Hotbar slot holding a plain building block for bridging and pillaring, or -1.
 int  scaffoldSlot(Player const& p);

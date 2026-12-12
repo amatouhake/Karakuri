@@ -11,6 +11,7 @@
 
 #include "ll/api/service/Bedrock.h"
 #include "ll/api/thread/ServerThreadExecutor.h"
+#include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
@@ -161,6 +162,8 @@ json botStatus(std::string const& name) {
     auto const& seen     = BotManager::instance().observation(*sp);
     out["enclosed"]      = seen.enclosed; // walled or dug in: monsters cannot reach it
     out["threats"]       = bodyState(seen).threats; // monsters close enough to hurt it, as the reflexes count them
+    // A flee from the dragon's breath counts no threat: an agent read paused_by flee with threats 0 as stuck.
+    if (bodyState(seen).inCloud) out["in_cloud"] = true;
     out["in_water"]      = seen.inWater;
     if (seen.air < 300) out["air_seconds"] = round1(std::max(0, seen.air) / 20.0); // under water: drowning starts at 0
     if (auto level = ll::service::getLevel()) out["time_of_day"] = level->getTime() % 24000;
@@ -172,6 +175,15 @@ json botStatus(std::string const& name) {
         inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
     }
     out["inventory"] = inv;
+    // Worn, apart from the inventory: a fight swaps the helmet for a carved pumpkin and back, and agents
+    // could not tell which was on.
+    json armor = json::object();
+    using SharedTypes::Legacy::ArmorSlot;
+    for (auto [slot, name] : {std::pair{ArmorSlot::Head, "head"}, {ArmorSlot::Torso, "chest"}, {ArmorSlot::Legs, "legs"}, {ArmorSlot::Feet, "feet"}}) {
+        auto const& it = sp->getArmor(slot);
+        if (!it.isNull()) armor[name] = it.getTypeName();
+    }
+    out["armor"] = armor;
     // Blocks a path may place right now: without what the running job is getting for its own sake.
     out["scaffold"]["placeable"] = pathScaffold(*sp, i->scaffold, BotManager::instance().reserved(*sp)).count;
     return out;
@@ -256,7 +268,8 @@ json const kQueue = {{"type", "boolean"},
 json const kWait = {{"type", "number"},
                     {"description",
                      "Seconds to wait for the job to finish before returning (0 = return at once, max 45; longer jobs "
-                     "keep running: follow them with wait_for_event and the returned event_cursor)"}};
+                     "keep running: follow them with wait_for_event and the returned event_cursor; the job's job_note events from "
+                     "the wait come back in `notes`)"}};
 
 using decisions::eventJson;
 
@@ -264,6 +277,9 @@ using decisions::eventJson;
 json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> make) {
     auto name   = a.value("bot", "");
     bool queued = a.value("queue", false);
+    // The job's notes during the wait come back with the result: the cursor returned is past them, and
+    // agents never saw a fight's crystals go down, which all came in its first 45 s.
+    uint64_t before = BotManager::instance().events().lastId();
     auto start  = onGame([=]() -> json {
         need(!name.empty(), "missing string argument: bot");
         bot(name);
@@ -313,6 +329,10 @@ json startJob(json const& a, std::function<std::unique_ptr<Job>(json const&)> ma
         } else {
             held();
         }
+        json notes = json::array();
+        for (auto const& e : BotManager::instance().events().since(before, [id](Event const& e) { return e.kind == "job_note" && e.jobId == id; }, 20))
+            notes.push_back(e.detail);
+        if (!notes.empty()) out["notes"] = notes;
     }
     out["event_cursor"] = BotManager::instance().events().lastId();
     return out;
@@ -348,7 +368,7 @@ std::vector<Tool> const& tools() {
              });
          }},
         {"bot_status",
-         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state and inventory; in_water, and "
+         "A bot's position, health, hunger (0-20), current job (with `step`, what an obtain is at now), last job result, reflex state, inventory and worn `armor` (by slot); in_water, and "
          "air_seconds while its air is not full (drowning starts at 0).",
          obj({{"bot", kBot}}, {"bot"}),
          [](json const& a) { return onGame([=] { return botStatus(str(a, "bot")); }); }},
@@ -501,13 +521,18 @@ std::vector<Tool> const& tools() {
          }},
         {"obtain",
          "Get `count` of an item (default 1) into the inventory starting from whatever the bot has, even nothing: "
-         "stone_pickaxe, iron_pickaxe, furnace, torch, cobblestone, iron_ingot. It runs gather, "
-         "craft and smelt one after another as needed, making the tools, the crafting table and the furnace on the way, "
+         "stone_pickaxe, iron_pickaxe, diamond_pickaxe, furnace, torch, cobblestone, iron_ingot, bucket, water_bucket, "
+         "flint_and_steel, obsidian, carved_pumpkin (shears on a pumpkin it places). It runs gather, craft, smelt, fill "
+         "and carve one after another as needed, making the tools, "
+         "the crafting table and the furnace on the way, "
          "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
-         "the craft). It only takes blocks gather can find from where the bot is (within 48 blocks; ore beyond 16 only "
-         "where it shows): when a material is not around it fails saying which, and you move the bot and call it again "
-         "(it goes on from the inventory). Its paths do not place what it is gathering for the crafts (they place "
+         "the craft). An ore that is not in sight is looked for first (prospect: down to the height it is common at, "
+         "diamonds at y -53, then a spiral there); obsidian not in sight is made by pouring the water bucket over lava "
+         "(cast); logs or pumpkins not within 48 blocks are looked for along a spiral on the ground, and from deep down it climbs "
+         "back up to its start height for them first. Other materials it only takes where gather finds them (within 48 "
+         "blocks): when one is not around it fails saying which, and you move the bot and call it again (it goes on from "
+         "the inventory). Its paths do not place what it is gathering for the crafts (they place "
          "something else or dig), and it walks back up to the height it started at when the work left it in a hole "
          "(data: climbed_out). Done with the steps it ran (data: item, count, steps); failed, with the "
          "same, when a step failed twice or nothing is known to give the item. Replaces the current job.",
@@ -519,6 +544,61 @@ std::vector<Tool> const& tools() {
                  return makeObtain(str(a, "item"), count);
              });
          }},
+        {"prospect",
+         "Look for blocks that are not in sight: down to the height their ore is common at (diamond_ore y -53, "
+         "gold_ore -16, iron_ore 16, lava and obsidian -53), then up to 8 legs of 32 blocks in a square spiral there, "
+         "digging through what is in the way. Ends where the first comes in sight (data: found, bot_at), so gather it "
+         "next. Blocks with no known height (logs) are looked for on the ground along the same spiral.",
+         obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "block"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeProspect(str(a, "block"), 8); }); }},
+        {"fill",
+         "Fill an empty bucket from the nearest source of a liquid in sight (\"water\" or \"lava\").",
+         obj({{"bot", kBot}, {"liquid", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "liquid"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeFill(str(a, "liquid")); }); }},
+        {"cast",
+         "Make obsidian: pour the water bucket into the cell over the nearest lava source in sight, wait for it to set, "
+         "and take the water back. Mine the obsidian next with a diamond pickaxe (gather obsidian).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeCast(); }); }},
+        {"shoot",
+         "Shoot the bow at the nearest entity of a type within 48 blocks (blaze, ghast, ender_crystal, ender_dragon, "
+         "skeleton, ...; omit type for the nearest monster) until it is gone, the arrows run out or two minutes pass. "
+         "Needs a bow and arrows in the inventory. The aim allows for the arrow's drop and leads a moving target "
+         "(data: arrows).",
+         obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeShoot(a.contains("type") ? str(a, "type") : std::string(), 48); }); }},
+        {"fight_dragon",
+         "In the End: fight the Ender Dragon until it is dead. First the end crystals on the pillars, each shot from a "
+         "place on the ground the arrows clear the pillar from. The two in cages of iron bars, and any it misses three "
+         "times, are left: the dragon heals from them while it flies, so its health goes up between its sits and the "
+         "fight takes longer (4 to 23 minutes in the runs seen), but it still ends; that is not a stuck job, and climbing "
+         "to a cage killed bots in four of five tries, so it is not offered. Then the dragon: hit with the sword from "
+         "behind while it sits on the portal in the middle (arrows glance off it then), shot when it flies near. Needs a "
+         "bow and about 100 arrows, a sword, blocks; armor (all iron or better) and food help, and so does a carved_pumpkin "
+         "(obtain makes one: shears on a pumpkin): it is worn for the fight in place of the helmet, and endermen, everywhere in the End, then "
+         "no longer turn on the bot when it looks at them (without one they hit it 3 to 51 times a fight). Its breath and fireballs "
+         "are run from by the flee reflex, and it eats as it goes. A bot that dies in the End leaves everything it "
+         "carried there and comes back in the Overworld with nothing. Sends job_note events (crystals down, the dragon "
+         "sitting and flying off, the bot down to 8 health or less). Afterwards walk into the exit portal with enter_portal. "
+         "Data: arrows (shot; ones picked up again are not taken off, so the inventory may show fewer gone), hits, "
+         "dragon_health (of 200; 0 once dead), crystals_skipped (left standing), crystals_caged (of those, in cages), "
+         "lowest_health (the bot's). If the bot dies, the failed result says where the fight was.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(false); }); }},
+        {"build_portal",
+         "Build a Nether portal frame two blocks in front of the bot (along the x axis) and light it: 10 obsidian, "
+         "4 other blocks for the corners (cobblestone, dirt, ...) and flint_and_steel in the inventory. Clears what is "
+         "in the way and puts ground under the bottom row. Done with the lit portal's place (data: portal).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeBuildPortal(); }); }},
+        {"enter_portal",
+         "Walk into the nearest portal block within 16 and stay until the bot is in the other dimension (a few "
+         "seconds). Paths never go through a portal otherwise. A bot that just came through steps out and back in. "
+         "In the End with no portal in sight it walks to the middle and waits up to 30 s for the exit portal (it forms "
+         "some seconds after the dragon dies). "
+         "Done with the dimension it is in now (data: dimension; night: true when it comes out in the Overworld at night).",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeEnterPortal(); }); }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "
@@ -661,12 +741,15 @@ std::vector<Tool> const& tools() {
          "the result as fields; bot_at is where the job left the bot and walked how many blocks it moved it, table and furnace where craft and smelt found or "
          "placed theirs, left_behind the drops a gather could not pick up; a job that broke or placed blocks adds blocks_broken (path_broke of them "
          "on its way), level (blocks above or below the height it started at) and way_out: none when the bot cannot walk back to "
-         "that height without breaking or placing a block, as in a pit it dug), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
+         "that height without breaking or placing a block, as in a pit it dug, walk when it can, and left out when the few blocks "
+         "looked at do not settle it), job_paused and job_resumed (a reflex took the body from the job, or gave it back), "
+         "job_note (a milestone of a long job, such as fight_dragon's crystals going down and the dragon sitting and flying off), "
          "reflex (none/surface/flee/fight/eat), hurt, died, respawned, spawned, removed, chat (someone spoke: data has from, "
          "message and the speaker's block position x y z, and bot=true when a bot said it; it matches any bot filter), "
          "and the world events dusk (about 75 s "
          "before night), night and day. "
-         "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list. `missed` in the "
+         "Returns as soon as something matches, or after timeout_seconds (max 45) with an empty list; with a bot given, an "
+         "empty result adds `now`: that bot's job, its step, the reflex holding it and its health. `missed` in the "
          "result counts events between `after` and the oldest one still kept, when the reader fell that far behind.",
          obj({{"after", kInt}, {"bot", kBot}, {"kinds", {{"type", "array"}, {"items", {{"type", "string"}}}}},
               {"timeout_seconds", {{"type", "number"}}}},
@@ -694,6 +777,23 @@ std::vector<Tool> const& tools() {
              json     out{{"events", list}, {"cursor", cursor}};
              // The log keeps the last 2048 events: say so when the reader fell behind that.
              if (auto missed = BotManager::instance().events().missedSince(after)) out["missed"] = missed;
+             // Agents following a long job filter to its end and get empty waits for minutes; the
+             // job's step then was what they polled bot_status for.
+             if (evs.empty() && !botName.empty()) {
+                 auto now = onGame([=]() -> json {
+                     auto i = BotManager::instance().info(botName);
+                     if (!i) return json::object();
+                     json n{{"job", i->job.empty() ? json(nullptr) : json(i->job)}, {"reflex", i->reflex}};
+                     if (!i->jobStep.empty()) n["step"] = i->jobStep;
+                     if (!i->pausedBy.empty()) n["paused_by"] = i->pausedBy;
+                     if (auto* sp = i->player) {
+                         n["health"]    = sp->getHealth();
+                         n["dimension"] = (int)sp->getDimensionId();
+                     }
+                     return n;
+                 });
+                 if (!now.empty() && !now.contains("error")) out["now"] = now;
+             }
              return out;
          }},
     };
