@@ -73,6 +73,9 @@ ItemCounts  inventoryCounts(Player const& p);
 // The inventory, the armor worn and the off hand: what obtain plans from (worn armor and a held
 // shield are had).
 ItemCounts  carriedCounts(Player const& p);
+// Takes up to `count` worn pieces named `name` off into free inventory slots, for a give or a chest
+// that names them (obtain puts armor on as it is made). Returns how many came off.
+int takeOffWorn(Player& p, std::string const& name, int count);
 
 // The hotbar slot holding the item `name` (minecraft:dirt), or -1.
 int hotbarSlotOf(Player const& p, std::string const& name);
