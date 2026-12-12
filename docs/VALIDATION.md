@@ -291,6 +291,25 @@ spawners stand lower, in halls: from (300, 46, 900), on `8aebb01b…` (fleeing w
 against 10 at most at (196, 70, 494) in nb5 to nb8), once off a ledge into the lava sea with its water and cauldrons used up. Two runs in one world from one place are not two draws: their way there
 was the same block for block.
 
+From a start that found the spawner at (-375, 56, 491) after 17.8 min, nb9 (`8aebb01b…`) died there four times in 94 min with four rods at most.
+Coming up 10 blocks below a spawner lower than y 70 rather than at y 60 (`e64f1121…`, not kept): nb11 had six rods after 50.5 min at
+(257, 56, 1086) with three deaths; nb12 at (-375, 56, 491) died twice and spent its last 97 of 150 min in a loop of fleeing out of a hole it had
+dug and digging in again (215 times: four monsters about at full health each time it stepped out). Both first lives died in the spawner's room
+all the same: the hunt, with no clear shot from below, walked up into it, met 6 to 23 monsters, ran, and walked back in once calm.
+
+Short runs under those two spawners (`tools/scenario.py`'s probe from y 15 below each, the world reset each time, 40 min, four lives; a run
+succeeds with six rods), on `8aebb01b…` against `87ef3358…` (its tree, not walking into three monsters or more nor back for 3 minutes within
+10 blocks of where a reflex took over among them):
+
+| spawner | `8aebb01b…` | `87ef3358…` |
+|---|---|---|
+| (257, 56, 1086) | 0 of 5 (deaths 3, 4, 4, 3, 4) | 3 of 7 (8.5 min no death, 36.7 min two, 21.7 min one; four failures with 4, 3, 4, 4 deaths) |
+| (-375, 56, 491) | 1 of 4 (29.1 min, three deaths; failures with 4, 4 and 0 deaths, the last in the hole loop) | 3 of 6 (19.8 min no death, 13.2 and 37.3 min two; failures with 4, 4, 4 deaths) |
+| (196, 70, 494), from y 15 | 1 of 1 (21.0 min, one death) | 1 of 1 (16.6 min, no death) |
+
+**1 of 9 against 6 of 13 under the low spawners**, the successes in a first life 0 against 2. Few runs: by Fisher's exact test the
+difference is short of the usual 5 % (two-sided p about 0.16).
+
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
 fw10 but with eight water buckets and three cauldrons a life, which filled it sooner) died at 26.1 and 14.2 min without a

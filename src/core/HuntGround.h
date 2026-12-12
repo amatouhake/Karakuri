@@ -55,6 +55,26 @@ inline bool huntTunnelsOut(int crowd, bool enclosed, int tried) {
     return enclosed && crowd >= kHuntCrowd && tried < kHuntTunnels;
 }
 
+// Where a walk for a shot or to a spawner does not go: among a crowd, or back where a flee or a dig-in
+// lately drove the bot from. At fortresses whose spawners stand in halls, bots with no shot from below
+// walked up into the spawner's room, met 6 to 23 monsters, ran, and walked back in once calm, four times
+// in a row, until wither skeletons struck them from 20 to dead in 3 s (VALIDATION.md, nb12).
+struct Crowded {
+    float     x, y, z;
+    long long at; // ticks
+};
+inline constexpr float     kHuntFledNear = 10.0f;    // blocks from a place fled
+inline constexpr long long kHuntFledFor  = 20 * 180; // ticks it is kept away from
+
+inline bool huntFledNear(std::vector<Crowded> const& fled, float x, float y, float z, long long now) {
+    for (auto const& c : fled)
+        if (now - c.at <= kHuntFledFor && (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y) + (c.z - z) * (c.z - z) <= kHuntFledNear * kHuntFledNear)
+            return true;
+    return false;
+}
+// Whether to walk to a place with `crowd` monsters (other than the target) within kHuntCrowdIn of it.
+inline bool huntWalksTo(int crowd, bool fledNear) { return crowd < kHuntCrowd && !fledNear; }
+
 // Which way (dx, dz) the `nth` try goes: the axis leading most away from the crowd first. (awayX,
 // awayZ) is the bot's place less the crowd's middle.
 struct TunnelWay {

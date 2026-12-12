@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <map>
 #include <set>
 
@@ -42,6 +43,16 @@ std::vector<ColumnXZ>& looked(std::string const& bot) {
     return m[bot];
 }
 
+// Where each bot met a crowd lately (a reflex took the body there), by its name: the hunt is sent again after
+// every stop, and walked straight back.
+std::vector<Crowded>& fledFrom(std::string const& bot) {
+    static std::map<std::string, std::vector<Crowded>> m;
+    return m[bot];
+}
+long long nowTicks() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 50;
+}
+
 class HuntJob final : public Job {
 public:
     HuntJob(std::string type, std::string item, int count, float radius)
@@ -57,6 +68,13 @@ public:
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
         if (mInner) mInner->pause(sp);
+        if (int n = huntedNear(sp, kHuntCrowdIn, nullptr, true); n >= kHuntCrowd) {
+            auto  f    = sp.getFeetPos();
+            auto& fled = fledFrom(sp.getRealName());
+            fled.push_back({f.x, f.y, f.z, nowTicks()});
+            if (fled.size() > 16) fled.erase(fled.begin());
+            logger().info("{} hunt: {} monsters about where a reflex took over, ({:.0f},{:.0f},{:.0f}): not walked back to for a while", sp.getRealName(), n, f.x, f.y, f.z);
+        }
     }
     void cancel(SimulatedPlayer& sp) override {
         if (mInner) mInner->cancel(sp);
@@ -221,6 +239,10 @@ public:
                 // Shot at from behind a wall (a fortress's pillars, the rock a bot came through):
                 // walked nearer, up to three times for one, rather than given up on.
                 bool blocked = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "blocked"; });
+                if (blocked && target && target->isAlive() && !walksTo(sp, target->getPosition(), mTargetKey)) {
+                    mSkipped.insert(mTargetKey);
+                    return JobStep::running();
+                }
                 if (blocked && target && target->isAlive() && ++mApproaches[mTargetKey] <= 3) {
                     auto p = target->getPosition();
                     // Nearer than it is now: one already within 5 blocks (a blaze over the hole of a dig-in)
@@ -269,7 +291,12 @@ public:
                 if (auto found = nearestSpawner(sp)) {
                     ++mSpawnerWaits;
                     auto at = *found;
-                    if (Vec3{at.x + 0.5f, (float)at.y, at.z + 0.5f}.distanceTo(sp.getFeetPos()) > 12.0f) {
+                    Vec3 mid{at.x + 0.5f, (float)at.y, at.z + 0.5f};
+                    if (mid.distanceTo(sp.getFeetPos()) > 12.0f && !walksTo(sp, mid, 0)) {
+                        mSpawnerWaits = kSpawnerWaits; // on through the fortress instead
+                        return JobStep::running();
+                    }
+                    if (mid.distanceTo(sp.getFeetPos()) > 12.0f) {
                         logger().info("{} hunt: walking to the blaze spawner at ({},{},{})", sp.getRealName(), at.x, at.y, at.z);
                         mInner   = makePathGoto(at, 8.0f);
                         mWalking = true;
@@ -363,7 +390,7 @@ public:
                     hasItem(sp, "minecraft:arrow");
         if (!mShooting && bestD > kNear) {
             // A third walk to the same one that ends no nearer is one that cannot be reached.
-            if (++mApproaches[mTargetKey] > 3) {
+            if (++mApproaches[mTargetKey] > 3 || !walksTo(sp, best->getPosition(), mTargetKey)) {
                 mSkipped.insert(mTargetKey);
                 return JobStep::running();
             }
@@ -418,6 +445,19 @@ private:
             }
         }
         return best;
+    }
+
+    // Whether a walk to `at` is taken (core/HuntGround.h): not among a crowd, nor back where one met the bot lately.
+    bool walksTo(SimulatedPlayer& sp, Vec3 const& at, int64_t except) {
+        AABB box{at - Vec3{kHuntCrowdIn, kHuntCrowdIn, kHuntCrowdIn}, at + Vec3{kHuntCrowdIn, kHuntCrowdIn, kHuntCrowdIn}};
+        int  crowd = 0;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
+            if (a && a->isAlive() && a->getOrCreateUniqueID().rawID != except && hostileTo(*a, sp) && a->getPosition().distanceTo(at) <= kHuntCrowdIn) ++crowd;
+        bool fled = huntFledNear(fledFrom(sp.getRealName()), at.x, at.y, at.z, nowTicks());
+        if (huntWalksTo(crowd, fled)) return true;
+        logger().info("{} hunt: not walking to ({:.0f},{:.0f},{:.0f}): {}", sp.getRealName(), at.x, at.y, at.z,
+                      fled ? "a crowd met the bot there lately" : fmt::format("{} monsters there", crowd));
+        return false;
     }
 
     // How many of the hunted, if they are after the bot's kind (monsters), are within `r` of it, and the

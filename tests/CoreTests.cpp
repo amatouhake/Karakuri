@@ -1265,6 +1265,13 @@ void huntGround() {
     check(!huntTunnelsOut(2, true, 0), "two: fought at the mouth");
     check(!huntTunnelsOut(8, false, 0), "in the open: no hole to tunnel from");
     check(!huntTunnelsOut(8, true, kHuntTunnels), "tried enough");
+    check(huntWalksTo(2, false), "a walk for a shot to a blaze with two others by it");
+    check(!huntWalksTo(3, false), "...not among three");
+    check(!huntWalksTo(0, true), "...nor back where it fled from lately");
+    std::vector<Crowded> fled{{0, 56, 0, 1000}};
+    check(huntFledNear(fled, 6, 54, 5, 2000), "fled from lately, 8 blocks off");
+    check(!huntFledNear(fled, 12, 56, 0, 2000), "...not 12 off");
+    check(!huntFledNear(fled, 0, 56, 0, 1000 + kHuntFledFor + 1), "...nor long ago");
     auto way = huntTunnelWay(-5, 2, 0);
     check(way.dx == -1 && way.dz == 0, "the crowd to the east: west first");
     way = huntTunnelWay(-5, 2, 1);
