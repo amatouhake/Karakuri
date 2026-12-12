@@ -313,7 +313,7 @@ difference is short of the usual 5 % (two-sided p about 0.16).
 The fixes made in review of the five pull requests (fight reach of 16 for an armed bot, no rest where the world does not heal,
 the creeper rule under a shield, a fireball arc only from blazes and ghasts, a lava escape not held back for a cauldron trip,
 among others) on reflex and fire scenarios (second lab, `87ef3358…` before, `f5b25b9a…` after, with all of them but the last
-three, which touch the obtain job and the death spots; an in-between build `f630971b…` with the first half):
+two, which touch the obtain job and the death spots; an in-between build `f630971b…` with the first half):
 
 | scenarios | `87ef3358…` | `f630971b…` | `f5b25b9a…` |
 |---|---|---|---|
