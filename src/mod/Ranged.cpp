@@ -53,7 +53,12 @@ public:
             if (!mFlying.empty() && mTicks - mLastShot < 60) return JobStep::running();
             return finish(sp, JobStep::done(fmt::format("{} arrows shot", mShots)));
         }
-        if (inventoryCounts(sp)["minecraft:arrow"] == 0) return finish(sp, JobStep::fail(fmt::format("out of arrows after {}", mShots)));
+        if (inventoryCounts(sp)["minecraft:arrow"] == 0) {
+            // The last arrow still on its way (or not seen yet, a tick or two after it left): it may yet
+            // hit, and a kill is no failure.
+            if (mShots > 0 && mTicks - mLastShot < 60 && (!mFlying.empty() || mTicks - mLastShot < 5)) return JobStep::running();
+            return finish(sp, JobStep::fail(fmt::format("out of arrows after {}", mShots)));
+        }
         int slot = bringToHotbar(sp, "minecraft:bow");
         if (slot < 0) return finish(sp, JobStep::fail("no bow"));
         if (sp.getSelectedItemSlot() != slot) {
