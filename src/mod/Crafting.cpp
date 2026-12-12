@@ -936,6 +936,7 @@ public:
                 if (mLast == mFailed) return end(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
                 mFailed = mLast;
                 mWhy    = r.reason;
+                if (mLast.starts_with("gather") && mLast.find("obsidian") != std::string::npos) mObsidianFailed = true;
                 // An ore in sight that the gather would not break (beside water under the ground)
                 // is looked for elsewhere (seen: the only iron in reach beside water, and the order failed).
                 if (!mGathering.empty() && prospectDepth(mGathering) && ++mAwayTries[mGathering] <= 2) mAway.insert(mGathering);
@@ -952,8 +953,10 @@ public:
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
-        // Not after its gather failed (beside water or lava): then it is cast anew, and that takes the water.
-        near.obsidian = !mFailed.starts_with("gather") && !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
+        // Not after its gather failed (beside water or lava): then it is cast anew, and that takes the water. For
+        // the rest of the order, not only the next step: a bucket filled in between made the same gather fail
+        // again and again.
+        near.obsidian = !mObsidianFailed && !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
         auto t0      = std::chrono::steady_clock::now();
         // Made on the way (iron armor before the deep ores): worn before the next step.
         for (auto const& name : wearBetterArmor(sp)) logger().info("{} obtain {}: put on {}", sp.getRealName(), shortName(mItem), shortName(name));
@@ -1137,6 +1140,7 @@ private:
     std::vector<std::string>                       mSteps;  // what was run, in order
     std::string                                    mLast;   // the step running, or the last one run
     std::string                                    mFailed; // the last step, when it failed
+    bool                                           mObsidianFailed{false}; // a gather of obsidian failed in this order
     std::string                                    mFoundLast; // the last step that ended done
     int                                            mFound{0};  // how many times running it did
     std::string                                    mWhy;
