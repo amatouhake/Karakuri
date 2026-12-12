@@ -115,7 +115,9 @@ void BotManager::pickedUpPart(SimulatedPlayer& sp, DeathSpot const& d, int got) 
 }
 
 void BotManager::forgetDeath(SimulatedPlayer& sp, DeathSpot const& d) {
-    if (auto* bot = find(sp.getRealName())) forgetDeaths(bot->deaths, d.x, d.y, d.z, d.dimension, 16);
+    // The pick-up looks 16 around the bot; what lay at a death scatters a few blocks.
+    auto p = sp.getFeetPos();
+    if (auto* bot = find(sp.getRealName())) forgetDeaths(bot->deaths, d, p.x, p.y, p.z, 12);
 }
 
 nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {

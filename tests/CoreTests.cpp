@@ -511,7 +511,7 @@ void deathSpots() {
     noteDeath(d, {9, 2, 3, 0, 7, 30});
     check(deathToRecover(d, 0)->items == 7, "one in this dimension first");
     check(deathToRecover(d, 2)->items == 90, "with none here, the one with the most");
-    forgetDeaths(d, 2, 2, 3, 1, 16);
+    forgetDeaths(d, d[0], 2, 2, 3, 12);
     check(d.size() == 1 && deathToRecover(d, 0)->items == 7, "picked up: both piles by it are done with");
     d.clear();
     noteDeath(d, {40, 2, 3, 0, 64, 40});
@@ -521,6 +521,11 @@ void deathSpots() {
     check(deathToRecover(d, 0)->items == 20, "a pile picked up at with one item out of reach: the other next");
     pickedUpPart(d, *deathToRecover(d, 0), 0);
     check(deathToRecover(d, 0)->items == 20, "both tried once: the one with more left in it");
+    d.clear();
+    noteDeath(d, {0, 0, 0, 0, 30, 60});
+    noteDeath(d, {15, 0, 0, 0, 40, 70});
+    forgetDeaths(d, d[1], 19, 0, 0, 12); // picked up at 15 from 19: the one at 0 was out of reach
+    check(d.size() == 1 && d[0].x == 0, "picked up: a pile beyond the bot's reach is kept");
     for (int i = 0; i < 9; ++i) noteDeath(d, {0, 0, 0, 0, 1 + i, i});
     check(d.size() == kDeathsKept, "a few are kept");
 }

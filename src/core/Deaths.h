@@ -51,11 +51,14 @@ inline void pickedUpPart(std::vector<DeathSpot>& deaths, DeathSpot const& at, in
         }
 }
 
-// Deaths within `r` blocks of a place the bot has picked up at are done with.
-inline void forgetDeaths(std::vector<DeathSpot>& deaths, float x, float y, float z, int dimension, float r) {
+// Picked up at `at` from where the bot stood (x, y, z) with nothing left there: that death is done with, and
+// so are others within `r` of the bot, whose drops the pick-up reached too. Measured from the bot, not from
+// the death: a pile 15 blocks past the one gone back to was beyond the pick-up's reach and was forgotten.
+inline void forgetDeaths(std::vector<DeathSpot>& deaths, DeathSpot const& at, float x, float y, float z, float r) {
     std::erase_if(deaths, [&](DeathSpot const& d) {
+        if (d.tick == at.tick && d.dimension == at.dimension && d.x == at.x && d.y == at.y && d.z == at.z) return true;
         float dx = d.x - x, dy = d.y - y, dz = d.z - z;
-        return d.dimension == dimension && dx * dx + dy * dy + dz * dz <= r * r;
+        return d.dimension == at.dimension && dx * dx + dy * dy + dz * dz <= r * r;
     });
 }
 
