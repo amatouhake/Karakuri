@@ -270,6 +270,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 
     float nearest = 1e30f;
     std::vector<float> shooters; // the directions of those counted that shoot from out of reach
+    // ...and only of those whose shots a raised shield is for (the block reflex rises for fireballs, not arrows).
     bool               allShoot = true, allRanged = true;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
@@ -298,6 +299,8 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         allRanged = allRanged && p.ranged;
         if (!p.ranged || d <= kInHand) {
             b.melee  = std::min(b.melee, d);
+            allShoot = false;
+        } else if (!p.shootsFire) {
             allShoot = false;
         } else {
             shooters.push_back(std::atan2(m.z - o.eyeZ, m.x - o.eyeX) * 57.29578f);

@@ -144,7 +144,8 @@ public:
         bool  shot    = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !many && !s.inFire && !(s.burning && s.canDouse) &&
                       s.health > fleeStart(s);
         bool block = creeper || shot;
-        Reflex onLand = chooseOnLand(s);
+        mBlocksCreeper = creeper;
+        Reflex onLand  = chooseOnLand(s);
         if (mSurfacing) {
             mAirTicks = s.submerged ? 0 : mAirTicks + 1;
             if (mAirTicks >= mCfg.surfaceHoldTicks) mSurfacing = false;
@@ -196,7 +197,7 @@ public:
             mCalm      = 0;
             mAnyHealth = false;
             mCurrent     = Reflex::None; // fall through: maybe fight or eat now
-        } else if ((creeperClose(s) && !shielded(s)) || (s.threatNear && s.health <= fleeStart(s) && !standAndFight(s)) || anyHealthDanger(s)) {
+        } else if ((creeperClose(s) && !mBlocksCreeper) || (s.threatNear && s.health <= fleeStart(s) && !standAndFight(s)) || anyHealthDanger(s)) {
             mCalm      = 0;
             mAnyHealth = anyHealthDanger(s);
             return mCurrent = Reflex::Flee;
@@ -250,6 +251,9 @@ public:
     // with other monsters near: a bot standing behind its shield with two zombies beside it went from
     // 20 to 2, where without a shield, running, none fell under 17.
     [[nodiscard]] bool shielded(BodyState const& s) const { return s.shield && !mBlockSpent && !s.threatNear; }
+    // Whether this tick's choice blocks the creeper: only then is it not run from (a shield in hand is not
+    // enough: a fusing one 7 to 16 off is too far to block, and was neither blocked nor run from).
+    bool mBlocksCreeper{false};
     void                 reset() {
         mCurrent     = Reflex::None;
         mCalm        = 0;
