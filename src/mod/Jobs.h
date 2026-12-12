@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+class BlockSource;
 class SimulatedPlayer;
 
 namespace karakuri {
@@ -91,15 +92,20 @@ std::unique_ptr<Job> makeObtain(std::string item, int count);
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item = {}, bool stay = false);
 // Looks for blocks matching `pattern` that are not in sight: down to the height their ore is common
 // at (core/Prospect.h), then up to `legs` legs of 32 blocks in a square spiral there. Ends where the
-// first one comes in sight.
-std::unique_ptr<Job> makeProspect(std::string pattern, int legs);
+// first one comes in sight. `away`: the ones in sight when it starts do not count (a gather found
+// none of them it could break).
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs, bool away = false);
 // Fills an empty bucket from the nearest source of `liquid` ("water", "lava") in sight.
 std::unique_ptr<Job> makeFill(std::string liquid);
 // Pours the water bucket over the nearest lava source in sight with air over it, waits for the
 // obsidian, and takes the water back.
 std::unique_ptr<Job> makeCast();
 // Whether a lava source with air over it is in sight (what makeCast works on).
+// The douse reflex: the water bucket at the feet puts the fire out, and the water is taken back.
+std::unique_ptr<Job> makeDouse();
 bool castableLavaInSight(SimulatedPlayer& sp);
+// A lava source with air over it, which the water bucket turns to obsidian.
+bool castableLava(BlockSource& region, BlockPos const& p);
 // Builds a Nether portal frame two blocks in front of the bot (10 obsidian, 4 other blocks for the
 // corners) and lights it with flint and steel.
 std::unique_ptr<Job> makeBuildPortal();
@@ -142,6 +148,8 @@ std::unique_ptr<Job> makeGive(std::string player, std::string item, int count);
 // of them, and digs in (or pillars up) when it gets a moment or is cornered. Holds still once
 // enclosed.
 std::unique_ptr<Job> makeFlee();
+// Digs in where the bot stands and waits there (the rest reflex: low health, nothing near).
+std::unique_ptr<Job> makeRest();
 // Sleeps in a bed nearby (or one placed from the inventory) until morning. Night only.
 std::unique_ptr<Job> makeSleep();
 // Walls the bot in with scaffold blocks (four sides at feet and head height, and a roof) and
@@ -163,6 +171,9 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // about to break it).
 // `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
 std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
+// Kills entities of `type` (cow, chicken, spider, enderman, blaze, ...) within `radius`, nearest
+// first, picking up what they drop, until `count` more of `item` are in the inventory.
+std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius = 48.0f);
 // Attacks `target`, or the nearest monster within `radius` when no target is given.
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius = 16.0f);
 

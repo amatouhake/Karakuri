@@ -62,6 +62,9 @@ int countOf(Player const& p, std::string const& name) {
     return n;
 }
 
+// The same with what it wears: a piece taken off to be given is counted before and after alike.
+int heldCount(Player const& p, std::string const& name) { return countOf(p, name) + carriedCounts(p)[name] - inventoryCounts(p)[name]; }
+
 // Walks after a player: a goto to where the player stands, aimed again when the player has moved
 // on. `near` is how close it gets.
 class Chase {
@@ -183,7 +186,7 @@ public:
             return result(sp, target, "");
         }
         if (++mTicks > 20 * 120) return JobStep::fail(fmt::format("did not get to {} in two minutes", mPlayer));
-        int have = countOf(sp, mItem);
+        int have = heldCount(sp, mItem);
         if (have == 0) return JobStep::fail(fmt::format("no {} in the inventory", shortName(mItem)));
         if (mCount > have) return JobStep::fail(fmt::format("only {} {} in the inventory", have, shortName(mItem)));
         std::string failed;
@@ -198,6 +201,8 @@ public:
         mTheirs  = countOf(*target, mItem);
         mMine    = have;
         int want = mCount > 0 ? mCount : have;
+        // Worn pieces off into the pack this tick, before the armor reflex puts them back on.
+        if (int short_ = want - countOf(sp, mItem); short_ > 0) takeOffWorn(sp, mItem, short_);
         auto& inv = sp.getInventory();
         for (int i = 0; i < inv.getContainerSize() && mDropped < want; ++i) {
             ItemStack it = inv.getItem(i);
@@ -217,7 +222,7 @@ public:
 private:
     JobStep result(SimulatedPlayer& sp, Player* target, std::string const& why) {
         // Counted from the inventories: what left the bot's, and what the player's gained.
-        int gone = mMine - countOf(sp, mItem);
+        int gone = mMine - heldCount(sp, mItem); // not a piece still worn
         int got  = target ? std::max(0, countOf(*target, mItem) - mTheirs) : 0;
         auto msg = fmt::format("dropped {} {} in front of {}; {} picked up {}", gone, shortName(mItem), mPlayer, mPlayer, got);
         if (!why.empty()) msg += ": " + why;

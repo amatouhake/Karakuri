@@ -70,11 +70,20 @@ bool withinReach(Player const& p, Vec3 const& target, float reach = kReach);
 std::string describe(SimulatedPlayer& sp);
 std::string inventorySummary(Player const& p);
 ItemCounts  inventoryCounts(Player const& p);
+// The inventory and the armor worn: what obtain plans from (worn armor is had).
+ItemCounts  carriedCounts(Player const& p);
+// Takes up to `count` worn pieces named `name` off into free inventory slots, for a give or a chest
+// that names them (obtain puts armor on as it is made). Returns how many came off.
+int takeOffWorn(Player& p, std::string const& name, int count);
 
 // The hotbar slot holding the item `name` (minecraft:dirt), or -1.
 int hotbarSlotOf(Player const& p, std::string const& name);
 // Whether the inventory (hotbar or not) holds the item.
 bool hasItem(Player const& p, std::string const& name);
+// The cell the feet are in (a bot standing on a block has its feet a hair under the next whole number).
+BlockPos feetCell(Player const& p);
+// Whether a cell the body stands in, by its corners, holds fire or lava (the body is 0.6 wide).
+bool touchesFire(Player& p);
 // Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
 int bringToHotbar(Player& p, std::string const& name);
 
@@ -86,5 +95,8 @@ std::optional<std::string> putOnPumpkin(Player& p);
 // Back to the helmet `helmet` names if it is in the inventory, the pumpkin into its slot; with ""
 // any helmet there (a fight started again under the pumpkin does not know which one it was).
 void takeOffPumpkin(Player& p, std::string const& helmet);
+// Puts on, for each slot, the best armor in the inventory that beats what is worn there (never over
+// a carved pumpkin). Returns the names put on.
+std::vector<std::string> wearBetterArmor(Player& p);
 
 } // namespace karakuri

@@ -76,6 +76,7 @@ struct SeenFireball {
 struct Observation {
     float health{20};
     float hunger{20};
+    bool  heals{true}; // the world's natural regeneration is on
     bool  hasFood{false};
     bool  armed{false};
     int   armor{0};                // armor points worn (20: all diamond, 15: all iron)
@@ -192,6 +193,10 @@ inline constexpr float kCreeperBeside = 2.5f;   // a creeper this near counts, s
 struct Senses {
     float melee{6};    // a monster this close can hurt the bot...
     float ranged{14};  // ...one that shoots, from here
+    // ...and from here when the bot is armed and goes for it: a skeleton shot an armed bot ten times from
+    // 14.7 to 15.3 blocks. Not for an unarmed one, which only runs: counted to 16 it ran on in the open
+    // instead of digging in (pack_unarmed: one dead and one at 4 in 20, against none on 14).
+    float rangedArmed{16};
     float creeper{20}; // past where the creeper reflex lets go (16)
     float deadly{64};  // an angry enderman teleports back to its target: it lost the bot at 24 blocks and returned
 };
@@ -209,6 +214,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     BodyState b;
     b.health         = o.health;
     b.hunger         = o.hunger;
+    b.heals          = o.heals;
     b.hasFood        = o.hasFood;
     b.armed          = o.armed;
     b.armored        = o.armor >= kArmorAgainstDeadly;
@@ -242,7 +248,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
         // One that shoots, from farther than a hand reaches only if it sees the bot: three skeletons
         // in the stronghold's next halls, behind stone, made a bot in diamond armor run at full health.
-        if (d > (p.ranged && m.sees ? s.ranged : s.melee)) continue;
+        if (d > (p.ranged && m.sees ? (o.armed ? s.rangedArmed : s.ranged) : s.melee)) continue;
         b.threatNear = true;
         if (p.weak) continue;
         ++b.threats;

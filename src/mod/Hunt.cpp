@@ -1,0 +1,224 @@
+// Hunting: killing animals or monsters of one type until enough of a drop is in the inventory
+// (feathers, string, ender pearls, blaze rods, meat). No recipe makes these.
+
+#include "mod/Jobs.h"
+
+#include "mod/Game.h"
+#include "mod/Mod.h"
+#include "core/Prospect.h"
+
+#include "mc/server/SimulatedPlayer.h"
+#include "mc/world/level/Level.h"
+#include "mc/world/level/BlockSource.h"
+#include "mc/world/phys/AABB.h"
+
+#include <ll/api/service/Bedrock.h>
+
+#include <cmath>
+#include <map>
+#include <set>
+
+namespace karakuri {
+
+namespace {
+
+std::string shortName(std::string const& name) { return name.rfind("minecraft:", 0) == 0 ? name.substr(10) : name; }
+
+class HuntJob final : public Job {
+public:
+    HuntJob(std::string type, std::string item, int count, float radius)
+    : mType(type.find(':') == std::string::npos ? "minecraft:" + type : std::move(type)),
+      mItem(item.find(':') == std::string::npos ? "minecraft:" + item : std::move(item)),
+      mCount(count),
+      mRadius(radius) {}
+
+    std::string describe() const override { return fmt::format("hunt {} for {} {}", shortName(mType), mCount, shortName(mItem)); }
+    std::unique_ptr<Job> again() const override { return std::make_unique<HuntJob>(mType, mItem, std::max(1, mCount - mGot), mRadius); }
+    std::string doing() const override { return fmt::format("{} killed, {} of {} {} so far", mKills, mGot, mCount, shortName(mItem)); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+    void cancel(SimulatedPlayer& sp) override {
+        if (mInner) mInner->cancel(sp);
+        mInner.reset();
+        Job::cancel(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        int have = inventoryCounts(sp)[mItem];
+        if (!mStarted) {
+            mStarted = true;
+            mFrom    = have;
+        }
+        mGot = std::max(0, have - mFrom);
+        if (!mStart) mStart = ColumnXZ{(int)std::floor(sp.getPosition().x), (int)std::floor(sp.getPosition().z)};
+        // Walking a search leg: looked around every second, and the walk dropped for what is seen.
+        if (mInner && mWalking) {
+            ++mTicks;
+            if (mTicks % 20 == 0 && nearest(sp)) {
+                mInner->cancel(sp);
+                mInner.reset();
+                mWalking = false;
+            } else {
+                auto r = mInner->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mInner.reset();
+                mWalking = false;
+                if (r.state == JobState::Failed && ++mLegFails >= 3)
+                    return end(JobStep::fail(fmt::format("three search legs failed: {}", r.reason)));
+                if (r.state != JobState::Failed) mLegFails = 0;
+            }
+        }
+        // Walking up to one seen far off: the game's own navigation, which the attack follows, did
+        // not get a bot to a cow 44 blocks off in a minute. Dropped once it is near or gone.
+        if (mInner && mApproaching) {
+            ++mTicks;
+            auto   level = ll::service::getLevel();
+            Actor* t     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
+            if (mTicks % 10 == 0 && (!t || !t->isAlive() || t->getPosition().distanceTo(sp.getPosition()) <= kNear)) {
+                mInner->cancel(sp);
+                mInner.reset();
+                mApproaching = false;
+            } else {
+                auto r = mInner->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mInner.reset();
+                mApproaching = false;
+            }
+        }
+        if (mInner) {
+            Actor* target = nullptr;
+            if (mAttacking) {
+                auto level = ll::service::getLevel();
+                target     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
+                if (target && target->isAlive()) mLastPos = target->getPosition();
+            }
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mAttacking) {
+                mAttacking = false;
+                logger().info("{} hunt: the attack {}: {}", sp.getRealName(), r.state == JobState::Done ? "ended" : "failed", r.reason);
+                // Killed whichever way it ended (a shot one is "gone"); not one that only walked off.
+                bool dead = r.reason.rfind("target down", 0) == 0 || ((!target || !target->isAlive()) && r.reason.rfind("target gone", 0) == 0);
+                if (r.state == JobState::Done && dead) {
+                    ++mKills;
+                    mMisses = 0;
+                    // The drops fall where it died: beside the bot after a sword, under the target after arrows.
+                    BlockPos at{(int)std::floor(mLastPos.x), (int)std::floor(mLastPos.y), (int)std::floor(mLastPos.z)};
+                    // As far as the kill was: a blaze is shot from up to 48 blocks.
+                    float to = std::max(24.0f, (float)mLastPos.distanceTo(sp.getPosition()) + 4.0f);
+                    mInner = mShooting ? makeCollect(to, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
+                    return JobStep::running();
+                }
+                if (r.state != JobState::Done || !dead) {
+                    // A hit enderman teleports off and comes back for the bot: not given up on.
+                    bool returns = mType == "minecraft:enderman" && target && target->isAlive() && target->mTargetId == sp.getOrCreateUniqueID();
+                    if (!returns) mSkipped.insert(mTargetKey);
+                    else mWaitUntil = mTicks + 20 * 15;
+                    if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
+                }
+            }
+        }
+        if (mGot >= mCount) return end(JobStep::done(fmt::format("has {} {} more after {} killed", mGot, shortName(mItem), mKills)));
+        if (++mTicks > 20 * 60 * 10) return end(JobStep::fail("not enough after 10 minutes"));
+
+        auto*  best  = nearest(sp);
+        float  bestD = best ? best->getPosition().distanceTo(sp.getPosition()) : 0.0f;
+        if (!best) {
+            if (mTicks < mWaitUntil) return JobStep::running(); // the enderman on its way back
+            if (mLeg >= kLegs)
+                return end(JobStep::fail(fmt::format(
+                    "no {} within {:.0f} blocks after {} search legs{}", shortName(mType), mRadius, mLeg,
+                    mKills > 0 ? fmt::format(" and {} killed", mKills) : std::string()
+                )));
+            // None in sight: walk out a spiral around where the hunt began, as a player would look for
+            // endermen on a plain at night. On the ground in the overworld; at the bot's height under a
+            // roof (the Nether) or over the void (the End).
+            auto at = spiralLeg(*mStart, ++mLeg, kLeg);
+            int  y  = (int)std::floor(sp.getPosition().y);
+            if ((int)sp.getDimensionId() == 0) {
+                int top = sp.getDimensionBlockSource().getAboveTopSolidBlock(at.x, at.z, false, false);
+                if (top > -64) y = top;
+            }
+            logger().info("{} hunt: no {} in sight, search leg {} to ({},{},{})", sp.getRealName(), shortName(mType), mLeg, at.x, y, at.z);
+            mInner   = makePathGoto(BlockPos{at.x, y, at.z}, 3.0f);
+            mWalking = true;
+            return JobStep::running();
+        }
+        mTargetKey = best->getOrCreateUniqueID().rawID;
+        mLastPos   = best->getPosition();
+        // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
+        // set a bot on fire and shot it from 20 health to dead.
+        mShooting = (mType == "minecraft:blaze" || mType == "minecraft:ghast") && hasItem(sp, "minecraft:bow") && hasItem(sp, "minecraft:arrow");
+        if (!mShooting && bestD > kNear) {
+            // A third walk to the same one that ends no nearer is one that cannot be reached.
+            if (++mApproaches[mTargetKey] > 3) {
+                mSkipped.insert(mTargetKey);
+                return JobStep::running();
+            }
+            auto p = best->getPosition();
+            mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, kNear / 2);
+            mApproaching = true;
+            logger().info("{} hunt: walking to the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
+            return JobStep::running();
+        }
+        mInner    = mShooting ? makeShoot(shortName(mType), mRadius, {.target = best->getOrCreateUniqueID()}) : makeAttack(best->getOrCreateUniqueID(), mRadius);
+        mAttacking = true;
+        logger().info("{} hunt: after the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
+        return JobStep::running();
+    }
+
+private:
+    static constexpr int kLegs = 8;  // about 1.5 km of walking, inside the 10 minutes
+    static constexpr int kLeg  = 48; // the distance the bot looks for one
+    static constexpr float kNear = 12.0f; // nearer than this the attack's own navigation goes the rest
+
+    Actor* nearest(SimulatedPlayer& sp) {
+        auto   c = sp.getPosition();
+        AABB   box{c - Vec3{mRadius, 24.0f, mRadius}, c + Vec3{mRadius, 24.0f, mRadius}};
+        Actor* best  = nullptr;
+        float  bestD = 0;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
+            if (!a || !a->isAlive() || a->getTypeName() != mType || a->isBaby()) continue;
+            if (mSkipped.contains(a->getOrCreateUniqueID().rawID)) continue;
+            float d = a->getPosition().distanceTo(c);
+            if (d > mRadius) continue;
+            if (!best || d < bestD) {
+                best  = a;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    JobStep end(JobStep r) {
+        r.facts.emplace_back("legs", std::to_string(mLeg));
+        r.facts.emplace_back("killed", std::to_string(mKills));
+        r.facts.emplace_back("dropped", std::to_string(mGot));
+        return r;
+    }
+
+    std::string          mType, mItem;
+    int                  mCount;
+    float                mRadius;
+    bool                 mStarted{false}, mAttacking{false}, mShooting{false}, mWalking{false}, mApproaching{false};
+    std::map<int64_t, int> mApproaches;
+    std::optional<ColumnXZ> mStart;
+    int                  mLeg{0}, mLegFails{0};
+    Vec3                 mLastPos;
+    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
+    int64_t              mTargetKey{0};
+    std::set<int64_t>    mSkipped; // ones that got away or could not be reached
+    std::unique_ptr<Job> mInner;
+};
+
+} // namespace
+
+std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius) {
+    return std::make_unique<HuntJob>(std::move(type), std::move(item), count, radius);
+}
+
+} // namespace karakuri

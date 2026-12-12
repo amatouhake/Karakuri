@@ -30,7 +30,9 @@ namespace karakuri {
 
 namespace {
 constexpr int   kRespawnDelay = 20;
-constexpr float kRangedRadius = 14.0f; // the fight reflex takes on monsters this far (those that shoot)
+// The fight reflex takes on monsters this far: as far as an archer counts for an armed bot, or one
+// shooting from 15 blocks stopped the job and was never gone for.
+constexpr float kRangedRadius = Senses{}.rangedArmed;
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
@@ -40,6 +42,10 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeFlee();
     case Reflex::Fight:
         return makeAttack(std::nullopt, kRangedRadius);
+    case Reflex::Rest:
+        return makeRest();
+    case Reflex::Douse:
+        return makeDouse();
     default:
         return makeEat();
     }
@@ -88,6 +94,11 @@ Observation const& BotManager::observation(SimulatedPlayer& sp) {
     static Observation none;
     auto*              bot = find(sp.getRealName());
     return bot ? observe(*bot, sp) : none;
+}
+
+bool BotManager::nearDanger(SimulatedPlayer& sp, BlockPos const& p) {
+    auto* bot = find(sp.getRealName());
+    return bot && karakuri::nearDanger(bot->danger, p.x, p.y, p.z, mTick, (int)sp.getDimensionId());
 }
 
 nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {
@@ -432,7 +443,7 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
     }
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
-        logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
+        logger().info("{} hurt: hp {} ({}{})", bot->name, sp.getHealth(), cause, sp.isOnFire() ? ", burning" : "");
         // Breath that hurts where no cloud is seen: what was seen, to find out why.
         if (cause.starts_with("Magic by ender_dragon")) {
             auto const& o = observation(sp);
@@ -492,6 +503,10 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
         bool& flag;
         ~Leave() { flag = false; }
     } leave{mInListener};
+    {
+        auto f = sp.getFeetPos();
+        noteDanger(bot->danger, (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z), mTick, (int)sp.getDimensionId());
+    }
     if (bot->job) {
         bot->job->cancel(sp);
         // Where the job was when the bot died: agents asked for the dragon's health then.
@@ -690,6 +705,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         }
         return;
     }
+    // Armor made or picked up is worn, as a player puts it on (an agent's craft as well as obtain's).
+    if (mTick % 20 == 7)
+        for (auto const& name : wearBetterArmor(sp)) logger().info("{} put on {}", bot.name, name);
     // The End's exit portal takes a player to their respawn point through the client's respawn; a
     // simulated player was left in the End at the point's coordinates (inside the bedrock under the
     // portal, or over the void), so the mod finishes the trip.
@@ -775,6 +793,19 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         auto const& seen = observe(bot, sp);
         BodyState   s    = bodyState(seen);
         s.jobEats        = bot.job && bot.job->traits().eatsItself;
+        // A job of its own to rest from: not one that already takes the bot out of danger, the
+        // dragon fight (which waits out of the middle itself) or a debug probe.
+        // Water stays put where there is water to stay: not in the Nether, where it boils away.
+        s.burning = sp.isOnFire();
+        if (s.burning) {
+            auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
+            s.inFire   = touchesFire(sp);
+            s.canDouse = (int)sp.getDimensionId() != 1 && !s.submerged && hasItem(sp, "minecraft:water_bucket") && at.find("lava") == std::string::npos;
+        }
+        if (bot.job) {
+            auto t    = bot.job->traits();
+            s.working = !t.protective && !t.outlastsDigIn && !t.rawMotion && !t.rawGaze;
+        }
 
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);
@@ -830,7 +861,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";
@@ -840,6 +871,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             } else if (now == Reflex::Flee && bot.arbiter.outnumbered(s)) {
                 why  = fmt::format(" ({} monsters near)", s.threats);
                 rule = "outnumbered";
+                auto f = sp.getFeetPos();
+                noteDanger(bot.danger, (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z), mTick, (int)sp.getDimensionId());
             } else if (now == Reflex::Flee && s.deadly) {
                 why  = " (an angry enderman)";
                 rule = "deadly";

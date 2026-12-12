@@ -664,6 +664,13 @@ public:
         auto* c = containerAt(sp.getDimensionBlockSource(), *mPos);
         if (!c) return JobStep::fail("not a container");
         auto& inv   = sp.getInventory();
+        // A piece named and worn (obtain puts armor on as it is made) comes off for the chest; "all" takes
+        // one off only with none in the pack.
+        if (mPut && !mItem.empty()) {
+            int inPack = countIn(inv, mItem, inv.getContainerSize());
+            int short_ = mCount >= (1 << 20) ? (inPack == 0 ? 1 : 0) : mCount - inPack;
+            if (short_ > 0) takeOffWorn(sp, mItem, short_);
+        }
         int   moved = mPut ? moveItems(inv, inv.getContainerSize(), *c, c->getContainerSize(), mItem, mCount)
                            : moveItems(*c, c->getContainerSize(), inv, inv.getContainerSize(), mItem, mCount);
         sp.sendInventory(false);
@@ -826,25 +833,43 @@ public:
             for (auto const& [key, value] : r.facts)
                 if (key.starts_with("table") || key.starts_with("furnace")) mStations[key] = value;
             if (r.state == JobState::Failed) {
+                logger().info("{} obtain {}: {} failed: {}", sp.getRealName(), shortName(mItem), mLast, r.reason);
                 // The same step failing twice running will fail a third time: say what it was.
                 if (mLast == mFailed) return end(sp, fmt::format("{} failed twice: {}", mLast, r.reason));
                 mFailed = mLast;
                 mWhy    = r.reason;
+                if (mLast.starts_with("gather") && mLast.find("obsidian") != std::string::npos) mObsidianFailed = true;
+                // An ore in sight that the gather would not break (beside water under the ground)
+                // is looked for elsewhere (seen: the only iron in reach beside water, and the order failed).
+                if (!mGathering.empty() && prospectDepth(mGathering) && ++mAwayTries[mGathering] <= 2) mAway.insert(mGathering);
             } else {
+                // Obsidian found past what the gather left: mined as it is again, with no water.
+                if (mLast == "prospect minecraft:obsidian elsewhere") mObsidianFailed = false;
                 mFailed.clear();
+                // A look that found what the next step then does not take would find it again
+                // forever (seen: 60 looks for lava in two minutes).
+                mFound = mLast.starts_with("prospect") && mLast == mFoundLast ? mFound + 1 : 1;
+                mFoundLast = mLast;
+                if (mFound >= 3) return end(sp, fmt::format("{} found it three times running and the next step did not take it", mLast));
             }
         }
         if (!mKnown) mKnown = rankedRecipes();
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
-        near.obsidian = !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
+        // Not after its gather failed (beside water or lava): then it is cast anew, and that takes the water. For
+        // the rest of the order, not only the next step: a bucket filled in between made the same gather fail
+        // again and again.
+        near.obsidian = !mObsidianFailed && !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
         auto t0      = std::chrono::steady_clock::now();
-        auto next    = nextToObtainKnown(mItem, mCount, inventoryCounts(sp), mKnown, near);
+        // Made on the way (iron armor before the deep ores): worn before the next step.
+        for (auto const& name : wearBetterArmor(sp)) logger().info("{} obtain {}: put on {}", sp.getRealName(), shortName(mItem), shortName(name));
+        auto next    = nextToObtainKnown(mItem, mCount, carriedCounts(sp), mKnown, near);
         // Looks ahead through every step to the goal when the next one is a gather: on the server
         // thread, so said when it is more than a fifth of a tick.
         if (auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); ms > 10.0)
             logger().warn("{} obtain {}: choosing the next step took {:.1f} ms", sp.getRealName(), shortName(mItem), ms);
+        mGathering.clear();
         switch (next.kind) {
         case ObtainStep::Kind::Have:
             return end(sp, "");
@@ -855,14 +880,24 @@ public:
             mInner = makeCraft(next.item, next.count, true);
             break;
         case ObtainStep::Kind::Fill:
+            // No water for casting the obsidian a gather left: other obsidian is looked for first, past that.
+            if (next.toward == "minecraft:obsidian" && mFailed.starts_with("fill") && mAway.erase("minecraft:obsidian") > 0) {
+                mLast  = "prospect minecraft:obsidian elsewhere";
+                mInner = makeProspect("minecraft:obsidian", kProspectLegs, true);
+                break;
+            }
             mLast  = fmt::format("fill {}", shortName(next.toward));
             mInner = makeFill(next.item);
             break;
         case ObtainStep::Kind::Gather:
             // No obsidian in sight: made out of lava with the bucket's water, and the lava looked
             // for where it lies (task E).
-            if (next.toward == "minecraft:obsidian" && findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty()) {
+            // Obsidian in sight that the gather left (beside water or lava, seen: 11 of it under an
+            // aquifer) is cast anew too: what the bucket makes has air over it.
+            if (next.toward == "minecraft:obsidian" &&
+                (findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty() || (mFailed.starts_with("gather") && castableLavaInSight(sp)))) {
                 if (castableLavaInSight(sp)) {
+                    mAway.erase(next.item); // the cast obsidian is gathered here, not looked for elsewhere
                     mLast  = "cast obsidian";
                     mInner = makeCast();
                 } else {
@@ -873,9 +908,10 @@ public:
             }
             // An ore that is not in sight is looked for first, at the height it is common at
             // (task D: no diamond is within reach of the surface).
-            if (prospectDepth(next.item) && findBlocks(sp, BlockPattern(next.item), 48, 1).empty()) {
-                mLast  = fmt::format("prospect {}", next.item);
-                mInner = makeProspect(next.item, kProspectLegs);
+            if (prospectDepth(next.item) && (mAway.erase(next.item) > 0 || findBlocks(sp, BlockPattern(next.item), 48, 1).empty())) {
+                bool away = mLast == mFailed;
+                mLast     = fmt::format("prospect {}{}", next.item, away ? " elsewhere" : "");
+                mInner    = makeProspect(next.item, kProspectLegs, away);
                 break;
             }
             // What grows on the surface is not under it: from deep down, back up to the height the
@@ -897,8 +933,9 @@ public:
                 mInner = makeProspect(next.item, kProspectLegs);
                 break;
             }
-            mLast  = fmt::format("gather {} {}", next.count, next.item);
-            mInner = makeGather(next.item, next.count, 48, next.toward, true);
+            mLast      = fmt::format("gather {} {}", next.count, next.item);
+            mInner     = makeGather(next.item, next.count, 48, next.toward, true);
+            mGathering = next.item;
             // What is gathered here is for the crafts ahead: the paths of this job, the walk out
             // of the dig among them, place something else or nothing.
             BotManager::instance().reserve(sp, next.toward);
@@ -912,6 +949,10 @@ public:
             mLast  = fmt::format("carve {} {}", next.count, shortName(next.item));
             mInner = std::make_unique<CarveJob>(next.count);
             break;
+        case ObtainStep::Kind::Hunt:
+            mLast  = fmt::format("hunt {} for {} {}", next.item, next.count, shortName(next.toward));
+            mInner = makeHunt(next.item, next.toward, next.count);
+            break;
         }
         if ((int)mSteps.size() >= kMaxSteps) return end(sp, fmt::format("not there after {} steps", kMaxSteps));
         mSteps.push_back(mLast);
@@ -924,6 +965,9 @@ private:
     static constexpr int kProspectLegs = 8;
 
     std::set<std::string> mProspected; // surface blocks already looked for (logs)
+    std::set<std::string> mAway;       // ores whose gather failed: looked for past the ones in sight
+    std::string           mGathering;  // the pattern of the gather running, if the step is one
+    std::map<std::string, int> mAwayTries;
 
     // The last thing an obtain does, as a gather does: back to the height it started at when the
     // bot cannot walk there. Its gathers do not climb back themselves: the stone was dug, climbed
@@ -945,7 +989,7 @@ private:
     JobStep finish(SimulatedPlayer& sp, std::string why) {
         if (mInner) mInner->cancel(sp);
         mInner.reset();
-        int  have = inventoryCounts(sp)[mItem];
+        int  have = carriedCounts(sp)[mItem]; // armor it was asked for may be on already
         auto msg  = fmt::format("has {} {} after {} step{}", have, shortName(mItem), mSteps.size(), mSteps.size() == 1 ? "" : "s");
         if (!mSteps.empty()) {
             std::string list;
@@ -970,6 +1014,9 @@ private:
     std::vector<std::string>                       mSteps;  // what was run, in order
     std::string                                    mLast;   // the step running, or the last one run
     std::string                                    mFailed; // the last step, when it failed
+    bool                                           mObsidianFailed{false}; // a gather of obsidian failed in this order
+    std::string                                    mFoundLast; // the last step that ended done
+    int                                            mFound{0};  // how many times running it did
     std::string                                    mWhy;
     std::optional<int>                             mLevel;          // the height of the feet when the job started
     bool                                           mLeaving{false}; // the walk back to that height is running

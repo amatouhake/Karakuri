@@ -3,6 +3,7 @@
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Events.h"
+#include "core/Danger.h"
 #include "core/Flee.h"
 #include "core/Gaze.h"
 #include "core/Inventory.h"
@@ -97,8 +98,10 @@ void reflexEat() {
     check(b.choose(h) == Reflex::Eat, "low health and under 18 hunger: eat, or health never comes back");
     h.hunger = 17.5f;
     check(b.choose(h) == Reflex::Eat, "...until 18, where it does");
-    h.hunger = 18;
-    check(b.choose(h) == Reflex::None, "at 18 the bot heals by itself");
+    h.hunger  = 18;
+    h.working = true;
+    check(b.choose(h) == Reflex::Rest, "at 18 the bot heals by itself: it rests (dug in) rather than going on at 8");
+    b.reset();
     h.hunger     = 15;
     h.threatNear = true;
     check(b.choose(h) != Reflex::Eat, "not with a monster in reach");
@@ -108,6 +111,34 @@ void reflexEat() {
     h.health  = 8;
     h.jobEats = true;
     check(b.choose(h) == Reflex::None, "nor when the job eats for itself (the dragon fight)");
+
+    // Low on health with nothing near and the hunger that heals: rest until 16. A bot whose obtain went
+    // on at 9 after a creeper's blast walked down into two skeletons and died.
+    ReflexArbiter r;
+    BodyState     low;
+    low.health  = 9;
+    low.hunger  = 20;
+    check(r.choose(low) == Reflex::None, "an idle bot does not rest: nothing waits on it");
+    low.working = true;
+    check(r.choose(low) == Reflex::Rest, "rest below 10 at full hunger");
+    low.health = 15;
+    check(r.choose(low) == Reflex::Rest, "...until 16");
+    low.health = 16;
+    check(r.choose(low) == Reflex::None, "back to the job at 16");
+    low.health = 12;
+    check(r.choose(low) == Reflex::None, "12 is no reason to start resting");
+    low.health     = 9;
+    low.threatNear = true;
+    check(r.choose(low) != Reflex::Rest, "not with a monster in reach");
+    low.threatNear = false;
+    low.hunger     = 16;
+    check(r.choose(low) != Reflex::Rest, "nor under 18 hunger, where health does not come back (eating comes first)");
+    low.hunger = 20;
+    low.heals  = false;
+    check(r.choose(low) != Reflex::Rest, "nor where the world does not heal at all: the job would wait for ever");
+    low.heals   = true;
+    low.jobEats = true;
+    check(r.choose(low) == Reflex::None, "nor in a job that sees to its own health (the dragon fight)");
 }
 
 void reflexFight() {
@@ -334,6 +365,33 @@ void reflexKeepsUp() {
 }
 
 // Drowning: the air supply is the game's (300 ticks full, damage at 0).
+void reflexDouse() {
+    ReflexArbiter a;
+    BodyState     s;
+    s.burning = true;
+    check(a.choose(s) == Reflex::None, "douse: burning with no water bucket, out of the fire, nothing to do");
+    s.inFire = true;
+    check(a.choose(s) == Reflex::Douse, "douse: in the fire with no water bucket, step out");
+    s.inFire = false;
+    s.canDouse = true;
+    check(a.choose(s) == Reflex::Douse && a.current() == Reflex::Douse, "douse: burning with a water bucket, put it out");
+    s.threatNear = true;
+    s.threats    = 3;
+    s.armed      = false;
+    check(a.choose(s) == Reflex::Douse, "douse: before running from a pack");
+    s.burning = false;
+    check(a.choose(s) == Reflex::Flee, "douse: once out, the flee it was under");
+    s = {};
+    s.burning = s.canDouse = true;
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Flee, "douse: not with a creeper close");
+    a.reset();
+    s = {};
+    s.burning = s.canDouse = s.submerged = true;
+    s.air = 100;
+    check(a.choose(s) == Reflex::Surface, "douse: air first");
+}
+
 void reflexSurface() {
     ReflexConfig cfg;
     cfg.surfaceHoldTicks = 2;
@@ -466,9 +524,18 @@ void observation() {
     check(!bodyState(o).pursued, "one 17 blocks off is not");
     o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
     for (auto& m : o.monsters) m.sees = true;
-    check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
+    check(bodyState(o).threats == 2, "monsters that shoot count from 13 blocks (wither_skeleton too), a zombie there does not");
     for (auto& m : o.monsters) m.sees = false;
     check(bodyState(o).threats == 0, "...only those that see the bot: one in the next hall cannot shoot through the wall");
+    o.monsters = {at("skeleton", 15.5f, 0, 0)};
+    o.monsters[0].sees = o.monsters[0].after = true;
+    check(bodyState(o).threats == 0, "unarmed, a skeleton 15.5 blocks off does not count: running on from it only keeps the bot in the open");
+    o.armed = true;
+    check(bodyState(o).threats == 1, "armed, it counts: one shot an armed bot ten times from 14.7 to 15.3");
+    o.monsters = {at("skeleton", 16.5f, 0, 0)};
+    o.monsters[0].sees = true;
+    check(bodyState(o).threats == 0, "16.5 blocks off it does not");
+    o.armed = false;
     o.monsters = {at("skeleton", 5, 0, 0)};
     check(bodyState(o).threats == 1, "one within melee reach counts, seen or not");
     o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};
@@ -591,6 +658,23 @@ void reach() {
     check(!withinReach(0, 0, 0, 3, 4, 0.1f, 5), "just over reach is out");
 }
 
+void danger() {
+    std::vector<DangerSpot> spots;
+    noteDanger(spots, 100, 30, 0, 1000);
+    check(nearDanger(spots, 110, 25, 5, 1001), "danger: an ore 12 blocks from where the bot ran is left");
+    check(!nearDanger(spots, 120, 30, 0, 1001), "danger: one 20 blocks off is not");
+    check(!nearDanger(spots, 110, 25, 5, 1001, 1), "danger: nor the same place in another dimension");
+    check(!nearDanger(spots, 110, 25, 5, 1000 + kDangerTicks), "danger: forgotten after a while");
+    noteDanger(spots, 104, 30, 0, 2000);
+    check(spots.size() == 1 && spots[0].x == 104 && spots[0].tick == 2000, "danger: a run close to a spot refreshes it");
+    noteDanger(spots, 300, 30, 0, 1000 + kDangerTicks + 5);
+    check(spots.size() == 2, "danger: another place is another spot");
+    noteDanger(spots, 600, 30, 0, 2000 + kDangerTicks);
+    check(spots.size() == 2 && spots[0].x == 300, "danger: expired spots are dropped");
+    for (int i = 0; i < 20; ++i) noteDanger(spots, i * 100, 0, 1000, 5000 + i);
+    check(spots.size() == kDangerSpots && spots.back().x == 1900, "danger: the newest few are kept");
+}
+
 void flee() {
     auto ring = fleeRing(0, 0, 10);
     // One zombie to the east: run west.
@@ -608,6 +692,14 @@ void flee() {
     check(i && ring[*i].x > -9.5f, "skips unusable options");
     for (auto& o : ring) o.usable = false;
     check(!chooseFlee(0, 0, ring, {{3, 0}}), "nothing usable: no choice");
+    // A straight way that keeps clear comes before a better one through walls.
+    ring = fleeRing(0, 0, 10);
+    for (auto& o : ring) o.straight = o.z > 5; // only the ways north of the bot are open
+    i = chooseFlee(0, 0, ring, {{3, 0}});
+    check(i && ring[*i].z > 5, "a straight way before one through walls");
+    // ... but not one that runs into the monsters.
+    i = chooseFlee(0, 0, ring, {{3, 0}, {0, 9}, {3, 8}, {-3, 8}});
+    check(i && ring[*i].z <= 5, "not a straight way into the monsters");
     // A creeper counts double.
     check(fleeClearance(0, 0, {10, 0}, {{10, 4, 2}}) < fleeClearance(0, 0, {10, 0}, {{10, 4, 1}}), "creeper weighs more");
 }
@@ -839,10 +931,12 @@ int main() {
     reflexDeadly();
     reflexKeepsUp();
     reflexYield();
+    reflexDouse();
     reflexSurface();
     reflexPursued();
     observation();
     reach();
+    danger();
     flee();
     gaze();
     blockMatch();

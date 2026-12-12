@@ -142,6 +142,19 @@ struct CraftPlanner {
         auto options = recipes(item);
         if (options.empty()) return false;
         making.push_back(item);
+        // Nor one that uses up an item being made up the stack, even one in the inventory: with two
+        // ingots for boots that take four, nuggets from the two and the two back from the nuggets
+        // made nothing, sixteen times over, and the boots had no plan (seen in a game).
+        std::erase_if(options, [&](RecipeInfo const& r) {
+            for (auto const& q : r.reqs)
+                if (!q.accepts.empty() && std::all_of(q.accepts.begin(), q.accepts.end(), [&](std::string const& a) {
+                        return std::find(making.begin(), making.end(), a) != making.end();
+                    })) {
+                    loops.push_back(q.accepts.front());
+                    return true;
+                }
+            return false;
+        });
         // The first recipe that works with what is there; else the first that only lacks raw
         // materials, noting them. One that leads back to an item being made is no way to make it.
         bool                     done = false;

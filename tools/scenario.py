@@ -62,13 +62,43 @@ SCENARIOS = {
                             monsters=[], seconds=45),
     # A bot low and hungry with nothing around, food in its pack: health comes back only from hunger 18
     # (seen: one dug in at 8 health and hunger 15 sat there unhealed until its agent fed it).
+    # A hurt bot told to walk, nothing near and hunger full: the rest reflex should stop the walk
+    # and dig in until health is back to 16, then let the goto go on.
+    "rest_hurt_goto":  dict(setup=["damage {bot} 12"], monsters=[], seconds=75,
+                            after=[(2.0, "kr goto {bot} {x+20} {y} {z}")], job=True),
     "heal_hungry":     dict(setup=["give {bot} cooked_beef 8", "effect {bot} hunger 4 120", "damage {bot} 12"], monsters=[], seconds=60),
     "skeleton_unarmed": dict(setup=["damage {bot} 8"], monsters=[("skeleton", 12, 0)], seconds=45),
     # A night's pack as an obtain met it in the generated world: one that shoots and two that walk
     # up, the bot unarmed and at full health. The flee ran for room to dig until the arrows killed it.
+    # A dark hall in the rock, the way out a corridor to the north and another hollow behind the west
+    # wall, monsters on the east side: in a cave a bot ran for points through the rock, planning a
+    # second each time and standing while it did, and died among seven monsters.
+    "cave_hall_unarmed": dict(setup=["fill {x-14} 101 {z-14} {x+14} 105 {z+14} stone", "fill {x-5} 101 {z-5} {x+5} 103 {z+5} air",
+                                     "fill {x-1} 101 {z-14} {x+1} 102 {z-6} air", "fill {x-12} 101 {z-3} {x-8} 103 {z+3} air"],
+                              monsters=[("zombie", 4, 1), ("zombie", 4, -2), ("zombie", 3, 3), ("skeleton", 5, 4)], seconds=60),
+    # Hunting endermen for pearls (task G): neutral until hit, and a hit one teleports off and comes back.
+    "hunt_enderman_iron": dict(setup=[*IRON_KIT, "give {bot} cooked_beef 8", "summon enderman {x+6} {y} {z}",
+                                      "summon enderman {x-7} {y} {z+3}", "summon enderman {x+2} {y} {z-8}"],
+                               monsters=[], seconds=150, after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")], job=True),
+    # None of the type in sight: a cow 50 blocks off across the arena, past the 48 the bot looks (one
+    # 60 off, 2 blocks from the edge, walked off it).
+    "hunt_search_cow": dict(setup=["kill @e[type=cow,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "tp {bot} {x-30}.5 {y} {z}.5",
+                                   "summon cow {x+20} {y} {z}"],
+                            monsters=[], seconds=120, after=[(1.0, "kr hunt {bot} cow beef 1")], job=True),
+    # Set alight (a fire block at the feet): one burned from 9 to 0 by a lava lake with a water bucket in its pack.
+    "fire_douse":      dict(setup=["give {bot} water_bucket", "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
+    "fire_nobucket":   dict(setup=["damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=20),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.
+    # One that shoots from just past 14 blocks, already after the bot: at 14.7 to 15.3 one shot an
+    # armed bot in iron ten times while it counted no threat.
+    "skeleton_far_iron": dict(setup=[*IRON_KIT], monsters=[("skeleton", 15, 0)], seconds=45,
+                              after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}")]),
+    # What killed two bots after diamonds and iron in caves: a stone sword, no armor, zombies at its
+    # side and a creeper coming, all after it (the zombies hit it through the creeper flee).
+    "creeper_pack_stone": dict(setup=["give {bot} stone_sword"], monsters=[("zombie", 2, 1), ("zombie", -2, 2), ("creeper", 5, -3)], seconds=60,
+                               after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=8] 1 entity_attack entity {bot}")]),
     "skeleton_close":  dict(setup=["damage {bot} 8"], monsters=[("skeleton", 5, 0)], seconds=45),
     "creeper":         dict(setup=[], monsters=[("creeper", 6, 0)], seconds=40),
     "enderman_angry":  dict(setup=[], monsters=[("enderman", 8, 0)], seconds=45,

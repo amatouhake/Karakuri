@@ -11,6 +11,7 @@ namespace karakuri {
 struct BodyState {
     float health{20};
     float hunger{20};
+    bool  heals{true};            // health comes back with a full hunger bar (the naturalregeneration rule)
     bool  hasFood{false};
     bool  threatNear{false};      // a hostile mob within fighting range
     int   threats{0};             // how many (creepers aside)
@@ -27,9 +28,13 @@ struct BodyState {
     bool  inCloud{false};         // standing in a cloud that hurts (the dragon's breath)
     bool  cloudNear{false};       // ...or within 3 blocks of one
     bool  jobEats{false};         // the job eats for itself: no eating for health from the reflexes
+    bool  working{false};         // a job is running (or paused under a reflex): only then is there a reason to rest
+    bool  burning{false};         // on fire
+    bool  canDouse{false};        // ...with a water bucket, out of lava and water, where water stays (not the Nether)
+    bool  inFire{false};          // standing in fire or lava: a step out is the least to do
 };
 
-enum class Reflex { None, Surface, Flee, Fight, Eat };
+enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse };
 
 inline char const* toString(Reflex r) {
     switch (r) {
@@ -43,6 +48,10 @@ inline char const* toString(Reflex r) {
         return "fight";
     case Reflex::Eat:
         return "eat";
+    case Reflex::Rest:
+        return "rest";
+    case Reflex::Douse:
+        return "douse";
     }
     return "?";
 }
@@ -54,6 +63,10 @@ struct ReflexConfig {
     // only at 18 or more (seen: a bot dug in at 8 health with hunger 15 sat there unhealed).
     float healEatHealth{14};
     float healHunger{18};
+    // Below this with nothing in reach and the hunger that heals, dig in and wait to this before the job
+    // goes on: an obtain that went on at 9 after a creeper's blast walked into two skeletons and died.
+    float restHealth{10};
+    float restUntil{16};
     int   fightAfterHurt{100};  // fight back if hurt by an entity within this many ticks
     int   fightCalmTicks{40};   // stop fighting after no threat for this long
     float fleeHealth{8};        // run from a nearby threat at or below this health (20 = full; a zombie hits for 3)
@@ -92,10 +105,15 @@ public:
             mSurfacing = true;
             mAirTicks  = 0;
         }
-        return mSurfacing ? Reflex::Surface : onLand;
+        // Then fire: the water bucket at the feet puts it out in a moment, where burning on took 1 a
+        // second (seen: a bot set alight in a fight by a lava lake burned from 9 to 0). Not in a
+        // cloud or by a creeper: those are run from first.
+        // Without the water, out of the fire it stands in (seen: bots stood in a fire block until dead).
+        mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s);
+        return mSurfacing ? Reflex::Surface : mDousing ? Reflex::Douse : onLand;
     }
 
-    [[nodiscard]] Reflex current() const { return mSurfacing ? Reflex::Surface : mCurrent; }
+    [[nodiscard]] Reflex current() const { return mSurfacing ? Reflex::Surface : mDousing ? Reflex::Douse : mCurrent; }
 
     // Flee, fight or eat: what the bot does while it has air.
     Reflex chooseOnLand(BodyState const& s) {
@@ -148,6 +166,8 @@ public:
         } else if (s.hasFood && (s.hunger <= mCfg.eatStartHunger || toHeal)) {
             return mCurrent = Reflex::Eat;
         }
+        bool canRest = s.working && !s.threatNear && !s.jobEats && s.hunger >= mCfg.healHunger && s.heals;
+        if (mCurrent == Reflex::Rest ? canRest && s.health < mCfg.restUntil : canRest && s.health < mCfg.restHealth) return mCurrent = Reflex::Rest;
         return mCurrent = Reflex::None;
     }
 
@@ -174,6 +194,7 @@ public:
         mAnyHealth = false;
         mCloud     = false;
         mSurfacing = false;
+        mDousing   = false;
         mAirTicks  = 0;
     }
 
@@ -184,6 +205,7 @@ private:
     bool         mAnyHealth{false}; // the current flee started because of numbers or a deadly monster, not health
     bool         mCloud{false};     // ...or because of a cloud that hurts
     bool         mSurfacing{false};
+    bool         mDousing{false};
     int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
 };
 

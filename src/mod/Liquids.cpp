@@ -184,9 +184,100 @@ private:
     bool                    mSet{false};
 };
 
+// The douse reflex: the water bucket emptied into the cell at the bot's feet puts the fire out, and
+// the water is taken back so the bucket is there for the next time (and for obsidian).
+class DouseJob final : public Job {
+public:
+    std::string describe() const override { return "put the fire out"; }
+    bool        committed() const override { return mPoured && !mDone; }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mWalk) mWalk->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        ++mTicks;
+        auto& region = sp.getDimensionBlockSource();
+        bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos;
+        // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.
+        if (mWalk || (!mPoured && (lava || (int)sp.getDimensionId() == 1 || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
+        if (!mPoured) {
+            if (mTicks > 20) return JobStep::fail("the water did not pour");
+            int slot = bringToHotbar(sp, "minecraft:water_bucket");
+            if (slot < 0) return JobStep::fail("no water bucket");
+            auto f = sp.getFeetPos();
+            mCell  = BlockPos{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+            useOn(sp, slot, mCell);
+            mPoured = true;
+            mAt     = mTicks;
+            return JobStep::running();
+        }
+        bool water = blockName(region, mCell).find("water") != std::string::npos;
+        if (!water && hasItem(sp, "minecraft:water_bucket") && mTicks - mAt >= 3) {
+            mPoured = false; // it did not take: again, from where the bot is now
+            return JobStep::running();
+        }
+        if (sp.isOnFire() && mTicks - mAt < 20) return JobStep::running();
+        mDone = true;
+        if (water && mTakes < 3) {
+            int slot = bringToHotbar(sp, "minecraft:bucket");
+            if (slot >= 0) {
+                ++mTakes;
+                useOn(sp, slot, mCell);
+                return JobStep::running();
+            }
+        }
+        if (sp.isOnFire()) return JobStep::fail("still burning after the water");
+        return JobStep::done(water ? "put the fire out; the water is left where it was poured" : "put the fire out");
+    }
+
+private:
+    JobStep stepOut(SimulatedPlayer& sp) {
+        if (mWalk) {
+            auto r = mWalk->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mWalk.reset();
+            if (touchesFire(sp)) return JobStep::fail("still in the fire: " + r.reason);
+            return JobStep::done("stepped out of the fire");
+        }
+        if (!touchesFire(sp)) return JobStep::done("out of the fire; it burns out");
+        // The nearest cell beside it with room for the body and ground under it, not fire or lava.
+        BlockWorld w(sp.getDimensionBlockSource(), sp);
+        auto       f    = sp.getFeetPos();
+        BlockPos   feet{(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+        auto       open = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable; };
+        std::optional<BlockPos> best;
+        float                   bestD = 1e9f;
+        for (int dy : {0, 1, -1})
+            for (int dx = -2; dx <= 2; ++dx)
+                for (int dz = -2; dz <= 2; ++dz) {
+                    if (dx == 0 && dz == 0) continue;
+                    path::Pos c{feet.x + dx, feet.y + dy, feet.z + dz};
+                    if (!open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
+                    float d = std::hypot((float)dx, (float)dz) + std::abs(dy) * 0.5f;
+                    if (d < bestD) {
+                        bestD = d;
+                        best  = BlockPos{c.x, c.y, c.z};
+                    }
+                }
+        if (!best) return JobStep::fail("no ground beside the fire to step onto");
+        mWalk = makePathGoto(*best, 0.0f); // to the middle of the cell: its edge still touches the fire
+        return JobStep::running();
+    }
+
+    BlockPos             mCell{};
+    bool                 mPoured{false}, mDone{false};
+    int                  mTicks{0}, mAt{0}, mTakes{0};
+    std::unique_ptr<Job> mWalk;
+};
+
 } // namespace
 
+std::unique_ptr<Job> makeDouse() { return std::make_unique<DouseJob>(); }
+
 bool castableLavaInSight(SimulatedPlayer& sp) { return nearestSource(sp, "lava", true).has_value(); }
+bool castableLava(BlockSource& region, BlockPos const& p) { return isSource(region, p, "lava") && isAir(region, up(p)); }
 std::unique_ptr<Job> makeFill(std::string liquid) { return std::make_unique<FillJob>(std::move(liquid)); }
 std::unique_ptr<Job> makeCast() { return std::make_unique<CastJob>(); }
 

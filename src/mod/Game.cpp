@@ -1,5 +1,7 @@
 #include "mod/Game.h"
 
+#include "core/Armor.h"
+
 #include "core/Reflex.h"
 #include "mod/World.h"
 
@@ -19,6 +21,9 @@
 #include "mc/world/item/ItemStack.h"
 #include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/Level.h"
+#include "mc/world/level/storage/GameRuleId.h"
+#include "mc/world/level/storage/GameRules.h"
 #include "mc/world/level/ShapeType.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/material/Material.h"
@@ -130,6 +135,11 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     Observation o;
     o.health         = (float)sp.getHealth();
     o.hunger         = hunger(sp);
+    {
+        GameRuleId regen;
+        regen.mValue = (int)GameRules::GameRulesIndex::DoNaturalRegeneration;
+        o.heals      = sp.getLevel().getGameRules().getBool(regen, true);
+    }
     o.hasFood        = findFoodSlot(sp) >= 0;
     o.armed          = hasWeapon(sp);
     o.armor          = sp.getArmorValue();
@@ -265,6 +275,34 @@ ItemCounts inventoryCounts(Player const& p) {
     return out;
 }
 
+int takeOffWorn(Player& p, std::string const& name, int count) {
+    auto& inv = p.getInventory();
+    int   off = 0;
+    for (int slot = 0; slot < 4 && off < count; ++slot) {
+        auto      s  = (SharedTypes::Legacy::ArmorSlot)slot;
+        ItemStack it = p.getArmor(s);
+        if (it.isNull() || it.getTypeName() != name) continue;
+        int to = -1;
+        for (int i = 0; i < inv.getContainerSize() && to < 0; ++i)
+            if (inv.getItem(i).isNull()) to = i;
+        if (to < 0) break;
+        inv.setItem(to, it);
+        p.setArmor(s, ItemStack::EMPTY_ITEM());
+        off += it.mCount;
+    }
+    if (off > 0) p.sendInventory(false);
+    return off;
+}
+
+ItemCounts carriedCounts(Player const& p) {
+    auto out = inventoryCounts(p);
+    for (int slot = 0; slot < 4; ++slot) {
+        auto const& it = p.getArmor((SharedTypes::Legacy::ArmorSlot)slot);
+        if (!it.isNull()) out[it.getTypeName()] += it.mCount;
+    }
+    return out;
+}
+
 std::string describe(SimulatedPlayer& sp) {
     auto pos = sp.getFeetPos();
     return fmt::format(
@@ -371,6 +409,55 @@ void takeOffPumpkin(Player& p, std::string const& helmet) {
         p.sendInventory(false);
         return;
     }
+}
+
+BlockPos feetCell(Player const& p) {
+    auto f = p.getFeetPos();
+    return {(int)std::floor(f.x), (int)std::floor(f.y + 0.1f), (int)std::floor(f.z)};
+}
+
+bool touchesFire(Player& p) {
+    auto  f      = p.getFeetPos();
+    auto& region = p.getDimensionBlockSource();
+    for (float dx : {-0.3f, 0.3f})
+        for (float dz : {-0.3f, 0.3f})
+            for (float dy : {0.1f, 1.0f}) {
+                auto n = blockName(region, BlockPos{(int)std::floor(f.x + dx), (int)std::floor(f.y + dy), (int)std::floor(f.z + dz)});
+                if (n.find("fire") != std::string::npos || n.find("lava") != std::string::npos) return true;
+            }
+    return false;
+}
+
+std::vector<std::string> wearBetterArmor(Player& p) {
+    std::vector<std::string> put;
+    auto&                    inv = p.getInventory();
+    for (int part = 0; part < 4; ++part) {
+        auto slot = (SharedTypes::Legacy::ArmorSlot)part;
+        if (slot == SharedTypes::Legacy::ArmorSlot::Head && wearsPumpkin(p)) continue; // the dragon fight's
+        ItemStack worn = p.getArmor(slot);
+        int       have = -1;
+        if (!worn.isNull()) {
+            auto w = armorPiece(worn.getTypeName());
+            if (!w) continue; // something else is worn there
+            have = w->points;
+        }
+        int best = -1, bestPoints = have;
+        for (int i = 0; i < inv.getContainerSize(); ++i) {
+            auto const& it = inv.getItem(i);
+            if (it.isNull()) continue;
+            if (auto a = armorPiece(it.getTypeName()); a && (int)a->part == part && a->points > bestPoints) {
+                best       = i;
+                bestPoints = a->points;
+            }
+        }
+        if (best < 0) continue;
+        ItemStack piece = inv.getItem(best);
+        inv.setItem(best, worn.isNull() ? ItemStack::EMPTY_ITEM() : worn);
+        p.setArmor(slot, piece);
+        put.emplace_back(piece.getTypeName());
+    }
+    if (!put.empty()) p.sendInventory(false);
+    return put;
 }
 
 } // namespace karakuri

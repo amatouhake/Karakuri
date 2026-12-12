@@ -437,7 +437,10 @@ public:
         // is that many blocks).
         auto        f = sp.getFeetPos();
         BlockOffset bot{(int)std::floor(f.x) - mStart->x, (int)std::floor(f.y) - mStart->y, (int)std::floor(f.z) - mStart->z};
-        auto        hits = findBlocksAround(sp, *mStart, mPattern, gatherSearchRadius(mRadius, bot), 96 + (int)mSkip.size());
+        int         packed = 0; // left out for being where the bot ran from a pack or died lately (core/Danger.h)
+        auto        hits   = findBlocksAround(sp, *mStart, mPattern, gatherSearchRadius(mRadius, bot), 96 + (int)mSkip.size(), nullptr, nullptr, [&](BlockPos const& q) {
+            return BotManager::instance().nearDanger(sp, q) && ++packed;
+        });
         std::vector<BlockOffset> from;
         std::vector<BlockPos>    at;
         // Not a block that lets water into the dig (core/Niche.h, letsLiquidIn).
@@ -447,7 +450,7 @@ public:
         int        wet = 0, hollow = 0;
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
-            if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z})) {
+            if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z}, blockName(sp.getDimensionBlockSource(), h.pos) != "minecraft:obsidian")) {
                 ++wet;
                 continue;
             }
@@ -488,10 +491,11 @@ public:
             mMining = true;
             return JobStep::running();
         }
-        if ((wet > 0 || hollow > 0) && mSkip.empty()) {
+        if ((wet > 0 || hollow > 0 || packed > 0) && mSkip.empty()) {
             std::string left;
             if (wet > 0) left = fmt::format("{} left beside water under the ground", wet);
             if (hollow > 0) left += fmt::format("{}{} left over a cave or a drop", left.empty() ? "" : ", ", hollow);
+            if (packed > 0) left += fmt::format("{}{} left near where the bot ran from a pack or died lately", left.empty() ? "" : ", ", packed);
             return end(sp, fmt::format("no more {} within {} blocks that can be broken safely ({})", mText, mRadius, left));
         }
         // In reach: within the radius of the bot or of the start, and no farther than the range from the start.
@@ -700,6 +704,61 @@ private:
     Cooldown                     mCooldown{10};
 };
 
+// Low on health with nothing near: dug in, and waiting there while health comes back. Never done by
+// itself: the arbiter ends it (at 16, or when something comes).
+class RestJob final : public Job {
+public:
+    std::string describe() const override { return "rest"; }
+    bool        committed() const override { return mDig && mDig->committed(); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mDig) mDig->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        ++mTicks;
+        if (!mDig && enclosed(sp)) return JobStep::running();
+        if (!mDig && mTicks >= mNextTry) mDig = makeDigIn();
+        if (mDig) {
+            auto r = mDig->step(sp);
+            if (r.finished()) {
+                if (r.state != JobState::Done) {
+                    logger().info("{} could not dig in to rest: {}", sp.getRealName(), r.reason);
+                    mNextTry = mTicks + 100; // stands where it is meanwhile
+                }
+                mDig.reset();
+            }
+        }
+        return JobStep::running();
+    }
+
+private:
+    int                  mTicks{0}, mNextTry{0};
+    std::unique_ptr<Job> mDig;
+};
+
+// Where a straight walk from `f` toward (tx, tz) ends a block at a time (ground a block up or down
+// a step, two down at most, room for the body), or nothing where something is in the way.
+template <class Open>
+std::optional<int> straightWalk(BlockWorld& w, Vec3 const& f, int fy, float tx, float tz, Open open) {
+    float dx = tx - f.x, dz = tz - f.z, len = std::hypot(dx, dz);
+    int   y  = fy;
+    for (float s = 1.0f; s <= len + 0.01f; s += 1.0f) {
+        int  x = (int)std::floor(f.x + dx / len * s), z = (int)std::floor(f.z + dz / len * s);
+        bool step = false;
+        for (int ny : {y, y + 1, y - 1, y - 2}) {
+            if (open(w.cell({x, ny, z})) && open(w.cell({x, ny + 1, z})) && path::canStandOn(w.cell({x, ny - 1, z}))) {
+                y    = ny;
+                step = true;
+                break;
+            }
+        }
+        if (!step) return std::nullopt;
+    }
+    return y;
+}
+
 class FleeJob final : public Job {
 public:
     std::string describe() const override { return "flee"; }
@@ -788,6 +847,12 @@ public:
                 }
             }
             options[i].usable = ok;
+            auto open = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable; };
+            if (auto end = straightWalk(w, f, fy, options[i].x, options[i].z, open)) {
+                heights[i] = *end;
+            } else {
+                options[i].straight = false;
+            }
         }
         auto pick = threats.empty() ? std::nullopt : chooseFlee(c.x, c.z, options, threats);
         logger().info("{} flee: {} monsters, nearest {:.1f}, pick {}", sp.getRealName(), threats.size(), nearest, pick ? (int)*pick : -1);
@@ -836,23 +901,9 @@ private:
             };
             std::vector<int> heights(options.size(), fy);
             for (size_t i = 0; i < options.size(); ++i) {
-                float dx = options[i].x - f.x, dz = options[i].z - f.z, len = std::hypot(dx, dz);
-                int   y  = fy;
-                bool  ok = true;
-                for (float s = 1.0f; s <= len + 0.01f && ok; s += 1.0f) {
-                    int  x = (int)std::floor(f.x + dx / len * s), z = (int)std::floor(f.z + dz / len * s);
-                    bool step = false;
-                    for (int ny : {y, y + 1, y - 1, y - 2}) {
-                        if (open(w.cell({x, ny, z})) && open(w.cell({x, ny + 1, z})) && path::canStandOn(w.cell({x, ny - 1, z}))) {
-                            y    = ny;
-                            step = true;
-                            break;
-                        }
-                    }
-                    ok = step;
-                }
-                heights[i] = y;
-                options[i].usable = ok && !mEscapeBlocked.contains(i) && !acrossPortal(sp, f, options[i]);
+                auto end   = straightWalk(w, f, fy, options[i].x, options[i].z, open);
+                heights[i] = end.value_or(fy);
+                options[i].usable = end && !mEscapeBlocked.contains(i) && !acrossPortal(sp, f, options[i]);
             }
             auto pick = cloudEscape(seen, options);
             mEscapeAt = mTicks + 20;
@@ -948,7 +999,7 @@ private:
 // soon as one is in sight, where it is: the gather that follows takes it from there.
 class ProspectJob final : public Job {
 public:
-    ProspectJob(std::string pattern, int legs) : mText(GatherJob::blocksFor(pattern)), mPattern(mText), mLegs(legs) {}
+    ProspectJob(std::string pattern, int legs, bool away) : mText(GatherJob::blocksFor(pattern)), mPattern(mText), mLegs(legs), mAway(away) {}
 
     std::string describe() const override { return fmt::format("prospect {}", mText); }
     std::string doing() const override { return fmt::format("leg {} of {}", mLeg, mLegs); }
@@ -966,6 +1017,8 @@ public:
             auto d   = prospectDepth(mText);
             mSurface = !d;
             mDepth   = d.value_or(feet.y);
+            if (mAway)
+                for (auto const& h : findBlocks(sp, mPattern, kLook, 64)) mPassed.insert({h.pos.x, h.pos.y, h.pos.z});
         }
         if (mInner) {
             auto r = mInner->step(sp);
@@ -978,7 +1031,14 @@ public:
                 mFails = 0;
             }
         }
-        auto hits = findBlocks(sp, mPattern, kLook, 1);
+        // Lava only where the bucket can make obsidian of it: lava in the rock with more over it was
+        // "in sight" while the cast found none, and the obtain looked again 60 times in two minutes.
+        bool lava = mText.find("lava") != std::string::npos;
+        auto& region = sp.getDimensionBlockSource();
+        auto  hits   = findBlocks(sp, mPattern, kLook, mPassed.empty() && !lava ? 16 : 256, nullptr, nullptr, [&](BlockPos const& q) {
+            if (mPassed.contains({q.x, q.y, q.z}) || BotManager::instance().nearDanger(sp, q)) return true;
+            return lava && blockName(region, q).find("lava") != std::string::npos && !castableLava(region, q);
+        });
         if (!hits.empty()) {
             auto h = hits.front().pos;
             auto r = JobStep::done(fmt::format("{} in sight at ({},{},{}) after {} leg{}", mText, h.x, h.y, h.z, mLeg, mLeg == 1 ? "" : "s"));
@@ -1018,7 +1078,8 @@ private:
     int                     mLeg{0};
     int                     mDepth{0};
     int                     mFails{0};
-    bool                    mSurface{false};
+    bool                    mSurface{false}, mAway;
+    std::set<std::tuple<int, int, int>> mPassed; // in sight at the start, with `away`
     std::string             mWhy;
     std::optional<ColumnXZ> mStart;
     std::unique_ptr<Job>    mInner;
@@ -1026,7 +1087,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<Job> makeProspect(std::string pattern, int legs) { return std::make_unique<ProspectJob>(std::move(pattern), legs); }
+std::unique_ptr<Job> makeProspect(std::string pattern, int legs, bool away) { return std::make_unique<ProspectJob>(std::move(pattern), legs, away); }
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
@@ -1037,6 +1098,7 @@ std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std:
     return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item), stay);
 }
 std::unique_ptr<Job> makeFlee() { return std::make_unique<FleeJob>(); }
+std::unique_ptr<Job> makeRest() { return std::make_unique<RestJob>(); }
 std::unique_ptr<Job> makeAttack(std::optional<ActorUniqueID> target, float radius) {
     return std::make_unique<AttackJob>(target, radius);
 }

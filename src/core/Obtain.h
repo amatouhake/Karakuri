@@ -7,6 +7,7 @@
 // It is asked again after every skill with the inventory as it is then, so it holds no plan: a
 // gather that came back short, a tool that broke or a death on the way only change the answer.
 
+#include "core/Armor.h"
 #include "core/Crafting.h"
 
 #include <cmath>
@@ -21,11 +22,14 @@ namespace karakuri {
 
 // Where a raw material comes from.
 struct Source {
-    enum class Kind { Gather, Smelt, Fill, Carve };
+    enum class Kind { Gather, Smelt, Fill, Carve, Hunt };
     Kind             kind;
     std::string_view item;    // what it gives; with a leading *, every item whose name ends so
-    std::string_view from;    // Gather, Fill: a block pattern for find_blocks; Smelt, Carve: the item that goes in
-    int              tier{0}; // Gather: the pickaxe it takes (0 none, 1 wooden, 2 stone, 3 iron, 4 diamond)
+    std::string_view from;    // Gather, Fill: a block pattern for find_blocks; Smelt, Carve: the item that goes in;
+                              // Hunt: the entity type that drops it
+    int              tier{0}; // Gather: the pickaxe it takes (0 none, 1 wooden, 2 stone, 3 iron, 4 diamond);
+                              // Hunt: 1 when it is a monster, which wants a sword first; 2 when
+                              // it hits hard enough to want iron armor too (endermen, blazes)
     std::string_view needs{}; // an item the inventory must hold first (Fill: what is filled; Carve: the tool)
 };
 
@@ -57,6 +61,21 @@ inline constexpr Source kSources[] = {
     {Source::Kind::Gather, "minecraft:obsidian", "obsidian", 4, "minecraft:water_bucket"},
     {Source::Kind::Fill, "minecraft:water_bucket", "water", 0, "minecraft:bucket"},
     {Source::Kind::Fill, "minecraft:lava_bucket", "lava", 0, "minecraft:bucket"},
+    // Drops: killed until enough have dropped (a kill drops none to a few). Animals by day in the
+    // open; spiders and endermen mostly at night; blazes only in a Nether fortress.
+    {Source::Kind::Hunt, "minecraft:feather", "chicken", 0},
+    {Source::Kind::Hunt, "minecraft:beef", "cow", 0},
+    {Source::Kind::Hunt, "minecraft:leather", "cow", 0},
+    {Source::Kind::Hunt, "minecraft:porkchop", "pig", 0},
+    {Source::Kind::Hunt, "minecraft:mutton", "sheep", 0},
+    {Source::Kind::Hunt, "minecraft:chicken", "chicken", 0},
+    {Source::Kind::Hunt, "minecraft:string", "spider", 1},
+    {Source::Kind::Hunt, "minecraft:ender_pearl", "enderman", 2},
+    {Source::Kind::Hunt, "minecraft:blaze_rod", "blaze", 2},
+    {Source::Kind::Smelt, "minecraft:cooked_beef", "minecraft:beef"},
+    {Source::Kind::Smelt, "minecraft:cooked_porkchop", "minecraft:porkchop"},
+    {Source::Kind::Smelt, "minecraft:cooked_mutton", "minecraft:mutton"},
+    {Source::Kind::Smelt, "minecraft:cooked_chicken", "minecraft:chicken"},
     {Source::Kind::Smelt, "minecraft:iron_ingot", "minecraft:raw_iron"},
     {Source::Kind::Smelt, "minecraft:copper_ingot", "minecraft:raw_copper"},
     {Source::Kind::Smelt, "minecraft:gold_ingot", "minecraft:raw_gold"},
@@ -82,6 +101,19 @@ inline int pickaxeTier(ItemCounts const& inv) {
     for (int i = 0; i < 5; ++i)
         if (auto it = inv.find(std::string(kPickaxes[i])); it != inv.end() && it->second > 0) best = std::min(4, i + 1);
     return best;
+}
+
+// The first iron piece the bot lacks, when it does not have iron or better for every slot. `inv`
+// counts what it wears too.
+inline std::optional<std::string> ironArmorMissing(ItemCounts const& inv) {
+    for (auto const& want : kIronArmor) {
+        auto need = armorPiece(want);
+        bool ok   = false;
+        for (auto const& [name, n] : inv)
+            if (auto p = armorPiece(name); n > 0 && p && p->part == need->part && p->points >= need->points) ok = true;
+        if (!ok) return std::string(want);
+    }
+    return std::nullopt;
 }
 
 // Whether the inventory holds a sword.
@@ -144,6 +176,7 @@ struct ObtainStep {
         Smelt,  // smelt `count` of `item`
         Fill,   // fill a bucket from a block matching `item` (a pattern), `count` times
         Carve,  // carve `count` of `item` (a pumpkin) with shears
+        Hunt,   // kill entities of type `item` until `count` more of `toward` have dropped
         Stuck,  // no way known: `why`
     };
     Kind        kind{Kind::Stuck};
@@ -186,6 +219,12 @@ struct Obtainer {
                 if (have(std::string(s->from)) < more) return need(std::string(s->from), more, depth + 1);
                 return {ObtainStep::Kind::Carve, std::string(s->from), more, {}, item};
             }
+            if (s->kind == Source::Kind::Hunt) {
+                if (s->tier >= 1 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
+                if (s->tier >= 2)
+                    if (auto piece = ironArmorMissing(inv)) return need(*piece, 1, depth + 1);
+                return {ObtainStep::Kind::Hunt, std::string(s->from), more, {}, item};
+            }
             if (s->kind == Source::Kind::Gather) {
                 // With stone for it in hand the pickaxe to make is a stone one: when there is none, and
                 // before a long dig with a wooden one, which lasts 59 blocks (seen: three wooden
@@ -198,6 +237,11 @@ struct Obtainer {
                 // Ore is under the ground, where it is dark by day too: not without a weapon (seen: a
                 // bot with the raw iron in its hands, killed by three zombies in the cave it came from).
                 if (s->tier >= 2 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
+                // Deep down, where diamonds, gold and lava lie, the caves are wide and full: a bot with
+                // a stone sword and no armor, looking for diamonds at y -12, was blown from 20 to 8 by
+                // a creeper and shot dead by skeletons. Iron armor first, as a player gets it.
+                if (s->tier >= 3)
+                    if (auto piece = ironArmorMissing(inv)) return need(*piece, 1, depth + 1);
                 // Wood goes into nearly everything on the way (planks, sticks, a table, fuel): a
                 // walk to a tree for the one log the next craft lacks was made five times over.
                 if (batch && s->from == "*_log") more = std::max(more, kLogBatch);
@@ -358,6 +402,9 @@ inline bool pretend(ObtainStep const& s, ItemCounts& inv, Nearby& near, RecipeLo
         inv[s.toward] += 1;
         return true;
     }
+    case ObtainStep::Kind::Hunt:
+        inv[s.toward] += s.count;
+        return true;
     case ObtainStep::Kind::Carve:
         if ((inv[s.item] -= s.count) < 0) return false;
         inv[s.toward] += s.count;

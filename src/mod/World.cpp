@@ -219,12 +219,16 @@ int scaffoldCount(Player const& p) {
     return n;
 }
 
-std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found) {
+std::vector<BlockHit> findBlocks(
+    Player& p, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found, std::function<bool(BlockPos const&)> const& skip
+) {
     auto feet = p.getFeetPos();
-    return findBlocksAround(p, BlockPos{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)}, pattern, radius, limit, searchedOut, found);
+    return findBlocksAround(p, BlockPos{(int)std::floor(feet.x), (int)std::floor(feet.y), (int)std::floor(feet.z)}, pattern, radius, limit, searchedOut, found, skip);
 }
 
-std::vector<BlockHit> findBlocksAround(Player& p, BlockPos c, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found) {
+std::vector<BlockHit> findBlocksAround(
+    Player& p, BlockPos c, BlockPattern const& pattern, int radius, int limit, int* searchedOut, size_t* found, std::function<bool(BlockPos const&)> const& skip
+) {
     constexpr int kSeeThroughRadius = 16;
     radius       = std::clamp(radius, 1, 64);
     limit        = std::max(1, limit);
@@ -266,6 +270,7 @@ std::vector<BlockHit> findBlocksAround(Player& p, BlockPos c, BlockPattern const
                     float d = std::sqrt((float)(x * x + y * y + z * z));
                     if (d > radius) continue;
                     if (d > kSeeThroughRadius && !exposed(q)) continue;
+                    if (skip && skip(q)) continue;
                     hits.push_back({q, d});
                 }
             }

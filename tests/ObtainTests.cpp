@@ -34,13 +34,23 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
     if (item == mc("furnace")) return one(1, true, {{stones, 8}});
     if (item == mc("stone_sword")) return one(1, true, {{stones, 2}, {{mc("stick")}, 1}});
     if (item == mc("iron_pickaxe")) return one(1, true, {{{mc("iron_ingot")}, 3}, {{mc("stick")}, 2}});
-    if (item == mc("iron_ingot")) return one(9, false, {{{mc("iron_block")}, 1}});
+    if (item == mc("iron_ingot"))
+        return {{item, 0, 9, false, {{{mc("iron_block")}, 1}}}, {item, 0, 1, true, {{{mc("iron_nugget")}, 9}}}};
+    if (item == mc("iron_nugget")) return one(9, false, {{{mc("iron_ingot")}, 1}});
     if (item == mc("iron_block")) return one(1, true, {{{mc("iron_ingot")}, 9}});
     if (item == mc("diamond_pickaxe")) return one(1, true, {{{mc("diamond")}, 3}, {{mc("stick")}, 2}});
     if (item == mc("bucket")) return one(1, true, {{{mc("iron_ingot")}, 3}});
     if (item == mc("flint_and_steel")) return one(1, false, {{{mc("iron_ingot")}, 1}, {{mc("flint")}, 1}});
     if (item == mc("shears")) return one(1, false, {{{mc("iron_ingot")}, 2}});
     if (item == mc("torch")) return one(4, false, {{{mc("coal"), mc("charcoal")}, 1}, {{mc("stick")}, 1}});
+    if (item == mc("iron_helmet")) return one(1, true, {{{mc("iron_ingot")}, 5}});
+    if (item == mc("iron_chestplate")) return one(1, true, {{{mc("iron_ingot")}, 8}});
+    if (item == mc("iron_leggings")) return one(1, true, {{{mc("iron_ingot")}, 7}});
+    if (item == mc("iron_boots")) return one(1, true, {{{mc("iron_ingot")}, 4}});
+    if (item == mc("arrow")) return one(4, true, {{{mc("flint")}, 1}, {{mc("stick")}, 1}, {{mc("feather")}, 1}});
+    if (item == mc("bow")) return one(1, true, {{{mc("stick")}, 3}, {{mc("string")}, 3}});
+    if (item == mc("blaze_powder")) return one(2, false, {{{mc("blaze_rod")}, 1}});
+    if (item == mc("ender_eye")) return one(1, false, {{{mc("ender_pearl")}, 1}, {{mc("blaze_powder")}, 1}});
     return {};
 }
 
@@ -49,13 +59,13 @@ std::vector<RecipeInfo> recipesOf(std::string const& item) {
 struct World {
     ItemCounts inv;
     Nearby     near;
-    int        gathers{0}, crafts{0}, smelts{0}, fills{0}, carves{0};
+    int        gathers{0}, crafts{0}, smelts{0}, fills{0}, carves{0}, hunts{0};
     std::vector<std::string> log;
     bool       shortGather{false}; // every gather comes back one block short
 
     bool run(ObtainStep const& s) {
         RecipeLookup recipes = recipesOf;
-        log.push_back((s.kind == ObtainStep::Kind::Gather ? "gather " : s.kind == ObtainStep::Kind::Craft ? "craft " : s.kind == ObtainStep::Kind::Fill ? "fill " : s.kind == ObtainStep::Kind::Carve ? "carve " : "smelt ") + s.item + " x"
+        log.push_back((s.kind == ObtainStep::Kind::Gather ? "gather " : s.kind == ObtainStep::Kind::Craft ? "craft " : s.kind == ObtainStep::Kind::Fill ? "fill " : s.kind == ObtainStep::Kind::Carve ? "carve " : s.kind == ObtainStep::Kind::Hunt ? "hunt " : "smelt ") + s.item + " x"
                       + std::to_string(s.count));
         switch (s.kind) {
         case ObtainStep::Kind::Gather: {
@@ -112,6 +122,10 @@ struct World {
         case ObtainStep::Kind::Carve:
             ++carves;
             if (inv[mc("shears")] == 0 || (inv[s.item] -= s.count) < 0) return false;
+            inv[s.toward] += s.count;
+            return true;
+        case ObtainStep::Kind::Hunt:
+            ++hunts;
             inv[s.toward] += s.count;
             return true;
         case ObtainStep::Kind::Fill:
@@ -312,11 +326,13 @@ void obsidian() {
         if (l.rfind("fill water", 0) == 0) filled = true;
     }
     check(diamondFirst && bucketBeforeFill && filled && w.fills == 1, "obtain: a diamond pickaxe and a bucket of water before the obsidian, one fill");
-    auto step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("water_bucket"), 1}, {mc("stone_sword"), 1}}, recipesOf);
+    auto step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("water_bucket"), 1}, {mc("stone_sword"), 1}, {mc("iron_helmet"), 1},
+                                                 {mc("diamond_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_boots"), 1}}, recipesOf);
     check(step.kind == ObtainStep::Kind::Gather && step.item == "obsidian", "obtain: with both in hand, obsidian is gathered");
     Nearby seen;
     seen.obsidian = true;
-    step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("stone_sword"), 1}}, recipesOf, seen);
+    step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("stone_sword"), 1}, {mc("iron_helmet"), 1}, {mc("diamond_chestplate"), 1},
+                                            {mc("iron_leggings"), 1}, {mc("iron_boots"), 1}}, recipesOf, seen);
     check(step.kind == ObtainStep::Kind::Gather && step.item == "obsidian", "obtain: obsidian in sight is mined with no water bucket");
     auto fs = World{};
     fs.inv = {{mc("iron_ingot"), 1}, {mc("diamond_pickaxe"), 1}};
@@ -339,7 +355,61 @@ void carvedPumpkin() {
     check(step.kind == ObtainStep::Kind::Craft && step.item == mc("shears"), "obtain: no shears, the shears are made");
 }
 
+void hunted() {
+    // Drops of animals and monsters come from a hunt; one for a monster wants a sword first.
+    auto step = nextToObtain(mc("arrow"), 4, {{mc("flint"), 1}, {mc("stick"), 1}, {mc("crafting_table"), 1}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Hunt && step.item == "chicken" && step.toward == mc("feather") && step.count == 1,
+          "obtain: a feather for arrows is hunted from a chicken");
+    step = nextToObtain(mc("ender_pearl"), 2, {}, recipesOf);
+    check(step.kind != ObtainStep::Kind::Hunt && step.toward != mc("ender_pearl"), "obtain: no sword, none is hunted from an enderman yet");
+    step = nextToObtain(mc("ender_pearl"), 2, {{mc("iron_sword"), 1}, {mc("ender_pearl"), 1}}, recipesOf);
+    check(step.kind != ObtainStep::Kind::Hunt, "obtain: armed but in no armor, iron armor before endermen");
+    ItemCounts armored{{mc("iron_sword"), 1}, {mc("ender_pearl"), 1}, {mc("iron_helmet"), 1}, {mc("iron_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_boots"), 1}};
+    step = nextToObtain(mc("ender_pearl"), 2, armored, recipesOf);
+    check(step.kind == ObtainStep::Kind::Hunt && step.item == "enderman" && step.count == 1, "obtain: armed and armored, the pearl short is hunted");
+    World w;
+    w.inv = {{mc("stone_sword"), 1}, {mc("stone_pickaxe"), 1}};
+    check(w.play(mc("ender_eye"), 2, 80).kind == ObtainStep::Kind::Have, "obtain: eyes of ender from blaze rods and pearls");
+    bool rods = false, pearls = false;
+    for (auto const& l : w.log) {
+        rods = rods || l.rfind("hunt blaze", 0) == 0;
+        pearls = pearls || l.rfind("hunt enderman", 0) == 0;
+    }
+    check(rods && pearls, "obtain: the eyes hunt blazes and endermen");
+    World b;
+    check(b.play(mc("bow"), 1, 80).kind == ObtainStep::Kind::Have && b.hunts >= 1, "obtain: a bow from nothing hunts spiders for string");
+    step = nextToObtain(mc("cooked_beef"), 3, {{mc("furnace"), 1}, {mc("coal"), 2}}, recipesOf);
+    check(step.kind == ObtainStep::Kind::Hunt && step.item == "cow" && step.toward == mc("beef") && step.count == 3, "obtain: cooked beef hunts cows first");
+}
+
+void armor() {
+    check(armorPiece("minecraft:iron_chestplate") && armorPiece("minecraft:iron_chestplate")->part == ArmorPart::Chest
+              && armorPiece("minecraft:iron_chestplate")->points == 6 && armorPiece("diamond_boots")->points == 3,
+          "armor: the slot and points of a piece");
+    check(!armorPiece("minecraft:carved_pumpkin") && !armorPiece("minecraft:iron_sword"), "armor: a pumpkin and a sword are not armor");
+    check(ironArmorMissing({}) == std::optional<std::string>(mc("iron_chestplate")), "armor: the chestplate first");
+    check(!ironArmorMissing({{mc("diamond_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("turtle_helmet"), 1}, {mc("iron_boots"), 1}}),
+          "armor: diamond or a turtle helmet does for iron");
+    check(ironArmorMissing({{mc("golden_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_helmet"), 1}, {mc("iron_boots"), 1}})
+              == std::optional<std::string>(mc("iron_chestplate")),
+          "armor: gold does not");
+    auto step = nextToObtain(mc("diamond"), 3, {{mc("iron_pickaxe"), 1}, {mc("stone_sword"), 1}}, recipesOf);
+    check(!(step.kind == ObtainStep::Kind::Gather && step.item == "diamond_ore,deepslate_diamond_ore"), "obtain: no diamond is dug in no armor");
+    // Two ingots of the four boots take: the raw iron is smelted (nuggets from the two and the two
+    // back from the nuggets made nothing, and the boots had no plan).
+    ItemCounts inv{{mc("iron_ingot"), 2}, {mc("raw_iron"), 12}, {mc("iron_pickaxe"), 1}, {mc("stone_sword"), 1}, {mc("cobblestone"), 86},
+                   {mc("oak_log"), 3}, {mc("iron_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_helmet"), 1}};
+    step = nextToObtain(mc("diamond_pickaxe"), 1, inv, recipesOf, {.table = true, .furnace = true});
+    check(step.kind == ObtainStep::Kind::Smelt && step.item == mc("raw_iron"), "obtain: two ingots short for the boots, raw iron is smelted");
+    check(planCraft(mc("iron_boots"), 1, inv, recipesOf, true).missing == ItemCounts{{mc("iron_ingot"), 2}}, "craft: no ingots from ingots");
+    World w;
+    check(w.play(mc("diamond_pickaxe"), 1, 120).kind == ObtainStep::Kind::Have, "obtain: a diamond pickaxe from nothing, iron armor on the way");
+    for (auto const& want : kIronArmor) check(w.inv[std::string(want)] == 1, "obtain: each iron piece made once");
+}
+
 void obtainTests() {
+    armor();
+    hunted();
     carvedPumpkin();
     obsidian();
     sources();
