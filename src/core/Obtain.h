@@ -116,6 +116,25 @@ inline std::optional<std::string> ironArmorMissing(ItemCounts const& inv) {
     return std::nullopt;
 }
 
+// What a bot is to carry before it digs deep or hunts what fights back, the first it lacks: iron
+// armor, then a shield, which the block reflex raises at a creeper or a blaze's fireballs
+// (core/Reflex.h). The shield only with the wood and the iron for it in the pack: its planks are on
+// the surface, and a bot at the bottom of a mine or in the Nether is not sent back for them. `inv` counts what it
+// wears and holds in its off hand.
+inline std::optional<std::string> gearMissing(ItemCounts const& inv) {
+    if (auto piece = ironArmorMissing(inv)) return piece;
+    if (auto it = inv.find("minecraft:shield"); it != inv.end() && it->second > 0) return std::nullopt;
+    int wood = 0;
+    for (auto const& [name, n] : inv) {
+        std::string_view v(name);
+        if (v.ends_with("_planks")) wood += n;
+        else if (v.ends_with("_log") || v.ends_with("_stem")) wood += 4 * n;
+    }
+    auto ingot = inv.find("minecraft:iron_ingot");
+    if (wood >= 6 && ingot != inv.end() && ingot->second > 0) return std::string("minecraft:shield");
+    return std::nullopt;
+}
+
 // Whether the inventory holds a sword.
 inline bool armed(ItemCounts const& inv) {
     for (auto const& [name, n] : inv)
@@ -222,7 +241,7 @@ struct Obtainer {
             if (s->kind == Source::Kind::Hunt) {
                 if (s->tier >= 1 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
                 if (s->tier >= 2)
-                    if (auto piece = ironArmorMissing(inv)) return need(*piece, 1, depth + 1);
+                    if (auto piece = gearMissing(inv)) return need(*piece, 1, depth + 1);
                 return {ObtainStep::Kind::Hunt, std::string(s->from), more, {}, item};
             }
             if (s->kind == Source::Kind::Gather) {
@@ -239,9 +258,9 @@ struct Obtainer {
                 if (s->tier >= 2 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);
                 // Deep down, where diamonds, gold and lava lie, the caves are wide and full: a bot with
                 // a stone sword and no armor, looking for diamonds at y -12, was blown from 20 to 8 by
-                // a creeper and shot dead by skeletons. Iron armor first, as a player gets it.
+                // a creeper and shot dead by skeletons. Iron armor and a shield first, as a player gets them.
                 if (s->tier >= 3)
-                    if (auto piece = ironArmorMissing(inv)) return need(*piece, 1, depth + 1);
+                    if (auto piece = gearMissing(inv)) return need(*piece, 1, depth + 1);
                 // Wood goes into nearly everything on the way (planks, sticks, a table, fuel): a
                 // walk to a tree for the one log the next craft lacks was made five times over.
                 if (batch && s->from == "*_log") more = std::max(more, kLogBatch);

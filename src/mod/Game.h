@@ -70,7 +70,8 @@ bool withinReach(Player const& p, Vec3 const& target, float reach = kReach);
 std::string describe(SimulatedPlayer& sp);
 std::string inventorySummary(Player const& p);
 ItemCounts  inventoryCounts(Player const& p);
-// The inventory and the armor worn: what obtain plans from (worn armor is had).
+// The inventory, the armor worn and the off hand: what obtain plans from (worn armor and a held
+// shield are had).
 ItemCounts  carriedCounts(Player const& p);
 // Takes up to `count` worn pieces named `name` off into free inventory slots, for a give or a chest
 // that names them (obtain puts armor on as it is made). Returns how many came off.
@@ -98,5 +99,7 @@ void takeOffPumpkin(Player& p, std::string const& helmet);
 // Puts on, for each slot, the best armor in the inventory that beats what is worn there (never over
 // a carved pumpkin). Returns the names put on.
 std::vector<std::string> wearBetterArmor(Player& p);
+// A shield from the inventory into an empty off hand, as a player keeps one there. True if moved.
+bool holdShield(Player& p);
 
 } // namespace karakuri

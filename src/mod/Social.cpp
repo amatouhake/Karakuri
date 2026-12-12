@@ -59,6 +59,7 @@ int countOf(Player const& p, std::string const& name) {
     int   n   = 0;
     for (int i = 0; i < inv.getContainerSize(); ++i)
         if (auto const& it = inv.getItem(i); !it.isNull() && it.getTypeName() == name) n += it.mCount;
+    if (auto const& off = p.getOffhandSlot(); !off.isNull() && off.getTypeName() == name) n += off.mCount; // a shield
     return n;
 }
 
@@ -213,6 +214,17 @@ public:
             if (!sp.drop(out, false)) continue;
             inv.removeItem(i, n);
             mDropped += n;
+        }
+        // The off hand last: a bot's only shield is held there.
+        if (ItemStack off = sp.getOffhandSlot(); mDropped < want && !off.isNull() && off.getTypeName() == mItem) {
+            int n = std::min<int>(off.mCount, want - mDropped);
+            ItemStack out = off;
+            out.set(n);
+            if (sp.drop(out, false)) {
+                off.set(off.mCount - n);
+                sp.setOffhandSlot(off.mCount > 0 ? off : ItemStack::EMPTY_ITEM());
+                mDropped += n;
+            }
         }
         sp.sendInventory(false);
         if (mDropped == 0) return JobStep::fail("the engine refused to drop the items");

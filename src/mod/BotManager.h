@@ -65,6 +65,7 @@ struct Bot {
     int64_t              respawnAt{-1};
     int64_t              movedHomeAt{-100000}; // tick the bot was last sent to its respawn point's dimension
     int64_t              reflexRetryAt{0};
+    int64_t              noDouseUntil{0}; // after a douse that failed: the other reflexes have the body
     bool                 respawnPointSet{false};
     int                  traceEvery{0}; // debug: log position every N ticks
     bool                 surfacing{false}; // swimming up because the head is under water

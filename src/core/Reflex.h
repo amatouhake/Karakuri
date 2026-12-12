@@ -32,9 +32,14 @@ struct BodyState {
     bool  burning{false};         // on fire
     bool  canDouse{false};        // ...with a water bucket, out of lava and water, where water stays (not the Nether)
     bool  inFire{false};          // standing in fire or lava: a step out is the least to do
+    bool  shield{false};          // a shield in the off hand: raised by sneaking
+    bool  fireball{false};        // a blaze's fireball flying at the bot, or a blaze that sees it about to shoot
+    float melee{1e9f};            // distance to the nearest threat that hits in hand: one that does not shoot, or any within 3
+    float shotArc{360.0f};        // the arc (degrees, sideways) the threats are in when all shoot from out of reach; 360 otherwise
+    bool  onlyShooters{false};    // every threat is one that shoots (a blaze come close too): none can be outrun
 };
 
-enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse };
+enum class Reflex { None, Surface, Flee, Fight, Eat, Rest, Douse, Block };
 
 inline char const* toString(Reflex r) {
     switch (r) {
@@ -52,6 +57,8 @@ inline char const* toString(Reflex r) {
         return "rest";
     case Reflex::Douse:
         return "douse";
+    case Reflex::Block:
+        return "block";
     }
     return "?";
 }
@@ -87,6 +94,20 @@ struct ReflexConfig {
     // 10 s of air and then 10 s of damage (2 HP a second) to get up, at about 1.5 blocks a second.
     int   surfaceAir{200};
     int   surfaceHoldTicks{10}; // ...until the eyes have been out for this long (a surfacing bot bobs)
+    // With a shield, a creeper this close (or fusing nearer than blockFusing) is blocked, not run
+    // from: a blast 2 blocks off left bots in iron at 6 of 20, and none of five sneaking behind a
+    // shield took any. Until it is gone or this far, for at most blockTicks (a creeper that does not
+    // come on is run from after all, and not blocked again until it is creeperStop away).
+    float blockFusing{7};
+    float blockStop{8};
+    int   blockTicks{100};
+    // A blaze shoots three fireballs in a row: the shield stays up this long after the last one seen
+    // coming, and the fight goes on between volleys.
+    int   fireballHoldTicks{10};
+    // ...and not with a monster at hand: a bot blocking with wither skeletons beside it went from 18 to
+    // dead in 3 s, and one blocking a blaze that came to hit it in hand took 3 a hit without hitting back.
+    float blockMeleeClear{4};
+    float shieldArc{60};      // shooters all within this arc (degrees) are faced behind a shield, however many
 };
 
 class ReflexArbiter {
@@ -97,7 +118,35 @@ public:
     // rest, which goes on underneath, so a flee that was interrupted to swim up is still a flee
     // afterwards, with its hysteresis as it was.
     Reflex choose(BodyState const& s) {
-        Reflex onLand = chooseOnLand(s);
+        // A creeper close with a shield in hand: sneak behind it, on top of whatever else goes on
+        // (decided first: one given up on is run from by the flee below, this same tick).
+        if (s.creeper >= mCfg.creeperStop) mBlockSpent = false;
+        // Not from the middle of a flee: with zombies stepping in and out of reach, block and flee took
+        // turns every few ticks and the bot neither ran nor dug in (one of ten died where none had).
+        bool creeper = !s.inCloud && shielded(s) && (mCreeperBlock ? s.creeper < mCfg.blockStop : blocksCreeper(s) && mCurrent != Reflex::Flee);
+        if (creeper && ++mBlockTicks > mCfg.blockTicks) {
+            creeper     = false;
+            mBlockSpent = true;
+        }
+        if (!creeper) mBlockTicks = 0;
+        // A blaze's fireballs, for as long as they come: a shield taken from the off hand ends it.
+        mShotQuiet = s.fireball ? 0 : std::min(mShotQuiet + 1, 1 << 20);
+        // Mid-flee only with what it runs from well behind: blocking stands the bot still. Not among
+        // more than a shield faces (a bot blocking among five blazes was hit from the side until dead),
+        // nor standing in fire, which lights the bot again each moment (out of it first), nor burning with
+        // the water at hand: blocking cut a cauldron douse short each time, and the bot burned on. Nor
+        // low on health: blocking three blazes from 14 to dead, a bot never ran, and one that blocked on
+        // the way of its flee burned to death there; the flee digs in at once from them.
+        // Nor in a flee from too many until it calms down: blazes in sight counted 4, 2, 4 within half a
+        // second, and block and flee took turns each tick.
+        bool  fleeing = mCurrent == Reflex::Flee;
+        float clear   = fleeing ? 2 * mCfg.blockMeleeClear : mCfg.blockMeleeClear;
+        bool  many    = outnumbered(s) || (fleeing && mAnyHealth);
+        bool  shot    = !s.inCloud && s.shield && mShotQuiet <= mCfg.fireballHoldTicks && s.melee > clear && !many && !s.inFire && !(s.burning && s.canDouse) &&
+                      s.health > fleeStart(s);
+        bool block = creeper || shot;
+        mBlocksCreeper = creeper;
+        Reflex onLand  = chooseOnLand(s);
         if (mSurfacing) {
             mAirTicks = s.submerged ? 0 : mAirTicks + 1;
             if (mAirTicks >= mCfg.surfaceHoldTicks) mSurfacing = false;
@@ -110,10 +159,14 @@ public:
         // cloud or by a creeper: those are run from first.
         // Without the water, out of the fire it stands in (seen: bots stood in a fire block until dead).
         mDousing = !mSurfacing && s.burning && (s.canDouse || s.inFire) && !s.inCloud && !creeperClose(s);
-        return mSurfacing ? Reflex::Surface : mDousing ? Reflex::Douse : onLand;
+        mBlocking     = block && !mSurfacing;
+        mCreeperBlock = creeper && !mSurfacing;
+        return mSurfacing ? Reflex::Surface : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : onLand;
     }
 
-    [[nodiscard]] Reflex current() const { return mSurfacing ? Reflex::Surface : mDousing ? Reflex::Douse : mCurrent; }
+    [[nodiscard]] Reflex current() const {
+        return mSurfacing ? Reflex::Surface : mBlocking ? Reflex::Block : mDousing ? Reflex::Douse : mCurrent;
+    }
 
     // Flee, fight or eat: what the bot does while it has air.
     Reflex chooseOnLand(BodyState const& s) {
@@ -131,6 +184,7 @@ public:
         mCloud = false;
         // Fleeing wins over the other two: at low health a fight is likely lost.
         if (mCurrent == Reflex::Flee) {
+            // A creeper near keeps a flee going, shield or not (block only starts outside a flee).
             if (s.creeper < mCfg.creeperStop) return mCurrent;
             // Stop a little above where fleeing starts, or it flickers on and off at the threshold.
             float stop      = std::max(mCfg.fleeStopHealth, fleeStart(s) + 2);
@@ -144,7 +198,7 @@ public:
             mCalm      = 0;
             mAnyHealth = false;
             mCurrent     = Reflex::None; // fall through: maybe fight or eat now
-        } else if (creeperClose(s) || (s.threatNear && s.health <= fleeStart(s) && !standAndFight(s)) || anyHealthDanger(s)) {
+        } else if ((creeperClose(s) && !mBlocksCreeper) || (s.threatNear && s.health <= fleeStart(s) && !standAndFight(s)) || anyHealthDanger(s)) {
             mCalm      = 0;
             mAnyHealth = anyHealthDanger(s);
             return mCurrent = Reflex::Flee;
@@ -173,7 +227,10 @@ public:
 
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
+    // Not by those that shoot from one side of a shield: it faces them all (four blazes in front of a bot
+    // made it dig in at once, and no blaze was killed).
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
+        if (s.shield && s.shotArc <= mCfg.shieldArc) return false;
         return s.threats >= (!s.armed ? mCfg.outnumberedUnarmed : s.armored ? mCfg.outnumberedArmored : mCfg.outnumberedArmed);
     }
     // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so
@@ -188,6 +245,16 @@ public:
     [[nodiscard]] bool creeperClose(BodyState const& s) const {
         return s.creeper <= mCfg.creeperStart || (s.creeperFusing && s.creeper < mCfg.creeperStop);
     }
+    [[nodiscard]] bool blocksCreeper(BodyState const& s) const {
+        return s.creeper <= mCfg.creeperStart || (s.creeperFusing && s.creeper < mCfg.blockFusing);
+    }
+    // A shield that will be raised for the creeper: no flee for it (one given up on is run from). Not
+    // with other monsters near: a bot standing behind its shield with two zombies beside it went from
+    // 20 to 2, where without a shield, running, none fell under 17.
+    [[nodiscard]] bool shielded(BodyState const& s) const { return s.shield && !mBlockSpent && !s.threatNear; }
+    // Whether this tick's choice blocks the creeper: only then is it not run from (a shield in hand is not
+    // enough: a fusing one 7 to 16 off is too far to block, and was neither blocked nor run from).
+    bool mBlocksCreeper{false};
     void                 reset() {
         mCurrent     = Reflex::None;
         mCalm        = 0;
@@ -196,6 +263,11 @@ public:
         mSurfacing = false;
         mDousing   = false;
         mAirTicks  = 0;
+        mBlocking  = false;
+        mCreeperBlock = false;
+        mShotQuiet = 1 << 20;
+        mBlockSpent = false;
+        mBlockTicks = 0;
     }
 
 private:
@@ -207,6 +279,11 @@ private:
     bool         mSurfacing{false};
     bool         mDousing{false};
     int          mAirTicks{0};      // ticks the eyes have been out of the water while surfacing
+    bool         mBlocking{false};
+    bool         mCreeperBlock{false}; // ...for a creeper (its own hysteresis and time limit)
+    int          mShotQuiet{1 << 20};  // ticks since a fireball was last seen coming
+    bool         mBlockSpent{false}; // blocked as long as it may: run from that creeper instead
+    int          mBlockTicks{0};
 };
 
 // A dig-in takes its digging time plus about 25 ticks to step to the middle, drop and cap, and a

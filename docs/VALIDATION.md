@@ -12,6 +12,656 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: shields, blazes and the Nether (toward task F), without an agent
+
+Scenarios on the second lab unless said, 10 trials each, iron armor and an iron sword.
+
+**A shield against a blaze**, reflexes off (`1c710c7d…`, 5 trials): a blaze 6 blocks in front for
+20 s left bots at a median of 9 health (`blaze_bare`); sneaking behind a shield in the off hand,
+facing it, 5 of 5 were unhurt (`blaze_shield`). Each fireball that hits sets the bot alight, and
+the burn ran about 8 s, 1 health a second: about 7 a hit through iron.
+
+**The block reflex** (`6b019f8`, `f58a9c3`). A blaze's Charged flag came on about 4 s before each
+volley and went off at its first fireball (a probe build); a fireball flew about 1.4 blocks a tick.
+
+| Case | Build | Alive | Unhurt | Median end health |
+|---|---|---|---|---|
+| `blaze_fight` (two blazes, no shield) | `53951677…` | 7 | 0 | 15 |
+| `blaze_fight_shield` before the block reflex knew fireballs | `1c710c7d…` | 8 | 0 | 14 |
+| `blaze_fight_shield`, blocking fireballs seen coming | `f95ce3e8…` | 9 | 0 | 15 |
+| `blaze_fight_shield`, raised while a blaze charges, facing it | `53951677…` | 10 | 3 | 20 |
+| `blaze_one_shield` (one blaze), the same | `53951677…` | 10 | 8 | 20 |
+| `blaze_one_shield`, not with a monster at hand | `8abea7d1…` | 10 | 10 | 20 |
+| `blaze_one_shield`, nor among three, nor standing in fire | `4c25cb96…` | 10 | 9 | 20 |
+| `blaze_fight_shield`, the same | `4c25cb96…` | 10 | 2 | 18 |
+
+Creepers on the first lab, before (`d2c39ce0…`) and after: every case (`creeper`, `creeper_shield`,
+`creeper_pack_stone`, `creeper_pack_shield`, `creeper_corridor`, and the forced blast 2 blocks off
+with the reflexes on, `creeper_blast_run` and `creeper_blast_block`) 10 of 10 alive before, and
+the lone creepers unhurt. None of these reproduce the cave deaths of the D and E probes (even
+`creeper_blast_run` got away unhurt 10 of 10). On `5a5c19a8…` (`6b019f8`) `creeper_pack_shield`
+fell to 9 of 10, none dug in: block and flee took turns every few ticks as zombies stepped in and
+out of reach. On `bd349c88…` (`f58a9c3`'s creeper rule) 10 of 10 again, all dug in; the other
+cases as before, `creeper_shield` and `creeper_blast_block` 10 of 10 unhurt (blocked, not dug in).
+
+**Hunting blazes** (`blaze_hunt`: two blazes 10 blocks off, a shield, a bow and 64 arrows,
+`kr hunt blaze blaze_rod 2`, 120 s): 10 of 10 alive on both builds; a rod in 1 of 10 trials on
+`4c25cb96…`, 4 of 10 on `464e6900…` (`d3afd55`: the hunt picks up what the fight reflex killed
+with the sword). Most blazes were killed by the fight reflex, few by arrows.
+
+**At a fortress** (`probe_f.py` from (208, 70, 496) in the Nether, a pocket cleared in the rock,
+iron, diamond sword and pickaxe, bow, 64 arrows, a shield, `kr obtain blaze_rod 6`). The start is
+beside a blaze spawner: two to six blazes within 14 blocks at once.
+
+| Run | Build | Ended | What happened |
+|---|---|---|---|
+| ef3 | `a5f967b3…` | gave up in 25 s | no clear shot from the pocket at three blazes, twice |
+| ef4 | `1c710c7d…` | dead at 0.8 min | walked nearer, killed two with the sword; fireballs and the fire on the netherrack (no water there) burned it from 18 to 0 |
+| ef5 | `53951677…` | dead at 1.4 min | blocked a blaze that came to hit it in hand; rested from 4 to 16; then four wither skeletons, blocked instead of fled |
+| ef6 | `8abea7d1…` | dead at 0.9 min | five or six blazes; blocked among them, hit from the side, burned |
+| ef7, ef8 | `8abea7d1…` | dead at 2.4, 3.1 min | burns (11 and 12 hits of FireTick), standing in fire, magma cubes, a wither skeleton |
+
+Four of the five deaths ended in FireTick after a fireball or a fire block. The first lab's
+`locate structure fortress` (an oracle, the tests' only) from points of the lab world's Nether:
+387 to 612 blocks to the nearest, 559 from (0, 0); the nearest bastion 457.
+
+**Where the fortresses are** (`locate structure` from every point of a 250-block grid over ±1500 in
+the lab world's Nether, an oracle map): 20 fortresses and 41 bastions, about one structure to each
+480-block square and one in three of them a fortress. Nearest to (0, 0): (208, 496), (-176, -608),
+(48, -720), (-288, 480).
+
+**How far a fortress shows** (second lab, `25dbdb0d…`: a bot kept from harm by effects, reflexes off,
+teleported to eight points 64, 96, 128, 160 and 192 blocks out from (208, 496) and (-288, 480), its
+place read back before `find_blocks nether_brick*` with the 64-block look, after 6 s for the chunks;
+where the point was open the bot fell, down to y 20 to 33, and looked from there). Seen from y 40 and
+from y 70 (the counts in that order) from 15 and 15 of 16 points at 64 blocks, 14 and 13 at 96, 10
+and 11 at 128, 6 and 5 at 160, 2 and 1 at 192. An earlier sweep along the four axes from (0, 70, 0) did not read the bot's
+place back; its one hit, a brick 60 blocks off at (-60, 26, -577), puts the bot at y 26, so it does not
+stand for a walk at one height and is left out.
+
+**Rock by height** (first lab, the same bot, at 33 columns: (0, 0) and 96 to 384 blocks out along
+eight headings; at each 10 blocks of height the lava and the air within `find_blocks`' radius 8, a
+ball of about 2145 cells; where it was open the bot fell, 0 to 14 of 33 at a height): at y 15 a median
+of 0 air cells and 1 lava (lava in 26 of 33 columns, mostly single cells), at y 25 and 35 the lava sea
+(medians 57 and 71 lava), from y 45 to 105 caverns (medians of 78 to 250 air), at y 115 under the
+roof rock again (0 air, 1 lava). (`find_blocks` stops its rings once it has its 50 nearest, so counts over 50 are
+lower bounds; the zeros and the small counts are whole.) From y 15 at the same points round the two fortresses, bricks
+(their pillars down to y 22 to 31) showed from 14 of 16 points at 64 blocks, 13 at 96, 8 at 128, 5
+at 160, and from both fortresses' own points. Eight more fortresses of the map ((-176, -608), (48, -720),
+(1040, 288), (880, 960), (224, 1056), (-656, -592), (-720, -1216), (-1360, -608)), from y 15 at each
+one's point and 64 blocks out along the four axes: seen from all eight points and from 36 of the 40
+looks, their nearest bricks at y 23 to 30.
+
+**How high the halls are** (first lab, `71192e43…`, the same bot at each of the ten fortresses' points,
+looking from y 40, 56, 72 and 88; the heights of the 50 nearest bricks of each look): the highest brick
+at y 53 to 77 (53, 59, 61, 61, 69, 71, 73, 73, 75, 77), the median at y 52 to 65; the lowest at y 24 to
+28 where the look from y 40 reached the pillars' feet in the lava sea. From y 60, 16 up and down
+reaches 44 to 76: every fortress's top bricks but one brick's height.
+
+The same crossing from y 45 (second lab, `a0ef0581…`, the start pocket walled with netherrack, toward
+(208, 496), (-288, 480), (48, -720) and (-176, -608)): en25 came within 203 blocks and died in the lava
+sea at 5.5 min; en26 stood 20 min with 45 of 47 legs failed for no progress; en27 died in the lava
+sea at 1.8 min; en28 stopped on three no-path failures in a row at 2.6 min. Their paths broke about 5
+blocks each.
+
+Down from y 45 to y 15 (first lab, `a0ef0581…`, `kr goto <bot> x 15 z` from a walled pocket at y 45 in
+ten columns: (0, 0), 96 out along the four axes and two diagonals, 192 out along three): done in 9,
+digging 29 to 38 blocks of netherrack (two placed 7 and 18 cobblestone), no hurt from lava, no death;
+at (-96, -96) no path within 20 000 nodes.
+
+**Across the Nether at y 15** (second lab, `a0ef0581…`, the same crossing with every 48-block leg
+sent to y 15, from a walled pocket at y 15 under (0, 0), iron, a shield, a diamond pickaxe, 64
+cobblestone): all four reached the column of their fortress's `locate` point, en31 within 13 blocks
+of (208, 496) in 8.5 min, en32 within 1 of (-288, 480) in 9.3, en33 of (48, -720) in 12.3 (2 legs
+failed), en34 of (-176, -608) in 10.3. No death; one hurt by fire or lava (en31, then burning from 18 to
+10 after a piglin and an arrow), magma cubes took en33 to 8, arrows the rest. About 2.45 km in 40 min,
+1.0 blocks a second with the probe's pauses between legs. The paths broke 1072 to 1476 blocks a
+crossing, about two for every block crossed; at one use a block, a diamond pickaxe (1561 uses)
+would last about one such crossing (computed, not seen: the pickaxe's wear was not read).
+
+**From y 15 to the blazes** (`kr obtain <bot> blaze_rod 6` from a walled pocket at y 15 about 100
+blocks short of (208, 496), (-176, -608), (-288, 480) and (48, -720), sent again after a stop; iron,
+diamond sword and pickaxe, bow, 64 arrows, shield, 3 cauldrons, 3 water buckets). On `71192e43…`
+(each tool's uses left in `bot_status`): no rods. eo1 and eo3 prospected, saw bricks and walked to
+them, ending at a pillar's foot at (161, 22, 425) and (-364, 26, 412); eo2 and eo4 had bricks in sight
+from the start and hunted where they stood. Every hunt then failed with no blaze within 48 blocks,
+sent again for the rest of the 20 min; three of the four died while it did. eo3's pickaxe went from
+1561 uses to 1219 over its prospect, its walk (about 82 blocks across) and 20 min of hunts. On `0eaef7b9…` (not kept: with no blaze within 48
+blocks, to a spawner in sight, else up to the highest brick in sight, six times at most): eo5 to eo8
+all died in 0.6 to 3.2 min. eo5 hunted from the pillar's foot and eo6 after one climb to y 32: each
+went up beside the pillar on blocks it placed (to y 47 and 55), a flee from 4 monsters began up
+there, and each fell into the lava sea beside the pillar and burned to death sinking (y 31 down to
+24). eo8 was struck by a fireball on its second climb, with no threat counted, and went the same
+way. eo7 met a blaze 15 blocks off, walked nearer and was killed there by wither skeletons and
+fireballs. The pillars stand in the lava sea.
+
+Up through the rock first (`71192e43…`, from a walled pocket at y 15, 64 or 96 blocks short of four
+fortresses on the side toward (0, 0), `kr goto <bot> x 60 z` in the same column, then the obtain; the
+bar set before: up alive with hall bricks in sight). Up in 2 of 8: eo13 (96 short of (208, 496)) with
+50 hall bricks in sight, the nearest 23 blocks off, then died on its first hunt; eo23 (96 short of
+(-288, 480)) with none in sight, then died walking to the fortress. Three died on the way up, in the
+lava sea at y 25 to 32 (eo12, eo22, eo24); three found no path within 20 000 nodes and stood at y 23
+to 25 (eo11, eo14, eo21; eo21 died later). The rock under the fortresses is not solid from y 15 to the
+halls (a guess: what is over eo11, eo14 and eo21 was not read). The three deaths on the way up began on
+the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse for a fireball's
+fire began and the bot was 7 blocks lower a second later, with no line on the cauldron between. Not
+kept (`cad5069b…`): no cauldron begun in the Nether where a step beside the bot drops more than 3
+blocks or into lava. On a ledge of two blocks four high over lava with a blaze 8 off
+(`nether_ledge_blaze`, not kept either) the build before survived 10 of 10 (8 unhurt) and that one 10
+of 10 (5 unhurt): the case did not make a bot fall, so what threw eo22 off is not known.
+
+At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
+from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had
+one when it died). Alive at 5 min: 2 of 6, and those two (eo31, eo33) stood in their pockets the whole
+time, the hunt failing with no blaze within 48 blocks after 0 search legs. Four died in 1.0 to 2.5 min:
+eo32 burned in the lava sea at y 23 after falling, no ground beside it; eo34 among a hoglin, skeletons'
+arrows and fireballs, after a dig-in; eo35 burning, a fall, then fire; eo36 to wither skeletons, dying
+in the hole it dug in.
+
+Spawners (the same lab and build, a bot set at each fortress's point at y 48 and 72, `find_blocks
+mob_spawner` at radius 64): one or two at 9 of the 10, at y 56 to 76, 12 to 63 blocks from the point;
+none at (-288, 480). Four of the looks meant for y 48 were made from about y 30, where the bot
+landed. From eo31's pocket the nearest was 78 blocks off, past the hunt's 48.
+
+From cover (`71192e43…`, a cobblestone box round the bot set by commands, floored and roofed, a window
+at head height toward a spawner 8 blocks off, then the obtain for 10 min; the bar set before: alive at
+10 min, rods in the pack). eo43 and eo44 on the second lab suffocated in 4 s from the moment they were set in
+the box, though the server reported the box filled and its window placed; why is not known (the
+trials do not count). eo41 (spawner (196, 70, 494)) and eo42 ((891, 70, 956)) both
+found no clear shot through the window at the nearest blaze 6 to 8 blocks off and walked nearer,
+breaking out of the box: eo41 died to wither skeletons at 0.8 min, eo42 picked up 4 rods, dug in twice
+and died to a hoglin at 6.3 min. The hunt does not stay in cover.
+
+The box alone, no job (first lab, `71192e43…`, reflexes on, 10 min, the same two spawners): alive at
+10 min 4 of 4. With the window, eo51 (196, 70, 494) met no monster at all (no reflex in 10 min); eo52
+(891, 70, 956) raised its shield 32 times at one or two monsters, was hurt once (lowest 17) and from
+8 min stood a block out toward the window. Sealed (eo53, eo54): unhurt. Only eo52 says anything about
+the window.
+
+Diamond armor and a milk bucket in place of iron, in the open (second lab, the same build, a 3x3x3 room
+cleared round the bot 8 blocks from four spawners, then the obtain for 10 min): eo55 (196, 70, 494) got
+all 6 rods in 7.2 min, alive, after one dig-in; eo57 2 rods, alive at 10 min; eo58 1 rod, dead at 8.3
+min burning at y 42 after falling; eo56's cleared room had no floor and it fell to the lava sea at once
+(the trial does not count). Alive at 10 min 2 of 3.
+
+Not kept (`e6f510e8…`): a hunt with no clear shot from cover (a roof, walls round the feet, one or two
+openings at head height) waited 2 s and looked again, for up to 2 min, before walking out. From the
+box 8 blocks from a spawner (obtain, 10 min): eo63 (196, 70, 494) waited, found no clear shot through
+the window at blazes 6 to 14 blocks off again and again, got no rod and was alive at 10 min; eo64
+(891, 70, 956) killed one blaze with 3 arrows (the rod not picked up), waited out its 2 min and was
+killed by a fireball 6 blocks out of the box at 3.3 min. eo61 and eo62 on the second lab suffocated
+in 4 s again, at the same two places as eo43 and eo44. `blaze_pack_pillbox`: 10 of 10 survived and 1
+job done on `71192e43…`, 9 of 10 and 2 on `e6f510e8…`. A window one block wide gives the bow almost no
+shot.
+
+Diamond against iron, paired (`71192e43…`, the open start as above with a floor put under the room
+where there was none, six spawners, each with diamond armor and a milk bucket and again with iron, the
+obtain for 10 min; eo71 to eo76 first lab, eo81 to eo86 second):
+
+| Spawner near | Diamond | Iron |
+|---|---|---|
+| (196, 70, 494) | 7 rods, alive | 4 rods, alive |
+| (1079, 62, 267) | dead at 9.1 min (burning) | 6 rods in 5.7 min, alive |
+| (257, 56, 1086) | dead at 0.9 min (burning) | dead at 0.5 min (a blaze) |
+| (-709, 70, -1190) | dead at 1.8 min (burning) | 3 rods, alive |
+| (-180, 57, -597) | 5 rods, alive | dead at 1.1 min (a piglin) |
+| (-623, 68, -588) | dead at 1.9 min (a blaze) | dead at 1.8 min (the Wither) |
+
+Alive at 10 min: diamond 2 of 6, iron 3 of 6; all 6 rods within the 10 min: 1 of 6 each (three of the
+living held 3 to 5 when the time ran out). 7 deaths in about 61 minutes alive, 1.1 per 10 minutes, as
+in the table above; 6 of the 7 within 2 min of being set by the spawner. The armor made no difference
+that six pairs show. (These starts are set beside a spawner by teleport, not those of the table.)
+
+**Search patterns on that map** (scored offline: blocks walked until a point within 96 or 128 blocks
+of a fortress, from 289 starts over ±1000 in each of eight rotations and reflections, given up at 4000
+blocks): with 128, a square spiral of 256-block legs found one in 86% of runs and half of all runs by
+1352 blocks (1832 and 77% with 96); straight lines found one in 44 to 60%; spirals of 96 to 320-block
+legs and stars of 300 to 700-block arms did worse.
+
+**A water cauldron in the Nether**: a bot used its water bucket on a cauldron there (the bucket
+came back empty), and a bot set alight by a fire block stopped burning as it stepped into the
+cauldron; one stepping into an empty cauldron burned on.
+
+**Across the Nether** (`probe_n.py`, first lab, `464e6900…`): a bot in iron with a shield, from
+(0, 70, 0) toward the fortress at (208, ?, 496) in 48-block gotos at its own height (the way an
+oracle gives; no search). Five legs went 240 blocks in 4.7 min, nearly all of it tunnelled through
+netherrack (54 to 126 blocks broken a leg, about 0.9 blocks a second); one leg found no path in
+20 000 nodes. Then magma cubes, five at once, took it from 17 to 5, and a fire block it fled into
+burned it to death 301 blocks short.
+
+The same crossing toward (-176, ?, -608) (first lab, from (0, 70, 0) at y 70, iron, a shield, 64
+cobblestone): on `25dbdb0d…` en11 to en13 died after 3.5, 3.1 and 4.3 min, 55 to 190 blocks out, all
+three in the lava sea at y 31: a ghast's fireball blew en11 off a ledge at y 49 and en12 off a bridge
+at y 70, and en13 fell from a bridge at y 70; each burned to death in about 5 s (en11 from 10 health, the others from 16 and 20),
+the fire reflex finding no ground within 2 blocks. Legs had bridged up to 41 blocks in the open over
+the sea, 31 cobblestone in one leg. With a bridge over a drop of 4 or more costing as much as four
+netherrack blocks dug (`60b1ee91…`, not kept): en14 bridged on over the sea until it had no block to
+place, stood 13 min where no path was found, and was blown off into the lava; en15 stepped from the
+end of its first leg into lava a block lower beside it and burned from 20 to dead in 5 s while its
+two paths out ended at the cell's edge and waited to land; en16 died to magma cubes and fire at
+y 78 after 1.4 min. Six deaths in about 700 blocks.
+
+**Out of lava** (scenarios, second lab, 10 trials each, iron armor, in the Nether): a bot dropped into
+lava a block under the ground beside it (`nether_lava_hole`), or into the middle of a 3x3 pool one
+deep (`nether_lava_pool`). On `25dbdb0d…` 0 and 0 of 10 alive. On `dbf27429…` (the fire reflex
+climbs out of lava straight toward the nearest cell with ground, jumping every tick, instead of on a
+planned path, and holds off the other reflexes while it does): 10 and 10 alive, the first with a
+median of 3 health left, the second 17. `fire_shaft` 10 on both. In the hole the bot had gone for
+its cauldron first (set off on the tick it fell in, before its body was in the lava) and was at 4
+health when that gave up; on `a0ef0581…` (lava touching the body drops the cauldron, and out first):
+10 and 10 alive with a median of 20 and 17 health left (every trial had the bot climb out of lava); `nether_fire_pit` and
+`nether_fire_hole` 10 and 10 (median 19 and 18), as on the build before (`4ae9dca0…`, the same counts).
+
+**At a fortress with a cauldron** (`probe_f.py` as above with a cauldron and a water bucket as well,
+`89404a9a…`; ef9 and ef11 from (208, 70, 496), ef10 and ef12 from 50 blocks short): no rods in any.
+Each hunt ended in seconds: a blaze nearly overhead was "out of the bow's range" three times in a
+fifth of a second (the aim stopped at 60 degrees), and block and flee took turns each tick as the
+blazes in sight counted 4, 2, 4; a flee dug the bot in, the hunt sent again walked out of the hole to
+get a shot, and the next flee dug it in a block lower (ef12 from y 52 to 44). ef11 set the cauldron
+down and filled it mid-fight, but the log does not show the douse finishing: block cut in. ef12
+died at 7.4 min standing in a fire block at the bottom of a shaft it had dug, no cell beside it to
+step to, its cauldron used and left behind.
+
+The same probe on `fb9023b8…` (the shield faced, fire hit out, the flee digging in; ef13 and ef15 on
+the second lab, ef14 and ef16 on the first) got no rods either: all four died, at 0.9, 5.3, 6.4 and
+4.6 min. Burning did most of it: FireTick 16, 17, 32 and 14 hits, Fire (standing in it) 9, 3, 2 and
+0, against 1 to 6 blaze fireballs each. The rest came from what the scenarios do not have:
+skeleton arrows (11 hits on ef16, 3 on ef14), ghast fireballs (4 on ef15) and magma cubes (ef16).
+Each bot put its one cauldron down and filled it at the first burn (ef13 within a second of the
+first hit) and had no water left for the next; ef15 also dug in once and was sent again. ef14 took
+Fire damage for about 50 ticks in a douse that hit no fire block.
+
+On `280557f7…` (the cauldron packed up with a spare bucket, an empty one filled again, the nearest
+fire hit when stepping out) with two water buckets more in the kit, ef17 (second lab) and ef18
+(first lab) did not die: each shot one blaze and got 1 rod (ef17 in 28 s; ef18 after a dig-in and a
+second send, at 2.4 min), and then the hunt failed twice with "no blaze within 48 blocks", which
+ended the obtain: no blaze had come from the spawner yet.
+ef19 (second lab) and ef20 (first lab), with the hunt waiting at a spawner within 24 blocks for up
+to 2 minutes when no blaze is in sight (`4bb05f34…`), never got to that wait: blazes were in sight
+all along. Both dug in once (at y 64, six blocks down), and the obtain sent again shot from inside
+the shut hole: "no clear shot" 25 times at blazes 1 to 3 blocks over it, each "walking nearer" ended
+at once (it was within the 5 blocks it walks to), and ef20's hunt gave up after 75 s with no rod
+("three blaze in a row got away"). ef19 got out, burned at 9 with its three buckets empty, walked 3
+blocks back to its cauldron under a skeleton's arrows, and was shot dead fleeing at 5. So ef17 to ef20
+are one sample of the same fighting: 2 rods and 1 death in 4.
+On `76f01bbd…` (a blocked shot walking nearer than the blaze is) ef21 and ef22 both died at 1.1
+min with 1 rod each. ef21 set its cauldron down at its second fire with four blazes on it and could
+not get in; the douse failed after 5 s ("still burning beside the cauldron"), was taken up again at
+once, and the blazes struck it from 17 to dead at the rim. ef22 packed its cauldron up after each of
+three fires in 10 s, among blazes 2 to 5 blocks off, spent its three water buckets and was struck to
+death burning at the fourth.
+On `5ddd0af4…` (the cauldron packed up only with no monster within 16 blocks, a failed douse not
+taken up again for 5 s) ef23 (second lab) got all 6 rods in 8.9 min and did not die: it fled 8 times
+(4 to 7 monsters near in five of them), dug in 7 times and was sent again each time, and fell as
+low as 3 (FireTick 16 hits, blaze strikes 5, the Wither 4). ef24 (first lab) died at 1.6 min with 1
+rod: a flee from three magma cubes and a blaze, a dig-in, and sent again; then skeleton arrows took
+it from 19 to 16 and a wither skeleton from 16 to 7 in 2 s while the fight reflex killed a skeleton;
+the flee ran (no dig-in), was knocked off its path, and the wither skeleton struck it dead. Its
+cauldron and three water buckets were never used. A wither skeleton only strikes, but `profileOf`
+counts it among those that shoot ("skeleton" as a substring), so a flee does not race it for room.
+
+**Wither skeletons in the hall** (`nether_wither`: three blazes 10 blocks off, two wither skeletons
+and a skeleton 8 behind, the Nether kit, the hunt sent every 30 s; 10 trials on each lab):
+
+| Build | Alive (first lab, second) | Deaths in the Nether | Trials with rods |
+|---|---|---|---|
+| `5ddd0af4…` | 6, 2 | 4, 8 | 5, 1 |
+| `ec1e4030…` (a wither skeleton strikes: not among the shooters) | 6, 4 | 4, 6 | 4, 4 |
+| `a2f02c71…` (tried, not kept: the fight reflex turning to one in reach from one out of it) | 5, 5 | 5, 5 | 2, 2 |
+| `c1e3a6d9…` (a dig-in steering back over its hole when off it; first lab only) | 2 | 8 | 2 |
+
+Deaths are counted from the server logs; some bots also died again after respawning in the
+overworld, at the lanes' spawn points, to a skeleton and a blaze there. Read from those logs, 30 of
+the 32 Nether deaths over the three builds had wither skeleton blows (5 to 7 through iron, often 15,
+10, 5, 0 a second apart) or the Wither among their last hurts; one bot fell, one burned among
+fireballs and arrows. The three builds are about one sample (28 of 60 alive): 20 trials a build
+cannot tell them apart. The dig-in steering back over its hole is judged on that step: "did not drop
+into the hole" ended 15 of about 250 dig-ins in the six runs before it, none of 29 with it (one was
+knocked more than 3 blocks away and given up); 2 of 10 alive is within this case's spread or worse,
+and none of its 8 deaths followed a dig-in that failed. Three ways seen on `ec1e4030…`: the hunt sent again walked out of the hole to a blaze and the
+wither skeletons waiting over it struck at once (from 17 to 5 in two blows while the fight reflex
+went after a blaze out of reach); one got into the opened hole, the dig-in could not close the top
+with it there and the pillar did not rise; and a flee across the floor at 2 with the Wither on
+(health does not come back under it) was caught up with.
+
+**At a fortress, eight probes** on `ec1e4030…` (the kit as for ef23; ef25 to ef28 on the second lab,
+ef29 to ef32 on the first; the obtain sent again after each dig-in, up to 8 times, 15 minutes):
+
+| Run | Ended | Rods | What happened |
+|---|---|---|---|
+| ef25 | dead at 1.6 min | 0 | the douse failed beside its cauldron ("still burning"); fled, dug in at 2 and burned to death in the hole |
+| ef26 | 8 sends used, 10.8 min | 3 | dug in after every send |
+| ef27 | all 6 at 7.1 min | 6 | 4 dig-ins |
+| ef28 | gave up at 2.4 min | 0 | the hunt found no blaze within 48 blocks twice and no spawner within the 24 blocks it looks for one to wait at (no spawner line in its log) |
+| ef29 | dead at 5.3 min | 0 | arrows from 11 to 8, a fireball; fled burning, the dig-in "did not drop into the hole", burned to death about 13 blocks from where it had set its cauldron down, with two water buckets and no cauldron carried (no douse can start there) |
+| ef30 | dead at 3.6 min | 0 | fled with the Wither on, the dig-in "did not drop into the hole", shot dead by skeletons |
+| ef31 | 8 sends used, 5.5 min | 0 | dug in after every send, each a little lower |
+| ef32 | all 6 at 3.1 min | 6 | 1 dig-in |
+
+With ef23 and ef24 on the build before: all 6 rods in 3 of 10, a death in 4, and the rest stopped by
+the probe's limits. Fire killed two of the four, arrows and the Wither one, a wither skeleton one.
+
+**Three cauldrons** (the probe as above, a cauldron for each of the three water buckets; ef33 to ef36
+on `ec1e4030…`, second lab; ef37 to ef40 on `c1e3a6d9…`, first lab): all 6 rods in ef33 (8 at the
+end) and ef39; the other six died. Two to hoglins (ef35, ef40): an animal to the game, not counted
+among the threats, so the reflexes logged none while one struck, and one bot sat eating. ef36 burned
+from 16 to 5 with two cauldrons and two water buckets carried: the douse looked for an empty cell
+beside the bot for the cauldron, every one was on fire, and it ended "out of the fire; it burns out"
+again each tick. ef34 was shot fleeing with the Wither on, ef37 withered while a dig-in took 55
+ticks, ef38 was struck by blazes with 14 monsters near.
+
+On `4392a4c9…` (a cell on fire taken for the cauldron, hoglins counted; three cauldrons; ef41 to ef44
+second lab, ef45 to ef48 first): all 6 rods in ef41 (4.9 min) and ef46 (12.7 min), 3 in ef48 at the
+15 minutes; five died. ef42 was struck by a wither skeleton while a dig-in started at 5; ef43 burned
+to death in its dig-in's hole through the fortress's nether brick, looping on "it burns out" with two
+cauldrons carried (see the fire hole below); ef44 was struck down by blazes with 17 monsters near;
+ef45 burned and was shot at 1 after a douse that came too late; ef47's douse failed beside the
+cauldron at 3 and blazes struck it dead while it dug in. So 4 of the 16 three-cauldron probes got all 6
+rods, 11 died.
+
+Where the bots fought: the spawner is at (196, 70, 494), 12 blocks from the start. Over ef23 to ef48
+most hunt sends and flees came 6 to 17 blocks from it with 5 to 8 blazes within 16 of the bot, and
+the bots that dug in rested inside its 16 blocks. Tried and not kept (`64bead6e…`, ef49 to ef56,
+both labs): a blaze hunt within 16 blocks of a spawner with 3 or more blazes near walked out to 22
+blocks from it first (0 to 4 times a probe). All 6 rods in 1 of 8, 7 died, five of them burning
+(three in a dig-in's hole, still alight, after a douse that failed or was held back).
+
+**Going to ground** (`21290984…`: a blaze hunt at 12 health or under, with a blaze after the bot
+within 16 blocks, digs in and waits for 18 health or 90 s; ef57 to ef60 second lab, ef61 to ef64
+first, three cauldrons): all 6 rods in ef57 (11.0 min, 9 at the end) and ef62 (5.2 min); six died,
+the count of the builds before. The step started 6 times in three probes: 5 dug in, four of them
+came out at 18 after 24 to 32 s, and one (ef63, already in a hole the flee had dug, hunger 16) sat
+the 90 s out and came out at 17; ef62's dig-in "did not drop into the hole" and the hunt went on at
+10. Four of the six deaths never reached the step. Their last flees began at 10 to 20 health with 4
+to 12 monsters near; ef58, ef61 and ef64 died within 1.3 minutes of the first send with five blazes
+within 3 blocks, and five of the six deaths came after a flee's dig-in begun 0.2 to 6.4 blocks from
+a blaze (blazes strike at hand too, 3 a blow through iron) that failed or was too slow.
+
+**Blazes at hand** (`nether_blaze_close`: five blazes within 3 blocks of a bot on nether brick, the
+Nether kit, the hunt sent at once and 30 s on, 60 s; 10 trials a run):
+
+| Build | Brick floor | Alive (runs) | Trials with rods |
+|---|---|---|---|
+| `21290984…` | 9x9 round the bot | 6 | 2 |
+| `d5b8cf95…` (the hunt eats in its hole) | 9x9 | 7, 7 | 2, 3 |
+| `6daf63ea…` (and runs from blazes within 5 blocks before digging in) | 9x9 | 9, 9 | 1, 2 |
+| `21290984…` | the hall's whole floor | 5 | 1 |
+| `6daf63ea…` | the hall's whole floor | 10, 10 | 4, 6 |
+
+On `21290984…` 9 of the 10 first dig-ins, begun 2.2 blocks from the nearest blaze, failed: knocked
+more than 3 blocks off the hole or "did not drop into the hole", "moved out of reach" of the block,
+the top could not be closed with the bot or a blaze in the cell; the deaths were blazes' blows. On
+`d5b8cf95…` the first dig-ins still began at 2.2: no blaze was after the bot yet, so the room check
+passed and the hold-back for being cornered never came up. On `6daf63ea…` the bots ran first and dug
+in 5.3 to 8 blocks off (once 20). On the 9x9 floor the run ended on netherrack (5 ticks to dig instead of 23),
+so the whole floor is the case to go by. The same build against `21290984…` in the other blaze cases
+(10 trials a run, each build on both labs): `nether_blaze_hunt` 10 and 10 alive against 8,
+`blaze_pack_shield` 10 everywhere, `nether_wither` 4, 3 and 7 (the last on `ee3f1596…`, the same with
+a log line where the dig-in is held back) against 7, 6 and 3, its deaths wither skeletons' blows as
+before. After the 5 dig-ins held back on `ee3f1596…` the bot dug in 5 to 6 blocks off, or the flee
+ended with no blaze near; none of those bots died there.
+
+At the fortress the scenario does not stand in for the opening. On `ee3f1596…` (ef65 to ef68 second
+lab, ef69 to ef72 first; three cauldrons) all 6 rods in ef68 (2.8 min) and ef72 (6.2 min), six
+died; ef69, ef70 and ef71 within 1.4 minutes, each burning: ef70 doused and blocked by turns from 16
+to 3 under fireballs and never fled, ef69 was struck by blazes from 12 to 1 while it doused, ef71's
+flee dig-in could not close its top. ef67 doused at 11 among four blazes and was struck dead; ef65
+died to a wither skeleton at 13 minutes, ef66 doused from 14 to 7 and burned out in its flee. On
+`2c184ffe…` (a Nether douse held while outnumbered above 10 health; ef73 to ef76, second lab) all 6
+rods in ef75 only; ef74 (0.6 min) and ef76 (1.7 min) died burning with a douse under way, ef73 to
+a wither skeleton at 9.7 minutes. So 3 of 12 got all the rods, as before these changes: the scenario's blazes have no
+target yet and the bot is not alight, while at the spawner the deaths come burning, mostly with a
+douse running.
+
+On `06d403d7…` (as `25dbdb0d…` below, with the douse hold; ef77 to ef80 second lab, ef81 to ef84
+first): all 6 rods in ef82 (7.9 min) and ef83 (4.5 min), six died: three ended on a wither
+skeleton's blow with 6 to 14 monsters near (two with a hoglin among the last hurts), one burned in a
+run with blazes 2 to 4 blocks behind, one was struck down by blazes cornered among 14 monsters, one
+burned when its flee's dig-in was knocked off its hole. No build since ef23 has changed the rate:
+
+| Probes | Build | All 6 rods | Died (within 2 min) | Deaths per 10 minutes alive |
+|---|---|---|---|---|
+| ef25 to ef48 (16 with a summary) | several | 4 | 11 (3) | 1.1 |
+| ef49 to ef56 | the spawner back-off, not kept | 1 | 7 (3) | 1.8 |
+| ef57 to ef64 | `21290984…` | 2 | 6 (3) | 1.5 |
+| ef65 to ef72 | `ee3f1596…` | 2 | 6 (3) | 1.4 |
+| ef73 to ef76 | `2c184ffe…` | 1 | 3 (2) | 1.9 |
+| ef77 to ef84 | `06d403d7…` | 2 | 6 (2) | 1.5 |
+
+The world is put back from its template before each probe and the Nether is not in it, so each
+probe meets a newly made fortress. Of the 94 times a flee held its dig-in back for blazes at hand
+over ef65 to ef84, the dig-in began before the next hurt 64 times, the bot was hurt first 24 times, and 6
+ended otherwise (2 in a douse). Tried and not kept: holding a Nether douse back among more monsters than the bot fights while
+above 10 health (`2c184ffe…`, `aeda0599…` letting one under way finish). Replayed on the logs it
+would have come up in 2 of the 7 fire deaths over ef65 to ef76, and the scenarios did not tell it
+from the build without it.
+
+**At hand and in a hole** (`25dbdb0d…`: a blaze within 3 blocks and in sight is struck with the
+sword, not shot; a hunt sent while the bot is closed in under 18 health waits there and eats until
+18 first): drawn on blazes within 3 blocks the bow loosed nothing 265 of 373 times over ef23 to
+ef76, and after 157 of the 176 walks nearer that followed, the way out of the bot's hole began
+with a pillar step. In the scenarios below the sword took 8 such blazes in 1 to 3 blows, 16 more were
+out of sight and the bow found no clear shot; a hunt sent into a hole waited 8 times (4 on each lab), from 11 to 17 health, and
+came out at 18 after 6 to 28 s. `nether_blaze_hunt` 9, `nether_blaze_close` 10, `nether_skel_resend`
+10 (main lab) and 10 (lab 2), `nether_wither` 5 (lab 2) of 10 alive.
+
+**A dig-in from a cauldron** (`digin_cauldron`: the bot standing in a water cauldron on nether brick
+with a diamond pickaxe and cobblestone, `kr digin`; second lab, 10 trials a build): after a douse a
+bot stands in its cauldron, feet 0.3 up in the cell, and a rest at the close blazes below gave up
+four times on "did not drop into the hole (0.0 off its middle, feet at y 101.3)". On `d5b8cf95…` all
+10 ended "already enclosed" 1.2 to 1.4 s after the order with no "dug in" line: the top was never
+closed, yet the pocket check counted the bot closed in. With the cauldron broken first
+(`6daf63ea…`), all 10 dug in three blocks down, capped, in 3.1 to 3.6 s. Why the pocket check
+counts a bot in a cauldron closed in was not looked into.
+
+**A fire pit** (`nether_fire_pit`: a 3x3 pit in netherrack whose floor burns, the bot in its middle at
+14 with a cauldron and a water bucket; second lab, 5 trials): on `c1e3a6d9…` all 5 looped on "it
+burns out" and ended at 13; with a cell on fire taken for the cauldron, its fire hit out first
+(`4392a4c9…`), all 5 set it down, put the fire out in it and ended at 19.
+
+**A fire hole** (`nether_fire_hole`: the 1x1 hole of a dig-in through nether brick, fire at the feet,
+a sword in hand and a diamond pickaxe, a cauldron and a water bucket in the pack; second lab, 5
+trials): on `4392a4c9…` all 5 looped on "it burns out", burned to 8 and ended at 13, as ef43 did. The
+break estimate left out that a block wanting its tool breaks at a third of the speed without one:
+nether brick came out at about 25 ticks held by a sword, past the 20 a douse digs a wall for. Counted
+(`806224cc…`), all 5 dug the wall, doused in the cauldron at 12 and ended at 18. The same 8 job cases
+(shaft goto and mine, gather cave and deep, obtain an iron pickaxe and a deep furnace, a dig-in, a
+portal through a tunnel; 3 trials each) ended alike on both builds, the same blocks broken, the iron
+pickaxe in 79 to 83 s against 81 to 85.
+
+**Hoglins** (`nether_hoglin`: two hoglins 8 blocks off in the hall, the Nether kit, 60 s, first lab, 10
+trials): on `c1e3a6d9…` 2 alive, the reflexes never seeing a threat; with any creature after the bot
+counted as hostile, monster or not (`797e3738…`), 9 alive, 9 of them dug in, median end health 18.
+
+**Fire in a shaft** (`fire_shaft`: a fire block on netherrack in a 1x1 shaft, 6 health down, first
+lab, 3 to 5 trials): starting to break the fire block did nothing (hit six times, `098e73b3…`, all at
+7); hitting the top of the block under it put it out at the first hit (`cde245f5…`, all at 12).
+
+**Blaze packs** (four blazes 10 to 14 blocks off on one side, iron and a sword, 10 trials;
+`blaze_pack_shield` with a shield; `blaze_pack_hunt` with a bow and 64 arrows as well,
+`kr hunt blaze blaze_rod 2`, 120 s; `blaze_pack_pillbox` the same from a cobblestone box with one
+window toward them):
+
+| Case | Build | Alive | Deaths | Blazes killed in a trial |
+|---|---|---|---|---|
+| `blaze_pack_shield` | `89404a9a…`, `baa1f2c9…` | 10, 10 | 0 | all dug in, unhurt |
+| `blaze_pack_hunt` | `098e73b3…` | 10 | 0 | none: all dug in within 9 s |
+| `blaze_pack_pillbox` | `098e73b3…` | 5 | 8 | 0 to 1; fireballs through the window lit the box's floor, and the hit did not put it out |
+| `blaze_pack_pillbox`, the fire hit out | `cde245f5…` (lab 2) | 9 | 1 | 0, but 2 in one trial |
+| `blaze_pack_hunt`, those on one side of a shield faced | `c71a18e5…` | 8 | 2 | 1 to 4; 2 rods in 2 trials |
+| `blaze_pack_pillbox`, the same | `c71a18e5…` | 5 | 5 | 0 to 4 |
+| `blaze_pack_hunt`, and fire beside the feet hit out while blocking | `c28862d6…` | 8 | 2 | 1 to 4; 2 rods in 2 trials |
+| `blaze_pack_pillbox`, the same | `c28862d6…` | 9 | 1 | 0 to 2; 2 rods in 2 trials |
+| `blaze_pack_hunt`, and a flee from shooters digs in where it stands | `7c9806c8…` | 10 | 0 | 1 to 4; 2 rods in 4 trials |
+| `blaze_pack_pillbox`, the same | `7c9806c8…` | 10 | 0 | 1 to 4; 2 rods in 3 trials |
+| `blaze_pack_hunt`, and no block at or under the flee health, a blaze close counted as a shooter | `fb9023b8…` | 10 | 0 | 1 to 4; 2 rods in 5 trials |
+| `blaze_pack_pillbox`, the same | `fb9023b8…` | 9 | 1 | 1 to 4 |
+
+The deaths with the shield faced were burns: 12 to 22 hits of FireTick each against 1 to 4
+fireball hits, the bot lit again by fire on the ground around it as it blocked. On `c28862d6…` the
+two `blaze_pack_hunt` deaths blocked three blazes from 14 health to 3 over about 35 s without
+running, lit again 3 or 4 times. On the second lab `c28862d6…` kept `blaze_hunt`,
+`blaze_fight_shield`, `blaze_one_shield` and `blaze_pack_shield` at 10 of 10 alive. A build that
+also ran from blazes at 15 health or less while burning with no water (`458c5e46…`) lost one of ten
+in both `blaze_hunt` and `blaze_fight_shield`: shot while it ran. With the flee digging in where
+it stands (`7c9806c8…`, `fb9023b8…`), the deaths left were a flee that took 5 to 11 s to dig in
+because a blaze close by counted as a walker, and a bot that blocked on its way out of a flee at 8.
+On `fb9023b8…` `blaze_fight_shield` 10 of 10 (main lab) and 9 of 10 (lab 2), `blaze_hunt` and
+`blaze_one_shield` 10 of 10, `blaze_fight` (no shield) 9 of 10.
+
+A build that counted 7 health off while burning with no water when choosing to flee or block, and
+blocked again after a flee only 2 health above where flees start (`28921740…`), was worse:
+`blaze_pack_hunt` 9, `blaze_pack_pillbox` 9 and `blaze_fight_shield` 9 of 10 on the main lab;
+`blaze_hunt` 9, `blaze_fight_shield` 9, `blaze_one_shield` 10 and `blaze_fight` 7 of 10 on lab 2. Its
+deaths fled at 14 or 15 health, burning, and either had blazes come up to strike it in its hole or
+burned on to death in it. It was not kept.
+
+**Into a cauldron from a shaft** (`np.py`, scratch: lab 2, the Nether, peaceful, a bot with a diamond
+pickaxe, a water bucket and a cauldron put into a fire block on the floor of a 1x1 netherrack shaft;
+np1 netherrack under it, np2 soul sand and soul fire, np3 open ground, np4 the shaft with no
+cauldron, np5 the shaft shut a block over its head as a dig-in leaves it). The fire block was hit
+out at the first hit in every case, soul fire too. With one cell beside it dug (`1438f3eb…`) np1 and
+np2 set the cauldron down and filled it but never got in ("still burning beside the cauldron"); np3
+got in. With two cells over the cauldron and one over the bot dug as well (`843c3b3d…`) np1 and np5
+got in; np2, on soul sand, waited beside one set a cell lower once in two runs, 0.125 under its rim
+with no jump. With the jump taken anywhere under the rim (`aeb95e29…`) np1, np2 and np5 got in and
+stopped burning in 3 of 3 runs. np4 burned on.
+In the overworld scenarios `aeb95e29…` kept `blaze_pack_pillbox`, `blaze_fight_shield` and
+`fire_shaft` at 10 of 10 (main lab), `blaze_hunt` 10, `blaze_fight` 9 and `blaze_pack_hunt` 9 of 10
+(lab 2), as before.
+
+**Blaze packs in the Nether** (`nether_blaze_hunt`: the four blazes of `blaze_pack_hunt` in a closed
+netherrack hall in the Nether, where fire on the floor stays, the bot with the fortress probes' kit
+(iron, a shield, a bow and 64 arrows, a cauldron, a water bucket, a diamond pickaxe, cobblestone),
+150 s; `nether_blaze_skel` with two skeletons behind it as well; 10 trials each):
+
+| Case | Build | Alive | Rods |
+|---|---|---|---|
+| `nether_blaze_hunt` | `aeb95e29…` (main lab) | 9 | 2 in 3 trials |
+| `nether_blaze_skel` | `aeb95e29…` (main lab) | 10 | none: all dug in within 7 to 17 s, the hunt stopped |
+| `nether_blaze_hunt`, a step out of fire that hits the nearest fire block and gives up a walk that does not move | `ef40c8ff…` (lab 2) | 10 | 2 in 3 trials |
+| `nether_blaze_skel`, the same | `ef40c8ff…` (lab 2) | 10 | none, all dug in |
+
+The death on `aeb95e29…` had set its one cauldron down and used it, and burned three times more with
+an empty bucket (block, then a flee at 8, burning to death in it): as at the fortress. The hall does
+not kill as the fortress does (there blazes keep coming from the spawner, and skeletons, ghasts and
+magma cubes come too), but with monsters on two sides no bot got anything done.
+
+**A cauldron used again** (`np2.py`, scratch: lab 2, peaceful, three bots on netherrack set in a fire
+block six times 20 s apart; nq1 in a 1x1 shaft and nq3 in the open with a cauldron and two water
+buckets, nq4 in the open with one): on `8cec307a…` every bot, nq4 too, put itself out all six times
+in the cauldron it had set down the first time, and nq4's bucket could not take the water back
+afterwards (`26efcf7c…`: "its water is left in it"). With the cauldron broken and picked up after a
+douse while a spare water bucket is carried (`a21d6dbd…`), nq1 and nq3 packed it up after the first
+fire, set it down and filled it from the spare at the second, and used that one for the other four;
+nq4 used its first one six times. An earlier build that waited only half a second for the dropped
+cauldron (`578c937d…`) reported it not picked up, though the bot had it at the next fire.
+
+| Case | Build | Alive | Rods |
+|---|---|---|---|
+| `nether_blaze_water` (two water buckets more) | `ef40c8ff…` (lab 2) | 8 | 2 in 5 trials |
+| `nether_blaze_hunt`, the cauldron packed up with a spare bucket, an empty one filled again | `ff3f5f23…` (main lab) | 9 | 2 in 1 trial |
+| `nether_blaze_water`, the same | `ff3f5f23…` (main lab) | 9 | 2 or 3 in 3 trials |
+
+On `ff3f5f23…` the cauldron was packed up 8 times in the water case, and its item not picked up 3
+times. Neither death had to do with it: each fled at 8 or 6 health burning, with no water at hand,
+and burned to death.
+
+**Sent again, and from cover** (blazes in front and two skeletons behind, the hunt sent again every
+30 s as an agent or a probe would after a dig-in, rods counted in the inventory at the end;
+`4bb05f34…`, 10 trials each):
+
+| Case | Build | Alive | Rods at the end |
+|---|---|---|---|
+| `nether_skel_resend` (in the open) | `4bb05f34…` (main lab) | 9 | 2 0 1 1 2 0 0 0 0 0: in 4 trials |
+| `nether_skel_box` (from a roofed box of cobblestone with a window toward the blazes) | `4bb05f34…` (lab 2) | 6 | 3 0 2 0 1 0 0 2 0 0: in 4 trials |
+
+Sent again, the hunt got rods where the same case sent once got none in 20 trials. The box got no
+more and lost four bots: burning in it, the douse had no cell to set the cauldron down in but one it
+broke out of the wall, and the bots went back and forth between douse and flee while the skeletons
+and blazes shot them through the gap. Cover built round the bot is not worth a skill as it stands.
+
+A shot blocked from inside the hole of a dig-in walked "nearer" to within 5 blocks of a blaze already
+within 5, so the walk ended at once (ef20). With the walk taken to 2 blocks nearer than the blaze is
+(at least 1.5; `76f01bbd…`):
+
+| Case | Build | Alive | Rods at the end |
+|---|---|---|---|
+| `nether_skel_resend` | `76f01bbd…` (main lab) | 7 | 0 0 0 1 3 0 0 1 1 3: in 5 trials |
+| `nether_skel_resend` | `76f01bbd…` (lab 2) | 9 | 0 1 1 3 2 2 1 1 0 2: in 8 trials |
+| `nether_blaze_hunt` | `76f01bbd…` (main lab) | 9 | in 6 trials |
+| `nether_blaze_water` | `76f01bbd…` (lab 2) | 8 | in 7 trials |
+
+Rods in 13 of 20 trials sent again (22 rods), against 4 of 10 (6) before; 4 deaths in 20 against 1 in
+10. None of the deaths walked out of a hole to a blaze: burning in the open among five or six
+monsters, put out and lit again, going between douse and flee to death; and a blaze striking a
+fleeing bot from beside it.
+
+With a douse that failed not taken up again for 5 s, and the cauldron packed up only with no
+monster within 16 blocks (`5ddd0af4…`, main lab and lab 2, 10 trials each):
+
+| Case | Alive | Rods at the end |
+|---|---|---|
+| `nether_skel_resend` | 10, 6 | in 6 and 5 trials |
+| `nether_blaze_water` | 9, 9 | in 7 and 8 trials |
+
+Against `76f01bbd…`: sent again 16 of 20 alive both times, rods in 11 of 20 trials against 13; with
+the buckets 18 of 20 against 8 of 10, rods in 15 of 20 against 7 of 10. The hold-back came into play
+once. Of the four deaths on lab 2, two fled from six monsters and were struck to death by a blaze
+beside them, one was shot fleeing, one burned.
+
+## 2026-12-08: into the Nether and back (task E), without an agent
+
+`probe_e.py` (scratch, like the D probes): the reset lab world, a bot at spawn with a diamond
+pickaxe, iron armor and sword, a water bucket, flint and steel, 64 cobblestone and 16 cooked beef,
+normal difficulty, day held. It runs `kr obtain obsidian 10`, `kr portal`, `kr enter`,
+`kr gather netherrack 4` and `kr enter`, retrying a step a reflex stopped. On the second lab unless
+said; "portal start" gives the 10 obsidian and begins at `kr portal`.
+
+| Run | Build | Ended | What happened |
+|---|---|---|---|
+| ee5 | `e7b58a26…` | dead at 1.0 min | a creeper's blast in the cave under spawn (y 7), at 15 health in iron, fleeing it |
+| ee6 | `e7b58a26…` | stopped at 16 min | the gather left 11, then 7, obsidian "beside water under the ground" |
+| ee7 | `0aff8ca0…` | portal | 11 obsidian in 6.4 min; the frame's fixed place (two blocks ahead) was beside a lava lake at y -56 |
+| ee8 | `0aff8ca0…` | portal | 10 obsidian in 12.3 min, back on the surface; air under the frame's bottom row |
+| ep1 to ep4 | `667f6373…`, `472405d4…` | portal | portal start: the clearing broke the corner it had just put in, 28 to 39 times |
+| ep5 | `531b8ec7…` | portal | lit, then the clearing tried to break the portal block |
+| ep6 | `9c44c592…` | enter | lit; its inside a block over the ground beside it, no cell to step in from |
+| ep7 | `7fd77107…` | portal | frame sunk a block (since undone): the bot stepped into the hole dug for it |
+| ep8 | `b8075390…` | back, 0.6 min | portal start |
+| ee10 (first lab), ee11 | `b8075390…` | portal | 11 obsidian in 9.0 and 11.7 min (ee11 cast twice); the frame in the cell beside the bot's |
+| ee12 (first lab) | `cadc44f6…` | enter | 11 obsidian in 8.2 min, lit in a hillside; rock in front of its inside |
+| ee13 | `cadc44f6…` | portal | stopped by a flee, then by the surface reflex, then 10 obsidian at y -55 in 7.5 min; the bot stood in the frame's place |
+| ee14 | `27929c39…` | dead at 0.8 min | a creeper's blast in the cave under spawn (y 14), at 14 health, fleeing five monsters |
+| ee15 | `27929c39…` | **back, 9.5 min** | 10 obsidian in 8.9 min, the portal at the surface |
+| ee16 | `27929c39…` | **back, 7.1 min** | 10 obsidian in 6.5 min (two casts), the portal at y -48 |
+
+`27929c39…` is `331a5dd` with the fortress search of `d67c1be` (not yet its end when no fortress
+is found) in it. Obsidian came in 9 of the 11 full runs that did not die or get stopped by hand,
+in 6.4 to 12.3 minutes. The two deaths were in the first minute, in the same cave under spawn the
+D probes died in.
+
+Portals in scenarios (`portal_*`: the kit and 10 obsidian, `kr portal`, `kr enter` 50 s later), 5
+trials each, through to the Nether: flat ground, lava beside the bot and a ledge 5 of 5 on
+`93ce5f02…`; a 2-high tunnel through rock 0 of 5 there (the bot's body still reached into the
+frame's plane from the cell it stepped out to), 5 of 5 on `d2c39ce0…` (`5360279`, flat 5 of 5 too).
+
+**A creeper's blast and a shield** (`creeper_blast_*`, `93ce5f02…`, 5 trials each): a creeper set
+off 2 blocks in front of a bot in iron with its reflexes off left it at a median of 6 health of
+20; the same bot sneaking with a shield in its off hand, facing the creeper (`kr debug sneak`),
+was unhurt in 5 of 5.
+
+**Hunting further** (`dbf4cfe`, `6ec8f1cc…`, first lab, 5 trials each): `hunt_search_cow` (a cow
+50 blocks off, past the 48 the bot looks) 5 of 5, a search leg and the walk up to the cow, 14 to
+17 s; `hunt_enderman_iron` 5 of 5. Before the walk up to it (`d8400beb…`), the attack's own
+navigation took none of five bots to a cow 44 blocks off in a minute.
+
+**A fortress** (task F), `probe_f.py`: a bot in iron with a diamond sword and pickaxe, a bow and 64
+arrows put in the Nether at (0, 70, 0) (on `cadc44f6…`; it suffocated to 10 health in the rock
+before the pocket was cleared), `kr obtain blaze_rod 6`. No bricks in sight after 8 legs of 32
+blocks at y 70 (9.4 min); its hunt then walked a search leg, a magma cube hit it at y 75 and it
+fell to y 29. Since `d67c1be` the obtain ends there instead, and a hunt walks no legs for blazes.
+
 ## 2026-12-08: resting, fleeing in caves, fire (scenarios on the second lab)
 
 Run on a second copy of the lab server (other ports, its own decision log) while the first ran the D
@@ -93,6 +743,105 @@ The pumpkin and enderman fields of `fight_dragon`'s result on `1107a1a5…` (pk1
 without an agent): `pumpkin: worn`, `endermen_after_bot: 0`, the dragon dead in 40 arrows, home.
 
 ## 2026-12-08: hunting for drops (toward tasks F and G)
+
+**Ender pearls from the world's spawn at night** (2026-12-09, second lab, `25dbdb0d…`, `kr obtain <bot>
+ender_pearl 12` sent again 15 s after a reflex stopped it; diamond sword and pickaxe, iron, a bow,
+64 arrows and cobblestone, food, a shield, midnight held, normal difficulty): no pearl in eg1 (15 min)
+or eg2 (2.7 min). The hunt's search legs went up to a platform at y 100 over spawn that the world
+template has, where zombies, skeletons and spiders kept the bot fleeing and digging in; endermen were
+seen 23 to 35 blocks off and lost; eg2 spent its 64 cobblestone on paths and ended with "no path (1
+nodes searched, 0 scaffold blocks to place)" on three search legs in a row. The start is not a fair
+one for G: a probe from open ground away from spawn is still to be run.
+
+Away from spawn (2026-12-09, `71192e43…`, the same kit and night, the bot set 600 blocks out in each
+direction, the obtain for 20 min). Of eight trials five began in or beside the sea (the placing command
+found no dry ground, or the biome lookup did not parse) or fell before they were placed; those do not
+count. eg4 (0, 600) killed 3 endermen and had 3 pearls at 20 min, alive; eg8 (0, -600) killed 3, among
+drowned by the shore, and had none (where the drops went was not read); eg10 (0, 600) was killed by a
+spider at 4.4 min after a dig-in, having seen no enderman. 3 pearls in about 45 minutes of hunting, 6
+endermen killed: at that rate twelve take about three hours.
+Two more from plains found by `locate biome minecraft:plains`: eg13 killed 3 and was killed by an
+enderman at 16.5 min (its pearls then were not read), eg14 had 2 at 20 min, alive.
+
+In a warped forest in the Nether (2026-12-09, `71192e43…`, the same kit, a walled pocket at the
+forest's warped nylium above the lava sea near (-97, 59, 17), the obtain for 20 min; four earlier
+starts burned while being placed and do not count): eg21 (first lab) had 3 pearls at 3.0 min, then
+fell from y 68 into the lava sea after a fight with an enderman and burned; eg22 (second lab) had 6 at
+8.4 min (19 attacks ended with the enderman down), then fled endermen at 8 health, fell into the lava
+sea at y 31 and burned. 9 pearls in about 11 minutes, near a pearl a minute, against about one in 15
+minutes on the Overworld's plains; both bots died in the lava sea by the forest. (The probe read the
+pack after death, when it is empty: the pearls are from the decision log's snapshots.) `nether_enderman_hunt`
+(three endermen in the Nether hall, 3 pearls asked, 150 s; not kept) picked up 7 pearls over 10 trials,
+all alive.
+
+Eight more there, the probe now reading the most pearls held from the decision log (four on
+`71192e43…`, eg31, eg32 first lab and eg41, eg42 second; four on `80a1e3bb…`, not kept: a hunt passes
+over a target with lava or magma within two blocks of its feet, eg33, eg34, eg43, eg44):
+
+| Build | 12 pearls (min) | Others |
+|---|---|---|
+| `71192e43…` | eg31 (15.4), eg32 (10.2) | eg41 dead at 1.0 min, 0; eg42 0 at 10.3 min ("three enderman in a row got away") |
+| `80a1e3bb…` | eg34 (19.0) | eg33 dead at 1.4 min, 0; eg43 dead at 16.8 min, 2; eg44 killed by endermen at 13.1 min, 10 held |
+
+12 pearls in 3 of 8 within 20 min. Three of the four deaths began with lava a block or two from the
+start pocket, at (-99, 63, 22) or (-84, 50, 23), within the first minute and a half, as the bot's
+first paths broke out of it; the lava rule made no difference these eight show.
+From a walled pocket at (0, 70, 0) in the Nether, about 100 blocks from that forest (`854f5acd…`, which
+looks for warped nylium before an enderman hunt in the Nether; here it never did, nylium being within
+24 blocks of the start): 12 pearls in eg52 (8.7 min) and eg53 (11.7 min), 6 in eg51 at 20 min (alive),
+and eg54 died at 8.4 min with 1. So far 5 of 12 Nether starts by warped nylium got all 12 within 20
+min, and 9 of 12 got some.
+From a walled pocket at (100, 70, 180), about 135 blocks from the nearest warped forest (12, 67, 76),
+on `854f5acd…`: the obtain looked for warped nylium first in all four. eg62 found it at (-1, 40, 124),
+walked there, had 3 pearls and died burning at 16.1 min; eg61 looked again after each stop and died
+burning at 17.3 min with none; eg63 (magma, then burning, 5.0 min) and eg64 (magma cubes, burning,
+2.2 min) died on the way. These pearl probes (eg21 to eg64) carried one water bucket and no cauldron,
+which the douse needs in the Nether (the fortress probes carried three of each), so the deaths that
+came burning away from lava (eg33, eg41, eg61, eg63, eg64) may be the kit's. Of their eleven deaths,
+five began in the lava sea (eg21 and eg54 fell in after a fight with an enderman, eg22 followed a hunt's
+path down to it, eg43 and eg62 not traced), five burning away from it and one to endermen (eg44); in
+all the warped-pocket starts (eg21 to eg44) the first burn was lava beside the pocket.
+
+Eight more on `03486fcf…` (HEAD at 1417db6) with the fortress probes' kit (three cauldrons, three water
+buckets) and a start on warped nylium at (-47, 58, 18), chosen as the first of 20 spread over the
+forest with no lava within 8 blocks and no magma within 6, unwalled: 12 pearls in eg75 (11.6 min),
+eg77 (11.2) and eg78 (12.4); 11 in eg72 at 20 min, alive (it dug in fleeing three times and was sent
+again). eg71 died in the lava sea (y 30) at 2.1 min with 1, eg73 to magma cubes by it (y 33) at 6.4 min
+with 8; eg74 (0, 6.6 min) and eg76 (1, 8.0 min) were given up after two hunts in which three endermen
+in a row were not reached: every attack timed out walking after an enderman 9 to 12 blocks off over the
+forest's ground. 12 in 3 of 8, 11 or more in 4; two deaths in 8.
+
+The same eight on `ff234627…` (not kept, branch `shelved/enderman-stare`: the hunt looks an enderman it
+can see in the face for up to 5 s, so it turns on the bot, and waits up to 5 s for one that is after
+the bot, instead of walking after it): 12 pearls in eg81 (9.0 min), eg82 (10.1) and eg86 (15.7); 5 in
+eg84 at 12.4 min, given up; eg83 died in the lava sea (y 31) at 5.9 min and eg88 by it (y 29) at 2.4
+min, eg85 to endermen at 2.6 min, eg87 to magma cubes by the lava sea (y 33) at 5.6 min. 12 in 3 of 8
+and four deaths, against 3 of 8 and two. Both bots that died in the lava sea had gone after an
+enderman by its shore (y 35, 36).
+
+The same eight on `f8338ecd…` (not kept, branch `shelved/hunt-lavasea`: a hunt in the Nether passes
+over a target whose feet are below y 35 or with lava or magma within two blocks across and three
+below, and lets one go that gets there during the attack): 12 pearls in eg92 (12.8 min) and eg93
+(18.8); 10 in eg98 and 6 in eg96 at 20 min, alive; eg91 died in the lava sea (y 28) at 6.4 min with 3,
+fleeing magma cubes on a path the flee picked; eg94 (y 29, 1.9 min, 1 held) burned after walking a
+hunt's path down to an enderman at y 35 (`goto (-61,35,16)`, ten descends); eg97 (y 27, 15.1 min, 4
+held) burned in a fight with magma cubes while after an enderman, having walked a hunt's path down
+from y 68; eg95 died beside the start at 0.5 min after two hits by an enderman (17, then 13 health
+logged; what took the rest is not in the log). 12 in 2 of 8 and four deaths. The rule did not cover
+the case it was made for: a target at y 35 passes `y < 35`, and the lava sea at y 31 is four below its
+feet, past the three the lava check reaches; the two deaths behind it (y 35, 36) would have passed it
+too. What these eight show is only that this filter made no difference.
+
+Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
+dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
+escapes: `03486fcf…` (looks for ground within 2 cells: "no ground beside the fire to step onto", and
+stays), `dd9f2af9…` (within 6 cells: heads for the right shore with jumps) and `81822445…` (the same,
+moving with an upward component as the path job swims in water). None kept. On the last two the bots
+burned from 20 to dead in about 5 s. In the 4-block pool they died at its floor (y 99.7, the ground to
+climb onto at 101) against the shore's wall: they got there and not up it; in the 6-block pool they
+died about 3 blocks out. The upward move did not lift the bot in lava as it does in water. These three
+escapes do not get a bot out of such a pool. `nether_lava_pool`, `nether_lava_hole` and `portal_lava`
+stayed at 10/10 on all three (unhurt 4, 8, 10 on `03486fcf…`; 2, 6, 10 on `81822445…`).
 
 `hunt` (`kr hunt <bot> <type> <item> [count]`) and `obtain` planning a hunt for feathers, string,
 pearls, blaze rods and meat, without an agent, in normal difficulty with the day held. The bot in
@@ -936,9 +1685,10 @@ sweep, before and after: `obtain_iron_pickaxe` 89.5 to 96.2 s and 92.3 to 99.0 s
   game's own times.
 - The lean in the water cases above (ended in water 22 of 40 against 16 of 40) was not run
   further.
-- What the search charges for a break while the bot holds something that is not a tool (about 37
-  ticks against 11 with the pickaxe) was not looked into; a path still breaks by hand when the
-  tool is in the pack.
+- What the search charged for a break while the bot held something that is not a tool (about 37
+  ticks against 11 with the pickaxe) was the speed without the block's tool, a third of it, scaled
+  by the pickaxe's speed; the estimate counts the pickaxe in the pack since `806224cc…` (see the
+  fire hole). A path still breaks by hand when the tool is in the pack.
 - The generated world was run at one place, peaceful, by day. Nobody has watched these builds
   from a client.
 

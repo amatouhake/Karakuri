@@ -46,6 +46,8 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeRest();
     case Reflex::Douse:
         return makeDouse();
+    case Reflex::Block:
+        return makeBlock();
     default:
         return makeEat();
     }
@@ -706,8 +708,10 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         return;
     }
     // Armor made or picked up is worn, as a player puts it on (an agent's craft as well as obtain's).
-    if (mTick % 20 == 7)
+    if (mTick % 20 == 7) {
         for (auto const& name : wearBetterArmor(sp)) logger().info("{} put on {}", bot.name, name);
+        if (holdShield(sp)) logger().info("{} took a shield in its off hand", bot.name);
+    }
     // The End's exit portal takes a player to their respawn point through the client's respawn; a
     // simulated player was left in the End at the point's coordinates (inside the bedrock under the
     // portal, or over the void), so the mod finishes the trip.
@@ -795,12 +799,22 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         s.jobEats        = bot.job && bot.job->traits().eatsItself;
         // A job of its own to rest from: not one that already takes the bot out of danger, the
         // dragon fight (which waits out of the middle itself) or a debug probe.
-        // Water stays put where there is water to stay: not in the Nether, where it boils away.
+        // Water stays put where there is water to stay: not in the Nether, where it boils away, unless
+        // in a cauldron the bot carries.
+        s.shield  = sp.getOffhandSlot().getTypeName() == "minecraft:shield";
         s.burning = sp.isOnFire();
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
             s.inFire   = touchesFire(sp);
-            s.canDouse = (int)sp.getDimensionId() != 1 && !s.submerged && hasItem(sp, "minecraft:water_bucket") && at.find("lava") == std::string::npos;
+            bool nether = (int)sp.getDimensionId() == 1;
+            bool noLava = at.find("lava") == std::string::npos;
+            s.canDouse  = (!nether || hasItem(sp, "minecraft:cauldron")) && !s.submerged && hasItem(sp, "minecraft:water_bucket") && noLava;
+            // ...or with a water cauldron near (one it set down), and once one is down, until it is in it; or
+            // with another water bucket and the empty one it used near, to fill again.
+            if (nether && !s.canDouse && noLava)
+                s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp)) ||
+                             (!s.submerged && hasItem(sp, "minecraft:water_bucket") && fillableCauldronNear(sp, kCauldronWalk).has_value());
+            if (mTick < bot.noDouseUntil) s.canDouse = false;
         }
         if (bot.job) {
             auto t    = bot.job->traits();
@@ -861,7 +875,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : now == Reflex::Block ? "shield" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";
@@ -892,7 +906,8 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.hunger,
                 s.threats,
                 std::min(s.creeper, 99.0f),
-                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : "") + (s.inCloud ? ", in a cloud" : ""),
+                std::string(s.creeperFusing ? " fusing" : "") + (s.deadly ? ", deadly" : "") + (s.inCloud ? ", in a cloud" : "") +
+                    (s.burning ? (s.canDouse ? ", burning, water at hand" : ", burning") : ""),
                 s.ticksSinceHurt,
                 s.air
             );
@@ -908,6 +923,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 // A reflex that is still wanted starts again: soon after success (the next bread, the
                 // next mob), later after a failure so a hopeless one does not spin every tick.
                 bot.reflexRetryAt = mTick + (r.state == JobState::Done ? 1 : 20);
+                // A douse that could not get the bot into its cauldron is not tried again at once: one
+                // with four blazes on it tried again at the rim and was struck from 17 to dead there.
+                if (bot.acting == Reflex::Douse && r.state == JobState::Failed) bot.noDouseUntil = mTick + 100;
             }
             return;
         }

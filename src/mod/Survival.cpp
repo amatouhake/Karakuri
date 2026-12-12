@@ -430,6 +430,12 @@ public:
                 if (r.state == JobState::Failed) return JobStep::fail("digging: " + r.reason);
                 return JobStep::running();
             }
+            // A cauldron the bot stands in after a douse (feet 0.3 up in it) holds it up over the hole:
+            // a bot dug three blocks under one four times and never dropped. It goes first, back to the pack.
+            if (BlockPos feet{mTop.x, mFrom, mTop.z}; blockName(region, feet).find("cauldron") != std::string::npos) {
+                mInner = makeMine(feet, false);
+                return JobStep::running();
+            }
             for (int y = mFrom - 1; y >= mTop.y - 3; --y) {
                 BlockPos c{mTop.x, y, mTop.z};
                 if (clearCell(region, c)) continue;
@@ -447,7 +453,13 @@ public:
                 mWait  = 0;
                 return JobStep::running();
             }
-            if (++mWait > 40) return JobStep::fail("did not drop into the hole");
+            // Off the column once it is dug: back over it. A dig-in given up with "did not drop" was seen 7
+            // times in the hall and at a fortress, with monsters on the bot; why it stayed up was not seen.
+            auto p = sp.getFeetPos();
+            float off = std::hypot(p.x - (mTop.x + 0.5f), p.z - (mTop.z + 0.5f));
+            if (off > 3.0f) return JobStep::fail("knocked away from the hole");
+            if (off > 0.2f && mWait % 5 == 0) sp.simulateMoveToLocation(Vec3{mTop.x + 0.5f, p.y, mTop.z + 0.5f}, 1.0f, false);
+            if (++mWait > 40) return JobStep::fail(fmt::format("did not drop into the hole ({:.1f} off its middle, feet at y {:.1f}, hole to {})", off, p.y, mTop.y - 3));
             return JobStep::running();
         }
         case Phase::Close: {

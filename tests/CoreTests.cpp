@@ -3,6 +3,7 @@
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
 #include "core/Events.h"
+#include "core/HuntGround.h"
 #include "core/Danger.h"
 #include "core/Flee.h"
 #include "core/Gaze.h"
@@ -392,6 +393,190 @@ void reflexDouse() {
     check(a.choose(s) == Reflex::Surface, "douse: air first");
 }
 
+void reflexBlock() {
+    ReflexConfig cfg;
+    cfg.blockTicks = 5;
+    ReflexArbiter a(cfg);
+    BodyState     s;
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Flee, "block: no shield, a creeper close is run from");
+    a.reset();
+    s.shield = true;
+    check(a.choose(s) == Reflex::Block && a.current() == Reflex::Block, "block: with a shield, a creeper close is blocked");
+    s.creeper       = 6;
+    s.creeperFusing = true;
+    check(a.choose(s) == Reflex::Block, "block: still while it fuses 6 blocks off");
+    s.creeper       = 1e9f;
+    s.creeperFusing = false;
+    check(a.choose(s) == Reflex::None, "block: over once it has gone off");
+    a.reset();
+    s.creeper = 3;
+    for (int i = 0; i < 5; ++i) a.choose(s);
+    check(a.choose(s) == Reflex::Flee, "block: one that does not come on is run from after a while");
+    s.creeper = 4;
+    check(a.choose(s) == Reflex::Flee, "block: and not blocked again while it is near");
+    s.creeper = 20;
+    a.choose(s);
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Block, "block: blocked again once it was far");
+    a.reset();
+    s = {};
+    s.shield    = true;
+    s.creeper   = 3;
+    s.submerged = true;
+    s.air       = 100;
+    check(a.choose(s) == Reflex::Surface, "block: air first");
+    a.reset();
+    s = {};
+    s.shield = s.burning = s.canDouse = true;
+    s.creeper = 3;
+    check(a.choose(s) == Reflex::Block, "block: before putting a fire out");
+    s.creeper = 7;
+    s.creeperFusing = true;
+    s.shield = false;
+    check(a.choose(s) == Reflex::Flee, "block: a fusing creeper 7 off without a shield is run from");
+    a.reset();
+    s = {};
+    s.shield        = true;
+    s.creeper       = 8;
+    s.creeperFusing = true;
+    check(a.choose(s) == Reflex::Flee, "block: a fusing creeper 8 off, too far to block, is run from with a shield too");
+    a.reset();
+    s = {};
+    s.shield = true;
+    s.creeper = 3;
+    s.threatNear = true;
+    s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "block: a creeper with zombies beside the bot is run from, shield or not");
+    s.threatNear = false;
+    s.threats    = 0;
+    check(a.choose(s) == Reflex::Flee, "block: a zombie stepping out of reach does not turn the flee into a block");
+    // A blaze's fireballs: blocked while one flies at the bot and a moment after, then the fight goes on.
+    cfg.fireballHoldTicks = 2;
+    ReflexArbiter f(cfg);
+    s = {};
+    s.fireball = true;
+    check(f.choose(s) == Reflex::None, "block: no shield, a fireball is not blocked");
+    s.shield = true;
+    check(f.choose(s) == Reflex::Block, "block: with a shield, a fireball flying at the bot is blocked");
+    for (int i = 0; i < 10; ++i) f.choose(s);
+    check(f.choose(s) == Reflex::Block, "block: fireballs are blocked for as long as they come");
+    s.fireball   = false;
+    s.threatNear = true;
+    s.threats    = 1;
+    s.ticksSinceHurt = 5;
+    check(f.choose(s) == Reflex::Block, "block: a moment after the last");
+    f.choose(s);
+    check(f.choose(s) == Reflex::Fight, "block: then back to the fight");
+    s.fireball = s.burning = s.inFire = true;
+    check(f.choose(s) == Reflex::Douse, "block: out of the fire before blocking a fireball");
+    s.inFire  = false;
+    s.canDouse = true;
+    check(f.choose(s) == Reflex::Douse, "block: burning with water at hand, put out before blocking");
+    {
+        ReflexArbiter h(cfg);
+        BodyState     b;
+        b.shield = b.fireball = b.threatNear = b.armed = true;
+        b.threats = 1;
+        b.health  = 6;
+        check(h.choose(b) == Reflex::Flee, "block: low on health, a flee starts rather than a block");
+        check(h.choose(b) == Reflex::Flee, "block: and the flee does not stop to block");
+    }
+    s.burning = s.canDouse = false;
+    s.threats = 3;
+    s.armed = true;
+    check(f.choose(s) == Reflex::Flee, "block: three that shoot are run from, not blocked");
+    f.reset();
+    s = {};
+    s.shield = s.fireball = s.threatNear = s.armed = true;
+    s.threats = 1;
+    s.health  = 6;
+    s.melee   = 2;
+    check(f.choose(s) == Reflex::Flee, "block: no blocking fireballs with a monster at hand, low health runs");
+    s.melee = 6;
+    check(f.choose(s) == Reflex::Flee, "block: nor mid-flee with them 6 behind");
+    s.melee = 1e9f;
+    check(f.choose(s) == Reflex::Flee, "block: nor mid-flee at low health with none behind: the flee digs in");
+    s.health = 14;
+    check(f.choose(s) == Reflex::Block, "block: mid-flee with health back and none behind, the fireballs are blocked");
+    // Blazes in sight counted 4, 3, 4: block and flee took turns each tick and the flee re-planned each time.
+    ReflexArbiter g(cfg);
+    s = {};
+    s.shield = s.fireball = s.threatNear = s.armed = s.armored = true;
+    s.threats = 4;
+    check(g.choose(s) == Reflex::Flee, "block: outnumbered by four in armor, run");
+    s.threats = 2;
+    check(g.choose(s) == Reflex::Flee, "block: fewer in sight mid-flee keeps the flee");
+    for (int i = 0; i < cfg.fleeCalmTicks; ++i) g.choose(s);
+    check(g.choose(s) == Reflex::Block, "block: once the flee calms down, the fireballs are blocked");
+}
+
+void shooterArc() {
+    check(arcSpan({0}) == 0, "arc: one direction");
+    check(std::abs(arcSpan({-20, 20}) - 40) < 0.01f, "arc: two either side of ahead");
+    check(std::abs(arcSpan({170, -170}) - 20) < 0.01f, "arc: two either side of behind");
+    check(std::abs(arcSpan({0, 120, 240}) - 240) < 0.01f, "arc: three all round");
+    Observation o;
+    o.feetX = o.eyeX = 0.5f, o.feetY = 64, o.eyeY = 65.6f, o.feetZ = o.eyeZ = 0.5f;
+    o.armor = 20, o.armed = true;
+    for (auto [dx, dz] : {std::pair{10.0f, 0.0f}, {10.0f, 4.0f}, {10.0f, -4.0f}, {14.0f, 0.0f}}) {
+        SeenMonster b{"blaze", 0.5f + dx, 66, 0.5f + dz};
+        b.sees = true;
+        o.monsters.push_back(b);
+    }
+    auto b = bodyState(o);
+    check(b.threats == 4 && b.shotArc < 60, "arc: four blazes on one side");
+    ReflexArbiter a;
+    b.shield = b.fireball = true;
+    check(a.choose(b) == Reflex::Block, "arc: four blazes on one side of a shield are blocked, not run from");
+    b.shield = false;
+    a.reset();
+    check(a.choose(b) == Reflex::Flee, "arc: without the shield they are run from");
+    o.monsters.push_back({"blaze", -9.5f, 66, 0.5f, true});
+    check(bodyState(o).shotArc > 150, "arc: one more behind");
+    o.monsters.back() = {"zombie", 2.5f, 64, 0.5f};
+    check(bodyState(o).shotArc == 360, "arc: one that hits in hand is not faced by a shield");
+    check(!bodyState(o).onlyShooters, "arc: nor is a zombie one that shoots");
+    o.monsters.back() = {"blaze", 2.5f, 65, 0.5f, true};
+    check(bodyState(o).shotArc == 360 && bodyState(o).onlyShooters, "arc: a blaze come close is not faced, but shoots");
+    for (auto& m : o.monsters) m.type = "skeleton", m.x = std::abs(m.x) + 8;
+    check(bodyState(o).shotArc == 360, "arc: skeletons on one side are not faced: the shield is raised only for fireballs");
+}
+
+void shotAtBot() {
+    Observation o;
+    o.feetX = 0.5f, o.feetY = 64, o.feetZ = 0.5f;
+    o.shots.push_back({6.5f, 65, 0.5f, -0.5f, 0, 0});
+    check(shotAt(o), "shot: a fireball flying straight at the body");
+    o.shots[0].vz = 0.5f, o.shots[0].vx = 0;
+    check(!shotAt(o), "shot: one flying past");
+    o.shots[0] = {6.5f, 65, 0.5f, 0.5f, 0, 0};
+    check(!shotAt(o), "shot: one flying away");
+    o.shots[0] = {30.5f, 65, 0.5f, -0.5f, 0, 0};
+    check(!shotAt(o), "shot: one still far off");
+    check(bodyState(o).fireball == false, "shot: body state without one coming");
+    o.shots[0] = {4.5f, 65, 0.5f, -0.5f, 0, 0};
+    check(bodyState(o).fireball, "shot: body state with one coming");
+    o.shots.clear();
+    SeenMonster blaze{"blaze", 8.5f, 65, 0.5f};
+    blaze.charging = true;
+    o.monsters.push_back(blaze);
+    o.eyeX = 0.5f, o.eyeY = 65.6f, o.eyeZ = 0.5f;
+    check(!bodyState(o).fireball, "shot: a charging blaze that does not see the bot");
+    o.monsters[0].sees = true;
+    check(bodyState(o).fireball, "shot: a charging blaze that sees the bot");
+    o.monsters[0].charging = false;
+    check(!bodyState(o).fireball, "shot: a blaze between volleys");
+    check(bodyState(o).melee > 100, "melee: a blaze 8 off does not hit in hand");
+    o.monsters.push_back({"wither_skeleton", 2.5f, 64, 0.5f});
+    check(bodyState(o).melee < 3, "melee: a wither skeleton 2 off does");
+    o.monsters = {{"skeleton", 2.5f, 64, 0.5f}, {"wither_skeleton", 0.5f, 64, 2.5f}};
+    o.monsters[1].after = true;
+    check(!bodyState(o).onlyShooters, "a wither skeleton beside a skeleton: not only shooters (it strikes)");
+    check(fleeView(o).pursuer < 3, "a wither skeleton after the bot is raced for room to dig in");
+    check(!profileOf("wither_skeleton").ranged && profileOf("skeleton").ranged && profileOf("stray").ranged, "the wither skeleton alone strikes");
+}
+
 void reflexSurface() {
     ReflexConfig cfg;
     cfg.surfaceHoldTicks = 2;
@@ -522,9 +707,9 @@ void observation() {
     o.monsters = {at("zombie", 17, 0, 0)};
     o.monsters[0].after = true;
     check(!bodyState(o).pursued, "one 17 blocks off is not");
-    o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
+    o.monsters = {at("skeleton", 13, 0, 0), at("stray", 0, 0, 13), at("zombie", 12, 0, 0), at("wither_skeleton", 0, 0, -12)};
     for (auto& m : o.monsters) m.sees = true;
-    check(bodyState(o).threats == 2, "monsters that shoot count from 13 blocks (wither_skeleton too), a zombie there does not");
+    check(bodyState(o).threats == 2, "monsters that shoot count from 13 blocks (a stray too), a zombie or a wither skeleton there does not");
     for (auto& m : o.monsters) m.sees = false;
     check(bodyState(o).threats == 0, "...only those that see the bot: one in the next hall cannot shoot through the wall");
     o.monsters = {at("skeleton", 15.5f, 0, 0)};
@@ -920,6 +1105,18 @@ void craftPlan() {
     check(!planCraft("dirt", 1, {{"oak_log", 5}}, recipes, true).ok(), "no recipe, no plan");
 }
 
+void huntGround() {
+    check(huntGoesToGround(12, 1), "at 12 with a blaze near: to ground");
+    check(!huntGoesToGround(13, 4), "at 13: fights on (the flee reflex is for 8 and under)");
+    check(!huntGoesToGround(5, 0), "none of the hunted near: not the hunt's to hide from");
+    check(!huntComesOut(17, 20 * 30), "17 after 30 s: stays in");
+    check(huntComesOut(18, 0), "18: out again");
+    check(huntComesOut(9, kHuntWaitTicks), "90 s without healing: out anyway");
+    check(huntWaitsInHole(15, true), "sent again in its hole at 15: heals first");
+    check(!huntWaitsInHole(18, true), "at 18: out");
+    check(!huntWaitsInHole(9, false), "in the open: the hunt goes on (going to ground is the other rule)");
+}
+
 int main() {
     progressWatch();
     cooldown();
@@ -932,7 +1129,11 @@ int main() {
     reflexKeepsUp();
     reflexYield();
     reflexDouse();
+    reflexBlock();
+    shotAtBot();
+    shooterArc();
     reflexSurface();
+    huntGround();
     reflexPursued();
     observation();
     reach();

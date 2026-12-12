@@ -11,6 +11,7 @@
 
 #include "ll/api/service/Bedrock.h"
 #include "ll/api/thread/ServerThreadExecutor.h"
+#include "mc/world/item/Item.h"
 #include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 
 #include "mc/server/SimulatedPlayer.h"
@@ -172,7 +173,10 @@ json botStatus(std::string const& name) {
     for (int s = 0; s < container.getContainerSize(); ++s) {
         auto const& it = container.getItem(s);
         if (it.isNull()) continue;
-        inv.push_back({{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}});
+        json e = {{"slot", s}, {"item", it.getTypeName()}, {"count", (int)it.mCount}};
+        // A tool's wear: tunnelling through the Nether breaks about two blocks for each block crossed.
+        if (auto* item = it.mItem.get(); item && it.isDamageableItem()) e["uses_left"] = (int)item->getMaxDamage() - (int)it.getDamageValue();
+        inv.push_back(std::move(e));
     }
     out["inventory"] = inv;
     // Worn, apart from the inventory: a fight swaps the helmet for a carved pumpkin and back, and agents
@@ -532,8 +536,9 @@ std::vector<Tool> const& tools() {
          "and a gather takes what the later steps need of the same blocks too "
          "(an iron pickaxe from nothing: logs, a wooden pickaxe, stone, a furnace, a stone pickaxe, iron ore, a smelt, "
          "the craft). An ore that is not in sight is looked for first (prospect: down to the height it is common at, "
-         "diamonds at y -53, then a spiral there); obsidian not in sight is made by pouring the water bucket over lava "
-         "(cast); logs or pumpkins not within 48 blocks are looked for along a spiral on the ground, and from deep down it climbs "
+         "diamonds at y -53, then a spiral there); obsidian not in sight, or only beside lava, is made by pouring the "
+         "water bucket over lava (cast); blaze rods only in the Nether, where it looks for a fortress's bricks along a "
+         "spiral at the bot's height and walks to it before the hunt (bring a shield, a cauldron and a water bucket, see hunt); logs or pumpkins not within 48 blocks are looked for along a spiral on the ground, and from deep down it climbs "
          "back up to its start height for them first. Other materials it only takes where gather finds them (within 48 "
          "blocks): when one is not around it fails saying which, and you move the bot and call it again (it goes on from "
          "the inventory). Its paths do not place what it is gathering for the crafts (they place "
@@ -552,7 +557,8 @@ std::vector<Tool> const& tools() {
          "Look for blocks that are not in sight: down to the height their ore is common at (diamond_ore y -53, "
          "gold_ore -16, iron_ore 16, lava and obsidian -53), then up to 8 legs of 32 blocks in a square spiral there, "
          "digging through what is in the way. Ends where the first comes in sight (data: found, bot_at), so gather it "
-         "next. Blocks with no known height (logs) are looked for on the ground along the same spiral.",
+         "next. Blocks with no known height (logs) are looked for on the ground along the same spiral. In the Nether "
+         "and the End the legs stay at the bot's own height (look for nether_brick* to find a fortress).",
          obj({{"bot", kBot}, {"block", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "block"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makeProspect(str(a, "block"), 8); }); }},
         {"fill",
@@ -564,9 +570,12 @@ std::vector<Tool> const& tools() {
          "nearest first and never babies, with the best weapon in the hotbar, picking up what each drops, until `count` "
          "more of `item` (feather, string, ender_pearl, blaze_rod, beef, ...) are in the inventory. Drops are random: "
          "a kill may give none. With none in range it walks a spiral of up to 8 legs of 48 blocks looking for one (on "
-         "the ground in the overworld). Fails when none is found that way, when three in a row get away, or after 10 "
+         "the ground in the overworld; not for blazes, which keep to their fortress). Fails when none is found that way, when three in a row get away, or after 10 "
          "minutes. Spiders and endermen are out at night or in the dark, blazes only in a Nether "
-         "fortress; a monster hunt wants a sword and armor. Data: killed, dropped, legs.",
+         "fortress; a monster hunt wants a sword and armor, and a shield, which it holds in the off hand to block creeper "
+         "blasts and blaze fireballs. Fire does not go out by itself in the Nether: carry a cauldron and a water bucket "
+         "there, so a burning bot can set the cauldron down, fill it and step in; its water lasts for later fires within 8 blocks, "
+         "and with a spare water bucket or two the bot packs the cauldron up again to set down wherever it next burns. Data: killed, dropped, legs.",
          obj({{"bot", kBot}, {"type", {{"type", "string"}}}, {"item", {{"type", "string"}}}, {"count", kInt},
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot", "type", "item"}),

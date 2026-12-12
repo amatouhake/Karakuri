@@ -17,6 +17,10 @@ void ballisticsTests() {
     auto up = aimPitch(20, 15);
     check(up && *up > std::atan2(15.0f, 20.0f), "aim: above a straight line to a target overhead");
     check(!aimPitch(400, 0), "aim: out of range");
+    // A blaze nearly overhead, 1 across and 2.8 up: steeper than 60 degrees.
+    auto steep = aimPitch(1, 2.8f);
+    auto sh    = steep ? arrowHeightAt(1, *steep) : std::nullopt;
+    check(steep && sh && std::abs(*sh - 2.8f) < 0.05f, "aim: steep up at a target nearly overhead");
 }
 
 void arrowPathTests() {

@@ -791,7 +791,7 @@ public:
             if (mDigging) {
                 mDigging = false;
                 if (r.state == JobState::Done) return JobStep::done(r.reason);
-                logger().info("{} could not dig in while fleeing: {}", sp.getRealName(), r.reason);
+                logger().info("{} could not dig in while fleeing after {} ticks: {}", sp.getRealName(), mTicks - mDigFrom, r.reason);
                 mDigRetryAt = mTicks + 60; // the ground or the gap may be better a few blocks on
             } else if (r.state == JobState::Failed) {
                 ++mFailures;
@@ -806,25 +806,41 @@ public:
         // dig only loses the time the dig needs: with one after the bot, dig where it stands. It is
         // still a race the bot mostly loses by hand (the enderman arrives in about 2 s and kills in
         // 2 more; three blocks of dirt and a cap take about 4): 7 of 20 lived in clear weather.
-        bool noOutrunning = bodyState(seen).deadly;
+        // Nor a fireball: with only blazes or ghasts shooting, a run for room to dig left a bot in iron
+        // in their volleys until it burned to death; the hole hides it from them at once.
+        auto body         = bodyState(seen);
+        bool noOutrunning = body.deadly || body.onlyShooters;
         float       nearest = view.nearest, creeper = view.creeper;
 
+        // Blazes at hand strike as well (3 a blow through iron) and knock the bot about: with five
+        // within 3 blocks, 9 of 10 dig-ins begun 2.2 from the nearest failed (knocked off the column,
+        // out of reach of the block, a blaze in the hole). Run until they are a few blocks off first;
+        // an enderman still means digging where the bot stands.
+        bool shootersAtHand = body.onlyShooters && !body.deadly && nearest < kShooterDigGap;
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
-        auto tryDigIn = [&](bool cornered) {
+        auto tryDigIn = [&](bool cornered, bool noWayOut = false) {
             // A creeper that catches the bot mid-dig blows the hole open. One walking at the bot closed
             // about 2.6 blocks a second and lit its fuse at 3: a quick dig (3 s) needs a gap of about 11.
             // Not near a cloud, nor with none but clouds to run from: the hole would be dug where it
             // hurts, or for nothing (seen: a bot dug in twice beside the breath, then stood in a
             // hole under a cloud's edge).
             if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen, 3.0f) || (view.monsters == 0 && !noOutrunning)) return false;
+            if (shootersAtHand && !noWayOut) {
+                if (!mHeldBack) logger().info("{} flee: blazes at hand ({:.1f} off), running before digging in", sp.getRealName(), nearest);
+                mHeldBack = true;
+                return false;
+            }
             auto t = digInTicks(sp);
             if (!t || *t > kQuickDig) return false;
             // Room from the monsters that are coming (after the bot, or able to see it). One sealed in
             // a cave under it is not on its way: waiting for 11 blocks from that one too cost hits.
             if (!cornered && view.pursuer < digInRoom(*t)) return false;
+            logger().info("{} flee digs in: {} ticks to dig, nearest {:.1f}, the nearest coming {:.1f}{}", sp.getRealName(), *t, nearest,
+                          view.pursuer, cornered ? ", cornered" : "");
             mWalk    = makeDigIn();
             mDigging = true;
+            mDigFrom = mTicks;
             return true;
         };
         if (tryDigIn(noOutrunning)) return JobStep::running();
@@ -859,13 +875,15 @@ public:
         if (!pick || mFailures >= 2) {
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
-            if (tryDigIn(true)) return JobStep::running();
+            if (tryDigIn(true, true)) return JobStep::running();
             mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
         } else {
             auto const& o = options[*pick];
             mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f, true);
         }
-        mReplanAt = mTicks + 40; // re-aim every two seconds: the monsters move too
+        // Re-aim every two seconds (the monsters move too); every half second while running from
+        // blazes at hand, so the dig starts once they are far enough.
+        mReplanAt = mTicks + (shootersAtHand ? 10 : 40);
         return JobStep::running();
     }
 
@@ -972,11 +990,14 @@ private:
         if (sp.simulateAttack(m)) {
             mStrike.trigger();
             ++mStrikes;
-            if (mStrikes == 1 || mStrikes % 10 == 0) logger().info("{} hit back while fleeing ({} hits)", sp.getRealName(), mStrikes);
+            logger().info("{} hit back while fleeing ({} hits): a {} {:.1f} off", sp.getRealName(), mStrikes, m->getTypeName(),
+                          m->getPosition().distanceTo(sp.getPosition()));
         }
     }
 
     static constexpr int   kQuickDig   = 60;   // ticks: dirt by hand, or stone with a pickaxe
+    static constexpr float kShooterDigGap = 5; // blocks from the nearest blaze before digging in
+    bool                   mHeldBack{false}; // a dig-in held back for blazes at hand (logged once)
     static constexpr float kStrikeReach = 3.0f; // a player's attack reach
 
     Cooldown             mStrike{10};
@@ -992,6 +1013,7 @@ private:
     int                  mFailures{0};
     bool                 mDigging{false};
     int                  mDigRetryAt{0};
+    int                  mDigFrom{0};
 };
 
 // Looks for blocks that are not around (core/Prospect.h): goes to the height their ore is common at,
@@ -1014,8 +1036,11 @@ public:
         BlockPos feet{sp.getFeetPos()};
         if (!mStart) {
             mStart   = ColumnXZ{feet.x, feet.z};
-            auto d   = prospectDepth(mText);
-            mSurface = !d;
+            // The ore heights and "the ground" are the overworld's: in the Nether (a roof over all of it)
+            // and the End the legs stay at the bot's height, where a fortress's bricks show up.
+            bool over = (int)sp.getDimensionId() == 0;
+            auto d    = over ? prospectDepth(mText) : std::nullopt;
+            mSurface  = !d && over;
             mDepth   = d.value_or(feet.y);
             if (mAway)
                 for (auto const& h : findBlocks(sp, mPattern, kLook, 64)) mPassed.insert({h.pos.x, h.pos.y, h.pos.z});

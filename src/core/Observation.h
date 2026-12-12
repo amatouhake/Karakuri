@@ -32,19 +32,26 @@ struct ThreatProfile {
     // stronghold's portal room): fought when it hurts, never counted toward being outnumbered. Three
     // of them sent a bot in diamond armor running from the portal it was walking into.
     bool weak{false};
+    // Shoots fireballs a raised shield stops, and shows when it is about to (a blaze, a ghast): the
+    // shield goes up while one that sees the bot charges.
+    bool shootsFire{false};
 };
 
 // `type` is the entity type without the minecraft: namespace.
 inline ThreatProfile profileOf(std::string_view type) {
     ThreatProfile p;
-    // Substrings on purpose: wither_skeleton and the like shoot or throw too.
+    // Substrings on purpose: the variants shoot or throw too. Not a wither skeleton: it only strikes
+    // (15 of 15 of its hits seen were in hand), and counted among the shooters a flee neither raced it
+    // for room nor kept from digging in beside it (seen: struck from 16 to dead at a fortress).
     for (std::string_view r : {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"})
         if (type.find(r) != std::string_view::npos) p.ranged = true;
+    if (type == "wither_skeleton") p.ranged = false;
     p.explodes = type == "creeper";
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
     p.ownJob   = type == "ender_dragon";
     p.weak     = type == "silverfish" || type == "endermite";
+    p.shootsFire = type == "blaze" || type == "ghast";
     return p;
 }
 
@@ -55,6 +62,7 @@ struct SeenMonster {
     bool        sees{false};    // has a line of sight to the bot's eyes (checked within 16 blocks; creepers within 20)
     bool        fusing{false};  // a creeper about to explode
     bool        after{false};   // the bot is its target
+    bool        charging{false}; // a blaze or a ghast about to shoot its fireballs
     // It is coming, or will be in a moment: after the bot already, or able to see it. A zombie sealed
     // in a cave under the bot is neither, and is within 16 blocks on any night; one summoned 3 blocks
     // away takes a second to pick its target, and a dig-in started in that second lost the race.
@@ -93,7 +101,40 @@ struct Observation {
     std::vector<SeenMonster> monsters; // within 64 blocks
     std::vector<SeenCloud>   clouds;   // within 16 blocks
     std::vector<SeenFireball> fireballs; // within 64 blocks
+    std::vector<SeenFireball> shots;     // a blaze's or a ghast's fireballs within 16 blocks: a raised shield stops them
 };
+
+// Nearer than this a monster that shoots hits in hand too (a blaze came up to a blocking bot and did).
+inline constexpr float kInHand = 3.0f;
+
+// The smallest arc (degrees) that holds all these directions (degrees): 360 less the widest gap between them.
+inline float arcSpan(std::vector<float> deg) {
+    if (deg.size() < 2) return 0.0f;
+    for (auto& d : deg) d = std::fmod(std::fmod(d, 360.0f) + 360.0f, 360.0f);
+    std::sort(deg.begin(), deg.end());
+    float gap = deg.front() + 360.0f - deg.back();
+    for (size_t i = 1; i < deg.size(); ++i) gap = std::max(gap, deg[i] - deg[i - 1]);
+    return 360.0f - gap;
+}
+
+// How near a charging blaze or ghast that sees the bot raises the shield (sight is checked within 16).
+inline constexpr float kChargeSeen = 16.0f;
+
+// Whether a shot (a blaze's fireball) will pass within `reach` of the middle of the body within
+// `ticks`: a blaze 6 blocks off took bots in iron from 20 to a median of 9 in 20 s, and none of five
+// sneaking behind a shield facing it was hurt.
+inline bool shotAt(Observation const& o, float reach = 1.5f, int ticks = 20) {
+    for (auto const& f : o.shots) {
+        float v2 = f.vx * f.vx + f.vy * f.vy + f.vz * f.vz;
+        if (v2 < 1e-6f) continue;
+        float dx = o.feetX - f.x, dy = o.feetY + 0.9f - f.y, dz = o.feetZ - f.z;
+        float t  = (dx * f.vx + dy * f.vy + dz * f.vz) / v2;
+        if (t <= 0 || t > (float)ticks) continue;
+        float px = f.x + f.vx * t - o.feetX, py = f.y + f.vy * t - o.feetY - 0.9f, pz = f.z + f.vz * t - o.feetZ;
+        if (px * px + py * py + pz * pz <= reach * reach) return true;
+    }
+    return false;
+}
 
 // How far a fireball's cloud reaches from where it lands: its radius (6 in all 34 seen) and the
 // margin inCloud gives a cloud. A bot that ran only 4 blocks from the landing was in the cloud once
@@ -224,9 +265,15 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.inCloud        = inCloud(o);
     b.cloudNear      = inCloud(o, 3.0f);
     b.inCloud        = b.inCloud || incomingFireball(o).has_value();
+    b.fireball       = shotAt(o);
+    for (auto const& m : o.monsters)
+        if (m.charging && m.sees && detail::dist(o.eyeX, o.eyeY, o.eyeZ, m) <= kChargeSeen) b.fireball = true;
     if (o.enclosed) return b; // a monster outside a closed shelter or hole cannot reach the bot
 
     float nearest = 1e30f;
+    std::vector<float> shooters; // the directions of those counted that shoot from out of reach
+    // ...and only of those whose shots a raised shield is for (the block reflex rises for fireballs, not arrows).
+    bool               allShoot = true, allRanged = true;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
         if (p.ownJob) continue;
@@ -251,12 +298,23 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (d > (p.ranged && m.sees ? (o.armed ? s.rangedArmed : s.ranged) : s.melee)) continue;
         b.threatNear = true;
         if (p.weak) continue;
+        allRanged = allRanged && p.ranged;
+        if (!p.ranged || d <= kInHand) {
+            b.melee  = std::min(b.melee, d);
+            allShoot = false;
+        } else if (!p.shootsFire) {
+            allShoot = false;
+        } else {
+            shooters.push_back(std::atan2(m.z - o.eyeZ, m.x - o.eyeX) * 57.29578f);
+        }
         ++b.threats;
         if (d < nearest) {
             nearest   = d;
             b.keepsUp = p.keepsUp;
         }
     }
+    if (allShoot && !shooters.empty()) b.shotArc = arcSpan(shooters);
+    b.onlyShooters = allRanged && b.threats > 0;
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
