@@ -941,6 +941,8 @@ public:
                 // is looked for elsewhere (seen: the only iron in reach beside water, and the order failed).
                 if (!mGathering.empty() && prospectDepth(mGathering) && ++mAwayTries[mGathering] <= 2) mAway.insert(mGathering);
             } else {
+                // Obsidian found past what the gather left: mined as it is again, with no water.
+                if (mLast == "prospect minecraft:obsidian elsewhere") mObsidianFailed = false;
                 mFailed.clear();
                 // A look that found what the next step then does not take would find it again
                 // forever (seen: 60 looks for lava in two minutes).
@@ -976,6 +978,12 @@ public:
             mInner = makeCraft(next.item, next.count, true);
             break;
         case ObtainStep::Kind::Fill:
+            // No water for casting the obsidian a gather left: other obsidian is looked for first, past that.
+            if (next.toward == "minecraft:obsidian" && mFailed.starts_with("fill") && mAway.erase("minecraft:obsidian") > 0) {
+                mLast  = "prospect minecraft:obsidian elsewhere";
+                mInner = makeProspect("minecraft:obsidian", kProspectLegs, true);
+                break;
+            }
             mLast  = fmt::format("fill {}", shortName(next.toward));
             mInner = makeFill(next.item);
             break;
