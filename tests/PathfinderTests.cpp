@@ -38,6 +38,8 @@ public:
             return {CellKind::Danger, -1, false, true};
         case 'M': // magma: hurts to stand on, but no lava
             return {CellKind::Danger, -1, false};
+        case 'C': // air by a creeper or in a cloud
+            return {CellKind::Danger, -1, false, false, true};
         case 'W':
             return {CellKind::Water, -1, false};
         case 'F':
@@ -240,6 +242,19 @@ void bridgeOverLava() {
     });
     r = run(dry, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
     check(r.state == SearchState::Found && count(r.path, Move::Bridge) > 0, "bridge: over a magma floor, which is no lava");
+    MapWorld marked({
+        corridor("BBBBBBBBBB"),
+        corridor("BBBLLLBBBB"),
+        corridor("BBB......."),
+        corridor("BBBCCC...."), // y3: a creeper's air over the lava
+        corridor("BBB......."),
+        corridor("BBB...BBBB"),
+        corridor(".........."),
+        corridor(".........."),
+        corridor("..........", '.'),
+    });
+    r = run(marked, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
+    check(r.state != SearchState::Found && count(r.path, Move::Bridge) == 0, "bridge: none over lava with a creeper's air between");
 }
 
 void lavaDetour() {

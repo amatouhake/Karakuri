@@ -51,6 +51,7 @@ struct Cell {
     float    breakTicks{-1}; // ticks to break with the best tool at hand; < 0 = unbreakable
     bool     falls{false};   // sand, gravel: falls when unsupported
     bool     lava{false};    // Danger that is lava (not magma, fire or a cloud): nothing is bridged over it
+    bool     marked{false};  // Danger only for what is near (a creeper, a cloud): open air all the same
 };
 
 class WorldView {

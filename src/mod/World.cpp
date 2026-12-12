@@ -414,7 +414,8 @@ path::Cell BlockWorld::cell(path::Pos p) const {
         float cx = p.x + 0.5f, cz = p.z + 0.5f;
         for (auto const& k : mCreepers)
             if (std::hypot(cx - k.x, cz - k.z) <= k.radius && p.y >= k.y - 2.0f && p.y <= k.y + 2.0f) {
-                c.kind = path::CellKind::Danger;
+                c.kind   = path::CellKind::Danger;
+                c.marked = true;
                 return c;
             }
     }
@@ -425,7 +426,8 @@ path::Cell BlockWorld::cell(path::Pos p) const {
         if (!own)
             for (auto const& k : mClouds)
                 if (std::hypot(cx - k.x, cz - k.z) <= k.radius + 0.8f && p.y >= k.y - 1.5f && p.y <= k.y + 2.0f) {
-                    c.kind = path::CellKind::Danger;
+                    c.kind   = path::CellKind::Danger;
+                    c.marked = true;
                     break;
                 }
     }

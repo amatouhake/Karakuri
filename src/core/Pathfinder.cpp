@@ -47,7 +47,7 @@ bool canStandOn(Cell const& c) { return c.kind == CellKind::Solid || c.kind == C
 static bool overLava(WorldView const& w, Pos c) {
     for (int d = 1; d <= 32; ++d) {
         Cell b = w.cell({c.x, c.y - d, c.z});
-        if (canOccupy(b)) continue;
+        if (canOccupy(b) || b.marked) continue; // a creeper's or a cloud's air: the lava may be under it
         return b.lava;
     }
     return false;
