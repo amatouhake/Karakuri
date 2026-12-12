@@ -1,5 +1,9 @@
 #include "mod/World.h"
 
+#include "core/ToolChoice.h"
+
+#include "mc/world/level/BaseMobSpawner.h"
+#include "mc/world/level/block/actor/MobSpawnerBlockActor.h"
 #include "mc/world/actor/AreaEffectCloud.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
@@ -61,6 +65,16 @@ bool isScaffold(ItemStack const& it) { return isPlanks(it) || isPlainScaffold(it
 
 } // namespace
 
+bool spawnsOtherThan(BlockSource& region, BlockPos const& pos, std::string_view mob) {
+    auto* actor = region.getBlockEntity(pos);
+    if (!actor || actor->getType() != BlockActorType::MobSpawner) return false;
+    auto* spawner = static_cast<MobSpawnerBlockActor*>(actor)->mSpawner.get();
+    if (!spawner) return false;
+    std::string const& id = *spawner->mActorDefId->mIdentifier;
+    if (id.empty()) return false;
+    return id.find(mob) == std::string::npos; // "blaze" and "minecraft:blaze" alike
+}
+
 path::CellKind classify(Block const& b) {
     using K = path::CellKind;
     if (b.isAir()) return K::Air;
@@ -98,6 +112,22 @@ int bestToolSlot(Player const& p, Block const& b) {
         }
     }
     return best;
+}
+
+int thriftyToolSlot(Player const& p, Block const& b) {
+    auto&                inv = p.getInventory();
+    std::vector<DigTool> tools;
+    bool                 any = !b.getBlockType().mRequiresCorrectToolForDrops;
+    for (int i = 0; i < 9; ++i) {
+        auto const& it   = inv.getItem(i);
+        Item const* item = it.isNull() ? nullptr : it.mItem.get();
+        if (!item || !it.isDamageableItem()) continue;
+        int uses = item->getMaxDamage();
+        tools.push_back({i, toolSpeed(it, b), any || item->canDestroySpecial(b), uses, uses - it.getDamageValue()});
+    }
+    // Block::getDestroySpeed is the block's hardness (see toolSpeed).
+    int slot = thriftyTool(tools, b.getDestroySpeed(inv.getItem(p.getSelectedItemSlot())));
+    return slot >= 0 ? slot : bestToolSlot(p, b);
 }
 
 float breakTicks(Player& p, Block const& b) {
@@ -359,6 +389,17 @@ BlockWorld::BlockWorld(BlockSource& region, Player& player) : mRegion(region), m
     }
 }
 
+path::Cell LavaView::cell(path::Pos p) const {
+    BlockPos bp{p.x, p.y, p.z};
+    if (!mRegion.getChunkAt(bp)) return {};
+    auto const& b = mRegion.getBlock(bp);
+    path::Cell  c;
+    c.kind = classify(b);
+    if (c.kind == path::CellKind::Danger && !(b.getMaterial().mLiquid && contains(b.getTypeName(), "lava")))
+        c.kind = b.getMaterial().mBlocksMotion ? path::CellKind::Solid : path::CellKind::Passable;
+    return c;
+}
+
 path::Cell BlockWorld::cell(path::Pos p) const {
     BlockPos bp{p.x, p.y, p.z};
     if (!mRegion.getChunkAt(bp)) return {};
@@ -366,13 +407,15 @@ path::Cell BlockWorld::cell(path::Pos p) const {
     path::Cell  c;
     c.kind  = classify(b);
     c.falls = b.getBlockType().mFalling && c.kind == path::CellKind::Solid;
+    c.lava  = c.kind == path::CellKind::Danger && b.getMaterial().mLiquid;
     if (c.kind == path::CellKind::Solid || c.kind == path::CellKind::Partial || c.kind == path::CellKind::Obstacle)
         c.breakTicks = breakTicks(mPlayer, b);
     if ((c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable) && !mCreepers.empty()) {
         float cx = p.x + 0.5f, cz = p.z + 0.5f;
         for (auto const& k : mCreepers)
             if (std::hypot(cx - k.x, cz - k.z) <= k.radius && p.y >= k.y - 2.0f && p.y <= k.y + 2.0f) {
-                c.kind = path::CellKind::Danger;
+                c.kind   = path::CellKind::Danger;
+                c.marked = true;
                 return c;
             }
     }
@@ -383,7 +426,8 @@ path::Cell BlockWorld::cell(path::Pos p) const {
         if (!own)
             for (auto const& k : mClouds)
                 if (std::hypot(cx - k.x, cz - k.z) <= k.radius + 0.8f && p.y >= k.y - 1.5f && p.y <= k.y + 2.0f) {
-                    c.kind = path::CellKind::Danger;
+                    c.kind   = path::CellKind::Danger;
+                    c.marked = true;
                     break;
                 }
     }

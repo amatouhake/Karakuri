@@ -35,7 +35,11 @@ public:
         case 'g':
             return {CellKind::Passable, 0, false};
         case 'L':
+            return {CellKind::Danger, -1, false, true};
+        case 'M': // magma: hurts to stand on, but no lava
             return {CellKind::Danger, -1, false};
+        case 'C': // air by a creeper or in a cloud
+            return {CellKind::Danger, -1, false, false, true};
         case 'W':
             return {CellKind::Water, -1, false};
         case 'F':
@@ -160,6 +164,20 @@ void climbToHeight() {
     check(held.state == SearchState::Found && held.path.back().to.y == 3, "climb: the lowest height is kept");
 }
 
+// Out of a capped hole by a tunnel: no way over the top, though that breaks less.
+void tunnelOut() {
+    MapWorld w({corridor("BBBBBBB"), corridor(".######"), corridor(".######"), corridor("#######"), corridor("......."), corridor(".......")});
+    auto     top = run(w, {0, 1, 1}, {{6, 2, 1}, 1.5f}, {.scaffoldBlocks = 5});
+    check(top.state == SearchState::Found, "tunnel: the way out is found with no limit");
+    auto held = run(w, {0, 1, 1}, {{6, 1, 1}, 1.0f, false, -100000, 1}, {.scaffoldBlocks = 5});
+    check(held.state == SearchState::Found && breaks(held.path) >= 10, "tunnel: two blocks broken for each step of it");
+    bool under = true;
+    for (auto const& s : held.path) under = under && s.to.y <= 1;
+    check(under, "tunnel: never over the height given");
+    auto over = run(w, {0, 1, 1}, {{6, 4, 1}, 0.0f, false, -100000, 1}, {.scaffoldBlocks = 5});
+    check(over.state != SearchState::Found, "tunnel: a goal over that height is not reached");
+}
+
 // A step that stands on what an earlier step of the same path broke is where the path ends.
 void standsOnItsOwnBreak() {
     std::vector<Step> path{
@@ -195,6 +213,50 @@ void bridgeGap() {
     check(none.state != SearchState::Found, "bridge: no path without blocks");
 }
 
+// No bridge over lava, however far down: two bots fell from bridges a hunt's paths built over the
+// Nether's lava sea when a step went wrong, and burned.
+void bridgeOverLava() {
+    MapWorld w({
+        corridor("BBBBBBBBBB"),
+        corridor("BBBLLLBBBB"), // y1: lava at the gap's bottom, 4 under the bridge
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB...BBBB"), // y5
+        corridor(".........."),
+        corridor(".........."),
+        corridor("..........", '.'),
+    });
+    auto r = run(w, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
+    check(r.state != SearchState::Found && count(r.path, Move::Bridge) == 0, "bridge: none over lava");
+    MapWorld dry({
+        corridor("BBBBBBBBBB"),
+        corridor("BBBMMMBBBB"), // y1: magma, not lava
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB...BBBB"),
+        corridor(".........."),
+        corridor(".........."),
+        corridor("..........", '.'),
+    });
+    r = run(dry, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
+    check(r.state == SearchState::Found && count(r.path, Move::Bridge) > 0, "bridge: over a magma floor, which is no lava");
+    MapWorld marked({
+        corridor("BBBBBBBBBB"),
+        corridor("BBBLLLBBBB"),
+        corridor("BBB......."),
+        corridor("BBBCCC...."), // y3: a creeper's air over the lava
+        corridor("BBB......."),
+        corridor("BBB...BBBB"),
+        corridor(".........."),
+        corridor(".........."),
+        corridor("..........", '.'),
+    });
+    r = run(marked, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
+    check(r.state != SearchState::Found && count(r.path, Move::Bridge) == 0, "bridge: none over lava with a creeper's air between");
+}
+
 void lavaDetour() {
     // Open floor, lava pool in the middle of the straight line.
     std::vector<std::string> floor   = {"BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB"};
@@ -211,6 +273,15 @@ void noDigNextToLava() {
     MapWorld w({corridor("BBBBBBB"), corridor("...#..."), corridor("...#..."), {"BBBBBBB", "BBBLBBB", "BBBBBBB"}});
     auto     r = run(w, {0, 1, 1}, {{6, 1, 1}});
     check(r.state != SearchState::Found, "no digging into a block next to lava");
+}
+
+void keepsToTheRock() {
+    std::vector<std::string> const bedrock{"BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB"}, way{"BBBBBBBB", ".######.", "........", "BBBBBBBB"};
+    MapWorld                       w({bedrock, way, way, bedrock});
+    auto                           r = run(w, {0, 1, 1}, {{7, 1, 1}});
+    check(r.state == SearchState::Found && breaks(r.path) == 0, "open cost: without it, by the cave");
+    r = run(w, {0, 1, 1}, {{7, 1, 1}}, {.heuristicWeight = 3.5f, .openCost = 100});
+    check(r.state == SearchState::Found && breaks(r.path) == 12, "open cost: with it, through the rock beside");
 }
 
 void noDigUnderSand() {
@@ -336,11 +407,14 @@ void pathfinderTests() {
     bedrockWall();
     pillarUp();
     climbToHeight();
+    tunnelOut();
     standsOnItsOwnBreak();
     bridgeGap();
+    bridgeOverLava();
     lavaDetour();
     noDigNextToLava();
     noDigUnderSand();
+    keepsToTheRock();
     reachGoal();
     unreachableAndBudget();
     unknownIsImpassable();

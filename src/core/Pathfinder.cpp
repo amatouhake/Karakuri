@@ -42,6 +42,16 @@ char const* toString(SearchState s) {
 
 bool canOccupy(Cell const& c) { return c.kind == CellKind::Air || c.kind == CellKind::Passable; }
 bool canStandOn(Cell const& c) { return c.kind == CellKind::Solid || c.kind == CellKind::Partial; }
+// Lava under `c` (open) before anything else, down to the Nether's lava sea from a forest's floor:
+// a bot that falls from a bridge there burns. Two hunts' bridges over the sea lost their bots.
+static bool overLava(WorldView const& w, Pos c) {
+    for (int d = 1; d <= 32; ++d) {
+        Cell b = w.cell({c.x, c.y - d, c.z});
+        if (canOccupy(b) || b.marked) continue; // a creeper's or a cloud's air: the lava may be under it
+        return b.lava;
+    }
+    return false;
+}
 bool canBreak(Cell const& c) {
     return c.breakTicks >= 0
         && (c.kind == CellKind::Solid || c.kind == CellKind::Partial || c.kind == CellKind::Obstacle);
@@ -98,7 +108,9 @@ bool  Search::reached(Pos p) const { return goalReached(p, mGoal); }
 float Search::h(Pos p) const { return std::max(0.0f, distanceToGoal(p, mGoal) - mGoal.range) * Costs::walk; }
 
 void Search::relax(Pos from, Step step, float cost, int scaffold) {
-    if (scaffold > mOpt.scaffoldBlocks) return;
+    if (scaffold > mOpt.scaffoldBlocks || step.to.y > mGoal.maxY) return;
+    if (mGoal.within >= 0 && std::max(std::abs(step.to.x - mGoal.target.x), std::abs(step.to.z - mGoal.target.z)) > mGoal.within) return;
+    if (step.breaks.empty()) cost += mOpt.openCost;
     float g2 = mNodes[from].g + cost;
     auto  it = mNodes.find(step.to);
     if (it != mNodes.end() && (it->second.closed || it->second.g <= g2)) return;
@@ -155,7 +167,7 @@ void Search::expand(WorldView const& w, Pos p) {
             if (head >= 0 && feet >= 0) {
                 if (canStandOn(floor)) {
                     relax(p, s, Costs::walk + head + feet, sc);
-                } else if (canOccupy(floor) && canStandOn(standing)) {
+                } else if (canOccupy(floor) && canStandOn(standing) && !overLava(w, n.down())) {
                     s.move  = Move::Bridge;
                     s.place = n.down();
                     relax(p, s, Costs::walk + Costs::place + head + feet, sc + 1);

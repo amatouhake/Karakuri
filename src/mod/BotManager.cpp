@@ -48,6 +48,8 @@ std::unique_ptr<Job> makeReflexJob(Reflex r) {
         return makeDouse();
     case Reflex::Block:
         return makeBlock();
+    case Reflex::Drink:
+        return makeMilk();
     default:
         return makeEat();
     }
@@ -101,6 +103,21 @@ Observation const& BotManager::observation(SimulatedPlayer& sp) {
 bool BotManager::nearDanger(SimulatedPlayer& sp, BlockPos const& p) {
     auto* bot = find(sp.getRealName());
     return bot && karakuri::nearDanger(bot->danger, p.x, p.y, p.z, mTick, (int)sp.getDimensionId());
+}
+
+std::optional<DeathSpot> BotManager::deathToRecover(SimulatedPlayer& sp) {
+    auto* bot = find(sp.getRealName());
+    return bot ? karakuri::deathToRecover(bot->deaths, (int)sp.getDimensionId()) : std::nullopt;
+}
+
+void BotManager::pickedUpPart(SimulatedPlayer& sp, DeathSpot const& d, int got) {
+    if (auto* bot = find(sp.getRealName())) karakuri::pickedUpPart(bot->deaths, d, got);
+}
+
+void BotManager::forgetDeath(SimulatedPlayer& sp, DeathSpot const& d) {
+    // The pick-up looks 16 around the bot; what lay at a death scatters a few blocks.
+    auto p = sp.getFeetPos();
+    if (auto* bot = find(sp.getRealName())) forgetDeaths(bot->deaths, d, p.x, p.y, p.z, 12);
 }
 
 nlohmann::json BotManager::stateJson(Bot const& bot, SimulatedPlayer& sp) const {
@@ -212,6 +229,8 @@ std::string BotManager::remove(std::string const& name) {
     if (bot->job) emit(*bot, "job_finished", bot->job->describe() + ": bot removed", bot->jobId, "cancelled");
     dropQueue(*bot, "bot removed");
     emit(*bot, "removed", "");
+    forgetFortressSearch(name);
+    forgetHuntPlaces(name);
     mBots.erase(name);
     publishNames();
     logger().info("{} removed", name);
@@ -221,6 +240,8 @@ std::string BotManager::remove(std::string const& name) {
 void BotManager::removeAll() {
     for (auto& [name, bot] : mBots) {
         if (auto* sp = resolve(bot)) sp->simulateDisconnect();
+        forgetFortressSearch(name);
+        forgetHuntPlaces(name);
     }
     mBots.clear();
 }
@@ -508,6 +529,9 @@ void BotManager::onDeath(SimulatedPlayer& sp) {
     {
         auto f = sp.getFeetPos();
         noteDanger(bot->danger, (int)std::floor(f.x), (int)std::floor(f.y), (int)std::floor(f.z), mTick, (int)sp.getDimensionId());
+        int items = 0;
+        for (auto const& [item, n] : inventoryCounts(sp)) items += n;
+        noteDeath(bot->deaths, {f.x, f.y, f.z, (int)sp.getDimensionId(), items, mTick});
     }
     if (bot->job) {
         bot->job->cancel(sp);
@@ -802,7 +826,15 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
         // Water stays put where there is water to stay: not in the Nether, where it boils away, unless
         // in a cauldron the bot carries.
         s.shield  = sp.getOffhandSlot().getTypeName() == "minecraft:shield";
-        s.burning = sp.isOnFire();
+        // Under fire resistance burning does no harm: nothing to put out, but out of lava all the same,
+        // before the effect runs out there.
+        auto feetAt = feetCell(sp);
+        bool inLava = blockName(sp.getDimensionBlockSource(), feetAt).find("lava") != std::string::npos ||
+                      blockName(sp.getDimensionBlockSource(), BlockPos{feetAt.x, feetAt.y + 1, feetAt.z}).find("lava") != std::string::npos;
+        s.burning = sp.isOnFire() && (!fireResistant(sp) || inLava);
+        // Milk ends every effect, a potion's too.
+        s.withered = sp.getEffect(20u) && hasItem(sp, "minecraft:milk_bucket") && !fireResistant(sp);
+        bool potion = false;
         if (s.burning) {
             auto at    = blockName(sp.getDimensionBlockSource(), feetCell(sp));
             s.inFire   = touchesFire(sp);
@@ -815,6 +847,14 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
                 s.canDouse = waterCauldronNear(sp, kCauldronWalk).has_value() || (bot.reflex && bot.acting == Reflex::Douse && cauldronNear(sp)) ||
                              (!s.submerged && hasItem(sp, "minecraft:water_bucket") && fillableCauldronNear(sp, kCauldronWalk).has_value());
             if (mTick < bot.noDouseUntil) s.canDouse = false;
+            // Not out of a hole with something outside it: in one the way into a cauldron breaks the cap, and
+            // a bot that had just dug in walked out to the one it had set down and died beside it.
+            if (nether && seen.enclosed && !seen.monsters.empty()) s.canDouse = false;
+            // Not out of lava: that is a step, not a trip to a cauldron, and waiting for a monster to
+            // go first kept a bot knocked into a pool from swimming out.
+            s.slowDouse = nether && !inLava;
+            // A potion of fire resistance puts an end to it anywhere, lava included: the douse takes it first.
+            if (fireResistanceSlot(sp, &potion) >= 0) s.canDouse = true;
         }
         if (bot.job) {
             auto t    = bot.job->traits();
@@ -875,7 +915,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Say why when a creeper is the reason: the bot ran at full health.
             std::string why;
             // The rule that fired, as data for the decision log.
-            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : now == Reflex::Block ? "shield" : "over";
+            char const* rule = now == Reflex::Fight ? "hurt" : now == Reflex::Eat ? "hungry" : now == Reflex::Flee ? "low_health" : now == Reflex::Rest ? "rest" : now == Reflex::Douse ? "burning" : now == Reflex::Block ? "shield" : now == Reflex::Drink ? "wither" : "over";
             if (now == Reflex::Surface) {
                 why  = fmt::format(" (under water, air for {:.0f} s)", s.air / 20.0f);
                 rule = "drowning";

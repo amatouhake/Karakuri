@@ -28,6 +28,17 @@ PILLBOX = ["fill {x-1} {y} {z-1} {x+1} {y+1} {z-1} cobblestone", "fill {x-1} {y}
 NETHER_R = 20
 IN_NETHER = "execute in nether run "
 
+def burning(*layout, carried=False):
+    # A bot in the Nether set alight eight times over, 16 s apart, healed and put back between: where its water
+    # cauldron is (`layout`), or one carried. What it took by the burn is in the server's log (FireTick).
+    back, alight = ["effect {bot} instant_health 1 4", "fill {x-9} {y} {z-2} {x+9} {y+3} {z+2} air replace cauldron", "fill {x-9} {y} {z-2} {x+9} {y+3} {z+2} air replace fire",
+                    "kill @e[type=item]", *layout, IN_NETHER + "tp {bot} {x}.5 {y} {z}.5",
+                    *(["clear {bot} cauldron", "clear {bot} water_bucket", "give {bot} cauldron", "give {bot} water_bucket"] if carried else
+                      ["clear {bot} cauldron", "clear {bot} water_bucket"])], "setblock {x} {y} {z} fire"
+    return [(t + d, c) for t in range(1, 129, 16) for d, c in [*[(0.0, c) for c in back], (2.0, alight)]]
+BURN_HALL = ["fill {x-8} {y} {z-2} {x+8} {y+3} {z+2} netherrack", "fill {x-6} {y} {z} {x+6} {y+1} {z} air"]  # one wide and two high
+WATER = 'cauldron ["fill_level"=6]'
+
 # setup: commands before the monsters; monsters: (type, dx, dz); after: (delay s, command).
 # In commands, {bot} is the lane's bot and {x} {y} {z} the arena center at standing height; {x+3}
 # and the like are offsets from it. A case may build under the arena, down to y UNDER_Y within
@@ -50,6 +61,19 @@ SCENARIOS = {
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     # A stronghold's halls as the bot on its way into the End met them: zombies all round a bot in
     # iron armor with an iron sword, already after it. Does it fight them or dig in?
+    # A husk the bot cannot get at and that cannot get at it, hit once from it; the goto must come to its end. Under
+    # the lip of the next room, the bot on a cauldron in a slot (where one stood for 15 minutes by a blaze), or at
+    # the bottom of a pit beside it.
+    "husk_under_lip":  dict(setup=[*IRON_KIT, "fill {x-2} {y-6} {z} {x+2} {y+3} {z+7} stone", "fill {x-1} {y-5} {z+1} {x+1} {y} {z+5} air",
+                                   "fill {x} {y-5} {z+2} {x} {y-2} {z+2} stone", "fill {x-1} {y-1} {z+1} {x+1} {y-1} {z+3} glass",
+                                   "setblock {x} {y-1} {z+2} air", "setblock {x} {y-1} {z} cauldron", "fill {x} {y} {z} {x} {y+1} {z} air",
+                                   "tp {bot} {x}.5 {y} {z}.5", "summon husk {x} {y-1} {z+2}"],
+                            monsters=[], seconds=60, job=True, after=[(1.0, "damage {bot} 1 entity_attack entity @e[type=husk,x={x},y={y-1},z={z+2},r=3,c=1]"),
+                                                                     (1.5, "kr goto {bot} {x} {y} {z-10}")]),
+    "husk_deep":       dict(setup=[*IRON_KIT, "fill {x+1} {y-6} {z-3} {x+6} {y-1} {z+3} air", "fill {x+1} {y-5} {z-1} {x+3} {y-5} {z+1} glass",
+                                   "setblock {x+2} {y-5} {z} air", "summon husk {x+2} {y-5} {z}"],
+                            monsters=[], seconds=60, job=True, after=[(1.0, "damage {bot} 1 entity_attack entity @e[type=husk,x={x+2},y={y-5},z={z},r=4,c=1]"),
+                                                                     (1.5, "kr goto {bot} {x-10} {y} {z}")]),
     "zombies3_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4)], seconds=45,
                             after=[(0.0, "damage @e[family=monster,x={x},y={y},z={z},r=6] 1 entity_attack entity {bot}")]),
     "zombies4_iron":   dict(setup=[*IRON_KIT], monsters=[("zombie", 3, 0), ("zombie", -3, 2), ("zombie", 0, -4), ("zombie", 4, 3)], seconds=60,
@@ -102,6 +126,12 @@ SCENARIOS = {
     "hunt_search_cow": dict(setup=["kill @e[type=cow,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "tp {bot} {x-30}.5 {y} {z}.5",
                                    "summon cow {x+20} {y} {z}"],
                             monsters=[], seconds=120, after=[(1.0, "kr hunt {bot} cow beef 1")], job=True),
+    # One where the attack's own navigation cannot get: a pig in a pen on a block of stone five high (bots
+    # in a warped forest stood under endermen on ledges for minutes).
+    "hunt_ledge_pig": dict(setup=["kill @e[type=pig,x={x},y={y},z={z},r=40]", "give {bot} iron_sword", "give {bot} diamond_pickaxe", "give {bot} cobblestone 32",
+                                  "fill {x+5} {y} {z-2} {x+9} {y+6} {z+2} stone", "fill {x+6} {y+5} {z-1} {x+8} {y+6} {z+1} air",
+                                  "summon pig {x+7} {y+5} {z}"],
+                           monsters=[], seconds=150, after=[(1.0, "kr hunt {bot} pig porkchop 1")], job=True),
     # A portal built and gone through (task E) where the full runs met trouble: flat ground, a 2-high
     # tunnel through rock (the place has to be dug), lava beside the bot, and a ledge with a drop.
     "portal_flat":   dict(setup=PORTAL_KIT, monsters=[], seconds=75, after=PORTAL_AFTER, job=True),
@@ -153,6 +183,19 @@ SCENARIOS = {
     # it as well (arrows took 11 hits off one of them).
     "nether_blaze_hunt":  dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
+    # The same with a pack full of what was dug on the way there.
+    "nether_blaze_full":  dict(setup=[*NETHER_KIT, *["give {bot} netherrack 64"] * 30], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
+                               after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")], job=True, nether=True, count="minecraft:blaze_rod"),
+    # Where fr6 and fr16 died beside a fortress's spawner: in the shaft its flee dug and capped, with
+    # blazes crowding round its mouth, and sent to hunt again every 30 s.
+    "nether_blaze_hole":  dict(setup=["fill {x-20} {y-7} {z-20} {x+20} {y-1} {z+20} netherrack", *NETHER_KIT,
+                                      "fill {x} {y-3} {z} {x} {y-1} {z} air"],
+                               monsters=[("blaze", 2, 0), ("blaze", -2, 0), ("blaze", 0, 2), ("blaze", 0, -2),
+                                         ("blaze", 2, 2), ("blaze", -2, -2), ("blaze", 3, -2), ("blaze", -3, 2)],
+                               seconds=180, after=[(0.0, "setblock {x} {y-1} {z} netherrack"),
+                                                   (0.5, "damage @e[type=blaze,x={x},y={y},z={z},r=8] 1 entity_attack entity {bot}"),
+                                                   *[(3.0 + 30 * i, "kr hunt {bot} blaze blaze_rod 6") for i in range(6)]],
+                               job=True, nether=True, count="minecraft:blaze_rod"),
     # With two water buckets more: the cauldron is packed up after a douse to be set down at the next fire.
     "nether_blaze_water": dict(setup=[*NETHER_KIT, "give {bot} water_bucket", "give {bot} water_bucket"],
                                monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4), ("blaze", 14, 0)], seconds=150,
@@ -171,12 +214,47 @@ SCENARIOS = {
                                                                      ("skeleton", -8, 6), ("skeleton", -8, -6)], seconds=150,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # The fight of nether_wither from the dead end of a corridor one wide and two high in the rock, which
+    # a wither skeleton does not fit into and which shows the bot only to what is in front of its mouth.
+    "nether_corridor":    dict(setup=[*NETHER_KIT, "fill {x-7} {y} {z-2} {x+1} {y+3} {z+2} netherrack", "fill {x-5} {y} {z} {x+1} {y+1} {z} air",
+                                      "execute in nether run tp {bot} {x-4}.5 {y} {z}.5 facing {x+9} {y+1} {z}"],
+                               monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
+                                         ("wither_skeleton", -9, 5), ("wither_skeleton", -9, -5), ("skeleton", -8, 8)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
     # Wither skeletons walking in from behind as in a fortress's halls (they strike, and wither), with
     # a skeleton and the blazes: the hunt sent again every 30 s.
     "nether_wither":      dict(setup=[*NETHER_KIT], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
                                                            ("wither_skeleton", -8, 3), ("wither_skeleton", -8, -3), ("skeleton", -8, 8)], seconds=150,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # One or two wither skeletons coming at a bot that is down to 9 health: what a fortress's halls ended most
+    # fights with.
+    "wither_low":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 0)], seconds=40, nether=True),
+    "wither_low2":        dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 11"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
+                               seconds=40, nether=True),
+    # The same with milk in the pack against the Wither; with blazes and a skeleton too; and the Wither alone.
+    "wither_low2_milk":   dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "give {bot} milk_bucket", "damage {bot} 11"],
+                               monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)], seconds=40, nether=True),
+    "nether_wither_milk": dict(setup=[*NETHER_KIT, "give {bot} milk_bucket"], monsters=[("blaze", 10, 0), ("blaze", 10, 4), ("blaze", 10, -4),
+                                                           ("wither_skeleton", -8, 3), ("wither_skeleton", -8, -3), ("skeleton", -8, 8)], seconds=150,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0, 91.0, 121.0)], job=True, nether=True,
+                               count="minecraft:blaze_rod"),
+    "withered_milk":      dict(setup=[*NETHER_KIT, "give {bot} milk_bucket", "damage {bot} 12"], monsters=[], seconds=30, nether=True,
+                               after=[(1.0, "effect {bot} wither 20 0 true")]),
+    # The same at full health and no flee to begin with: how much of a fight each swing and block is worth.
+    "wither_two":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 7, 2), ("wither_skeleton", 7, -2)],
+                               seconds=40, nether=True),
+    # From farther off, with room to shoot them as they come; and one.
+    "wither_far":         dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 13, 2), ("wither_skeleton", 13, -2)],
+                               seconds=40, nether=True),
+    "wither_far1":        dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("wither_skeleton", 13, 0)], seconds=40, nether=True),
+    # Three skeletons with bows, the same way.
+    "skeletons_three":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword"], monsters=[("skeleton", 9, 0), ("skeleton", 9, 4), ("skeleton", 9, -4)],
+                               seconds=60, nether=True),
+    # Four round a bot at 16 health on nether brick, as where it ran from them into the line of their arrows.
+    "skeletons_four":     dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "damage {bot} 4", "fill {x-9} {y-3} {z-9} {x+9} {y-1} {z+9} nether_brick"],
+                               monsters=[("skeleton", 5, 1), ("skeleton", -5, 1), ("skeleton", 1, 6), ("skeleton", -1, -6)], seconds=60, nether=True),
     # Five blazes within 3 blocks of the bot on a fortress's nether brick (the hall's whole floor, as on
     # a bridge: a run ends on brick too), as at the spawner where three of eight probes died in their
     # first minute: the hunt sent at once and again 30 s on.
@@ -184,7 +262,17 @@ SCENARIOS = {
                                monsters=[("blaze", 2, 1), ("blaze", -2, 1), ("blaze", 1, -2), ("blaze", 0, 3), ("blaze", -2, -2)], seconds=60,
                                after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0)], job=True, nether=True,
                                count="minecraft:blaze_rod"),
+    # Four blazes round a bot in a hall of nether brick with pillars in it: places out of their sight a few steps off.
+    "nether_pillars":     dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-16} {y-4} {z-16} {x+16} {y-1} {z+16} nether_brick",
+                                      *["fill {x%+d} {y} {z%+d} {x%+d} {y+4} {z%+d} nether_brick" % (a, b, a + 2, b + 2) for a in (-6, 4) for b in (-6, 4)]],
+                               monsters=[("blaze", 9, 1), ("blaze", -9, 1), ("blaze", 1, 9), ("blaze", 1, -9)], seconds=90,
+                               after=[(t, "kr hunt {bot} blaze blaze_rod 2") for t in (1.0, 31.0, 61.0)], job=True, nether=True, count="minecraft:blaze_rod"),
     # Hoglins (animals to the game, but they attack on sight): two walking in, nothing else.
+    # Piglins round a bot that carries a golden helmet (worn in the Nether): they leave it alone unless
+    # it strikes one; and the same with no gold, when they are after it.
+    "nether_piglin_gold": dict(setup=[*NETHER_KIT, "give {bot} golden_helmet"], monsters=[("piglin", 5, 2), ("piglin", 6, -3), ("piglin", -5, 4)],
+                               seconds=60, nether=True),
+    "nether_piglin":      dict(setup=[*NETHER_KIT], monsters=[("piglin", 5, 2), ("piglin", 6, -3), ("piglin", -5, 4)], seconds=60, nether=True),
     "nether_hoglin":      dict(setup=[*NETHER_KIT], monsters=[("hoglin", 8, 2), ("hoglin", 8, -2)], seconds=60, nether=True),
     # Four around it, as at a fortress's spawner: more than a shield faces, run from.
     "blaze_pack_shield":  dict(setup=[*IRON_KIT, "give {bot} shield"], monsters=[("blaze", 10, 0), ("blaze", 0, 10), ("blaze", -10, 0), ("blaze", 0, -10)], seconds=60),
@@ -207,6 +295,25 @@ SCENARIOS = {
     "nether_fire_hole": dict(setup=["give {bot} iron_sword", "give {bot} cauldron", "give {bot} water_bucket", "give {bot} diamond_pickaxe",
                                     "fill {x-2} {y-1} {z-2} {x+2} {y+3} {z+2} nether_brick", "fill {x} {y} {z} {x} {y+2} {z} air",
                                     "damage {bot} 6", "setblock {x} {y} {z} fire"], monsters=[], seconds=25, nether=True),
+    # How long a burn lasts with a cauldron of water two blocks off, six off, up a step, along a tunnel two
+    # high, carried in the open and in the tunnel, and none. At a fortress 14 of 51 of them took as long as the fire burns.
+    "nether_burn_none":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning()),
+    "nether_burn_near":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning("setblock {x+2} {y} {z} " + WATER)),
+    "nether_burn_far":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning("setblock {x+6} {y} {z+1} " + WATER)),
+    "nether_burn_step":   dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
+                               after=burning("fill {x+2} {y} {z} {x+4} {y} {z} netherrack", "setblock {x+4} {y+1} {z} " + WATER)),
+    # The cauldron six blocks off and a magma cube at the bot as it burns.
+    "nether_burn_cube":   dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "clear {bot} cauldron", "setblock {x+6} {y} {z} " + WATER],
+                               monsters=[("magma_cube", -3, 0)], seconds=30, nether=True,
+                               after=[(1.0, "setblock {x} {y} {z} fire"), (1.5, "setblock {x} {y} {z} air")]),
+    # The cauldron on the lip of a hole one deep, and behind the corner of two blocks.
+    "nether_burn_lip":    dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
+                               after=burning("fill {x-1} {y} {z-1} {x+1} {y} {z+1} netherrack", "setblock {x} {y} {z} air", "setblock {x+1} {y+1} {z} " + WATER)),
+    "nether_burn_corner": dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True,
+                               after=burning("fill {x+1} {y} {z} {x+1} {y+1} {z} netherrack", "fill {x} {y} {z+1} {x} {y+1} {z+1} netherrack", "setblock {x+1} {y} {z+1} " + WATER)),
+    "nether_burn_hall":   dict(setup=[*NETHER_KIT, *BURN_HALL], monsters=[], seconds=132, nether=True, after=burning("setblock {x+3} {y} {z} " + WATER)),
+    "nether_burn_carry":  dict(setup=[*NETHER_KIT], monsters=[], seconds=132, nether=True, after=burning(carried=True)),
+    "nether_burn_hall_carry": dict(setup=[*NETHER_KIT, *BURN_HALL], monsters=[], seconds=132, nether=True, after=burning(*BURN_HALL, carried=True)),
     # Fallen into lava one block under the ground beside it, as at the end of a crossing's leg (a bot
     # burned there from 20 to dead in 5 s): out by jumping. Then the middle of a 3x3 pool, the ground
     # two cells off and a block up.
@@ -221,6 +328,148 @@ SCENARIOS = {
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
     "nether_lava_pool6": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+8} {y-1} {z+8} netherrack", "fill {x-5} {y-2} {z-5} {x+5} {y-1} {z+5} lava",
                                      "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"], monsters=[], seconds=20, nether=True),
+    # In the lava sea a step from its shore, too deep to stand in (two bots after pearls burned to death
+    # there, up and back in five times over).
+    "nether_lava_shore": dict(setup=[*NETHER_KIT, "fill {x-6} {y-6} {z-6} {x+6} {y-1} {z+6} netherrack", "fill {x} {y-5} {z-4} {x+5} {y-1} {z+4} lava",
+                                     "execute in nether run tp {bot} {x}.8 {y-1} {z}.5"], monsters=[], seconds=20, nether=True),
+    # At the end of its own tunnel, one wide and two high with a corner 4 behind it, when lava comes in there
+    # (a bot after pearls stood still in it until dead).
+    "nether_lava_tunnel": dict(setup=[*NETHER_KIT, "fill {x-8} {y-3} {z-8} {x+12} {y+5} {z+12} netherrack", "fill {x} {y} {z} {x+4} {y+1} {z} air",
+                                      "fill {x+4} {y} {z} {x+4} {y+1} {z+10} air"], monsters=[], seconds=25, nether=True,
+                               after=[(1.0, "fill {x-1} {y} {z} {x-1} {y+1} {z} lava")]),
+    # The same two with a potion of fire resistance (the drinkable kind, 3 minutes) in the pack: out of
+    # the lava before the effect runs out, and no standing in it for the drink.
+    "nether_lava_pool_potion":  dict(setup=[*NETHER_KIT, "give {bot} potion 1 12", "fill {x-3} {y-3} {z-3} {x+3} {y-1} {z+3} netherrack",
+                                            "fill {x-1} {y-1} {z-1} {x+1} {y-1} {z+1} lava"], monsters=[], seconds=15, nether=True),
+    "nether_lava_pool4_potion": dict(setup=[*NETHER_KIT, "give {bot} potion 1 12", "fill {x-6} {y-3} {z-6} {x+6} {y-1} {z+6} netherrack",
+                                            "fill {x-3} {y-2} {z-3} {x+3} {y-1} {z+3} lava", "execute in nether run tp {bot} {x}.5 {y+3} {z}.5"],
+                                     monsters=[], seconds=200, nether=True),
+    # An enderman hunt by lava, as in a warped forest over the lava sea: one enderman on a 3x3 island in
+    # a lava pool two deep, 7 blocks off across it, and one more on the bot's side. The attack's own
+    # navigation walked bots after endermen into the lava sea.
+    "nether_enderman_moat": dict(setup=[*NETHER_KIT, "fill {x+3} {y-2} {z-6} {x+13} {y-1} {z+6} lava",
+                                        "fill {x+7} {y-2} {z-1} {x+9} {y-1} {z+1} netherrack",
+                                        "summon enderman {x+8} {y} {z}", "summon enderman {x-8} {y} {z+6}"],
+                                 monsters=[], seconds=90, after=[(1.0, "kr hunt {bot} enderman ender_pearl 2")], job=True, nether=True,
+                                 count="minecraft:ender_pearl"),
+    # Up out of a tunnel through rock with a cave across it, four skeletons in the cave: two bots on their way
+    # up to a fortress were shot from 20 to 8 from one.
+    "nether_up_cave": dict(setup=[*NETHER_KIT, "fill {x-8} {y} {z-8} {x+8} {y+9} {z+8} netherrack", "fill {x-8} {y+14} {z-8} {x+8} {y+23} {z+8} netherrack",
+                                  "fill {x} {y} {z} {x} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5",
+                                  "summon skeleton {x+5} {y+10} {z}", "summon skeleton {x-5} {y+10} {z+3}", "summon skeleton {x} {y+10} {z-5}",
+                                  "summon skeleton {x+3} {y+10} {z+6}"],
+                           monsters=[], seconds=90, job=True, nether=True, after=[(1.0, "kr comeup {bot} {x} {y+20} {z}")]),
+    # The same up through two caves with nothing in them: its sides are walled a row at a time, and a block placed
+    # right after a wall's is refused (item use has a cooldown). Count "placing failed" in the server's log.
+    "nether_up_caves": dict(setup=[*NETHER_KIT, "fill {x-8} {y} {z-8} {x+8} {y+23} {z+8} netherrack", "fill {x-41} {y+5} {z-41} {x+41} {y+8} {z+41} air",
+                                   "fill {x-41} {y+13} {z-41} {x+41} {y+16} {z+41} air", "fill {x} {y} {z} {x} {y+1} {z} air",
+                                   "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
+                            monsters=[], seconds=90, job=True, nether=True, after=[(1.0, "kr comeup {bot} {x} {y+20} {z}")]),
+    # No blaze in sight and a spawner 20 above: waited for beside it (a hunt at y 53 of a fortress missed its
+    # spawner at 70; the bot ends within 8 blocks of it, at about y + 14).
+    "nether_spawner_up": dict(setup=[*NETHER_KIT, "fill {x-8} {y+9} {z-8} {x+16} {y+24} {z+8} netherrack", "fill {x+9} {y+19} {z-1} {x+11} {y+21} {z+1} air",
+                                     "setblock {x+10} {y+20} {z} mob_spawner"],
+                              monsters=[], seconds=75, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # A flee with nowhere to run but up, on three blocks over lava, five wither skeletons on an island four blocks
+    # off: a pillar jumped at a sprint is thrown forward, off the ledge.
+    "nether_ledge_pillar": dict(setup=[*NETHER_KIT, "fill {x-1} {y+3} {z} {x+1} {y+3} {z} nether_brick", "fill {x-6} {y+3} {z-2} {x-5} {y+3} {z+2} nether_brick",
+                                       "execute in nether run tp {bot} {x}.5 {y+4} {z}.5", "fill {x-20} {y-1} {z-20} {x+20} {y-1} {z+20} lava",
+                                       *[f"summon wither_skeleton {{x-5}} {{y+4}} {{z{d:+d}}}" for d in (-2, -1, 0, 1, 2)]],
+                                monsters=[], seconds=25, nether=True),
+    # A blaze shut in a room 5 blocks off and two in sight beyond it.
+    "nether_blaze_unseen": dict(setup=[*NETHER_KIT, "fill {x+4} {y} {z-2} {x+8} {y+4} {z+2} nether_brick hollow", "summon blaze {x+6} {y+1} {z}"],
+                                monsters=[("blaze", -14, -3), ("blaze", -14, 3)], seconds=60, job=True, nether=True, count="minecraft:blaze_rod",
+                                after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # Four blazes shut in a room 3 blocks off.
+    "nether_blaze_shut": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+2} {y} {z-2} {x+6} {y+4} {z+2} nether_brick hollow",
+                                     *["summon blaze {x+%d} {y+1} {z%+d}" % (a, b) for a in (3, 4) for b in (-1, 1)]],
+                              monsters=[], seconds=60, job=True, nether=True, after=[(1.0, "kr hunt {bot} blaze blaze_rod 2")]),
+    # In a closed shaft in nether brick, with a fence (joined on one side, as one at a fortress was) or stairs in one side at head
+    # height and two blazes in the room behind it.
+    **{f"nether_hole_{n}": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-8} {y} {z-8} {x+8} {y+5} {z+8} nether_brick",
+                                       "fill {x+2} {y} {z-2} {x+6} {y+3} {z+2} air", "fill {x} {y} {z} {x} {y+1} {z} air",
+                                       "setblock {x+1} {y+1} {z+1} air", "setblock {x+1} {y+1} {z} " + b, "execute in nether run tp {bot} {x}.5 {y} {z}.5", *more],
+                                monsters=[], seconds=60, nether=True, after=[(0.5, "summon blaze {x+3} {y} {z+1}"), (0.5, "summon blaze {x+3} {y} {z+2}"),
+                                                                           (1.5, "damage @e[type=blaze,x={x+3},y={y},z={z},r=8] 1 entity_attack entity {bot}")])
+       for n, b, *more in (("fence", "nether_brick_fence"), ("fence_low", "nether_brick_fence", "damage {bot} 13"),
+                           ("stairs", 'nether_brick_stairs ["weirdo_direction"=2]'))},
+    # A floor with a layer of fences in it, where a bot run from a fight digs its hole: fences on all its sides.
+    "nether_dig_fences": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-12} {y-4} {z-12} {x+12} {y-1} {z+12} nether_brick",
+                                     "fill {x-12} {y-2} {z-12} {x+12} {y-2} {z+12} nether_brick_fence", "damage {bot} 13"],
+                              monsters=[("wither_skeleton", 7, 2), ("blaze", 9, -2)], seconds=60, nether=True),
+    # Two blazes in a low room beside the bot's, the wall between opened once its bow is drawn on them.
+    "nether_blaze_opens": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-6} {y-1} {z-6} {x+6} {y+5} {z+6} nether_brick",
+                                      "fill {x} {y} {z} {x} {y+1} {z} air", "fill {x+2} {y} {z-1} {x+3} {y+1} {z+1} air",
+                                      "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
+                               monsters=[], seconds=60, job=True, nether=True, count="minecraft:blaze_rod",
+                               after=[(0.5, "summon blaze {x+2} {y} {z-1}"), (0.5, "summon blaze {x+3} {y} {z+1}"), (1.0, "kr hunt {bot} blaze blaze_rod 2"),
+                                      (2.0, "fill {x+1} {y} {z} {x+1} {y+1} {z} air")]),
+    # Alight at 9 health with three blazes at hand and a cauldron of water three blocks off.
+    "nether_burn_blazes": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "clear {bot} cauldron", "setblock {x+3} {y} {z} " + WATER, "damage {bot} 11"],
+                               monsters=[("blaze", 2, 3), ("blaze", 4, -2), ("blaze", -2, 2)], seconds=40, nether=True,
+                               after=[(1.0, "setblock {x} {y} {z} fire"), (1.5, "setblock {x} {y} {z} air")]),
+    # Three rods put away in a chest: in a closed shaft in nether brick, and in the open (it digs in first).
+    "nether_stash":      dict(setup=[*NETHER_KIT, "give {bot} blaze_rod 3", "give {bot} chest 2", "fill {x-4} {y} {z-4} {x+4} {y+4} {z+4} nether_brick",
+                                     "fill {x} {y} {z} {x} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5"],
+                              monsters=[], seconds=20, nether=True, after=[(1.0, "kr stash {bot} blaze_rod")], job=True, count="minecraft:blaze_rod"),
+    "nether_stash_open": dict(setup=[*NETHER_KIT, "give {bot} blaze_rod 3", "give {bot} chest 2", "fill {x-6} {y-6} {z-6} {x+6} {y-1} {z+6} netherrack"],
+                              monsters=[], seconds=30, nether=True, after=[(1.0, "kr stash {bot} blaze_rod")], job=True, count="minecraft:blaze_rod"),
+    # Two skeletons in a pen of fences, shooting out of it where the bot cannot get at them, and no job to leave for.
+    "skeletons_pen":    dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x+4} {y} {z-4} {x+12} {y} {z+4} nether_brick_fence",
+                                    "fill {x+5} {y} {z-3} {x+11} {y} {z+3} air"],
+                             monsters=[("skeleton", 8, -1), ("skeleton", 8, 1)], seconds=45, nether=True),
+    # In an open shaft three deep in a fortress's floor, reflexes off: what reaches the bot there, and (_a) what it reaches.
+    **{f"pit_{n}{a}": dict(setup=[*NETHER_KIT, "give {bot} diamond_sword", "fill {x-12} {y} {z-12} {x+12} {y+2} {z+12} nether_brick", "fill {x} {y} {z} {x} {y+2} {z} air",
+                                  "execute in nether run tp {bot} {x}.5 {y} {z}.5", "kr reflexes {bot} off"],
+                           monsters=[], seconds=40, nether=True,
+                           after=[*[(0.0, "summon %s {x%+d} {y+3} {z%+d}" % (m, dx, dz)) for m, dx, dz in mobs],
+                                  *([(t + 0.5, "kr attack {bot}") for t in range(1, 38, 2)] if a else [])])
+       for n, mobs in {"blazes": [("blaze", 4, 2), ("blaze", -4, 2), ("blaze", 3, -4), ("blaze", -3, -3)],
+                       "withers": [("wither_skeleton", 4, 2), ("wither_skeleton", -4, 2), ("wither_skeleton", 3, -4)],
+                       "skels": [("skeleton", 5, 2), ("skeleton", -5, 2)]}.items() for a in ("", "_a")},
+    # A flee in a slot in rock too hard to dig, a blaze behind bars beside it, no harm done to the bot: up is the only
+    # way (at a fortress one hopped in its slot for 43 s, its pillar begun anew every half second, and was shot dead).
+    "nether_slot_blaze": dict(setup=[*NETHER_KIT, "clear {bot} cauldron", "gamerule naturalregeneration false", "effect {bot} fire_resistance 60 0 true",
+                                     "fill {x-12} {y-1} {z-12} {x+12} {y+4} {z+12} obsidian", "fill {x} {y} {z} {x} {y+4} {z+1} air",
+                                     "fill {x+1} {y+1} {z} {x+2} {y+1} {z} iron_bars", "fill {x+3} {y} {z} {x+3} {y+1} {z} iron_bars",
+                                     "fill {x+4} {y} {z} {x+4} {y+1} {z} air", "execute in nether run tp {bot} {x}.5 {y} {z}.5",
+                                     "damage {bot} 23", "effect {bot} resistance 60 255 true"],
+                              monsters=[("blaze", 4, 0)], seconds=15, nether=True, after=[(14.0, "gamerule naturalregeneration true")]),
+    # A run from five wither skeletons along a walkway over lava, up a step and round two corners: at a fortress
+    # bots fleeing with 20 health went off such ways into the lava sea.
+    "nether_ledge_run": dict(setup=[*NETHER_KIT, "fill {x-12} {y+3} {z-2} {x-7} {y+3} {z+2} nether_brick", "fill {x-7} {y+3} {z} {x+3} {y+3} {z} nether_brick",
+                                    "execute in nether run tp {bot} {x}.5 {y+4} {z}.5", "fill {x-20} {y-1} {z-20} {x+20} {y-1} {z+20} lava",
+                                    "fill {x+4} {y+4} {z} {x+4} {y+4} {z+4} nether_brick", "fill {x+4} {y+4} {z+4} {x+9} {y+4} {z+4} nether_brick",
+                                    "fill {x+9} {y+4} {z-4} {x+9} {y+4} {z+4} nether_brick", "fill {x+9} {y+4} {z-1} {x+12} {y+4} {z+1} nether_brick",
+                                    *[f"summon wither_skeleton {{x-8}} {{y+4}} {{z{d:+d}}}" for d in (-2, -1, 0, 1, 2)]],
+                             monsters=[], seconds=30, nether=True),
+    # A fortress's bridge, three wide, over the lava sea 17 below, with magma cubes on it: at a fortress over the sea
+    # three of seven deaths of bots that hunted there were in the sea, one in a fight with magma cubes that took
+    # the bot off the bridge's side in 4 s.
+    "nether_bridge_magma": dict(setup=[*NETHER_KIT, "fill {x-6} {y-19} {z-6} {x+6} {y-1} {z+6} netherrack", "fill {x-6} {y-1} {z-1} {x+6} {y-1} {z+1} nether_brick",
+                                       # the bridge first: the bot stands on it while the rest is dug out
+                                       "fill {x-5} {y-17} {z-5} {x+5} {y-1} {z+5} air replace netherrack", "fill {x-5} {y-18} {z-5} {x+5} {y-18} {z+5} lava"],
+                                monsters=[("magma_cube", 4, 0), ("magma_cube", -4, 0), ("magma_cube", 3, 1)], seconds=45, nether=True),
+    # Magma cubes of any size from every side, as in a basalt delta by the portal: two of five pearl probes
+    # died among them at one place, on a flee.
+    "nether_magma_pack": dict(setup=[*NETHER_KIT], monsters=[("magma_cube", 6, 0), ("magma_cube", -5, 4), ("magma_cube", 2, -7), ("magma_cube", -6, -5),
+                                                             ("magma_cube", 4, 7)], seconds=60, job=True, nether=True,
+                              after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")]),
+    # One angered across a strip of lava beside the bot, and one more on the bot's side: a bot stood at the
+    # lava's edge for the one it had hit, was knocked in and died.
+    "nether_enderman_shore": dict(setup=[*NETHER_KIT, "fill {x+2} {y-2} {z-8} {x+5} {y-1} {z+8} lava",
+                                         "summon enderman {x+8} {y} {z}", "summon enderman {x+9} {y} {z+5}"],
+                                  monsters=[], seconds=90, job=True, nether=True, count="minecraft:ender_pearl",
+                                  after=[(1.0, "damage @e[type=enderman,x={x},y={y},z={z},r=20] 1 entity_attack entity {bot}"),
+                                         (1.5, "kr hunt {bot} enderman ender_pearl 2")]),
+    # The same from a shelf: the bot 5 blocks up on netherrack, lava two deep at the shelf's foot and
+    # the enderman on the floor past it. Bots in a warped forest went from y 37 into the lava sea at
+    # 31 within a second of an attack starting.
+    "nether_enderman_ledge": dict(setup=[*NETHER_KIT, "fill {x-6} {y} {z-8} {x+2} {y+4} {z+8} netherrack",
+                                         "fill {x+3} {y-2} {z-8} {x+8} {y-1} {z+8} lava",
+                                         "execute in nether run tp {bot} {x}.5 {y+5} {z}.5", "summon enderman {x+11} {y} {z}"],
+                                  monsters=[], seconds=60, after=[(1.0, "kr hunt {bot} enderman ender_pearl 1")], job=True, nether=True,
+                                  count="minecraft:ender_pearl"),
     "pack_unarmed":    dict(setup=[], monsters=[("skeleton", 9, 0), ("zombie", -8, 3), ("zombie", 2, -9)], seconds=60),
     # The other side of digging in under fire: the one that shoots 5 blocks off, the bot hurt
     # enough to flee at once. The hole takes about four seconds, and the arrows keep coming.
@@ -245,6 +494,11 @@ SCENARIOS = {
     "digin_zombie_6":  dict(setup=["damage {bot} 8"], monsters=[("zombie", 6, 0)], seconds=45, after=[(0.0, "kr digin {bot}")]),
     # A dig-in from inside the water cauldron of a douse, on nether brick (a bot dug under one four
     # times and never dropped).
+    # Beside two holes already there: the side of its own is open to them (one dug in so eight times, each time
+    # taken for open and left, and was shot in between until it died).
+    "digin_beside_hole": dict(setup=["give {bot} diamond_pickaxe", "give {bot} cobblestone 16", "fill {x+1} {y-3} {z} {x+1} {y-1} {z} air",
+                                     "fill {x} {y-3} {z+1} {x} {y-1} {z+1} air", "tp {bot} {x}.5 {y} {z}.5"],
+                              monsters=[], seconds=20, after=[(1.0, "kr digin {bot}")]),
     "digin_cauldron":  dict(setup=["give {bot} diamond_pickaxe", "give {bot} cobblestone 16", "fill {x-2} {y-4} {z-2} {x+2} {y-1} {z+2} nether_brick",
                                    'setblock {x} {y} {z} cauldron ["fill_level"=6,"cauldron_liquid"="water"]'],
                             monsters=[], seconds=30, nether=True, after=[(1.0, "kr digin {bot}")]),
@@ -560,7 +814,7 @@ def placed(command, nether):
 
 def run_batch(name, sc, batch, lanes):
     bots = [f"s{k}" for k in range(lanes)]
-    send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
+    send(*[f"kr remove {b}" for b in bots], *[f"kr remove {b}x" for b in bots], "kill @e[family=monster]", "kill @e[type=hoglin]", "kill @e[type=item]", "kill @e[type=xp_orb]", wait=1.0)
     nether = sc.get("nether", False)
     for k in range(lanes):
         send(*build_arena(k), wait=0.3)
@@ -576,6 +830,8 @@ def run_batch(name, sc, batch, lanes):
             x, y, z = lane(k)
             send(IN_NETHER + f"tp {b} {x}.5 {y} {z}.5", wait=0.3)
         time.sleep(3.0)
+        # What an earlier run left there, only now loaded (a run's hoglins were in the next one's fights).
+        send("kill @e[family=monster]", "kill @e[type=hoglin]", "kill @e[type=item]", wait=0.5)
     for k, b in enumerate(bots):
         x, y, z = lane(k)
         send(*[placed(fill_in(c, b, x, y, z), nether) for c in sc["setup"]], wait=0.1)
@@ -586,7 +842,7 @@ def run_batch(name, sc, batch, lanes):
         x, y, z = lane(k)
         send(*[placed(f"summon {m} {x + dx} {y} {z + dz}", nether) for m, dx, dz in sc["monsters"]], wait=0.05)
     t0 = time.time()
-    for delay, c in sorted(sc.get("after", [])):
+    for delay, c in sorted(sc.get("after", []), key=lambda a: a[0]):
         time.sleep(max(0.0, t0 + delay - time.time()))
         for k, b in enumerate(bots):
             x, y, z = lane(k)

@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <map>
 #include <set>
 
@@ -27,6 +28,33 @@ namespace karakuri {
 namespace {
 
 std::string shortName(std::string const& name) { return name.rfind("minecraft:", 0) == 0 ? name.substr(10) : name; }
+
+// A block search sees 16 blocks up and down: a hunt at y 53 of a fortress missed its spawner at 70 by one.
+std::optional<BlockPos> nearestSpawner(SimulatedPlayer& sp) {
+    auto c = feetCell(sp);
+    for (int dy : {0, 33, -33})
+        if (auto found = findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern("mob_spawner"), 64, 1, nullptr, nullptr,
+                                          [&](BlockPos const& p) { return spawnsOtherThan(sp.getDimensionBlockSource(), p, "blaze"); });
+            !found.empty())
+            return found[0].pos;
+    return std::nullopt;
+}
+
+// Where each bot looked for blazes lately, by its name: a hunt is sent again after every stop.
+std::vector<ColumnXZ>& looked(std::string const& bot) {
+    static std::map<std::string, std::vector<ColumnXZ>> m;
+    return m[bot];
+}
+
+// Where each bot met a crowd lately (a reflex took the body there), by its name: the hunt is sent again after
+// every stop, and walked straight back.
+std::vector<Crowded>& fledFrom(std::string const& bot) {
+    static std::map<std::string, std::vector<Crowded>> m;
+    return m[bot];
+}
+long long nowTicks() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 50;
+}
 
 class HuntJob final : public Job {
 public:
@@ -43,6 +71,13 @@ public:
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
         if (mInner) mInner->pause(sp);
+        if (int n = huntedNear(sp, kHuntCrowdIn, nullptr, true); n >= kHuntCrowd) {
+            auto  f    = sp.getFeetPos();
+            auto& fled = fledFrom(sp.getRealName());
+            fled.push_back({f.x, f.y, f.z, nowTicks()});
+            if (fled.size() > 16) fled.erase(fled.begin());
+            logger().info("{} hunt: {} monsters about where a reflex took over, ({:.0f},{:.0f},{:.0f}): not walked back to for a while", sp.getRealName(), n, f.x, f.y, f.z);
+        }
     }
     void cancel(SimulatedPlayer& sp) override {
         if (mInner) mInner->cancel(sp);
@@ -64,6 +99,9 @@ public:
             }
         }
         mGot = std::max(0, have - mFrom);
+        // What the hunted drop needs a place in the pack: without one it stays on the ground.
+        if (++mAge % 60 == 1 && sp.isOnGround() && !enclosed(sp))
+            if (int n = dropRubble(sp); n > 0) logger().info("{} hunt: the pack is full, {} stacks of rubble thrown away", sp.getRealName(), n);
         if (!mStart) mStart = ColumnXZ{(int)std::floor(sp.getPosition().x), (int)std::floor(sp.getPosition().z)};
         // Gone to ground while there is more than a hit left, and out again with health back
         // (core/HuntGround.h): the hole is sealed, so the rest of the hunt waits in it.
@@ -91,7 +129,7 @@ public:
             }
             // Health comes back only at 18 hunger or more, and the eat reflex tops it up only under 14:
             // a bot dug in at 16 with hunger 16 sat its 90 s out and came out at 17.
-            if (hunger(sp) < 18 && hp < 20 && findFoodSlot(sp) >= 0) {
+            if (hunger(sp) < 18 && hp < 20 && hasFood(sp)) {
                 mInner = makeEat();
                 return JobStep::running();
             }
@@ -151,6 +189,40 @@ public:
                 auto level = ll::service::getLevel();
                 target     = level ? level->fetchEntity(ActorUniqueID{mTargetKey}, false) : nullptr;
                 if (target && target->isAlive()) mLastPos = target->getPosition();
+                // One has come to hand while the bow was drawn on it or another: the sword. A bot stood twelve
+                // seconds with its bow up and three blazes beside it, no arrow loosed, until they set it alight.
+                if (mShooting && mAge % 5 == 0)
+                    if (auto* m = nearestMonster(sp, kSwordReach, false, mType); m && m->canSee(sp.getEyePos(), ShapeType::Collision)) {
+                        mInner->cancel(sp);
+                        sp.simulateStopUsingItem();
+                        target     = m;
+                        mTargetKey = m->getOrCreateUniqueID().rawID;
+                        mLastPos   = m->getPosition();
+                        mShooting  = false;
+                        mChase     = {};
+                        mInner     = makeAttack(m->getOrCreateUniqueID(), mRadius);
+                        logger().info("{} hunt: a {} at hand, the sword", sp.getRealName(), shortName(mType));
+                    }
+                // The attack's navigation cannot get to it (it stands on a ledge, or across a gap):
+                // up to it by the bot's own way, which digs and builds; passed over after two of those.
+                if (!mShooting && target && target->isAlive() && mChase.tick(target->getPosition().distanceTo(sp.getPosition()))) {
+                    mInner->cancel(sp);
+                    mInner.reset();
+                    mAttacking = false;
+                    if (++mClimbs[mTargetKey] > 2) {
+                        logger().info("{} hunt: let the {} go, no way to it", sp.getRealName(), shortName(mType));
+                        mSkipped.insert(mTargetKey);
+                        return JobStep::running();
+                    }
+                    auto p = target->getPosition();
+                    mInner = makePathGoto(BlockPos{(int)std::floor(p.x), (int)std::floor(p.y), (int)std::floor(p.z)}, 1.5f);
+                    mApproaching   = true;
+                    mApproachStop  = kChaseReach - 0.3f; // short of it, the attack would stall again where the climb ended
+                    mApproachSight = false;
+                    logger().info("{} hunt: no nearer the {} for a while, {:.0f} blocks off: making a way to it", sp.getRealName(),
+                                  shortName(mType), p.distanceTo(sp.getPosition()));
+                    return JobStep::running();
+                }
             }
             auto r = mInner->step(sp);
             if (!r.finished()) return JobStep::running();
@@ -167,12 +239,16 @@ public:
                     BlockPos at{(int)std::floor(mLastPos.x), (int)std::floor(mLastPos.y), (int)std::floor(mLastPos.z)};
                     // As far as the kill was: a blaze is shot from up to 48 blocks.
                     float to = std::max(24.0f, (float)mLastPos.distanceTo(sp.getPosition()) + 4.0f);
-                    mInner = mShooting ? makeCollect(to, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
+                    mInner = mShooting ? makeCollect(to, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}, true) : makeCollect(6.0f, {}, {}, true);
                     return JobStep::running();
                 }
                 // Shot at from behind a wall (a fortress's pillars, the rock a bot came through):
                 // walked nearer, up to three times for one, rather than given up on.
                 bool blocked = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "blocked"; });
+                if (blocked && target && target->isAlive() && !walksTo(sp, target->getPosition(), mTargetKey)) {
+                    mSkipped.insert(mTargetKey);
+                    return JobStep::running();
+                }
                 if (blocked && target && target->isAlive() && ++mApproaches[mTargetKey] <= 3) {
                     auto p = target->getPosition();
                     // Nearer than it is now: one already within 5 blocks (a blaze over the hole of a dig-in)
@@ -190,7 +266,11 @@ public:
                     bool returns = mType == "minecraft:enderman" && target && target->isAlive() && target->mTargetId == sp.getOrCreateUniqueID();
                     if (!returns) mSkipped.insert(mTargetKey);
                     else mWaitUntil = mTicks + 20 * 15;
-                    if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
+                    // One beyond lava is passed over, not counted as got away: in a warped forest
+                    // most endermen stand above the lava sea's shore.
+                    bool danger = std::any_of(r.facts.begin(), r.facts.end(), [](auto const& f) { return f.first == "lava_ahead"; });
+                    if (danger) logger().info("{} hunt: let the {} go, lava on the way", sp.getRealName(), shortName(mType));
+                    else if (++mMisses >= 3) return end(JobStep::fail(fmt::format("three {} in a row got away or could not be reached ({})", shortName(mType), r.reason)));
                 }
             }
         }
@@ -205,18 +285,24 @@ public:
             // a bot and the hunt ended with neither's rods picked up. Each time the last in sight is gone.
             if (!mSwept) {
                 mSwept = true;
-                mInner = makeCollect(16.0f);
+                mInner = makeCollect(16.0f, {}, {}, true);
                 return JobStep::running();
             }
             // Blazes keep to their fortress and come from its spawner, while a player is within 16
             // blocks of it, a few at a time every 10 to 40 s: waited for there, up to 2 minutes, rather
-            // than given up on (a bot shot the two in sight, found none and the obtain ended).
+            // than given up on (a bot shot the two in sight, found none and the obtain ended). From as far as
+            // blocks are looked for: bots 30 to 55 blocks off it, led away by the fight, sat out the rest of
+            // a 20-minute probe one rod short.
             if (mType == "minecraft:blaze" && mSpawnerWaits < kSpawnerWaits) {
-                auto found = findBlocks(sp, BlockPattern("mob_spawner"), 24, 1);
-                if (!found.empty()) {
+                if (auto found = nearestSpawner(sp)) {
                     ++mSpawnerWaits;
-                    auto at = found[0].pos;
-                    if (found[0].distance > 12.0f) {
+                    auto at = *found;
+                    Vec3 mid{at.x + 0.5f, (float)at.y, at.z + 0.5f};
+                    if (mid.distanceTo(sp.getFeetPos()) > 12.0f && !walksTo(sp, mid, 0)) {
+                        mSpawnerWaits = kSpawnerWaits; // on through the fortress instead
+                        return JobStep::running();
+                    }
+                    if (mid.distanceTo(sp.getFeetPos()) > 12.0f) {
                         logger().info("{} hunt: walking to the blaze spawner at ({},{},{})", sp.getRealName(), at.x, at.y, at.z);
                         mInner   = makePathGoto(at, 8.0f);
                         mWalking = true;
@@ -224,6 +310,34 @@ public:
                     }
                     logger().info("{} hunt: waiting for blazes at the spawner at ({},{},{})", sp.getRealName(), at.x, at.y, at.z);
                     mWaitUntil = mTicks + 20 * 20;
+                    return JobStep::running();
+                }
+            }
+            // No spawner in sight either: on through the fortress, to bricks not looked from yet (a bot came up
+            // at a fortress's edge, and each hunt ended at once with "no blaze within 48 blocks").
+            if (mType == "minecraft:blaze" && mRoams < kRoams) {
+                auto  f    = feetCell(sp);
+                auto& seen = looked(sp.getRealName());
+                seen.push_back({f.x, f.z});
+                if (seen.size() > kRemembered) seen.erase(seen.begin());
+                std::vector<BlockPos> halls;
+                std::vector<ColumnXZ> at;
+                for (auto const& h : findBlocks(sp, BlockPattern("nether_brick*"), 64, 20000))
+                    if (h.pos.y >= kHalls) {
+                        halls.push_back(h.pos);
+                        at.push_back({h.pos.x, h.pos.z});
+                    }
+                if (!halls.empty()) {
+                    ++mRoams;
+                    if (auto i = newGround(at, seen, 32)) {
+                        auto to = halls[*i];
+                        logger().info("{} hunt: no blaze in sight, on through the fortress to ({},{},{})", sp.getRealName(), to.x, to.y + 1, to.z);
+                        mInner   = makePathGoto(BlockPos{to.x, to.y + 1, to.z}, 4.0f);
+                        mWalking = true;
+                    } else { // all of it seen: blazes may have come since
+                        seen.clear();
+                        mWaitUntil = mTicks + 20 * 20;
+                    }
                     return JobStep::running();
                 }
             }
@@ -248,6 +362,27 @@ public:
             return JobStep::running();
         }
         mSwept     = false;
+        // In a hole with a crowd at its mouth: out by a tunnel, not through them.
+        if (hostileTo(*best, sp) && sp.isOnGround() && mTunnels < kHuntTunnels) {
+            Vec3 middle{};
+            // Whatever is after it counts: at a fortress bots came out to nine, blazes, skeletons and
+            // wither skeletons, with a blaze or two of them near.
+            int  crowd = huntedNear(sp, kHuntCrowdIn, &middle, true);
+            if (huntTunnelsOut(crowd, enclosed(sp), mTunnels)) {
+                auto f = sp.getFeetPos();
+                // On the same way while it leads on, and the next where it did not: a way chosen anew
+                // each time led the bot round in its own tunnels.
+                if (mTunnels++ == 0) mTunnelAway = f - middle;
+                else if (f.distanceTo(mTunnelFrom) < kHuntTunnel / 2) ++mTunnelWay;
+                mTunnelFrom = f;
+                auto way = huntTunnelWay(mTunnelAway.x, mTunnelAway.z, mTunnelWay);
+                int  y   = (int)std::floor(f.y + 0.01f);
+                BlockPos to{(int)std::floor(f.x) + way.dx * kHuntTunnel, y, (int)std::floor(f.z) + way.dz * kHuntTunnel};
+                logger().info("{} hunt: {} monsters at the hole's mouth, tunnelling to ({},{},{})", sp.getRealName(), crowd, to.x, to.y, to.z);
+                mInner = makePathTunnel(to, 2.0f, y);
+                return JobStep::running();
+            }
+        }
         mTargetKey = best->getOrCreateUniqueID().rawID;
         mLastPos   = best->getPosition();
         // What flies and shoots fire is shot back when there is a bow: in reach of a sword a blaze
@@ -261,7 +396,7 @@ public:
                     hasItem(sp, "minecraft:arrow");
         if (!mShooting && bestD > kNear) {
             // A third walk to the same one that ends no nearer is one that cannot be reached.
-            if (++mApproaches[mTargetKey] > 3) {
+            if (++mApproaches[mTargetKey] > 3 || !walksTo(sp, best->getPosition(), mTargetKey)) {
                 mSkipped.insert(mTargetKey);
                 return JobStep::running();
             }
@@ -273,14 +408,28 @@ public:
             logger().info("{} hunt: walking to the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
             return JobStep::running();
         }
+        // Against blazes a potion of fire resistance, when one is carried, before the fight: with the
+        // effect on, bots at a fortress's spawner came back with their rods in 3 of 4 runs, against
+        // about a quarter without (they mostly died burning). Not before one is within 24 blocks:
+        // a bartered potion lasts 3 minutes.
+        bool splash = false;
+        if (mType == "minecraft:blaze" && bestD <= 24.0f && !fireResistant(sp) && fireResistanceSlot(sp, &splash) >= 0) {
+            mInner = makeFireResistance();
+            logger().info("{} hunt: a blaze {:.0f} blocks off, taking a potion of fire resistance", sp.getRealName(), bestD);
+            return JobStep::running();
+        }
         mInner    = mShooting ? makeShoot(shortName(mType), mRadius, {.target = best->getOrCreateUniqueID()}) : makeAttack(best->getOrCreateUniqueID(), mRadius);
         mAttacking = true;
+        mChase     = {};
         logger().info("{} hunt: after the nearest {}, {:.0f} blocks off", sp.getRealName(), shortName(mType), bestD);
         return JobStep::running();
     }
 
 private:
     static constexpr int kSpawnerWaits = 6; // 20 s each
+    static constexpr int kRoams = 10;
+    static constexpr size_t kRemembered = 12;
+    static constexpr int kHalls = 45; // a fortress's bricks from here up are its halls and bridges, under it its pillars
     static constexpr float kSwordReach = 3.0f; // blocks: a blaze this near is struck, not shot
     static constexpr int kLegs = 8;  // about 1.5 km of walking, inside the 10 minutes
     static constexpr int kLeg  = 48; // the distance the bot looks for one
@@ -304,13 +453,31 @@ private:
         return best;
     }
 
-    // How many of the hunted, if they are after the bot's kind (monsters), are within `r` of it.
-    int huntedNear(SimulatedPlayer& sp, float r) {
+    // Whether a walk to `at` is taken (core/HuntGround.h): not among a crowd, nor back where one met the bot lately.
+    bool walksTo(SimulatedPlayer& sp, Vec3 const& at, int64_t except) {
+        AABB box{at - Vec3{kHuntCrowdIn, kHuntCrowdIn, kHuntCrowdIn}, at + Vec3{kHuntCrowdIn, kHuntCrowdIn, kHuntCrowdIn}};
+        int  crowd = 0;
+        for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
+            if (a && a->isAlive() && a->getOrCreateUniqueID().rawID != except && hostileTo(*a, sp) && a->getPosition().distanceTo(at) <= kHuntCrowdIn) ++crowd;
+        bool fled = huntFledNear(fledFrom(sp.getRealName()), at.x, at.y, at.z, nowTicks());
+        if (huntWalksTo(crowd, fled)) return true;
+        logger().info("{} hunt: not walking to ({:.0f},{:.0f},{:.0f}): {}", sp.getRealName(), at.x, at.y, at.z,
+                      fled ? "a crowd met the bot there lately" : fmt::format("{} monsters there", crowd));
+        return false;
+    }
+
+    // How many of the hunted, if they are after the bot's kind (monsters), are within `r` of it, and the
+    // middle of them; with `any`, of all monsters.
+    int huntedNear(SimulatedPlayer& sp, float r, Vec3* middle = nullptr, bool any = false) {
         auto f = sp.getFeetPos();
         AABB box{f - Vec3{r, r, r}, f + Vec3{r, r, r}};
         int  n = 0;
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f))
-            if (a && a->isAlive() && a->getTypeName() == mType && hostileTo(*a, sp) && a->getPosition().distanceTo(f) <= r) ++n;
+            if (a && a->isAlive() && (any || a->getTypeName() == mType) && hostileTo(*a, sp) && a->getPosition().distanceTo(f) <= r) {
+                ++n;
+                if (middle) *middle += a->getPosition();
+            }
+        if (middle && n > 0) *middle = *middle / (float)n;
         return n;
     }
 
@@ -325,15 +492,17 @@ private:
     int                  mCount;
     float                mRadius;
     bool                 mStarted{false}, mAttacking{false}, mShooting{false}, mWalking{false}, mApproaching{false};
-    std::map<int64_t, int> mApproaches;
+    std::map<int64_t, int> mApproaches, mClimbs;
+    ChaseWatch           mChase; // the attack running: is it getting nearer?
     float                mApproachStop{kNear}; // the walk up to a target ends this near
     bool                 mSwept{false};          // looked for drops lying near once none was in sight
     bool                 mApproachSight{false}; // ...or where it sees the bot (a walk to get a shot)
     std::optional<ColumnXZ> mStart;
     int                  mLeg{0}, mLegFails{0};
     Vec3                 mLastPos;
-    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mWaitUntil{0};
-    int                  mSpawnerWaits{0};
+    int                  mFrom{0}, mGot{0}, mKills{0}, mMisses{0}, mTicks{0}, mAge{0}, mWaitUntil{0};
+    int                  mSpawnerWaits{0}, mRoams{0}, mTunnels{0}, mTunnelWay{0};
+    Vec3                 mTunnelAway{}, mTunnelFrom{}; // off the crowd at the first tunnel, and where the last began
     bool                 mHiding{false}, mHid{false}; // digging in, dug in and waiting to heal
     int                  mHidAt{0}, mGroundAgainAt{0};
     int64_t              mTargetKey{0};
@@ -342,6 +511,11 @@ private:
 };
 
 } // namespace
+
+void forgetHuntPlaces(std::string const& bot) {
+    looked(bot).clear();
+    fledFrom(bot).clear();
+}
 
 std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius) {
     return std::make_unique<HuntJob>(std::move(type), std::move(item), count, radius);

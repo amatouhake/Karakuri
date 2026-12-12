@@ -67,6 +67,8 @@ The intended users are server operators and their players.
 | `kr remove <bot>` / `kr list` | Remove a bot / list bots |
 | `kr status <bot>` | Position, health, hunger, current job, last result, inventory |
 | `kr goto <bot> <pos>` | Go to a position, digging, bridging and pillaring when needed (scaffold blocks such as dirt or cobblestone must be in the hotbar) |
+| `kr fortress <bot>` | In the Nether: tunnel at y 15 in a wide spiral until a fortress's bricks show, and on to them; again after a stop or a death, on from there |
+| `kr comeup <bot> <pos>` | In the Nether, from a tunnel under the lava sea: up to that height inside a column of rock near there |
 | `kr scaffold <bot> <keep> [on\|off]` | How many scaffold blocks paths hold back, and whether they may place planks (off by default) |
 | `kr mine <bot> <pos>` | Walk within reach and break a block with the best tool in the hotbar |
 | `kr gather <bot> <block> [count]` | Break blocks matching a name, a list or a `*` pattern and pick up the drops: within 32 blocks of the bot as it goes, the blocks nearer to where it started first. Quote lists and patterns: `"*_log"`, `"oak_log,birch_log"` |
@@ -78,6 +80,7 @@ The intended users are server operators and their players.
 | `kr shelter <bot>` | Wall the bot in with blocks and wait there |
 | `kr digin <bot>` | Dig a 1x1 hole three blocks down, drop in and close the top |
 | `kr collect <bot>` | Walk over dropped items nearby to pick them up |
+| `kr recover <bot>` | Go back to where the bot died with the most on it and pick up what it dropped (in the dimension it died in) |
 | `kr craft <bot> <item> [count]` | Craft from the inventory with the game's recipes; 3x3 recipes use a crafting table nearby (or place one from the hotbar) |
 | `kr smelt <bot> <item> [count]` | Smelt in a furnace nearby (or place one), with fuel from the inventory |
 | `kr chest <bot> put\|take <item\|all> [count]` | Move items between the inventory and the nearest chest |
@@ -107,9 +110,9 @@ another folder:
 claude mcp add --transport http karakuri http://127.0.0.1:47821/mcp
 ```
 
-Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `mine`,
+Tools: `list_bots`, `spawn_bot`, `remove_bot`, `bot_status`, `goto`, `come_up`, `find_fortress`, `mine`,
 `gather`, `place`, `hold`, `craft`, `smelt`, `chest_put`, `chest_take`,
-`collect_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `say`, `stop`,
+`collect_items`, `recover_items`, `eat`, `attack`, `sleep`, `shelter`, `dig_in`, `say`, `stop`,
 `set_reflexes`, `set_scaffold`, `find_blocks`, `nearby_entities`, `get_block`,
 `wait_for_event`.
 

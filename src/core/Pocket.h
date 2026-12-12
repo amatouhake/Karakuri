@@ -34,10 +34,11 @@ struct Pocket {
 };
 
 // Floods the open cells from the bot's feet and head cells (the six neighbors of each). Sealed when
-// the flood ends at walls on every side within `maxCells`: a cave, the open sky and a room with a
+// the flood ends at walls on every side within `maxCells` (a hole and four tunnels out of it of 16
+// blocks; at 48 a bot safe in its second one took flight up through the roof): a cave, the open sky and a room with a
 // door all run past that or meet a leak.
 template <class CellAt>
-Pocket findPocket(path::Pos feet, CellAt&& at, int maxCells = 48) {
+Pocket findPocket(path::Pos feet, CellAt&& at, int maxCells = 144) {
     Pocket                                          out;
     std::unordered_set<path::Pos, path::PosHash>    seen;
     std::vector<path::Pos>                          open;

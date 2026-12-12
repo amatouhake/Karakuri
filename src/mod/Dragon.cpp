@@ -95,7 +95,7 @@ public:
         // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it,
         // and one at 7 died on its 27 s way back to its place. So it eats whenever it can, even on
         // the way somewhere (not up a cage's column, where a walk cut short is a fall).
-        if (!mEating && hunger(sp) <= 17 && sp.getHealth() < 20 && findFoodSlot(sp) >= 0 && (!mInner || sp.getHealth() < 14) && sp.isOnGround()) {
+        if (!mEating && hunger(sp) <= 17 && sp.getHealth() < 20 && hasFood(sp) && (!mInner || sp.getHealth() < 14) && sp.isOnGround()) {
             if (mInner) {
                 mInner->cancel(sp);
                 mInner.reset();

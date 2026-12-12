@@ -36,6 +36,18 @@ private:
     Vec3               mFeet;
 };
 
+// Cells by their block alone, without the entity scan BlockWorld makes (cheap enough to read each
+// tick), with lava the only danger: fire (a blaze's fireballs light the floor all round a fight) and
+// magma are walked through or on as what they are shaped like.
+class LavaView final : public path::WorldView {
+public:
+    explicit LavaView(BlockSource& region) : mRegion(region) {}
+    path::Cell cell(path::Pos p) const override;
+
+private:
+    BlockSource& mRegion;
+};
+
 // The cell the bot's feet are in, or the one beside it that holds it up when it stands at the edge
 // of its own over a dug one (seen: x 1800.8, and nothing said of the way out).
 path::Pos standingCell(Player const& p, path::WorldView const& world);
@@ -46,6 +58,8 @@ path::CellKind classify(Block const& b);
 // The hotbar slot whose item breaks `b` fastest (the selected slot when nothing is better).
 float toolSpeed(ItemStack const& it, Block const& b);
 int bestToolSlot(Player const& p, Block const& b);
+// The same, but a cheaper tool that is hardly slower (core/ToolChoice.h): for digging a long way.
+int thriftyToolSlot(Player const& p, Block const& b);
 // The item name of the best tool outside the hotbar that gets this block's drop, or empty.
 std::string packedHarvestTool(Player const& p, Block const& b);
 // Ticks to break `b` with the best hotbar tool; < 0 when it cannot be broken.
@@ -79,6 +93,10 @@ std::vector<BlockHit> findBlocksAround(
     Player& p, BlockPos center, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr,
     std::function<bool(BlockPos const&)> const& skip = {}
 );
+
+// Whether the spawner at `pos` is set to a mob other than `mob` (a short name: "blaze"): a bastion's holds
+// magma cubes. False when it cannot be read, so that a fortress's is not lost to that.
+bool spawnsOtherThan(BlockSource& region, BlockPos const& pos, std::string_view mob);
 
 // Whether clicking a block of this name uses it instead of placing a block against it (a player
 // sneaks to place against one).

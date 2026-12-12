@@ -50,6 +50,8 @@ struct Cell {
     CellKind kind{CellKind::Unknown};
     float    breakTicks{-1}; // ticks to break with the best tool at hand; < 0 = unbreakable
     bool     falls{false};   // sand, gravel: falls when unsupported
+    bool     lava{false};    // Danger that is lava (not magma, fire or a cloud): nothing is bridged over it
+    bool     marked{false};  // Danger only for what is near (a creeper, a cloud): open air all the same
 };
 
 class WorldView {
@@ -74,6 +76,10 @@ struct Goal {
     bool  fromEyes{false};   // measure from eye height (for "within reach of a block")
     int   minY{-100000};     // and the feet no lower than this (for "back up to a height": a range of 1
                              // around a cell also holds the cell under it)
+    int   maxY{100000};      // the feet never higher than this, on the way either (a tunnel out of a hole
+                             // whose mouth is watched)
+    int   within{-1};        // no farther to the side of the target than this many columns, after the start (a
+                             // climb straight up: free to look round, the search spent 20000 nodes on 20 blocks)
 };
 
 struct Options {
@@ -82,6 +88,7 @@ struct Options {
     int   maxFall{3};
     int   maxWaterFall{20}; // falls into water do no damage
     float heuristicWeight{1.2f};
+    float openCost{0}; // more for a step that breaks nothing, so that the way keeps to the rock
 };
 
 // Cost unit: ticks (walking one block takes about 4.6 ticks).

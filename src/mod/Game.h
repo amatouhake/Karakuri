@@ -27,6 +27,8 @@ inline constexpr float kReach = 5.5f;
 
 float hunger(Player const& p);
 int   findFoodSlot(Player const& p); // -1 when there is none; prefers the selected slot
+bool  hasFood(Player const& p);      // anywhere in the inventory
+int   foodToHotbar(Player& p);       // findFoodSlot, after bringing food up from the inventory when the hotbar has none
 bool  isFood(Player const& p, int slot);
 
 std::string blockName(BlockSource& region, BlockPos const& pos);
@@ -43,7 +45,7 @@ bool hostileTo(Actor const& monster, Player const& p);
 std::pair<int, int> angryEndermen(Player& p, float radius);
 
 // Nearest living monster hostile to the player within `radius`, or nullptr.
-Actor* nearestMonster(Player& p, float radius, bool creepers = true);
+Actor* nearestMonster(Player& p, float radius, bool creepers = true, std::string_view only = {}); // of one type, if given
 // The eyes are in water: the air supply runs down. One test for the observation, the surface
 // reflex and the idle bot's swimming up.
 bool eyesUnderWater(Player& p);
@@ -54,10 +56,15 @@ int airSupply(Player const& p);
 Observation observe(SimulatedPlayer& sp, int ticksSinceHurt);
 
 // The open space the bot stands in, when walls close it on every side (core/Pocket.h).
-Pocket pocketOf(Player& p);
+Pocket pocketOf(Player& p, std::vector<path::Pos> const& taken = {}); // ...with the blocks at `taken` out
 // Whether the bot is closed in with no monster in there with it (a finished shelter, a dug-in
 // hole, also one widened from inside): monsters outside cannot reach it.
 bool enclosed(Player& p);
+
+// What a player's held jump key does in a liquid: up by 0.04 blocks a tick each tick. A simulated
+// player's jump only leaves the ground, and in lava deeper than it stands it sank, whatever it did
+// (docs/VALIDATION.md, /kr debug rise*). One call a tick, in a liquid only.
+void holdJumpInLiquid(SimulatedPlayer& sp);
 // A hostile monster in the bot's own column (a hole it shares with the bot), or within `margin`
 // blocks of it.
 bool monsterInside(Player& p, float margin = 0.0f);
@@ -70,6 +77,9 @@ bool withinReach(Player const& p, Vec3 const& target, float reach = kReach);
 std::string describe(SimulatedPlayer& sp);
 std::string inventorySummary(Player const& p);
 ItemCounts  inventoryCounts(Player const& p);
+// Few slots free (core/Pack.h), and the stacks of rubble thrown away for it: how many.
+bool packCrowded(Player const& p);
+int  dropRubble(SimulatedPlayer& sp, int stone = 0);
 // The inventory, the armor worn and the off hand: what obtain plans from (worn armor and a held
 // shield are had).
 ItemCounts  carriedCounts(Player const& p);
@@ -87,6 +97,12 @@ BlockPos feetCell(Player const& p);
 bool touchesFire(Player& p);
 // Like hotbarSlotOf, but first swaps the item into the hotbar when it sits in the main inventory.
 int bringToHotbar(Player& p, std::string const& name);
+// The same for one inventory slot (items of one name that differ, such as potions); -1 stays -1.
+int slotToHotbar(Player& p, int from);
+// Under a fire resistance effect: fire and lava do it no harm.
+bool fireResistant(Actor const& a);
+// The slot of a potion of fire resistance, a splash one first (sets `splash`); -1 when none.
+int fireResistanceSlot(Player const& p, bool* splash);
 
 // A carved pumpkin on the head: endermen do not turn on a player who looks at them wearing one.
 bool wearsPumpkin(Actor const& a);

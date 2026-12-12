@@ -20,6 +20,8 @@
 
 namespace karakuri {
 
+inline constexpr float kWalkPace = 2.6f; // a zombie's or a creeper's, which digInRoom (Reflex.h) reckons with
+
 struct ThreatProfile {
     bool ranged{false};   // shoots: counts as a threat from farther away
     bool explodes{false}; // kept away from, never fought, never counted among the threats (a creeper)
@@ -35,6 +37,13 @@ struct ThreatProfile {
     // Shoots fireballs a raised shield stops, and shows when it is about to (a blaze, a ghast): the
     // shield goes up while one that sees the bot charges.
     bool shootsFire{false};
+    // Only shoots arrows, and dies to three blows (a skeleton): one near is better struck than run from.
+    bool archer{false};
+    // Hits hard and only in hand, and walks up to do it (a wither skeleton): shot as it comes.
+    bool shotFirst{false};
+    // ...and two of its blows take 10 through iron: run from sooner when it is in reach.
+    bool hitsHard{false};
+    float pace{kWalkPace}; // blocks a second it closes at
 };
 
 // `type` is the entity type without the minecraft: namespace.
@@ -46,12 +55,17 @@ inline ThreatProfile profileOf(std::string_view type) {
     for (std::string_view r : {"skeleton", "stray", "bogged", "pillager", "witch", "blaze", "ghast", "evoker"})
         if (type.find(r) != std::string_view::npos) p.ranged = true;
     if (type == "wither_skeleton") p.ranged = false;
+    // Four dig-ins begun with one 5.6 to 7.4 blocks off each lost to it, 1.0 to 1.5 s later.
+    if (type == "wither_skeleton") p.pace = 3.5f;
     p.explodes = type == "creeper";
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
     p.ownJob   = type == "ender_dragon";
     p.weak     = type == "silverfish" || type == "endermite";
     p.shootsFire = type == "blaze" || type == "ghast";
+    p.shotFirst = type == "wither_skeleton";
+    p.hitsHard  = type == "wither_skeleton";
+    p.archer   = type == "skeleton" || type == "stray" || type == "bogged";
     return p;
 }
 
@@ -87,6 +101,7 @@ struct Observation {
     bool  heals{true}; // the world's natural regeneration is on
     bool  hasFood{false};
     bool  armed{false};
+    bool  bow{false};              // a bow, and arrows for it
     int   armor{0};                // armor points worn (20: all diamond, 15: all iron)
     bool  enclosed{false};         // closed in with no monster inside: nothing can reach the bot
     int   ticksSinceHurt{100000};  // by an entity
@@ -106,6 +121,9 @@ struct Observation {
 
 // Nearer than this a monster that shoots hits in hand too (a blaze came up to a blocking bot and did).
 inline constexpr float kInHand = 3.0f;
+
+// Hit by an entity within this many ticks, a bot closed in is not taken to be out of reach.
+inline constexpr int kStruckInHole = 40;
 
 // The smallest arc (degrees) that holds all these directions (degrees): 360 less the widest gap between them.
 inline float arcSpan(std::vector<float> deg) {
@@ -268,12 +286,15 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.fireball       = shotAt(o);
     for (auto const& m : o.monsters)
         if (m.charging && m.sees && detail::dist(o.eyeX, o.eyeY, o.eyeZ, m) <= kChargeSeen) b.fireball = true;
-    if (o.enclosed) return b; // a monster outside a closed shelter or hole cannot reach the bot
+    // A monster outside a closed shelter or hole cannot reach the bot, unless one just did: an
+    // enderman struck a bot dug in from beside its hole four times, while the reflexes counted no
+    // threat and it rested, and killed it (VALIDATION.md 2026-12-10).
+    if (o.enclosed && o.ticksSinceHurt > kStruckInHole) return b;
 
     float nearest = 1e30f;
     std::vector<float> shooters; // the directions of those counted that shoot from out of reach
     // ...and only of those whose shots a raised shield is for (the block reflex rises for fireballs, not arrows).
-    bool               allShoot = true, allRanged = true;
+    bool               allShoot = true, allRanged = true, allArchers = true;
     for (auto const& m : o.monsters) {
         auto p = profileOf(m.type);
         if (p.ownJob) continue;
@@ -293,12 +314,15 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         // comes down to about 2 in diamond), and in the End, where endermen are everywhere, running
         // from every angry one left no time to fight.
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
+        if (p.shotFirst && o.bow && m.after && m.sees && d <= s.ranged) b.toShoot = true;
         // One that shoots, from farther than a hand reaches only if it sees the bot: three skeletons
         // in the stronghold's next halls, behind stone, made a bot in diamond armor run at full health.
         if (d > (p.ranged && m.sees ? (o.armed ? s.rangedArmed : s.ranged) : s.melee)) continue;
         b.threatNear = true;
         if (p.weak) continue;
         allRanged = allRanged && p.ranged;
+        allArchers = allArchers && p.archer;
+        if (p.hitsHard && d <= kInHand) b.hardHit = true;
         if (!p.ranged || d <= kInHand) {
             b.melee  = std::min(b.melee, d);
             allShoot = false;
@@ -315,6 +339,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     }
     if (allShoot && !shooters.empty()) b.shotArc = arcSpan(shooters);
     b.onlyShooters = allRanged && b.threats > 0;
+    b.onlyArchers  = allArchers && b.threats > 0;
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;
@@ -324,9 +349,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
 struct FleeView {
     std::vector<Threat> threats;       // creepers weigh double
     float               nearest{1e9f}; // horizontal distance to the nearest
-    float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races
+    float               pursuer{1e9f}; // ...to the nearest that is walking up: the one a dig-in races (one faster than a zombie counts nearer)
     float               creeper{1e9f}; // 3D distance from the feet to the nearest creeper
     int                 monsters{0};   // of the threats, monsters (not clouds or a fireball's landing)
+    float               blaze{1e9f};   // ...and to the nearest blaze in sight, which strikes as well as shoots
 };
 
 inline FleeView fleeView(Observation const& o) {
@@ -339,9 +365,11 @@ inline FleeView fleeView(Observation const& o) {
         ++v.monsters;
         float flat = std::hypot(o.eyeX - m.x, o.eyeZ - m.z);
         v.nearest  = std::min(v.nearest, flat);
+        if (m.type == "blaze" && m.sees) v.blaze = std::min(v.blaze, flat);
         // One that shoots does not have to arrive: running for room from it only gives it time
         // (seen: five arrows in 30 s of running, and no dig-in), and the hole stops its arrows.
-        if (m.coming() && !profileOf(m.type).ranged) v.pursuer = std::min(v.pursuer, flat);
+        if (auto p = profileOf(m.type); m.coming() && !p.ranged)
+            v.pursuer = std::min(v.pursuer, p.pace > kWalkPace ? std::max(0.0f, flat - 2.0f) * kWalkPace / p.pace : flat); // it strikes from 2 off
         if (isCreeper) v.creeper = std::min(v.creeper, detail::dist(o.feetX, o.feetY, o.feetZ, m));
     }
     // A cloud is run out of like a creeper is kept away from: the way out keeps clear of it, and of

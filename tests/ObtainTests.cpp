@@ -395,6 +395,10 @@ void armor() {
               && armorPiece("minecraft:iron_chestplate")->points == 6 && armorPiece("diamond_boots")->points == 3,
           "armor: the slot and points of a piece");
     check(!armorPiece("minecraft:carved_pumpkin") && !armorPiece("minecraft:iron_sword"), "armor: a pumpkin and a sword are not armor");
+    check(armorWorth("minecraft:iron_chestplate", false) > armorWorth("minecraft:golden_chestplate", false), "armor: iron over gold on the Overworld");
+    check(armorWorth("minecraft:golden_helmet", true) > armorWorth("minecraft:diamond_helmet", true), "armor: gold over anything in the Nether (piglins)");
+    check(armorWorth("minecraft:golden_boots", true) < armorWorth("minecraft:iron_boots", true), "armor: but only the helmet: iron boots kept, all iron against endermen");
+    check(armorWorth("minecraft:iron_boots", true) == 2, "armor: the rest as before in the Nether");
     check(ironArmorMissing({}) == std::optional<std::string>(mc("iron_chestplate")), "armor: the chestplate first");
     ItemCounts ironed{{mc("iron_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_helmet"), 1}, {mc("iron_boots"), 1}};
     check(!gearMissing(ironed), "gear: no wood in the pack, no shield asked for");

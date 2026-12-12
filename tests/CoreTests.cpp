@@ -1,7 +1,9 @@
 // Unit tests for the pure core (no game types). Run: xmake build KarakuriTests && xmake run KarakuriTests
 
+#include "core/ToolChoice.h"
 #include "core/BlockMatch.h"
 #include "core/Crafting.h"
+#include "core/Deaths.h"
 #include "core/Events.h"
 #include "core/HuntGround.h"
 #include "core/Danger.h"
@@ -10,6 +12,7 @@
 #include "core/Inventory.h"
 #include "core/Job.h"
 #include "core/Observation.h"
+#include "core/Pack.h"
 #include "core/Reflex.h"
 #include "core/Scaffold.h"
 
@@ -32,6 +35,8 @@ void arrowPathTests();
 void highArcTests();
 void cloudHysteresisTests();
 void fireballTests();
+void ledgeTests();
+void wayUpTests();
 
 namespace {
 int gFailures = 0;
@@ -107,8 +112,11 @@ void reflexEat() {
     h.threatNear = true;
     check(b.choose(h) != Reflex::Eat, "not with a monster in reach");
     h.threatNear = false;
-    h.health     = 16;
-    check(b.choose(h) == Reflex::None, "nor at 16 health: food is not spent on a scratch");
+    h.health     = 14;
+    check(b.choose(h) == Reflex::Eat, "at 14 too: the way on is long");
+    b.reset();
+    h.health = 18;
+    check(b.choose(h) == Reflex::None, "nor at 18 health: food is not spent on a scratch");
     h.health  = 8;
     h.jobEats = true;
     check(b.choose(h) == Reflex::None, "nor when the job eats for itself (the dragon fight)");
@@ -124,6 +132,11 @@ void reflexEat() {
     check(r.choose(low) == Reflex::Rest, "rest below 10 at full hunger");
     low.health = 15;
     check(r.choose(low) == Reflex::Rest, "...until 16");
+    low.hunger  = 17;
+    low.hasFood = true;
+    check(r.choose(low) == Reflex::Eat, "a rest is broken off for a meal");
+    low.hunger = 20;
+    check(r.choose(low) == Reflex::Rest, "...and goes on after it");
     low.health = 16;
     check(r.choose(low) == Reflex::None, "back to the job at 16");
     low.health = 12;
@@ -162,6 +175,29 @@ void reflexFight() {
     s.hasFood        = true;
     s.hunger         = 2;
     check(a.choose(s) == Reflex::Fight, "fighting wins over eating");
+
+    ReflexArbiter b;
+    BodyState     t;
+    t.threatNear     = true;
+    t.ticksSinceHurt = 1;
+    check(b.choose(t) == Reflex::Fight, "hurt: fight");
+    t.ticksSinceHurt = 200;
+    check(b.choose(t) == Reflex::Fight, "ten seconds without a blow, the threat still there: fight on");
+    t.ticksSinceHurt = 301;
+    check(b.choose(t) == Reflex::None, "fifteen: one that cannot be got at; back to the job");
+    check(b.choose(t) == Reflex::None, "and not again until it hurts");
+    t.ticksSinceHurt = 1;
+    check(b.choose(t) == Reflex::Fight, "hurt again: fight again");
+
+    ReflexArbiter c;
+    BodyState     u;
+    u.toShoot = true;
+    check(c.choose(u) == Reflex::Fight, "one that only strikes, coming at a bot with a bow: shot before it has hurt the bot");
+    u.threatNear = true;
+    check(c.choose(u) == Reflex::Fight, "...and fought once it is there, with no blow taken yet");
+    u.toShoot = false, u.threatNear = false;
+    for (int i = 0; i < 50; ++i) c.choose(u);
+    check(c.choose(u) == Reflex::None, "...and no longer once it is gone");
 }
 
 void events() {
@@ -254,6 +290,10 @@ void reflexFlee() {
     s.threatNear = true;
     s.health     = 12;
     check(a.choose(s) == Reflex::Fight, "recovered with a threat: fight again");
+    s.health  = 11;
+    s.hardHit = true;
+    check(a.choose(s) == Reflex::Flee, "one that hits hard in reach: flee sooner");
+    s.hardHit = false;
 
     ReflexArbiter b(cfg);
     BodyState     u;
@@ -335,6 +375,17 @@ void reflexOutnumbered() {
     t.threats = 4;
     check(c.choose(t) == Reflex::Flee, "...against four: flee");
     c.reset();
+    t.onlyArchers = true;
+    check(c.choose(t) == Reflex::Fight, "...against four skeletons: fight");
+    t.threats = 7;
+    check(c.choose(t) == Reflex::Flee, "...against seven: flee");
+    c.reset();
+    t.threats = 4;
+    t.health  = cfg.fleeHealth;
+    check(c.choose(t) == Reflex::Flee, "...at low health: flee");
+    t.health      = 20;
+    t.onlyArchers = false;
+    c.reset();
     t.armed   = false;
     t.threats = 2;
     check(c.choose(t) == Reflex::Flee, "armor without a weapon: outnumbered by two as before");
@@ -365,6 +416,39 @@ void reflexKeepsUp() {
     check(a.choose(s) == Reflex::Flee, "armed, a spider among three: outnumbered, flee");
 }
 
+// The tool a way is dug with.
+void toolChoice() {
+    std::vector<DigTool> t{{0, 8, true, 1561, 900}, {1, 4, true, 131, 100}, {2, 4, true, 131, 20}, {3, 1, true, 251, 251}};
+    check(thriftyTool(t, 0.4f) == 2, "tools: netherrack with the stone pickaxe nearest its end (3 ticks against 2)");
+    check(thriftyTool(t, 1.5f) == 0, "tools: blackstone with the diamond one (6 ticks against 12)");
+    check(thriftyTool({{3, 1, true, 251, 251}}, 0.4f) == -1, "tools: a sword is none");
+    check(thriftyTool({}, 0.4f) == -1, "tools: none");
+    check(stonePickaxes(64, 64) == 4 && stonePickaxes(4, 64) == 2 && stonePickaxes(64, 37) == 1 && stonePickaxes(64, 20) == 0 && stonePickaxes(0, 99) == 0,
+          "tools: as many stone pickaxes as the sticks and the stone allow, four at most");
+}
+
+// Milk against the Wither.
+void reflexDrink() {
+    ReflexArbiter a;
+    BodyState     s;
+    s.health = 6, s.withered = true;
+    check(a.choose(s) == Reflex::Drink && a.current() == Reflex::Drink, "drink: withered at 6 with milk in the pack");
+    s.threatNear = true, s.threats = 2;
+    check(a.choose(s) == Reflex::Flee, "drink: not with a monster near");
+    s.threatNear = false, s.threats = 0, s.pursued = true;
+    check(a.choose(s) == Reflex::Flee, "drink: nor with one coming");
+    s.pursued = false;
+    check(a.choose(s) == Reflex::Drink, "drink: in a flee that has dug in, with none near");
+    s.health = 13;
+    check(a.choose(s) == Reflex::Drink, "drink: finished as health comes back");
+    s.burning = s.canDouse = true;
+    check(a.choose(s) == Reflex::Douse, "drink: the fire first");
+    s.burning = false, s.health = 15;
+    check(a.choose(s) != Reflex::Drink, "drink: not at 15");
+    s.health = 6, s.withered = false;
+    check(a.choose(s) != Reflex::Drink, "drink: nor with no Wither on");
+}
+
 // Drowning: the air supply is the game's (300 ticks full, damage at 0).
 void reflexDouse() {
     ReflexArbiter a;
@@ -382,6 +466,30 @@ void reflexDouse() {
     check(a.choose(s) == Reflex::Douse, "douse: before running from a pack");
     s.burning = false;
     check(a.choose(s) == Reflex::Flee, "douse: once out, the flee it was under");
+    s.burning = s.slowDouse = true;
+    s.melee = 3;
+    check(a.choose(s) == Reflex::Flee, "douse: a flee is not dropped for a cauldron with a monster in reach");
+    s.melee = 7;
+    check(a.choose(s) == Reflex::Flee, "douse: nor as that monster steps in and out of reach");
+    s.melee = 13;
+    check(a.choose(s) == Reflex::Douse, "douse: with none in reach it is");
+    s.melee = 7;
+    check(a.choose(s) == Reflex::Douse, "douse: and goes on until one is in reach");
+    a.reset();
+    s            = {};
+    s.threatNear = true;
+    s.threats    = 3;
+    s.armed      = false;
+    s.burning = s.slowDouse = s.canDouse = true;
+    s.melee                             = 3;
+    a.choose(s);
+    s.burning = false;
+    check(a.choose(s) == Reflex::Flee, "douse: (fleeing a pack)");
+    s.burning = s.slowDouse = s.canDouse = true;
+    check(a.choose(s) == Reflex::Flee, "douse: a cauldron waits for the monster in reach");
+    s.slowDouse = s.canDouse = false;
+    s.inFire                 = true; // knocked into lava: no cauldron, a step out
+    check(a.choose(s) == Reflex::Douse, "douse: a step out of lava does not wait for it");
     s = {};
     s.burning = s.canDouse = true;
     s.creeper = 3;
@@ -391,6 +499,35 @@ void reflexDouse() {
     s.burning = s.canDouse = s.submerged = true;
     s.air = 100;
     check(a.choose(s) == Reflex::Surface, "douse: air first");
+}
+
+void deathSpots() {
+    std::vector<DeathSpot> d;
+    noteDeath(d, {1, 2, 3, 0, 0, 10});
+    check(d.empty(), "a death with nothing on the bot is not gone back to");
+    noteDeath(d, {1, 2, 3, 1, 90, 10});
+    noteDeath(d, {5, 2, 3, 1, 4, 20});
+    check(deathToRecover(d, 1)->items == 90, "the pile with the most in it, not the latest");
+    noteDeath(d, {9, 2, 3, 0, 7, 30});
+    check(deathToRecover(d, 0)->items == 7, "one in this dimension first");
+    check(deathToRecover(d, 2)->items == 90, "with none here, the one with the most");
+    forgetDeaths(d, d[0], 2, 2, 3, 12);
+    check(d.size() == 1 && deathToRecover(d, 0)->items == 7, "picked up: both piles by it are done with");
+    d.clear();
+    noteDeath(d, {40, 2, 3, 0, 64, 40});
+    noteDeath(d, {80, 2, 3, 0, 20, 50});
+    check(deathToRecover(d, 0)->items == 64, "(the bigger pile first)");
+    pickedUpPart(d, *deathToRecover(d, 0), 63);
+    check(deathToRecover(d, 0)->items == 20, "a pile picked up at with one item out of reach: the other next");
+    pickedUpPart(d, *deathToRecover(d, 0), 0);
+    check(deathToRecover(d, 0)->items == 20, "both tried once: the one with more left in it");
+    d.clear();
+    noteDeath(d, {0, 0, 0, 0, 30, 60});
+    noteDeath(d, {15, 0, 0, 0, 40, 70});
+    forgetDeaths(d, d[1], 19, 0, 0, 12); // picked up at 15 from 19: the one at 0 was out of reach
+    check(d.size() == 1 && d[0].x == 0, "picked up: a pile beyond the bot's reach is kept");
+    for (int i = 0; i < 9; ++i) noteDeath(d, {0, 0, 0, 0, 1 + i, i});
+    check(d.size() == kDeathsKept, "a few are kept");
 }
 
 void reflexBlock() {
@@ -573,7 +710,39 @@ void shotAtBot() {
     o.monsters = {{"skeleton", 2.5f, 64, 0.5f}, {"wither_skeleton", 0.5f, 64, 2.5f}};
     o.monsters[1].after = true;
     check(!bodyState(o).onlyShooters, "a wither skeleton beside a skeleton: not only shooters (it strikes)");
+    check(!bodyState(o).onlyArchers, "...nor only archers");
     check(fleeView(o).pursuer < 3, "a wither skeleton after the bot is raced for room to dig in");
+    {
+        Observation w;
+        SeenMonster m;
+        m.type  = "wither_skeleton";
+        m.after = true;
+        m.x     = 7.4f;
+        w.monsters = {m};
+        check(fleeView(w).pursuer < digInRoom(23), "a wither skeleton 7 off is too near to dig in from");
+        w.monsters[0].x = 12;
+        check(fleeView(w).pursuer > digInRoom(23), "...and one 12 off is not");
+    }
+    {
+        Observation w;
+        w.armed = w.bow = true;
+        w.monsters      = {{"wither_skeleton", 12, 0, 0}};
+        auto& m         = w.monsters.front();
+        m.sees = m.after = true;
+        check(bodyState(w).toShoot && !bodyState(w).threatNear, "a wither skeleton 12 blocks off, after the bot and in sight: shot");
+        w.bow = false;
+        check(!bodyState(w).toShoot, "...not without a bow");
+        w.bow = true, m.after = false;
+        check(!bodyState(w).toShoot, "...nor one that is not after the bot");
+        m.after = true, m.x = 15;
+        check(!bodyState(w).toShoot, "...nor from farther");
+        m.x = 12, m.type = "zombie";
+        check(!bodyState(w).toShoot, "...nor a zombie");
+        m.x = 2, m.type = "wither_skeleton";
+        check(bodyState(w).hardHit, "a wither skeleton in reach hits hard");
+        m.x = 5;
+        check(!bodyState(w).hardHit, "...not out of reach");
+    }
     check(!profileOf("wither_skeleton").ranged && profileOf("skeleton").ranged && profileOf("stray").ranged, "the wither skeleton alone strikes");
 }
 
@@ -783,6 +952,10 @@ void observation() {
     o.enclosed = true;
     auto shut  = bodyState(o);
     check(!shut.threatNear && shut.threats == 0 && !shut.deadly && shut.creeper > 1e8f && !shut.pursued, "closed in, nothing counts");
+    o.ticksSinceHurt = 5;
+    auto struck      = bodyState(o);
+    check(struck.threatNear && struck.threats > 0, "closed in but just hit by one: the hole did not keep it off, so they count");
+    o.ticksSinceHurt = 100000;
 
     // The flee looks at everything within 16 sideways and 8 up or down, seen or not.
     o.enclosed = false;
@@ -798,6 +971,12 @@ void observation() {
     archer.sees = true;
     o.monsters.push_back(archer);
     check(std::abs(fleeView(o).pursuer - 10) < 1e-3f && std::abs(fleeView(o).nearest - 4) < 1e-3f, "one that shoots is no race: it need not arrive");
+    check(fleeView(o).blaze > 100, "a skeleton at hand is no blaze: it does not strike");
+    auto blaze = at("blaze", 4, 0, 0);
+    o.monsters.push_back(blaze);
+    check(fleeView(o).blaze > 100, "nor is a blaze behind a wall at hand");
+    o.monsters.back().sees = true;
+    check(std::abs(fleeView(o).blaze - 4) < 1e-3f, "one in sight is");
 }
 
 void reflexPursued() {
@@ -1115,9 +1294,70 @@ void huntGround() {
     check(huntWaitsInHole(15, true), "sent again in its hole at 15: heals first");
     check(!huntWaitsInHole(18, true), "at 18: out");
     check(!huntWaitsInHole(9, false), "in the open: the hunt goes on (going to ground is the other rule)");
+
+    std::vector<ColumnXZ> bricks{{5, 0}, {20, 0}, {40, 0}, {0, 45}};
+    check(newGround(bricks, {{0, 0}}, 32) == std::optional<size_t>{2}, "none in sight: on to the nearest ground not looked from");
+    check(newGround(bricks, {{0, 0}, {36, 2}}, 32) == std::optional<size_t>{3}, "nor what the last walk saw");
+    check(!newGround(bricks, {{0, 0}, {36, 2}, {0, 40}}, 32), "all of it looked from");
+
+    check(huntTunnelsOut(3, true, 0), "three at the mouth of its hole: out by a tunnel");
+    check(!huntTunnelsOut(2, true, 0), "two: fought at the mouth");
+    check(!huntTunnelsOut(8, false, 0), "in the open: no hole to tunnel from");
+    check(!huntTunnelsOut(8, true, kHuntTunnels), "tried enough");
+    check(huntWalksTo(2, false), "a walk for a shot to a blaze with two others by it");
+    check(!huntWalksTo(3, false), "...not among three");
+    check(!huntWalksTo(0, true), "...nor back where it fled from lately");
+    std::vector<Crowded> fled{{0, 56, 0, 1000}};
+    check(huntFledNear(fled, 6, 54, 5, 2000), "fled from lately, 8 blocks off");
+    check(!huntFledNear(fled, 12, 56, 0, 2000), "...not 12 off");
+    check(!huntFledNear(fled, 0, 56, 0, 1000 + kHuntFledFor + 1), "...nor long ago");
+    auto way = huntTunnelWay(-5, 2, 0);
+    check(way.dx == -1 && way.dz == 0, "the crowd to the east: west first");
+    way = huntTunnelWay(-5, 2, 1);
+    check(way.dx == 0 && way.dz == 1, "then the other axis, away");
+    way = huntTunnelWay(-5, 2, 3);
+    check(way.dx == 1 && way.dz == 0, "toward them last");
+
+    ChaseWatch under; // below a ledge: as near as the game's navigation gets
+    bool       stalled = false;
+    for (int i = 0; i < kChaseStall; ++i) stalled = under.tick(9.0f);
+    check(!stalled, "8 s at 9 blocks, the first of them new: not yet");
+    check(under.tick(8.8f), "a moment more and hardly nearer: the chase is getting nowhere");
+    ChaseWatch nearing;
+    stalled = false;
+    for (int i = 0; i < 400; ++i) stalled = stalled || nearing.tick(45.0f - 0.1f * i);
+    check(!stalled, "getting nearer all the time: goes on");
+    ChaseWatch blows;
+    stalled = false;
+    for (int i = 0; i < 600; ++i) stalled = stalled || blows.tick(i % 100 < 5 ? 2.5f : 6.0f);
+    check(!stalled, "in reach every 5 s: goes on");
+    ChaseWatch gone;
+    stalled = false;
+    for (int i = 0; i < 400; ++i) stalled = stalled || gone.tick(i < 100 ? 9.0f : 26.0f - 0.05f * (i - 100));
+    check(!stalled, "teleported off after 5 s, then nearer again: goes on");
+}
+
+void packRoom() {
+    std::vector<PackSlot> held;
+    for (int i = 9; i < 36; ++i) held.push_back({i, "minecraft:netherrack", i == 20 ? 64 : 60});
+    check(rubbleToDrop(held).empty(), "nine slots free: nothing is dropped");
+    for (int i = 0; i < 9; ++i) held.push_back({i, i == 4 ? "minecraft:cobblestone" : "minecraft:diamond_sword", 1});
+    auto drop = rubbleToDrop(held);
+    check(drop.size() == 26, "a full pack lets go of all its rubble but two stacks");
+    check(std::find(drop.begin(), drop.end(), 4) == drop.end(), "...the one in the hotbar is kept, however small");
+    check(std::find(drop.begin(), drop.end(), 20) == drop.end(), "...and the fullest");
+    for (int s : drop) check(s >= 9, "...and nothing but rubble goes");
+    std::vector<PackSlot> mixed;
+    for (int i = 0; i < 36; ++i) mixed.push_back({i, i < 6 ? "minecraft:cobblestone" : "minecraft:netherrack", 64});
+    check(rubbleToDrop(mixed).size() == 34 && rubbleToDrop(mixed, 4).size() == 30, "...and four stacks of stone for tools besides, when asked");
+    std::vector<PackSlot> full;
+    for (int i = 0; i < 36; ++i) full.push_back({i, "minecraft:water_bucket", 1});
+    check(rubbleToDrop(full).empty(), "a pack full of other things keeps them");
+    check(!isRubble("minecraft:blaze_rod") && !isRubble("minecraft:obsidian"), "a rod is no rubble");
 }
 
 int main() {
+    packRoom();
     progressWatch();
     cooldown();
     reflexEat();
@@ -1129,7 +1369,10 @@ int main() {
     reflexKeepsUp();
     reflexYield();
     reflexDouse();
+    toolChoice();
+    reflexDrink();
     reflexBlock();
+    deathSpots();
     shotAtBot();
     shooterArc();
     reflexSurface();
@@ -1164,6 +1407,8 @@ int main() {
     highArcTests();
     cloudHysteresisTests();
     fireballTests();
+    ledgeTests();
+    wayUpTests();
     if (gFailures == 0) std::printf("all tests passed\n");
     return gFailures == 0 ? 0 : 1;
 }

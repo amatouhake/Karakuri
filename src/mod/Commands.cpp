@@ -57,6 +57,13 @@ struct BotChest {
     std::string       item; // "all" for any item
     Optional<int>     count;
 };
+struct BotChestAt {
+    SoftEnum<BotName>    bot;
+    ChestOp              op;
+    std::string          item;
+    int                  count; // 0: all
+    CommandPositionFloat pos;
+};
 struct BotBlock {
     SoftEnum<BotName> bot;
     std::string       block; // a name, a list or a * pattern
@@ -205,6 +212,17 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makePathGoto(pos)), "goto started");
         }
     );
+    cmd.overload<BotAt>().text("comeup").required("bot").required("pos").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
+            auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
+            reply(out, start(origin, bots, p.bot, makeComeUp(pos)), "comeup started");
+        }
+    );
+    cmd.overload<OneBot>().text("fortress").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeFindFortress()), "looking for a fortress");
+        }
+    );
     cmd.overload<BotAt>().text("mine").required("bot").required("pos").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, BotAt const& p, Command const& c) {
             auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
@@ -292,6 +310,15 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, std::move(job)), "chest job started");
         }
     );
+    cmd.overload<BotChestAt>().text("chest").required("bot").required("op").required("item").required("count").required("pos").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotChestAt const& p, Command const& c) {
+            auto pos = toBlock(origin.getExecutePosition(c.mVersion, p.pos));
+            reply(out, start(origin, bots, p.bot, makeChest(p.op == ChestOp::put, p.item == "all" ? "" : p.item, p.count, pos)), "chest job started");
+        }
+    );
+    cmd.overload<BotItem>().text("stash").required("bot").required("item").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, BotItem const& p) { reply(out, start(origin, bots, p.bot, makeStash(p.item)), "stash started"); }
+    );
     cmd.overload<OneBot>().text("sleep").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeSleep()), "sleep started");
@@ -370,6 +397,11 @@ void registerCommands() {
     cmd.overload<OneBot>().text("collect").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeCollect()), "collect started");
+        }
+    );
+    cmd.overload<OneBot>().text("recover").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeRecover()), "recover started");
         }
     );
     cmd.overload<OneBot>().text("attack").required("bot").execute(

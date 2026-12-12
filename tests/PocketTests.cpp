@@ -62,6 +62,13 @@ void widened() {
     Map niche{solid(), {"#####", "##.##", "#####"}, {"#####", "##..#", "#####"}, solid()};
     check(pocket(niche, {2, 1, 1}).sealed, "a niche in the wall keeps it closed");
     check(!pocket(side, {2, 1, 1}, 5).sealed, "a space past the size limit is not a pocket");
+    // A hunt's tunnels out of its hole: two cells high, 64 blocks of them in all.
+    std::string rock(68, '#'), way = "##" + std::string(64, '.') + "##";
+    Map tunnel{{rock, rock, rock}, {rock, way, rock}, {rock, way, rock}, {rock, rock, rock}};
+    check(findPocket({2, 1, 1}, [&](Pos p) {
+              if (p.y < 0 || p.y >= 4 || p.z < 0 || p.z >= 3 || p.x < 0 || p.x >= 68) return PocketCell::Leak;
+              return tunnel[p.y][p.z][p.x] == '.' ? PocketCell::Open : PocketCell::Wall;
+          }).sealed, "four tunnels' length of sealed cells is closed");
 }
 
 void leaks() {

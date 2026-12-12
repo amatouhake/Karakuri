@@ -7,6 +7,7 @@
 // the right height looks through a band 33 blocks across and 33 high as it goes: legs of 32
 // blocks in a square spiral never look at the same ground twice.
 
+#include <cmath>
 #include <optional>
 #include <string_view>
 
@@ -48,6 +49,14 @@ inline ColumnXZ spiralLeg(ColumnXZ start, int n, int leg) {
         at.z += dz[i % 4] * len;
     }
     return at;
+}
+
+// The next stop on a straight way too long for one path: `stride` blocks on from `at` toward `end`, or `end`.
+inline ColumnXZ strideToward(ColumnXZ at, ColumnXZ end, int stride) {
+    float dx = (float)(end.x - at.x), dz = (float)(end.z - at.z), len = std::sqrt(dx * dx + dz * dz);
+    if (len <= (float)stride) return end;
+    float k = (float)stride / len;
+    return {at.x + (int)std::lround(dx * k), at.z + (int)std::lround(dz * k)};
 }
 
 } // namespace karakuri

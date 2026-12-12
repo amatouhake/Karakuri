@@ -75,6 +75,32 @@ inline std::optional<path::Pos> nicheBeside(path::WorldView const& world, path::
     return best;
 }
 
+// The cell beside the feet of a closed-in bot where a chest goes: it and the one over it, which a chest
+// needs open to be opened, are the blocks to break (those that are not open already), and with both gone
+// the hole is still closed (`sealedWith` says so for a list of cells taken out). The quickest first.
+template <class SealedWith>
+std::optional<path::Pos> chestNiche(path::WorldView const& world, path::Pos feet, SealedWith&& sealedWith) {
+    using path::CellKind;
+    static constexpr path::Pos kSides[] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    std::optional<path::Pos>   best;
+    float                      bestTicks = 2 * kNicheTicks + 1;
+    for (auto const& d : kSides) {
+        auto  p     = feet + d;
+        float ticks = 0;
+        bool  ok    = !world.cell(p.up(2)).falls;
+        for (auto q : {p, p.up()}) {
+            auto c = world.cell(q);
+            if (c.kind == CellKind::Air) continue;
+            if (c.kind != CellKind::Solid || c.falls || c.breakTicks < 0 || c.breakTicks > kNicheTicks) ok = false;
+            else ticks += c.breakTicks;
+        }
+        if (!ok || ticks >= bestTicks || !sealedWith(std::vector<path::Pos>{p, p.up()})) continue;
+        best      = p;
+        bestTicks = ticks;
+    }
+    return best;
+}
+
 // Whether breaking this block lets water (or lava) into the dig: liquid beside or over it, under
 // cover (something solid or liquid over the block). A bot gathering stone under the ground broke
 // into water twice at the same spot and drowned once; on open ground (sand on a beach) the water

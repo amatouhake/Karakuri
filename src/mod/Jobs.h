@@ -61,8 +61,22 @@ protected:
 // what the bot's scaffold policy allows (core/Scaffold.h); with `anyScaffold` every scaffold block in
 // the hotbar, for a flee.
 std::unique_ptr<Job> makePathGoto(BlockPos target, float range = 0, bool anyScaffold = false);
+// The same, but through the rock where it can: a long way in the Nether, whose monsters are in the open.
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range = 0);
 // To a cell at the height of `target` or above it, within `range` of it: the walk back up of a job that dug down.
 std::unique_ptr<Job> makePathClimb(BlockPos target, float range);
+// Straight up the column of `target` to it, from the column's foot.
+std::unique_ptr<Job> makePathStraightUp(BlockPos target);
+// From under the Nether's lava sea up over it near `target` (x, z), to its height: along a tunnel to a column
+// of rock, and up in that (core/WayUp.h).
+std::unique_ptr<Job> makeComeUp(BlockPos target);
+std::unique_ptr<Job> makeFindFortress();
+// What a removed bot searched and found, kept by its name across jobs, forgotten: a new bot of that name
+// starts from where it is.
+void forgetFortressSearch(std::string const& bot);
+void forgetHuntPlaces(std::string const& bot);
+// The same never higher than `maxY` on the way: a tunnel, from a hole whose mouth is watched.
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY);
 // Moves until `block` is within `reach` of the eyes.
 std::unique_ptr<Job> makeApproach(BlockPos block, float reach);
 // Breaks `pos`. With `needDrop`, refuses blocks the hotbar cannot harvest (they would drop nothing).
@@ -77,6 +91,9 @@ std::unique_ptr<Job> makeClearArea(BlockPos a, BlockPos b);
 // inventory, from the bottom up. Plants in the way are broken; water is left.
 std::unique_ptr<Job> makeFillArea(BlockPos a, BlockPos b, std::string item);
 std::unique_ptr<Job> makeEat();
+// Drinks (or throws at its feet, a splash one) a potion of fire resistance from the inventory.
+std::unique_ptr<Job> makeFireResistance();
+std::unique_ptr<Job> makeMilk(); // a milk bucket drunk, against the Wither
 // Crafts `count` of `item` (e.g. "oak_planks"). Recipes needing a 3x3 grid use a crafting table
 // within reach: walks to one nearby, or places one from the hotbar. With `ingredients`, what the
 // recipe lacks is crafted from the inventory first (and a crafting table, when none is around).
@@ -112,6 +129,8 @@ std::optional<BlockPos> waterCauldronNear(SimulatedPlayer& sp, int radius);
 std::optional<BlockPos> fillableCauldronNear(SimulatedPlayer& sp, int radius);
 // How far the douse reflex goes back to a water cauldron in the Nether.
 inline constexpr int kCauldronWalk = 8;
+// Places a block from `slot` in cell `c`, against any solid neighbor of it. False when there is none.
+bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot);
 // The block reflex: stands sneaking (which raises a shield in the off hand) facing the nearest creeper,
 // else the nearest fireball.
 std::unique_ptr<Job> makeBlock();
@@ -146,6 +165,9 @@ std::unique_ptr<Job> makeSmelt(std::string item, int count);
 // Moves items between the inventory and a chest (the nearest one, or the one at `pos`).
 // An empty `item` means any item; count <= 0 means all.
 std::unique_ptr<Job> makeChest(bool put, std::string item, int count, std::optional<BlockPos> pos);
+// Puts all of `item` into a chest within reach, or into one from the inventory set into the wall of the hole the
+// bot is closed in (it digs in first). What is put away outlives a death.
+std::unique_ptr<Job> makeStash(std::string item);
 // Tends the field in the box between two corners: takes ripe crops and plants them again, plants
 // bare farmland, and opens dirt and grass with a hoe when there is a seed to go in. `seed` is the
 // item to plant (minecraft:wheat_seeds); empty: whatever seed the inventory has.
@@ -182,7 +204,10 @@ std::optional<int> digInTicks(SimulatedPlayer& sp, std::string* why = nullptr);
 // `leaveOn`: a block pattern; items lying on such a block over the bot's head are left (a gather is
 // about to break it).
 // `around`: the blocks whose drops are gone for; nothing else is. Empty: every item in the radius.
-std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {});
+// Goes back to where the bot died with the most on it and picks up what it dropped (core/Deaths.h).
+std::unique_ptr<Job> makeRecover();
+// `leaveRubble`: with the pack nearly full, rock lying about is left (core/Pack.h).
+std::unique_ptr<Job> makeCollect(float radius = 8.0f, std::string leaveOn = {}, std::vector<BlockPos> around = {}, bool leaveRubble = false);
 // Kills entities of `type` (cow, chicken, spider, enderman, blaze, ...) within `radius`, nearest
 // first, picking up what they drop, until `count` more of `item` are in the inventory.
 std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius = 48.0f);

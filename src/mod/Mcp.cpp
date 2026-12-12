@@ -383,6 +383,24 @@ std::vector<Tool> const& tools() {
          "Replaces the current job.",
          obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
          [](json const& a) { return startJob(a, [](json const& a) { return makePathGoto(blockArg(a)); }); }},
+        {"come_up",
+         "In the Nether, from a tunnel under the lava sea (y 15 is a safe height to cross at), up to height y near "
+         "(x,z), e.g. y 60 at a fortress whose pillars are in sight: finds a column of rock within 40 blocks of (x,z) "
+         "that goes up past no lava, tunnels to its foot and climbs inside it, walling off the caves it passes and "
+         "waiting in the rock while monsters crowd the place it would come out in. It takes 1 to 5 minutes and about "
+         "50 plain blocks. obtain blaze_rod does this by itself. Replaces the current job.",
+         obj({{"bot", kBot}, {"x", kInt}, {"y", kInt}, {"z", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "x", "y", "z"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeComeUp(blockArg(a)); }); }},
+        {"find_fortress",
+         "In the Nether: digs down to y 15 and tunnels through the rock there, in a square spiral of 256-block legs "
+         "around where it was first called, until a fortress's bricks show (64 blocks off at most), and on under the "
+         "fortress to below a blaze spawner (`found` is then the spawner's place; its bricks' when no spawner showed). A "
+         "call again after a stop or a death takes the search up where it was, or goes straight back to the place "
+         "already seen. About a block a second and two pickaxe uses a block: take two diamond pickaxes or more, or "
+         "one with a crafting table, two stacks of sticks and some cobblestone, from which it makes stone pickaxes on "
+         "the way; and food. Then come_up to y 60 there. obtain blaze_rod does all of this by itself. Replaces the current job.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeFindFortress(); }); }},
         {"mine",
          "Break block (x,y,z), walking within reach first, with the best tool in the hotbar. The drop stays on the "
          "ground unless the bot stands on it: call collect_items afterwards. Replaces the current job.",
@@ -481,6 +499,13 @@ std::vector<Tool> const& tools() {
          [](json const& a) {
              return startJob(a, [](json const& a) { return makeCollect((float)std::clamp(optInt(a, "radius", 8), 1, 16)); });
          }},
+        {"recover_items",
+         "Go back to where the bot died with the most on it and pick up what it dropped there. A dropped item lasts 5 "
+         "minutes, counted only while something is near enough to load that place, so it usually still lies there after a "
+         "respawn far off. The bot must be in the dimension it died in: go through the portal first (the failure says "
+         "where the items lie). Bring armor and a weapon: what killed the bot may still be there.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeRecover(); }); }},
         {"craft",
          "Craft items by name (e.g. oak_planks, stick, crafting_table, wooden_pickaxe, furnace, iron_pickaxe) from "
          "the inventory, using the game's recipes. 3x3 recipes need a crafting table within reach: the bot walks to one "
@@ -676,6 +701,12 @@ std::vector<Tool> const& tools() {
               {"wait_seconds", kWait}, {"queue", kQueue}},
              {"bot"}),
          [](json const& a) { return startJob(a, [](json const& a) { return chestJob(a, false); }); }},
+        {"stash_items",
+         "Put all of an item away where a death does not lose it: into a chest within reach, or one from the inventory "
+         "set into the wall of a hole (the bot digs in first). Carry a few chests for it into the Nether, and stash rods "
+         "or pearls as they come. The result's data says which chest (chest: x,y,z); chest_take with x,y,z gets them back.",
+         obj({{"bot", kBot}, {"item", {{"type", "string"}}}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot", "item"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeStash(str(a, "item")); }); }},
         {"sleep",
          "Sleep in a bed within 16 blocks (or place one from the inventory) until morning. Only works at night; "
          "sleeping skips the night. Monsters nearby prevent sleeping.",
@@ -884,7 +915,7 @@ json handle(json const& msg) {
             {"serverInfo", {{"name", "karakuri"}, {"version", "0.1.0"}}},
             {"instructions",
              "Karakuri drives survival bots on a Minecraft Bedrock server. Jobs (goto, mine, gather, place, craft, smelt, "
-             "chest_put, chest_take, collect_items, eat, attack; obtain for an item with everything it takes; clear_area, "
+             "chest_put, chest_take, stash_items, collect_items, eat, attack; obtain for an item with everything it takes; clear_area, "
              "fill_area and farm over a box of blocks; follow and give for a player) run "
              "in the background: pass wait_seconds to wait for the result, or call wait_for_event with the returned "
              "event_cursor. Paths place blocks from the hotbar when the way needs it (never planks unless set_scaffold "

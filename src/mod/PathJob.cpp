@@ -56,10 +56,11 @@ ScriptModuleMinecraft::ScriptFacing faceFromTo(Pos support, Pos target) {
 
 class PathGotoJob final : public Job {
 public:
-    PathGotoJob(path::Goal goal, std::string label, bool anyScaffold = false)
+    PathGotoJob(path::Goal goal, std::string label, bool anyScaffold = false, bool tunnel = false)
     : mGoal(goal),
       mLabel(std::move(label)),
-      mAnyScaffold(anyScaffold) {}
+      mAnyScaffold(anyScaffold),
+      mTunnel(tunnel) {}
 
     std::string describe() const override { return mLabel; }
 
@@ -76,6 +77,13 @@ public:
             return JobStep::done(fmt::format("{} replans", mReplans));
         }
         if (mNeedPlan) {
+            // Not from the top of a jump: a plan from the cell in the air began a step up from where the bot landed
+            // (seen: jumps at that step for four seconds, over and over).
+            if (!sp.isOnGround() && !sp.isInWater() && mAirTicks++ < 15) {
+                if (mAirTicks == 1) sp.simulateStopMoving();
+                return JobStep::running();
+            }
+            mAirTicks = 0;
             if (auto r = startPlan(sp, feet); r.finished()) return r;
         }
         if (mSearch) return continuePlan(sp);
@@ -98,6 +106,12 @@ private:
         if (mReplans > 60) return JobStep::fail("too many replans");
         path::Options opt;
         opt.allowDig       = true;
+        if (mTunnel) {
+            // A dug step costs about 20: a way round through five times as much rock rather than a cave. The weight
+            // near that cost too, or the search looks at all the rock around (20000 nodes for 30 blocks).
+            opt.openCost        = 100;
+            opt.heuristicWeight = 3.5f;
+        }
         // Blocks below the hotbar are no use to a path: an agent found its bot with 145 blocks and
         // none it could place after shears, seeds and a bow had filled the hotbar.
         if (auto up = scaffoldBelowHotbar(sp, reserved(sp)); !up.empty()) bringToHotbar(sp, up);
@@ -185,6 +199,8 @@ private:
         mBreakTicks = 0;
         mStepTicks  = 0;
         mPlaceTries = 0;
+        mRefused    = 0;
+        mJumpAgain  = false;
         mJumped     = false;
         mMoving     = false;
         mBlocked    = 0;
@@ -228,7 +244,7 @@ private:
                 if (++mBreakTicks > 20 * 30) return replan(sp, feet, "could not break a block");
                 if (!mBreaking) {
                     if (!withinReach(sp, center(b))) return replan(sp, feet, "block out of reach");
-                    sp.setSelectedSlot(bestToolSlot(sp, region.getBlock(bp)));
+                    sp.setSelectedSlot(thriftyToolSlot(sp, region.getBlock(bp)));
                     sp.simulateLookAt(center(b), sim::LookDuration::Instant);
                     if (!sp.simulateDestroyBlock(bp, faceToward(bp, sp.getEyePos())))
                         return replan(sp, feet, "engine refused to break");
@@ -267,11 +283,20 @@ private:
                         // most; then the jump is tried from where the bot is.
                         auto mid = floorCenter(s.from);
                         auto at  = sp.getFeetPos();
+                        // Straight up: a jump at a sprint is thrown forward, and one on the move carries on. Seen at
+                        // a fortress: three of five fleeing bots jumped 0.1 off the middle of the last block of a
+                        // ledge, came down a block past it and fell into the lava sea.
+                        sp.setSprinting(false);
                         if (std::max(std::abs(at.x - mid.x), std::abs(at.z - mid.z)) > 0.15f && mStepTicks <= 20) {
-                            sp.simulateMoveToLocation(mid, 1.0f, true);
+                            // A block past the middle: sent to the middle itself from a third of a block
+                            // off, bots stood still for the whole second.
+                            float dx = mid.x - at.x, dz = mid.z - at.z, d = std::hypot(dx, dz);
+                            sp.simulateMoveToLocation({mid.x + dx / d, mid.y, mid.z + dz / d}, 0.5f, true);
                             return JobStep::running();
                         }
                         sp.simulateStopMoving();
+                        auto v = sp.getPosDelta();
+                        if (std::hypot(v.x, v.z) > 0.02f && mStepTicks <= 30) return JobStep::running();
                         mStepTicks = 1;
                         sp.setSelectedSlot(slot);
                         sp.simulateJump();
@@ -279,7 +304,17 @@ private:
                         return JobStep::running();
                     }
                     if (sp.getFeetPos().y < target.y + 1.0f - 0.01f) {
-                        if (mStepTicks > 20) return replan(sp, feet, "pillar jump did not rise");
+                        // Down again with the block refused all the way (below): another jump.
+                        if (mJumpAgain && sp.isOnGround()) {
+                            mJumpAgain = false;
+                            mJumped    = false;
+                            mStepTicks = 1;
+                            return JobStep::running();
+                        }
+                        if (mStepTicks > 20) {
+                            auto at = sp.getFeetPos();
+                            return replan(sp, feet, fmt::format("pillar jump did not rise (from {:.2f},{:.2f},{:.2f})", at.x, at.y, at.z));
+                        }
                         return JobStep::running();
                     }
                 }
@@ -292,7 +327,18 @@ private:
                     mSneaked = true;
                     return JobStep::running();
                 }
-                if (++mPlaceTries > 4) return replan(sp, feet, "placing failed");
+                if (mPlaceTries >= 4 || mRefused > 12) {
+                    auto at = sp.getFeetPos();
+                    return replan(
+                        sp, feet,
+                        fmt::format(
+                            "placing failed ({} {} against {} at ({},{},{}), {} there, from {:.2f} {:.2f} {:.2f}{}{}{})", path::toString(s.move),
+                            sp.getSelectedItem().getTypeName(), blockName(region, toBlock(support)), target.x, target.y, target.z,
+                            blockName(region, toBlock(target)), at.x, at.y, at.z, sp.getStatusFlag(ActorFlags::Usingitem) ? ", using an item" : "",
+                            sp.isSneaking() ? ", sneaking" : "", sp.isOnGround() ? "" : ", in the air"
+                        )
+                    );
+                }
                 Vec3 hit{
                     0.5f + (target.x - support.x) * 0.5f,
                     0.5f + (target.y - support.y) * 0.5f,
@@ -300,7 +346,13 @@ private:
                 };
                 sp.setSelectedSlot(slot);
                 sp.simulateLookAt(center(target), sim::LookDuration::Instant);
-                sp.simulateUseItemInSlotOnBlock(slot, toBlock(support), faceFromTo(support, target), hit);
+                // A use within 10 ticks of the last (a wall's block, a click) is refused and no try: counted as one,
+                // a pillar after a wall gave up in the air on its first jump.
+                if (sp.simulateUseItemInSlotOnBlock(slot, toBlock(support), faceFromTo(support, target), hit)) ++mPlaceTries;
+                else {
+                    ++mRefused;
+                    mJumpAgain = true;
+                }
                 return JobStep::running(); // checked on the next tick
             }
         }
@@ -409,9 +461,11 @@ private:
     int                         mReplans{0};
     int                         mNoProgress{0};
     float                       mBestDist{1e30f};
+    int                         mAirTicks{0}; // waited to land before a plan
     int                         mScaffold{0};
     int                         mHeldBack{0};
     bool                        mAnyScaffold{false};
+    bool                        mTunnel{false};
 
     Phase  mPhase{Phase::Break};
     size_t mBreakIdx{0};
@@ -419,6 +473,8 @@ private:
     int    mBreakTicks{0};
     int    mStepTicks{0};
     int    mPlaceTries{0};
+    int    mRefused{0};       // uses the engine refused this step
+    bool   mJumpAgain{false}; // in this jump
     bool   mSneaked{false}; // sneaking to place against a block that a click would use
     bool   mJumped{false};
     bool   mMoving{false};
@@ -435,10 +491,32 @@ std::unique_ptr<Job> makePathGoto(BlockPos target, float range, bool anyScaffold
     );
 }
 
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range) {
+    return std::make_unique<PathGotoJob>(
+        path::Goal{{target.x, target.y, target.z}, range, false},
+        fmt::format("goto ({},{},{})", target.x, target.y, target.z),
+        false,
+        true
+    );
+}
+
 std::unique_ptr<Job> makePathClimb(BlockPos target, float range) {
     return std::make_unique<PathGotoJob>(
         path::Goal{{target.x, target.y, target.z}, range, false, target.y},
         fmt::format("climb to ({},{},{})", target.x, target.y, target.z)
+    );
+}
+
+std::unique_ptr<Job> makePathStraightUp(BlockPos target) {
+    path::Goal goal{{target.x, target.y, target.z}, 0.4f};
+    goal.within = 0;
+    return std::make_unique<PathGotoJob>(goal, fmt::format("straight up to ({},{},{})", target.x, target.y, target.z));
+}
+
+std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY) {
+    return std::make_unique<PathGotoJob>(
+        path::Goal{{target.x, target.y, target.z}, range, false, -100000, maxY},
+        fmt::format("tunnel to ({},{},{})", target.x, target.y, target.z)
     );
 }
 

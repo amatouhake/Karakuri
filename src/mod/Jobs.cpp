@@ -1,8 +1,10 @@
 #include "mod/Jobs.h"
 
 #include "core/Flee.h"
+#include "core/Ledge.h"
 #include "core/Niche.h"
 #include "core/Obtain.h"
+#include "core/Pack.h"
 #include "core/Prospect.h"
 #include "core/Reflex.h"
 #include "mod/BotManager.h"
@@ -15,6 +17,7 @@
 #include "mc/scripting/modules/gametest/ScriptNavigationResult.h"
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/actor/ActorCategory.h"
+#include "mc/world/actor/item/ItemActor.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/BlockSource.h"
@@ -201,8 +204,8 @@ public:
 
     JobStep step(SimulatedPlayer& sp) override {
         if (!mStarted) {
-            int slot = findFoodSlot(sp);
-            if (slot < 0) return JobStep::fail("no food in the hotbar");
+            int slot = foodToHotbar(sp);
+            if (slot < 0) return JobStep::fail("no food");
             sp.setSelectedSlot(slot);
             mHunger = hunger(sp);
             mCount  = sp.getSelectedItem().mCount;
@@ -233,10 +236,90 @@ private:
     int   mCount{0}, mRefusals{0};
 };
 
+// A potion of fire resistance taken, done once the effect is on: a splash one thrown straight down,
+// at the feet, works at once; one drunk takes 32 ticks. In a fortress with the effect given by a
+// command, 3 of 4 bots came back with all their rods where none had (VALIDATION.md 2026-12-10).
+class FireResistanceJob final : public Job {
+public:
+    std::string describe() const override { return "take a potion of fire resistance"; }
+    bool        committed() const override { return mStarted; }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (fireResistant(sp)) {
+            sp.simulateStopUsingItem();
+            return JobStep::done("fire resistance on");
+        }
+        if (++mTicks > 80) {
+            sp.simulateStopUsingItem();
+            return JobStep::fail("the potion took no effect");
+        }
+        if (mStarted) return JobStep::running();
+        bool splash = false;
+        int  slot   = slotToHotbar(sp, fireResistanceSlot(sp, &splash));
+        if (slot < 0) return JobStep::fail("no potion of fire resistance");
+        sp.setSelectedSlot(slot);
+        // The look is applied on the player's own tick: thrown once the view points down.
+        if (splash && sp.getViewVector().y > -0.8f) {
+            auto f = sp.getFeetPos();
+            sp.simulateLookAt(Vec3{f.x, f.y - 1.0f, f.z}, sim::LookDuration::Instant);
+            return JobStep::running();
+        }
+        if (!sp.simulateUseItem()) {
+            sp.simulateStopUsingItem();
+            if (++mRefusals > 5) return JobStep::fail("engine refused to use the potion");
+            return JobStep::running();
+        }
+        mStarted = true;
+        return JobStep::running();
+    }
+
+private:
+    bool mStarted{false};
+    int  mTicks{0}, mRefusals{0};
+};
+
+// A milk bucket drunk against the Wither, done once the effect is off (32 ticks).
+class MilkJob final : public Job {
+public:
+    std::string describe() const override { return "drink milk"; }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (!sp.getEffect(20u)) {
+            sp.simulateStopUsingItem();
+            return JobStep::done("the Wither is off");
+        }
+        if (++mTicks > 60) {
+            sp.simulateStopUsingItem();
+            return JobStep::fail("the milk took no effect");
+        }
+        if (mStarted) return JobStep::running();
+        auto& inv  = sp.getInventory();
+        int   slot = -1;
+        for (int i = 0; i < inv.getContainerSize() && slot < 0; ++i)
+            if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == "minecraft:milk_bucket") slot = i;
+        slot = slotToHotbar(sp, slot);
+        if (slot < 0) return JobStep::fail("no milk");
+        sp.simulateStopMoving();
+        sp.setSelectedSlot(slot);
+        if (!sp.simulateUseItem()) {
+            sp.simulateStopUsingItem();
+            // Refused for the first quarter of a second after a dig-in, six times of ten.
+            if (++mRefusals > 25) return JobStep::fail("engine refused to drink");
+            return JobStep::running();
+        }
+        mStarted = true;
+        return JobStep::running();
+    }
+
+private:
+    bool mStarted{false};
+    int  mTicks{0}, mRefusals{0};
+};
+
 class CollectJob final : public Job {
 public:
-    explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {})
-    : mRadius(radius), mLeaveOn(leaveOn), mAround(std::move(around)) {}
+    explicit CollectJob(float radius, std::string leaveOn = {}, std::vector<BlockPos> around = {}, bool leaveRubble = false)
+    : mRadius(radius), mLeaveOn(leaveOn), mAround(std::move(around)), mLeaveRubble(leaveRubble) {}
 
     std::string describe() const override { return fmt::format("collect items within {:.0f}", mRadius); }
 
@@ -296,8 +379,10 @@ private:
         AABB  box{c - Vec3{mRadius, mRadius, mRadius}, c + Vec3{mRadius, mRadius, mRadius}};
         Actor* best  = nullptr;
         float  bestD = mRadius;
+        bool   crowded = mLeaveRubble && packCrowded(sp);
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
             if (!a || a->getTypeName() != "minecraft:item") continue;
+            if (crowded && isRubble(static_cast<ItemActor*>(a)->item().getTypeName())) continue;
             auto id = a->getOrCreateUniqueID();
             if (std::find(mSkipped.begin(), mSkipped.end(), id) != mSkipped.end()) continue;
             if (!mAround.empty()) {
@@ -332,6 +417,7 @@ private:
     // (two blocks around it and down to eight under it). Empty: every item in the radius (seen: a
     // dig for stone, and seven blocks pillared out of the pit to saplings a tree had shed).
     std::vector<BlockPos>      mAround;
+    bool                       mLeaveRubble;
     int                        mPicked{0};
     int                        mTries{0}; // walks to the current target that did not pick it up
     int                        mSettle{0};
@@ -345,6 +431,73 @@ private:
 // nearest to the bot (core/BlockMatch.h, nextToGather): the block under a bot's feet is always its
 // nearest, so a search that followed the bot dug a shaft (seen: 16 stone, 15 blocks down; 130 stone
 // asked for at the surface, the bot at y 1).
+// Back to where the bot died, for what it dropped there.
+class RecoverJob final : public Job {
+public:
+    std::string          describe() const override { return "recover what it dropped"; }
+    std::unique_ptr<Job> again() const override { return std::make_unique<RecoverJob>(); }
+
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        if (mInner) mInner->pause(sp);
+    }
+
+    JobStep step(SimulatedPlayer& sp) override {
+        if (!mSpot) {
+            mSpot = BotManager::instance().deathToRecover(sp);
+            if (!mSpot) return JobStep::fail("it has not died with anything on it since it last went back");
+            mHad = total(sp);
+        }
+        auto where = fmt::format("({:.0f},{:.0f},{:.0f})", mSpot->x, mSpot->y, mSpot->z);
+        if ((int)sp.getDimensionId() != mSpot->dimension)
+            return JobStep::fail(fmt::format("what it dropped lies at {} in {}: go there first", where, dimensionName(mSpot->dimension)))
+                .with("dropped_at", fmt::format("{:.0f},{:.0f},{:.0f}", mSpot->x, mSpot->y, mSpot->z));
+        if (mInner) {
+            auto r = mInner->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mInner.reset();
+            if (mCollecting) {
+                if (r.state == JobState::Failed) return JobStep::fail("picking up at " + where + ": " + r.reason);
+                // Kept while anything was left there (out of reach, or no room in the pack): sent again, the bot
+                // goes back for it.
+                int left = 0;
+                for (auto const& [k, v] : r.facts)
+                    if (k == "left_behind") left = std::atoi(v.c_str());
+                int got = total(sp) - mHad;
+                // ...after another pile, if there is one: what is out of reach here stays so.
+                if (left == 0) BotManager::instance().forgetDeath(sp, *mSpot);
+                else BotManager::instance().pickedUpPart(sp, *mSpot, std::max(0, got));
+                if (got <= 0)
+                    return JobStep::fail(left ? fmt::format("picked up nothing at {}: {} item stacks left there", where, left) : "nothing left to pick up at " + where);
+                auto done = JobStep::done(fmt::format("picked up {} of the {} items it died with at {}", got, mSpot->items, where)).with("picked_up", std::to_string(got));
+                if (left) done = std::move(done).with("left_behind", std::to_string(left));
+                return done;
+            }
+            if (r.state == JobState::Failed && ++mFails >= 4) return JobStep::fail("could not get to " + where + ": " + r.reason);
+        }
+        if (sp.getFeetPos().distanceTo(Vec3{mSpot->x, mSpot->y, mSpot->z}) > 5.0f) {
+            mInner = makePathGoto(BlockPos{(int)std::floor(mSpot->x), (int)std::floor(mSpot->y + 0.1f), (int)std::floor(mSpot->z)}, 3.0f);
+        } else {
+            mCollecting = true;
+            mInner      = makeCollect(16.0f);
+        }
+        return JobStep::running();
+    }
+
+private:
+    static int total(SimulatedPlayer& sp) {
+        int n = 0;
+        for (auto const& [item, count] : inventoryCounts(sp)) n += count;
+        return n;
+    }
+    static char const* dimensionName(int d) { return d == 0 ? "the Overworld" : d == 1 ? "the Nether" : "the End"; }
+
+    std::optional<DeathSpot> mSpot;
+    std::unique_ptr<Job>     mInner;
+    bool                     mCollecting{false};
+    int                      mFails{0}, mHad{0};
+};
+
 class GatherJob final : public Job {
 public:
     GatherJob(std::string pattern, int count, int radius, std::string item = {}, bool stay = false)
@@ -652,11 +805,19 @@ public:
 
     std::string describe() const override { return mTarget ? "attack target" : "attack nearest monster"; }
 
+    void pause(SimulatedPlayer& sp) override {
+        Job::pause(sp);
+        drop(sp);
+    }
+
     JobStep step(SimulatedPlayer& sp) override {
         if (!mTarget) {
             // Never a creeper: in reach is in its blast, and the creeper reflex pulls the bot away first.
             auto* m = nearestMonster(sp, mRadius, false);
             if (!m) return JobStep::fail("no monster nearby (creepers are not attacked: the bot keeps away from them)");
+            // A wither skeleton on its way, before what shoots from farther off than a hand reaches: it is shot as it comes.
+            if (hasBow(sp) && m->getTypeName() != "minecraft:wither_skeleton" && sp.getPosition().distanceTo(m->getPosition()) > 4)
+                if (auto* w = nearestMonster(sp, mRadius, false, "minecraft:wither_skeleton"); w && w->canSee(sp.getEyePos(), ShapeType::Collision)) m = w;
             mTarget = m->getOrCreateUniqueID();
         }
         auto  level = ll::service::getLevel();
@@ -673,8 +834,57 @@ public:
         }
         if (++mTicks > 20 * 60) return JobStep::fail("timed out");
 
+        // Neither a blow nor a step for ten seconds: it is where the bot cannot get.
+        Vec3 here = sp.getFeetPos();
+        if (here.distanceTo(mStood) > 1.0f) {
+            mStood = here;
+            mStill = 0;
+        } else if (++mStill > 200) {
+            sp.simulateStopMoving();
+            return JobStep::fail("could not get at the target");
+        }
+
         mCooldown.tick();
+        // Out of reach and no nearer for a second and a half: the bow. Four arrows came in from a skeleton on a ledge
+        // four blocks off while a bot stood under it, its bow in the pack. Not a blaze, which comes by itself.
+        bool const comes = t->getTypeName() == "minecraft:wither_skeleton"; // shot as it comes: it strikes hard, and only in hand
+        if (mShoot && dist <= (comes ? 3.5f : 2.8f)) drop(sp);
+        if (!mShoot && comes && dist > 5.0f && mTicks >= mShootAt && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
+            logger().info("{} shoots a {} {:.1f} off as it comes", sp.getRealName(), t->getTypeName(), dist);
+            sp.simulateStopMoving();
+            mShoot = makeShoot("", mRadius + 8, {.target = *mTarget});
+        }
+        if (!mShoot && dist > 2.8f && mStill > 30 && mTicks >= mShootAt && t->getTypeName() != "minecraft:blaze" && hasBow(sp) && t->canSee(sp.getEyePos(), ShapeType::Collision)) {
+            logger().info("{} cannot get at a {} {:.1f} off: shooting it", sp.getRealName(), t->getTypeName(), dist);
+            sp.simulateStopMoving();
+            mShoot = makeShoot("", mRadius + 8, {.target = *mTarget, .maxArrows = 3});
+        }
+        if (mShoot) {
+            auto r = mShoot->step(sp);
+            if (!r.finished()) return JobStep::running();
+            for (auto const& [key, value] : r.facts)
+                if (key == "arrows" && value != "0") mStill = 31; // it did something: not given up yet
+            logger().info("{} shooting the target: {}", sp.getRealName(), r.reason);
+            mShootAt = mTicks + (r.state == JobState::Done ? 0 : 60);
+            drop(sp);
+            return JobStep::running();
+        }
         if (dist > 2.8f) {
+            // Not after it onto lava: the game's navigation walked four bots into the Nether's lava
+            // sea within seconds of an attack starting. The way the bot moves, or toward the target
+            // before it moves.
+            Vec3  at = sp.getFeetPos();
+            float dx = at.x - mPrev.x, dz = at.z - mPrev.z;
+            mPrev    = at;
+            if (!mStarted || dx * dx + dz * dz < 0.0004f) {
+                auto tp = t->getPosition();
+                dx      = tp.x - at.x;
+                dz      = tp.z - at.z;
+            }
+            if (dangerAhead(LavaView{sp.getDimensionBlockSource()}, at.x, (int)std::floor(at.y + 0.01f), at.z, dx, dz)) {
+                sp.simulateStopMoving();
+                return JobStep::fail("lava on the way to the target").with("lava_ahead", "true");
+            }
             // Re-aim the navigation now and then; the target moves.
             if (!mStarted || mTicks % 10 == 0) {
                 sp.simulateNavigateToEntity(*t, 1.0f);
@@ -691,17 +901,37 @@ public:
         sp.simulateLookAt(*t, sim::LookDuration::Instant);
         if (mCooldown.ready() && sp.simulateAttack(t)) {
             ++mHits;
+            mStill = 0;
             mCooldown.trigger();
         }
         return JobStep::running();
     }
 
 private:
+    static bool hasBow(SimulatedPlayer& sp) {
+        auto have = inventoryCounts(sp);
+        return have["minecraft:bow"] > 0 && have["minecraft:arrow"] > 0;
+    }
+
+    void drop(SimulatedPlayer& sp) {
+        if (!mShoot) return;
+        mShoot->cancel(sp);
+        sp.simulateStopUsingItem();
+        mShoot.reset();
+        mArmed   = false;
+        mStarted = false;
+    }
+
+    std::unique_ptr<Job>         mShoot;      // at a target it cannot get at
+    int                          mShootAt{0}; // not before this tick
     std::optional<ActorUniqueID> mTarget;
     float                        mRadius;
     int                          mHits{0};
     bool                         mArmed{false};
     Cooldown                     mCooldown{10};
+    Vec3                         mPrev{};
+    Vec3                         mStood{}; // where it last moved to
+    int                          mStill{0};
 };
 
 // Low on health with nothing near: dug in, and waiting there while health comes back. Never done by
@@ -784,7 +1014,9 @@ public:
         }
         strike(sp);
         if (!mDigging && escapeCloud(sp)) return JobStep::running();
-        if (mWalk && (mDigging || mTicks < mReplanAt)) {
+        // Not begun anew in the air over the cell a pillar goes in: a bot with blazes at hand in a slot hopped
+        // there for 43 s, its pillar dropped every half second, and was shot dead.
+        if (mWalk && (mDigging || mTicks < mReplanAt || (mPillar && !sp.isOnGround() && mTicks < mReplanAt + 40))) {
             auto r = mWalk->step(sp);
             if (!r.finished()) return JobStep::running();
             mWalk.reset();
@@ -816,7 +1048,9 @@ public:
         // within 3 blocks, 9 of 10 dig-ins begun 2.2 from the nearest failed (knocked off the column,
         // out of reach of the block, a blaze in the hole). Run until they are a few blocks off first;
         // an enderman still means digging where the bot stands.
-        bool shootersAtHand = body.onlyShooters && !body.deadly && nearest < kShooterDigGap;
+        // Only blazes in sight, and five seconds of it: a bot with four of them 3 blocks off behind walls ran to
+        // and fro for 20 minutes.
+        bool shootersAtHand = body.onlyShooters && !body.deadly && view.blaze < kShooterDigGap && (!mHeldBack || mTicks - mHeldFrom < kHoldTicks);
         // Once there is a gap (or no way left to run), digging in beats running: the hole is safe
         // from every side. Only where it is quick with the tools at hand.
         auto tryDigIn = [&](bool cornered, bool noWayOut = false) {
@@ -827,7 +1061,8 @@ public:
             // hole under a cloud's edge).
             if (mTicks < mDigRetryAt || creeper < kDigInCreeperGap || inCloud(seen, 3.0f) || (view.monsters == 0 && !noOutrunning)) return false;
             if (shootersAtHand && !noWayOut) {
-                if (!mHeldBack) logger().info("{} flee: blazes at hand ({:.1f} off), running before digging in", sp.getRealName(), nearest);
+                if (!mHeldBack) logger().info("{} flee: blazes at hand ({:.1f} off), running before digging in", sp.getRealName(), view.blaze);
+                if (!mHeldBack) mHeldFrom = mTicks;
                 mHeldBack = true;
                 return false;
             }
@@ -876,14 +1111,16 @@ public:
             // Cornered (or running keeps failing): dig in at once if possible, else pillar up.
             mFailures = 0;
             if (tryDigIn(true, true)) return JobStep::running();
-            mWalk = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
+            mWalk   = makePathGoto(BlockPos{fx, fy + 3, fz}, 0.0f, true);
+            mPillar = true;
         } else {
+            mPillar = false;
             auto const& o = options[*pick];
             mWalk = makePathGoto(BlockPos{(int)std::floor(o.x), heights[*pick], (int)std::floor(o.z)}, 2.0f, true);
         }
         // Re-aim every two seconds (the monsters move too); every half second while running from
         // blazes at hand, so the dig starts once they are far enough.
-        mReplanAt = mTicks + (shootersAtHand ? 10 : 40);
+        mReplanAt = mTicks + (shootersAtHand && !mPillar ? 10 : 40);
         return JobStep::running();
     }
 
@@ -997,7 +1234,10 @@ private:
 
     static constexpr int   kQuickDig   = 60;   // ticks: dirt by hand, or stone with a pickaxe
     static constexpr float kShooterDigGap = 5; // blocks from the nearest blaze before digging in
+    bool                   mPillar{false};   // the walk is straight up
     bool                   mHeldBack{false}; // a dig-in held back for blazes at hand (logged once)
+    int                    mHeldFrom{0};     // ...since
+    static constexpr int   kHoldTicks = 100; // ...this long at most
     static constexpr float kStrikeReach = 3.0f; // a player's attack reach
 
     Cooldown             mStrike{10};
@@ -1116,8 +1356,11 @@ std::unique_ptr<Job> makeProspect(std::string pattern, int legs, bool away) { re
 std::unique_ptr<Job> makeMine(BlockPos pos, bool needDrop) { return std::make_unique<MineJob>(pos, needDrop); }
 std::unique_ptr<Job> makePlace(BlockPos pos, std::string item) { return std::make_unique<PlaceJob>(pos, std::move(item)); }
 std::unique_ptr<Job> makeEat() { return std::make_unique<EatJob>(); }
-std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around) {
-    return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around));
+std::unique_ptr<Job> makeFireResistance() { return std::make_unique<FireResistanceJob>(); }
+std::unique_ptr<Job> makeMilk() { return std::make_unique<MilkJob>(); }
+std::unique_ptr<Job> makeRecover() { return std::make_unique<RecoverJob>(); }
+std::unique_ptr<Job> makeCollect(float radius, std::string leaveOn, std::vector<BlockPos> around, bool leaveRubble) {
+    return std::make_unique<CollectJob>(radius, std::move(leaveOn), std::move(around), leaveRubble);
 }
 std::unique_ptr<Job> makeGather(std::string pattern, int count, int radius, std::string item, bool stay) {
     return std::make_unique<GatherJob>(std::move(pattern), count, radius, std::move(item), stay);

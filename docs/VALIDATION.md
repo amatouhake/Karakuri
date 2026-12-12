@@ -141,14 +141,368 @@ bar set before: up alive with hall bricks in sight). Up in 2 of 8: eo13 (96 shor
 50 hall bricks in sight, the nearest 23 blocks off, then died on its first hunt; eo23 (96 short of
 (-288, 480)) with none in sight, then died walking to the fortress. Three died on the way up, in the
 lava sea at y 25 to 32 (eo12, eo22, eo24); three found no path within 20 000 nodes and stood at y 23
-to 25 (eo11, eo14, eo21; eo21 died later). The rock under the fortresses is not solid from y 15 to the
-halls (a guess: what is over eo11, eo14 and eo21 was not read). The three deaths on the way up began on
+to 25 (eo11, eo14, eo21; eo21 died later). What was over those three
+was not read; at ea1, stopped the same way at (173, 21, 411) (`f687987a…`), lava lay from y 23 on. Rock to come
+up in there is: within 40 blocks of seven such places at y 15, four of them fortresses' own points, 66 to 571
+columns went up to y 33 past no lava or water (the same to y 48, but for a few), the nearest 1 to 22 blocks off
+(`93557a8d…`). The three deaths on the way up (of the gotos) began on
 the bot's own pillar at y 47 to 55: a fireball or a flee, then the lava sea; in eo22 a douse for a fireball's
 fire began and the bot was 7 blocks lower a second later, with no line on the cauldron between. Not
 kept (`cad5069b…`): no cauldron begun in the Nether where a step beside the bot drops more than 3
 blocks or into lava. On a ledge of two blocks four high over lava with a blaze 8 off
 (`nether_ledge_blaze`, not kept either) the build before survived 10 of 10 (8 unhurt) and that one 10
 of 10 (5 unhurt): the case did not make a bot fall, so what threw eo22 off is not known.
+
+Up inside a column of rock (`kr comeup <bot> x 60 z` from a walled pocket at y 15 by eight fortresses, then the
+obtain for 4 min): on `b85254fa…` up alive in 7 of 8, 6 of them with hall
+bricks in sight (the goto above: 2 of 8). eu1 and eu4 were stopped by a dig-in at y 50 and 54, beside the bricks;
+eu8 left its column on a ledge at y 49, was struck by a wither skeleton and died in the lava sea; eu2 was shot by
+skeletons in a cave beside its column. After it, with one life: eu1 3 rods, eu5 and eu7 1 each, eu3 0 (no bricks in
+sight of where it came up), alive; eu2, eu4 and eu6 dead. Columns with rock at their sides preferred (`aeb7dd21…`):
+three up of three started, ev2 only to y 39, shot from 20 to 8 from a cave.
+Straight up it, the open sides walled as it goes: no more than that in the first two builds (`b0c1aca9…`, ew1: a
+fight put it out of the column at y 52 and it went down to y 15 for the next; `2041964b…`, ex1: up into the middle
+of a hall, seven to nine monsters, dead in four seconds). With a climb taken up again after a fight and a wait in
+the rock under two monsters or more (`6b7fccc5…`): ey1 up at y 60 with 20 health, then 3 rods and alive; ey2 up at
+57 with 20, then off a bridge in a fight and dead. `26a95c84…`, six places: five up at 60 with 15 to 20 health within the
+6 min, and ez1, which waited under seven monsters at three columns, after them. Nobody died on the way. After it: ez4 5
+rods, ez3 3, ez1 1, alive; ez2 (blazes) and ez5 dead without one; ez6, stopped after 2 min, had no blaze within 48. ez5
+and eu6 died at the same place and the same way: the hunt, with no clear shot, climbed through the rock among four to
+nine monsters, blazes first, and the flee, with 20 health, went off an edge into the lava sea 35 blocks below.
+A step of 8 blocks up takes 7 s (15 s while a bot off the middle of its cell waited a second before each jump).
+`nether_up_cave` (a cave with skeletons across the column, third lab, 6 trials) does not show the walls: unhurt 6 of
+6 on `aeb7dd21…` and on `26a95c84…`.
+
+A walk in place of a sprint where the body carried on 3 cells past the end of a straight run would meet a drop of more
+than 3 or lava was not kept (`46ffe02e…` against `c1bc71ec…`, `nether_ledge_run`: five wither skeletons after the bot
+along a walkway over lava with a step and two corners, first lab, 20 trials each): alive 8 before, 4 after. Every fall
+into the lava in both came within 1.5 s of a blow, so this case shows bots knocked off, not ones running off.
+
+Pillaring at a sprint (the place eu6 and ez5 died at, (891, 956), five fights each way with the position logged every
+tick): on `c1bc71ec…` three of five, with 20 health and no blow since the climb, jumped to pillar 0.05 to 0.14 off the
+middle of the last block of a ledge while the flee had them sprinting; the jump threw them forward at 0.13 to 0.15 a tick,
+and they came down a block past it and fell 35 blocks into the lava sea. A fourth was knocked off by a blaze. With the
+sprint off and the bot still before a pillar jump (`74f79d46…`) none of five fell so, but all five died: three went over
+into the sea two or three seconds after a blow, two in the fight. First lab, 10 trials, before and after, alive:
+`nether_ledge_pillar` (a flee with nowhere to run but up, on three blocks over lava) 0 and 10, all ten unhurt;
+`nether_wither` 8, 9; `wither_low2` 10, 10; `nether_magma_pack` 10, 10; `nether_ledge_run` 2, 4; `pillar_offcentre` 10, 10.
+
+The whole way from the portal's place to rods, with up to four lives (`26a95c84…`, second lab; the fortress at
+(208, 496) is given; a dead bot is put back at (5, 46, -2) with a spare kit by command): fw1 walked its tunnel at y 15
+to under the fortress in 10 min, and in 4.5 to 7.5 min in each life after by the tunnel it had dug, and came up at y 60
+every time (four of four), but held no rod in 75 min. It died among four to six blazes, between a wither
+skeleton and a hoglin, and under a zombified piglin's blows where its path kept failing to place a block; in
+the fourth life the hunt ended seven times with no blaze within 48 blocks. fw2 held 5 of the 6 rods in its third life
+and died burning at 58 min (dug in with the fire on it, no water at hand), four lives gone at 68 min: before that
+burning under skeletons' arrows and among magma cubes, and in the last life, with 20 health and no blow, off the way
+from its column at (300, 60, 495) into the lava sea seven seconds into the walk for what it had dropped.
+
+The whole way again on `632241fa…` (the fortress's place given): fw10 had its rods (7) in 24.7 min with one death. fw8
+used its four lives in 69.5 min, held 3 at most and none at the end. fw12 died once, without a rod, at 17.3 min, and
+was stopped in its second life. Of the six deaths five came burning: in fw12's, and for two seconds in fw10's (which a
+wither skeleton ended), flee and douse took turns, about twenty times in six seconds in fw12, as monsters stepped in and out of the
+6 blocks in which a flee is not left for a cauldron, and the bot burned from 11 to 5 without getting into one; fw8's
+burned in a hole it had just dug, behind its shield with fire at its feet, beside its cauldron ("still burning
+beside the cauldron") and from fireballs, after arrows or a wither skeleton's blows had taken part of its health.
+
+With a flee kept from the cauldron until the nearest is 12 blocks off, once one within 6 has (`634a258e…` before, `248ef998…`
+after; third lab, 10 trials each): flee, douse and flee again within a second 2 and 0 times; alive in `nether_wither` 7 and 7,
+`nether_magma_pack` 10, 10, `nether_blaze_close` 10, 10, `nether_blaze_hole` 8, 10, `nether_corridor` 10, 9.
+
+The fortress looked for by the bot itself (`find_fortress` in the obtain, nothing given from `locate`; second lab, a
+walled pocket at (0, 46, 300), chosen so that the spiral's second leg passes the fortress at (208, 496)): fq1
+(`248ef998…`) went nowhere, as the pocket lies over the lava sea and no path straight down was found in 20000 nodes. fq2
+(`3216bc6e…`, down in a column of rock) was going down at (27, 284) after 1.7 min, saw bricks at (306, 22, 466) from
+(255, 15, 439) after 7.0, and was up at (307, 60, 467) after 8.6, with no death. There the hunts ended at once with no
+blaze within 48 blocks, again and again, until it was stopped. fq3 (`f961b98f…`, from the same place, its hunts walking on through the fortress) came to it in each of its first three
+lives; the walks on found blazes, and it died there at 9.6 and 23.0 min to wither skeletons, arrows and a hoglin,
+two rods on it the second time, and at about 30.4 min to an arrow. That last time it had hopped in one cell for 43 s
+with a blaze 3 blocks off: a flee with nowhere to run but up was begun anew every half second, and no block of its pillar
+was placed. It was stopped in its fourth life. fq4 (`92d056f1…`, the same start) died at 14.3, 25.6 and 34.3 min with
+one rod at most and was stopped in its fourth life. From where portals come out, (5, -2), the same spiral
+passes its first known fortress after about 3400 blocks.
+
+That search run (`4cf20265…`, four diamond pickaxes, second lab; a new life was put back at its start): gq1 and gq5,
+both from (5, 46, -2), saw the same fortress, at (320, 24, 496), on the spiral's leg 7, after 59 and 47 min, each
+in its second life. gq1's first life ended at 33 min beside a delta at (494, 15, -258), by a ghast's fireballs; gq5's a few
+blocks from there, in a crowd of more than ten magma cubes. gq1's hour was over 2 s after it saw the bricks. gq4, from (400, 46, 0), had worn out
+all four pickaxes after some 48 min and 6244 broken blocks (about two a block walked) with no fortress in sight. gq3, from
+(-300, 46, -300), over the lava sea, never got down to the search: four columns of rock tried, no path to any.
+gq5 came to the fortress in each of its last three lives and died there at some 53, 70 and 80 min, with no rod held at any time:
+to skeletons' arrows while burning, off the fortress into the lava with two blazes by it, and of the Wither after two wither skeletons'
+blows, each time with no water bucket left (its spare kit has one, and one cauldron, and no golden helmet).
+
+With stone pickaxes made on the way (`bf5978e0…`, third lab; netherrack dug with the tool that lasts least of those no more than a tick
+slower than the fastest; one diamond pickaxe, sticks, a crafting table and cobblestone in the pack): gq7, from (400, 46, 0), made four
+at a time three times in its first 13 min and still had its diamond one when it died at some 15 min, in a pack of
+magma cubes. The table, taken up after each making, was left behind the third time: the pack was full. Its second life's kit had two diamond
+pickaxes and neither sticks nor table, and the second wore out after 23 min; stopped, no fortress seen.
+Other digging is as it was (first lab, 10 trials each, `468ad317…` and `bf5978e0…`): `obtain_iron_pickaxe`, `obtain_deep`, `shaft_goto` and
+`portal_tunnel` all done on both (the iron pickaxe in 78 to 91 s before, 80 to 96 after), `nether_dig_fences` 10 and 10 alive.
+With room made in the pack (`a26805d0…`), from (5, 46, -2) with one diamond pickaxe: gq8 made 36 stone ones and saw the fortress at
+(320, 24, 496) after 65 min in its first life (it died up there 4 min later), gq9 died after 34 min. na1 (the same code, `14aa3c69…`)
+from (400, 46, 0) died after 16 min where gq7 had. Both deaths, like gq5's and gq7's, were in packs of magma cubes.
+
+Those searches lost their health in the open: over gq1, gq4, gq5 and gq7 to gq9 they were hurt 29 times in 211 min of ways that mostly
+dug (0.14 a minute) and 90 times in 45 min of ways that mostly walked (2.0). A way that keeps to the rock: each step that digs nothing costs
+40 ticks more (`d83e5e8c…`), then 100 (`339360a9…`). Fourteen minutes from (261, 15, -258), through the delta by (491, 7, -248) where
+gq1, gq5 and gq9 ended: hurt 16 times and dead, and 5 times, on `14aa3c69…`; never in two runs on `d83e5e8c…`. Six blocks north of
+that line: never in two runs on `d83e5e8c…` and two on `339360a9…`. But na2 (`d83e5e8c…`, from (400, 46, 0)) came out in that delta
+from the west at 12 health and died there after 26 min. A leg of 48 blocks takes about 36 s, its whole way found at once.
+
+On `339360a9…`, the whole way with the place not given: nb1 from (5, 46, -2) saw the bricks at (320, 24, 496) after 42 min and nb2
+after about 43, neither hurt on the way. No rod was kept. nb1 died there three times, 34 s to 5 min into the hunt (a rod in hand once): struck
+by a wither skeleton at (306, 68, 489), where it stood shooting a block over the deck, down 18 blocks; struck by one at (307, 64, 463), 33
+blocks down into the lava sea; and off the edge while dousing, 16 blocks. It was stopped in its fourth life. nb2 died three times: the
+attack walked it off its own pillar, 18 blocks over the lava sea, which it looks for 8 blocks down; its arrows shot off, to the
+blazes' fireballs round its cauldron on the bridge; and to three blazes and a wither skeleton at (296, 66, 497). nb3, from (400, 46, 0), saw the bricks after 49 min and **had its six rods after 55.5 min in its
+first life**, the first time with the place not given: 46 s of coming up and 4 min 34 s of hunt, every rod picked up at x 221 to 260, where the
+blazes it was after took it along the bridges.
+
+By place (all the probes at this fortress of the five days before, on many builds): at x 150 to 250, round the spawner at (196, 70, 494) where
+the runs with the place given are sent, 303 rods and 58 deaths in 424 min, 3 of the deaths by a fall; at x 300 to 350, where the search
+comes to it, 1 rod and 6 deaths in 18 min, 4 by a fall. That is one place, seen six times.
+
+Running sooner from a wither skeleton in reach: at 12 health rather than 8. Two of its blows took bots at the spawner from 15 to 4 and
+from 17 to 7, about a second each, and one of them died before its dig-in was done (nb4, nb6 above). Lab 2, 20 trials each, `7a7216c4…`
+→ `8aebb01b…`: wither_two survived 19 → 20 (deaths 2 → 0, median end health 9 → 14), wither_low2 19 → 20 (8 → 11), nether_wither 15 → 17
+(rods in 11 → 7 trials). The same build had 16 of 20 in nether_wither an hour before, so that row is within its noise.
+
+A fortress's bridge over the lava sea (nether_bridge_magma: three wide, the sea 17 below, three magma cubes on it), lab 2, 20 trials on
+`87ef3358…`: 13 and 12 of 20 lived in two runs. The bots that died went off the bridge's side: after a magma cube that jumped off it, or
+knocked off it on a flee along its edge. Not kept, against it: the attack looking 24 blocks down for lava rather than 8 (`abdcc93c…`, 13 of
+20: no bot walked off after a target, "lava on the way" each time, but the flees went off the side as before), and a flee's path costing
+more beside a drop of five or onto lava (`cb3ebdf9…` against `87ef3358…`: the bridge 12 → 8, nether_ledge_run 11 → 9, nether_magma_pack
+20 → 20, zombies3_unarmed 19 → 19).
+
+Not kept: a flee under fireballs not broken off for a cauldron (`1ef2d56f…` against `7a7216c4…`, 20 each): nether_blaze_close 20 → 20,
+nether_pillars 20 → 17 (rods in 5 → 9 trials), nether_wither 16 → 16.
+
+The search goes on to a spawner now. From (366, 15, 500), on `2afbb107…`: ns4 went from brick to brick under the fortress and ended at the
+spawner at (238, 70, 428), 219 s after its start. (Two builds before ended by the first bricks: one did not look for bricks over y 64, where the
+bridges are, and the next forgot those it had seen from farther back.)
+
+Whole ways on that build's commit (`7a7216c4…`), from (5, 46, -2), the place not given, four lives each: nb5, nb6 and nb7 saw the spawner at
+(196, 70, 494) after about 47 min and **had their six rods after 58.2 min (one death, burning by a blaze at 4 health, two rods lost),
+80.8 min (one death, its three rods stashed and fetched) and 51.2 min (no death)**; nb4 saw it as soon, died there four times and ended without rods after 88 min (two wither skeleton blows from 15 to 4; twice
+among blazes, going to and from its cauldron; burning after a ghast's fireball at y 83, among skeletons). Three of four, one in its first life. From (400, 46, 0), nb8 went east as far as x 912 on its spiral, saw the same spawner after 51 min and had six rods (eight) after 85.4 min with one death, burning with its water and cauldrons used up: **four of five on this build, one in its first life, all four at that one fortress**. Other starts find other fortresses, whose
+spawners stand lower, in halls: from (300, 46, 900), on `8aebb01b…` (fleeing wither skeletons sooner), nb10 saw a spawner at (257, 56, 1086) after
+12 min, stashed four rods and died four times in 52 min, every time in its halls among wither skeletons and blazes (13 at once in a flee,
+against 10 at most at (196, 70, 494) in nb5 to nb8), once off a ledge into the lava sea with its water and cauldrons used up. Two runs in one world from one place are not two draws: their way there
+was the same block for block.
+
+From a start that found the spawner at (-375, 56, 491) after 17.8 min, nb9 (`8aebb01b…`) died there four times in 94 min with four rods at most.
+Coming up 10 blocks below a spawner lower than y 70 rather than at y 60 (`e64f1121…`, not kept): nb11 had six rods after 50.5 min at
+(257, 56, 1086) with three deaths; nb12 at (-375, 56, 491) died twice and spent its last 97 of 150 min in a loop of fleeing out of a hole it had
+dug and digging in again (215 times: four monsters about at full health each time it stepped out). Both first lives died in the spawner's room
+all the same: the hunt, with no clear shot from below, walked up into it, met 6 to 23 monsters, ran, and walked back in once calm.
+
+Short runs under those two spawners (`tools/scenario.py`'s probe from y 15 below each, the world reset each time, 40 min, four lives; a run
+succeeds with six rods), on `8aebb01b…` against `87ef3358…` (its tree, not walking into three monsters or more nor back for 3 minutes within
+10 blocks of where a reflex took over among them):
+
+| spawner | `8aebb01b…` | `87ef3358…` |
+|---|---|---|
+| (257, 56, 1086) | 0 of 5 (deaths 3, 4, 4, 3, 4) | 3 of 7 (8.5 min no death, 36.7 min two, 21.7 min one; four failures with 4, 3, 4, 4 deaths) |
+| (-375, 56, 491) | 1 of 4 (29.1 min, three deaths; failures with 4, 4 and 0 deaths, the last in the hole loop) | 3 of 6 (19.8 min no death, 13.2 and 37.3 min two; failures with 4, 4, 4 deaths) |
+| (196, 70, 494), from y 15 | 1 of 1 (21.0 min, one death) | 1 of 1 (16.6 min, no death) |
+
+**1 of 9 against 6 of 13 under the low spawners**, the successes in a first life 0 against 2. Few runs: by Fisher's exact test the
+difference is short of the usual 5 % (two-sided p about 0.16).
+
+The fixes made in review of the five pull requests (fight reach of 16 for an armed bot, no rest where the world does not heal,
+the creeper rule under a shield, a fireball arc only from blazes and ghasts, a lava escape not held back for a cauldron trip,
+among others) on reflex and fire scenarios (second lab, `87ef3358…` before, `f5b25b9a…` after, with all of them but the last
+two, which touch the obtain job and the death spots; an in-between build `f630971b…` with the first half):
+
+| scenarios | `87ef3358…` | `f630971b…` | `f5b25b9a…` |
+|---|---|---|---|
+| `creeper_shield`, `creeper_blast_shield`, `creeper_pack_shield`, `skeletons_four`, `blaze_pack_shield`, `nether_blaze_close` (10 each) | 60 of 60 alive | 60 of 60 | 60 of 60 |
+| `skeleton_far_iron` (10) | 10 alive, 1 unhurt | 10, 3 unhurt | 10, 3 unhurt |
+| `blaze_fight_shield` (10) | 9 alive | 10 | 10 |
+| `fire_douse`, `digin_cauldron`, `nether_burn_near`, `nether_burn_hall`, `nether_fire_hole`, `nether_lava_pool`, `nether_lava_shore`, `nether_lava_tunnel` (6 each) | 48 of 48 | | 48 of 48 |
+| `nether_burn_blazes` (6) | 6 alive | | 5 |
+
+`nether_burn_blazes` lived 24 and 26 of 30 on earlier builds (above): one death in six is as often as it was. No scenario has a bot
+knocked into lava with a monster in reach, nor a bastion's spawner, nor a death spot partly out of reach: those fixes are not seen yet.
+
+A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
+fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
+fw10 but with eight water buckets and three cauldrons a life, which filled it sooner) died at 26.1 and 14.2 min without a
+rod, fw15 after twelve kills or more of one monster or another, and were stopped in their second lives. Over each 10 min
+out of a hole with a blaze or a wither skeleton within 32 blocks, the runs begun at the fortress with an empty pack (rl, rm
+above) picked up 13 rods and died 1.5 and 2.3 times, the whole ways 4 rods (second lab) and none (third) and died 1.6 and
+1.8 times. A hunt with fewer than four slots free now throws all its rubble but two stacks away, and leaves it lying
+(`1dfa32a9…` before, `5fd60f8b…` after, second lab, 10 trials): in `nether_blaze_full` (four blazes, the pack full of netherrack) 5
+rods in 3 trials before, 17 in all ten after, all alive on both.
+
+Whole ways on that build (`5fd60f8b…`; from the portal's place to the fortress, whose place was given, and six rods
+there; a life starts with three cauldrons and four water buckets, a spare one with three and three, four lives at most; second
+and third lab): fw22 seven rods at 16.0 min with no death, fw24 six at 36.0 min with one (at 2 rods, burning beside a
+cauldron with a blaze 4 blocks off). fw21 spent its four lives
+(at about 20, 32, 47 and 57 min, three rods at most): burning with no cauldron left, under four blazes on the way to
+what it had dropped, struck by a wither skeleton as it dug in, and run from four skeletons into their arrows from 16
+health. fw23 spent its four too (the last at 55.6 min, five rods at most), two of them on the way to what it had dropped.
+fw25 ran to and fro on one spot from about 17 min on, unhurt at 20 health, and was stopped after 20 minutes of it: two of
+five got their rods.
+
+That flee held its dig-in back for four blazes within 5 blocks that did not see it, and chose its way anew every half
+second. Only blazes in sight hold a dig-in back now, and for five seconds at most (`69476c72…` before, `e736731d…` after,
+third lab, 10 trials): in `nether_blaze_shut` (four blazes shut in a room 3 blocks off) 12 dig-ins held back before and nine
+dug in at the end, none and ten after, nobody hurt on either; none of the ten stood as long as fw25 did.
+
+The same on `e736731d…` (that flee, the cauldrons, the skeletons and the rests of the next passages in it): fx2 six rods at
+24.9 min with no death, fx4 six at
+38.3 min with two deaths, at 15 min (three blows of wither skeletons in two seconds) and 27 (arrows, then one blow and the
+wither). Its rests in a hole went on past their meals, to 16 health.
+fx1 was stopped at 75 min in its fourth life, five rods at most: struck dead by one blaze in the hole it was digging (13.5
+min), shot dead in a hole with a nether brick fence in two of its sides, which counted as walls (45 min, at five rods), and
+on the way to what it had dropped, behind its shield half a minute with a blaze two blocks off (55 min).
+fx5 spent its four lives by 51 min, two rods at most: burning on its way to a cauldron with a magma cube at it, among
+skeletons and a wither skeleton (twice, once on the way to what it had dropped), and burning. The batch was cut there, at two
+of four, for the next change.
+
+What is put away outlives a death. Counted over all lives, fw23 picked up nine rods and fx1 five or six, and both lost them
+by dying; `kr stash` (`stash_items`) puts an item into a chest set into the wall of the hole the bot is closed in (`64bef2bf…`,
+third lab, 10 trials each): `nether_stash` (in a closed shaft) and `nether_stash_open` (on netherrack, dug in first) all twenty
+with the three rods in the chest, in 1.2 to 2.5 s.
+
+Whole ways with it (`8f9d1b7a…`, the code of `1337ae9`, otherwise that of `e736731d…`; a probe that puts rods away whenever the
+bot has dug in, does not go back for what a death dropped, and has eight chests in the kit and the spare kit; not to be counted with the runs before). fs4 had six rods in
+the pack, alive, at 52 min in its third life (two put away, one of them fetched by then), and eleven at 58; the probe missed the sixth
+and was stopped by hand. fs1 put five away at 15 min, in its first life, and died four times by 51 min without a sixth: wither
+skeletons twice (once with an arrow last, once a zombified piglin), burning among blazes with a wither skeleton at hand, and, in the tunnel on
+the way back, three piglins and a skeleton.
+fs2 (six at 19.4 min) and fs3 (eight at 19.2 min, none put away) did it without a death, fs5 in its second life (seven at 26.3 min). fs2
+put three away in two chests and fetched them, fs5 two in one.
+fs8 did it in 20.5 min without a death. fs6 put four away in its third life and died four times by 49 min, two rods short: burning among
+blazes twice at (205, 67, 495), under magma cubes and a wither skeleton in the hall at (239, 67, 519), and withered after two
+blows of one it did not see come and a fall.
+fs9 had seven at 46 min in its fourth life, after three deaths among the blazes at the spawner (196, 70, 494), in two of them
+with a flee and a douse taking turns. Six of eight so.
+Three of the eight did it in their first life, which is what counts where nobody hands out a spare kit. The chests gave little of it: of
+the six, only fs4 had a rod among its first six that a death had passed over, and both that failed left theirs in the chests. What
+else is new against the two of four on `e736731d…` is that no life was spent going back for what a death dropped.
+fs7 is not counted: piglins killed it in the tunnel on the way at 9 min, and after that the probe, which should take it
+to the fortress, took it to where it had died, and up 115 blocks short (it fell 20 blocks down a cliff there, its second death, and was cut).
+
+Whole ways on the next build (`4cf20265…`, the code of `a8da9f7`) with the same probe and a golden helmet in both kits: three things
+changed at once (a wither skeleton shot as it comes, a blaze come to hand struck, the helmet), and none is told apart. ga1 had eight
+at 14.3 min without a death; ga4 six at 43.9 min in its third life; ga2 seven at 52.7 min in its fourth; ga3 six at 52.1 min in its third.
+ga5 had all six at 20.8 min in its first life, one of them in a chest, and died with the other five on the way to that one, in a hall of
+skeletons; it died three times more by 58 min without getting back to them.
+ga6 had six at 41.9 min in its second life. Five of six so, one in the first life.
+Here the chests did it: of the five, ga2, ga3 and ga4 held fewer than six without what a death had passed over in one.
+
+A cauldron no jump gets into. In the logs of the whole ways 75 of some 590 douses that went for a cauldron ended "still burning
+beside" it after 5 s; in fw24 three did, one on the way to its death. From a block under the cauldron's foot, or with a
+block in between, the bot jumped at its side until the fire had burned out; it now goes by a planned way to the cell over it
+(`4f3f5ca0…` before, `553d0b6c…` after, first lab, 3 bots set alight 8 times each): `nether_burn_lip` (the cauldron on the lip of
+a hole) 24 of 24 still burning before, 0 of 24 after, 7 ticks of fire damage a burn before and 3 after; `nether_burn_corner`
+(behind a corner) 24 and 0, 7 and 4. All alive on both.
+
+Skeletons alone are fought by an armed bot in armor up to six of them, where it ran from four (`553d0b6c…` before, `b0244f26…`
+after, first lab, 10 trials; fw21's last life is the case it is for). `skeletons_four` (four round a bot at 16 health on nether
+brick): all alive on both; before, ten dug in and no skeleton killed, after, 38 of 40 killed and one dug in, at a median of 17
+health and with 54 arrows taken to 8. `skeletons_three`, which neither runs from, the same on both.
+
+A target out of the sword's reach and no nearer for a second and a half is shot, three arrows at a time (`92d056f1…` before,
+`0fcc28c3…` after; first lab). In fq4 a bot stood under a skeleton 4.5 blocks off for 15 s and took four arrows. In
+`skeletons_pen` (two skeletons in a pen of fences), 10 trials: all alive on both, at a median of 9 health and ten
+dug in before, 16 and one after. In `nether_blaze_unseen` 8 of 10 alive before, 9 after. In
+`nether_blaze_hunt` 29 of 30 alive before and 28 after, with two rods in 21 and 14, so blazes are no longer shot so.
+
+A wither skeleton after the bot, in sight and within 14 blocks, is shot as it comes and struck at once when it is there, where
+the bot first fought back once struck (`8f9d1b7a…` before, `26a1ef49…` after). `wither_far1` (one from 13 blocks off), 10 trials:
+hurt in all ten before, at 17 health, unhurt in all ten after. `wither_far` (two): all alive on both, at a median of 9 and 14.
+`wither_two` (from 7 blocks) the same on both. Alive in 20 trials: `nether_wither` 15 and 16, at a median of 14 and 19, with a rod in
+6 and 10 (and in 10 trials before that 9 and 9, with a rod in 7 and 3); `nether_blaze_hunt` 19 and 20, with a rod in 16 and 19. Alive in 10: `nether_pillars` 10, 10; `wither_low2` 9, 9;
+`nether_magma_pack` 10, 10.
+
+A blaze come to hand while the hunt's bow is drawn gets the sword (`26a1ef49…` before, `80bb9953…` after; 10 trials). fs9's second
+death is the case it is for: twelve seconds with the bow up and three blazes beside it, no arrow loosed. `nether_blaze_opens` (the wall
+between the bot and two blazes opened once the bow is drawn): all alive on both, unhurt in 0 and 4, hurt 18 times and 10.
+Also in that pair `nether_blaze_close` 10 and 10 alive, `nether_pillars` 10 and 8; the build after held a longer flee before a
+douse as well, not kept (below).
+On the build with the sword alone (`4cf20265…`, the one the whole ways below were next run on) against `26a1ef49…`, 20 trials:
+`nether_blaze_opens` 20 and 20 alive, hurt 28 times before and 24 after, with a rod in 10 and 17; `nether_pillars` 18 and 17 alive;
+`nether_blaze_hunt` 19 and 18 alive, with a rod in 19 and 18.
+
+Milk drunk against the Wither at 12 health or below, with nothing near or coming (20 trials, a milk bucket in the pack on every
+build; `4cf20265…` twice without it, `468ad317…` with it). `withered_milk` (the Wither for 20 s and no monsters): 10 and 10 health at
+the end without, 18 with. `wither_low2_milk`: 18 and 19 alive without, 18 with; `nether_wither_milk`: 16 and 17 without, 18 with, a rod
+in 10 and 10, and 9. So it costs nothing in a fight; what it saves there (a bot dug in at 3 to 5 health with the Wither on) is too
+little to count. Drunk with a wither skeleton 4 blocks off or more (`917a5b58…`), `wither_low2_milk` had none of 20 alive. The first
+quarter of a second after a dig-in the engine refuses the drink, six times of ten.
+
+Tried and not kept, at a fortress or against what lives there. Wither skeletons and hoglins struck first once within 5
+blocks (`fd8e2737…`; the whole way as fw10, fw14: dead at 26.6 and 49.1 min without a rod, stopped in its third life): with
+no hoglins of an earlier run in the arena, `wither_two` 10 of 10 alive at a median of 8 health (9 without, 18 of 20),
+`wither_low2` 18 of 20 (20 of 20 without). Three blocks of reach in place of 2.8, a shield raised between blows, and a
+flee from 12 health with a blaze or a ghast about: no difference in 10 trials each of three or four cases. A hunt
+that shoots the blazes in sight before nearer ones behind walls (`4000e4ea…`): in `nether_blaze_unseen` no trial of 10 with
+two rods, against 3 (`fd8e2737…`). A hunt that gives a blaze out of sight up after 5 ticks, not 60 (`faa4a92b…`, against `0fcc28c3…`; alive,
+10 trials): `skeletons_pen` 10, 10; `nether_blaze_unseen` 9, 9; `nether_blaze_hunt` 9, 8 (two rods in 6, 2, and in 7 on
+`92d056f1…`). Fighting from an open shaft three deep, reflexes off (`0fcc28c3…`, `pit_*`, 5 trials): alive in 15 of 15 when told to
+attack every 2 s, against 9 of 15, but with some ten kills among 45 monsters, and no arrow or fireball hit even without
+attacks, so it says nothing of those; not built. From a niche beside the foot of such a shaft, by a probe that strikes
+what comes in reach (`8c3c4103…`, three mixes of blazes and skeletons, 5 trials of 2 min each): unhurt in 15 of 15, and
+no rod: three blows at a wither skeleton in all, nothing else came down. A place to heal, not to hunt from; not built.
+A flee that runs out of sight of those that shoot before it digs in (`d1489017…` before, `4f3f5ca0…` after, 10 trials; it
+ran so 34 times): `nether_pillars`, `nether_wither`, `nether_blaze_hunt` 9, 9, 9 alive before and 9, 8, 9 after, at a median of
+18, 17, 20 health and 15, 16, 14, with 6, 7, 16 rods and 12, 6, 14.
+Three ways of hitting back that the deaths of fx1 and fx5 asked for, and whose cases showed nothing for it. At what strikes the
+bot in the hole it is digging (`e736731d…` before, `0cdcf8a8…` after): it came up twice in 30 trials of `nether_blaze_close`,
+`nether_pillars` and `nether_wither` (10, 9, 9 alive before; 10, 8, 10 after). At a blaze in reach from behind the shield
+(`3cabaffa…`, `58c45dad…`; it came up in 11 blocks): `blaze_one_shield`, `nether_blaze_close`, `nether_pillars`,
+`nether_blaze_hunt` 10, 10, 8, 10 alive before and 10, 10, 9, 10 after, 19 rods and 19. On the way to a cauldron
+(`58c45dad…`, `8a32b675…`; 13 blows): `nether_burn_cube` (a magma cube at a bot six blocks from its cauldron) 20 of 20 alive on
+both, at a median of 20 health.
+Blows at what is within three blocks of the eyes, as a player's reach, in place of 2.8 from the feet (`e736731d…` before, `e6b88e94…`
+after, 20 trials): `wither_two` 19 and 20 alive, at a median of 9 health on both, `nether_wither` 16 and 15. More kills (19 and
+40 in all), no fewer blows taken (99 and 110), fewer rods (15 and 10).
+A fence in the side of a hole not counted as a wall, dug out and a block put there (`8f9d1b7a…` before, `478f3c39…` after; second
+death of fx1; 10 trials, alive, unhurt): `nether_hole_fence` (two angry blazes behind it) 9, 6 and 10, 0;
+`nether_hole_fence_low` (at 7 health) 9, 6 and 10, 1; `nether_blaze_close` 10, 9 both; `nether_pillars` 9, 1 both;
+`nether_dig_fences` (a layer of fences under the floor it digs in) 7, 0 and 3, 0. The digging out never came up. Blazes
+behind stairs (`nether_hole_stairs`) did not hurt the bot on either build.
+A flee that a blaze at hand keeps from a cauldron for a second and a half after it is off (`26a1ef49…` before, `80bb9953…` after;
+fs9's first death, 13 turns of flee and douse): in `nether_burn_blazes` (alight at 9 health, three blazes at hand, a cauldron three blocks
+off) the two took turns 76 times before and 54 after in 30 trials, 24 and 26 alive.
+
+A flee straight up that is not begun anew in the air, nor within two seconds (`9f496341…` before, `92d056f1…` after;
+second lab): the 43 s of hopping were not seen in a scenario on either build. `nether_slot_blaze` (a blaze at hand behind
+bars, up the only way), 5 trials: alive in all; before, each got out with a pillar and ran in the open at 1 health, after,
+each was walled in. `nether_ledge_pillar` 10 of 10 alive on both, `nether_blaze_hole` 10 of 10 on both.
+
+Placing a block right after another use (`3b44fe76…`; the engine refuses a use within 10 ticks of the last, and the
+refused ones were counted as tries): `nether_up_caves` (a climb through two caves, its sides walled as it goes),
+first lab, 10 trials: up in all ten before and after, with "placing failed" 40 times and "pillar jump did not rise"
+20 times before (`4f4ebbb8…`), none after, in 32 s against 35. Of two runs of the whole way on
+it, fw4 had its 6 rods in 19.9 min from the portal's place, in one life (the first to get them; fw2 had no such
+"placing failed" either, so the change is not shown to be why). fw5 stood in its first life from 12 to 27 min, when
+it was stopped, in the fight reflex: on a cauldron in a slot one block wide, at (218.5, 69, 497.2), by a blaze in
+the next room at (218.5, 68.2, 499.0), the lip of the room's ceiling between their eyes. From its eyes to the blaze's
+feet was 3.0 and it strikes from 2.8; it did not walk nearer, and the blaze did not hurt it. With the fight let go after 15 s without a blow from
+anything, and the attack given up after 10 s without a step or a hit (`88c67904…`; `3b44fe76…` before), the same
+shape with a husk (`husk_under_lip`, first lab): the goto still waiting at 60 s in 10 of 10 before, done in 10 of 10
+after. 10 trials each, alive before and after: `nether_ledge_pillar` 10, 10; `nether_ledge_run` 2, 5;
+`nether_magma_pack` 10, 10; `nether_wither` 8, 9; `wither_low2` 10, 9; `pillar_offcentre` 10, 10; `zombies4_iron` 10, 10;
+in the third lab `hunt_ledge_pig` and `hunt_enderman_iron` 10, 10 (jobs done 10, 10 and 9, 9), `nether_enderman_shore`
+8, 10, `nether_enderman_moat` and `nether_enderman_ledge` 10, 10, `nether_blaze_hunt` 9, 9 (2 rods or more in 6, 4).
+The `3b44fe76…` column is also the first count on the build that lands before it plans (4, 9, 10, 10 and 10 on
+`74f79d46…` for the ledge run, `nether_wither`, `wither_low2`, `nether_magma_pack` and the ledge pillar).
+
+A hole dug beside another one, open to that side. fw6 (`3b44fe76…`, the whole way above) died in its first life at
+12 min on the way: at (205, 28, 473), with skeletons about, it dug in eight times in 32 s, each time beside its own
+last hole, took the hole for open and left it again, and was shot down between. With the open sides walled after the
+cap (`632241fa…`; `88c67904…` before), second lab: `digin_beside_hole` closed in at the end 0 and 10 of 10;
+`digin_zombie_3`, `_6`, `_9` and `digin_cauldron` all alive both ways, `nether_blaze_hole` alive 8 and 10 of 10,
+`pack_unarmed` 25 and 24 of 30. fw6 was then stopped in its second life, as the build was known to be at fault.
+
+Resting in a dug-in hole until health is full, eating on the way, was not kept (`cbf80992…` against `aeb7dd21…`, third
+lab, 10 trials each): `nether_wither` survived 8 before and 7 after, with rods in 6 trials before and 1 after,
+`wither_low2` 10 and 9.
 
 At hall height (`71192e43…`, a walled pocket at the height of the fortress's upper bricks, 40 blocks
 from six fortresses no probe had dug at, toward (0, 0), then the obtain for 15 min): no rods (eo34 had
@@ -832,6 +1186,413 @@ the case it was made for: a target at y 35 passes `y < 35`, and the lava sea at 
 feet, past the three the lava check reaches; the two deaths behind it (y 35, 36) would have passed it
 too. What these eight show is only that this filter made no difference.
 
+How the eight that died in or beside the lava sea from that start got there (eg71, eg73, eg83, eg87,
+eg88, eg91, eg94, eg97; the decision log's positions and the server log's lines over the last minute):
+four (eg71, eg83, eg88, eg94) stepped into it within 1 to 7 s of an attack starting (`hunt: after the
+nearest enderman`), no hit just before, after the hunt's own paths had brought them down near its
+shore; two fell into it from 15 and 18 blocks up in a flee (eg91) and a fight with magma cubes (eg97);
+two died fighting magma cubes on the shore at y 32 to 33 (eg73, eg87). The attack follows the game's
+own navigation.
+
+On `0f79add9…` (an attack stops and fails when the next two blocks the bot moves into, or toward the
+target before it moves, hold lava, fire or magma at the body or feet or as the first thing under a
+drop of up to 8; a hunt lets that target go without counting it as one got away): scenarios
+`nether_enderman_moat` (an enderman on an island in a lava pool two deep, one more on the bot's side,
+90 s) and `nether_enderman_ledge` (the bot 5 up on a shelf, lava two deep at its foot, the enderman on
+the floor past it, 60 s), 10 trials each against `03486fcf…`: no bot was hurt by lava in either, on
+either build (moat: pearls in 2 trials against 0, the attack stopping at the pool every time on
+`0f79add9…`; ledge: none on either). The arenas do not make the game's navigation walk into lava as
+the forest did. In the warped forest, the probe as above: 12 pearls in eg101 (8.9 min), eg102 (7.4),
+eg105 (11.6) from (-47, 58, 18), eg103 (10.5) from (-49, 57, 19), eg107 (9.4) from (-50, 56, 12), and
+13 in eg104 (14.3) and 12 in eg108 (11.9) from (-144, 35, 16), about 100 blocks west at the lava sea's
+edge (lava 4.6 blocks off, magma 1.4; no lava-free start a further 24 blocks away was found among the
+candidates); eg106 died at 3.2 min from (-49, 57, 19): the hunt went to ground at 11 health with an
+enderman near, and the enderman struck the bot four times from beside its hole while the reflexes,
+the bot being closed in, counted no threat and it rested; eg109 died at 8.3 min from (-144, 35, 16)
+with 8: on the shore at y 32 an enderman's hit put it into the lava as the attack stopped for it
+(`lava or fire on the way to the target`), and it burned after climbing out. 12 or more in 7 of 9
+within 15 minutes, two deaths, against 3 of 8 and two on `03486fcf…`.
+
+On `ad5a4206…` (that, and a bot closed in that an entity hit within 2 s counts the monsters round it
+again, so the fight reflex answers rather than the rest), four more: 12 pearls in eg111 (13.9 min) and
+eg112 (15.7) from (-47, 58, 18); eg113 died at 0.3 min from a new start at (-148, 41, -61), falling
+10 blocks into lava in a fight with a piglin; eg114 died at 4.7 min from (-144, 35, 16), fighting an
+enderman on the shore. On `0812b0f6…` (not kept, branch `shelved/hunt-shore`: a hunt also passes over
+a target with lava, fire or magma within two blocks sideways, at its feet or up to four under):
+12 pearls in eg122 (13.1 min) from (-47, 58, 18) and eg123 (11.4) from (-144, 35, 16); eg121 gave up
+with 5 at 13.6 min; eg124 died at 7.9 min from (-148, 42, -61): with every enderman near passed over,
+the obtain prospected for a warped forest again, its path bridged over the lava sea, and it burned
+fighting piglins there. 2 of 4.
+
+Scenarios, 10 trials each, `03486fcf…` against `ad5a4206…` (survived, unhurt): `spider_armed` 10, 0
+and 10, 0; `zombies3_iron` 10, 0 and 10, 0; `zombies4_iron` 10, 10 and 10, 9; `skeleton_close` 10, 10
+and 10, 10; `cave_hall_unarmed` 4, 4 and 5, 5; `hunt_enderman_iron` 10, 4 and 10, 8; `enderman_angry`
+6, 5 and 8, 6; `zombie_cave` 10, 10 and 10, 10; `digin_zombie_3` 10, 8 and 10, 10; `digin_zombie_6`
+10, 9 and 10, 10; `camped` 10, 5 and 10, 3; `rest_hurt_goto` 10, 10 and 10, 10; `blaze_pack_pillbox`
+10, 2 and 10, 1; `nether_blaze_hunt` 10, 4 (rods in 9 trials) and 9, 1 (in 7); `nether_lava_pool` 10, 4
+and 10, 4. In `nether_blaze_hunt` the attack stopped 69 times: the fireballs' fire on the floor counted
+as danger. So the attack now stops for lava only (fire and magma are walked through or on). Against
+`37a71612…` (lava only, and the target filter above): `nether_blaze_hunt` 8, 1 (rods in 4) and 10, 0
+(in 8); `blaze_pack_pillbox` 10, 2 and 10, 2; `nether_wither` 4, 0 and 2, 0; `nether_blaze_close` 10, 5
+and 10, 6; `hunt_enderman_iron` 10, 8 and 10, 9; `enderman_angry` 3, 2 and 3, 3; `nether_enderman_moat`
+9, 9 (pearls in 0) and 10, 9 (in 2). The attack did not stop once there. `03486fcf…` gave 6, 5 and
+3, 2 in `enderman_angry` one batch apart: at 10 trials these differ by chance as much as by build.
+
+On `5ef8bd69…` (811050d: the attack stops for lava only, and the closed-in rule), eight more, four
+from each of two starts. From (-47, 59, 18): 12 pearls in eg131 (7.4 min), eg135 (7.0) and eg136
+(11.2); 10 in eg132 at 20 min, alive. From (-144, 35, 16) and (-148, 42, -61): 12 in eg133 (17.2);
+eg134 died at 2.0 min, falling from a bridge a hunt's path built over the lava sea (`not where the
+step starts`), as eg124 had; eg137 (0.4 min) and eg138 (1.2 min) died to piglins (arrows, then lava;
+blows while digging in). 4 of 8 with 12, three deaths. On `aa943172…` (also: no bridge where lava
+is the first thing under it, down to 32 blocks): 12 in eg141 (17.2 min) and eg142 (16.5) from
+(-47, 59, 18) and eg144 (11.5) from (-144, 35, 16); eg143 died at 3.4 min from there, having dug in at
+the shore's height with an enderman near and fled out of the hole into the lava. On `025ea3da…` (also:
+in the Nether a golden piece is worn over any other in its slot), with golden boots in the pack, from
+the western starts only: 9 in eg151 and 7 in eg153 at 20 min, alive, from (-144, 35, 16); eg152 died at
+1.6 min from (-148, 42, -61), the boots worn: the fight reflex struck piglins, which it counted as
+threats, and they killed it; eg154 died at 0.7 min there, a fight with a magma cube ending in lava.
+
+Scenario `nether_piglin_gold` (three piglins round a bot in iron with golden boots in the pack, 60 s,
+10 trials; survived, unhurt): `03486fcf…` 6, 0 (iron boots kept: 2 points beat gold's 1);
+`025ea3da…` 10, 7; `45168b2f…` (a piglin counted as a threat only when it is after the bot, as an
+enderman is) 9, 9, the one death to a hoglin 6 s in. `nether_hoglin` 8, 0; 10, 1; 9, 1.
+On `45168b2f…` (139abbe), golden boots in the pack, the western starts again: eg161 gave up with none
+at 6.6 min from (-144, 35, 16), six attacks timing out walking after endermen it did not reach; eg163
+had 4 at 20 min there, alive; eg162 died at 14.4 min with none from (-148, 42, -61) (a ghast's
+fireballs, three flees from an angry enderman); eg164 died 4 s in at y 24 under a new start at
+(-49, 65, -20) that the probe chose with lava more than 8 blocks off but under it (the probe's, not
+counted). From the western starts on the builds with the attack stopping for lava: 12 in 4 of 11 in
+iron (eg104, eg108, eg133, eg144), and in 0 of 7 with golden boots (eg151 to eg163). The boots took
+the armor to 14, under the 15 (`kArmorAgainstDeadly`) at which a bot stands and fights an angry
+enderman: eg161 and eg162 fled endermen at full health (`none -> flee (hp 20 ... deadly ...)`), and
+eg161 to eg163 were each stopped by digging in while fleeing. So the Nether's gold is now the
+helmet only (a golden helmet gives 2, as iron's does). From (-47, 58, 18) and its neighbours, 12 of 14. On `2ca22497…` (the helmet only), a golden helmet in the pack, from (-144, 35, 16): 12 pearls in
+eg171 (12.5 min), eg172 (10.1) and eg174 (10.4); eg173 died at 9.7 min with 5, an enderman's hit on the
+shore putting it into the lava as the attack stopped for it. No piglin hit any of the four. 3 of 4,
+against 4 of 9 in iron from that start.
+
+On lab 2, `03486fcf…` against `2ca22497…` (survived, unhurt; 10 trials): `nether_piglin` (three
+piglins, no gold) 7, 0 and 8, 0, the piglins counted as threats once after the bot (`threats` 1 to 3 in
+the fight reflex's lines); `nether_piglin_gold` (a golden helmet in the pack) 9, 0 and 10, 10. The
+reflex set on `2ca22497…` alone: `spider_armed` 10, 0; `zombies3_iron` 10, 0; `zombies4_iron` 10, 7;
+`skeleton_close` 10, 10; `cave_hall_unarmed` 6, 5; `hunt_enderman_iron` 10, 6; `enderman_angry` 4, 3;
+`zombie_cave` 10, 10; `digin_zombie_3` 10, 8; `digin_zombie_6` 10, 10; `camped` 9, 3;
+`rest_hurt_goto` 10, 10; `blaze_pack_pillbox` 9, 2; `nether_blaze_hunt` 9, 0 (rods in 7);
+`nether_lava_pool` 10, 4: within what `03486fcf…` gave over its two batches above, but for `camped`
+and `blaze_pack_pillbox` one death each, where it had none.
+
+**The fortress again, and fire** (`probe_f.py` from (208, 70, 496) beside the spawner, three
+cauldrons, on `2ca22497…`, first lab): fr1 to fr4 all died, at 4.5, 14.5, 4.1 and 1.9 min, holding at
+most 1, 4, 3 and 0 rods (the probe had printed the count after the respawn; it now prints the most
+held). Of their hurts 73 were FireTick and 12 Fire, against 21 blaze fireballs, 23 arrows (fr2) and a
+few blaze blows and Wither: no change from the rate of the builds before (about a quarter with all
+six). Then the same four with `effect <bot> fire_resistance` given by a command for the whole run
+(a debug ceiling test, not something a bot can do): fr5 had 7 rods at 17.8 min, fr7 6 at 11.0 and fr8
+6 at 4.5, alive; fr6 died at 3.4 min holding 4, struck by blazes (7 blows) and a wither skeleton. No
+fireball hit any of them. Burning kills there first; then wither skeletons, arrows and blaze blows. Piglins barter a potion of fire resistance (3
+minutes; drinkable or splash, each weight 8 of 469 in the server's `piglin_barter` table, so about one
+in 29 gold ingots).
+
+With potions in the pack (two drinkable, two splash, fire resistance for 3 minutes, as bartered),
+taken by the hunt once a blaze is within 24 blocks and by the douse before anything else: on
+`b5631375…` fr10 had 8 rods at 4.3 min (2 potions) and fr11 7 at 15.5 (4); fr12 died at 2.7 min to 21
+skeleton arrows (1 potion, 1 rod); fr9 sat 9 minutes in holes at 7 health and got none: the potion
+brought to the hotbar had taken the food's place, so it could not eat and with hunger 17 did not heal
+(2cba5fd; fr15 ate four times after a potion). On `c7217fbd…` (2cba5fd's code) fr13 had 6 at 6.9 min (3 potions); fr14 (1.3 min, 3
+held), fr15 (12.0 min, 5 held, 4 potions) and fr16 (2.8 min, 3 held) died: fr14 and fr15 of the Wither
+in a hole their flee dug (21 Wither hurts and 11 blows by wither skeletons on fr15), fr16 struck by
+blazes among six monsters. With potions, all six in 3 of 8, against 3 of 4 under the command's effect
+and about a quarter with neither, not a difference these counts show; but deaths fell, 5 of 12
+under the effect either way against about three in four from ef25 to fr4, and burning killed none.
+The three that got all six took 2, 3 and 4 potions, about one for each 3 minutes at the fortress:
+at one potion in about 29 gold ingots bartered, some 90 ingots a run.
+Of the nine deaths from fr1 to fr16, six came holding 3 to 5 rods (fr2, fr3, fr6, fr14, fr15, fr16)
+and three holding 0 or 1 (fr1, fr4, fr12), so most were lost with a part of the haul in the pack.
+fr6 and fr16 died alike: each had dug in while fleeing beside the spawner 53 and 46 s before,
+was sent again at 20 health, and among 4 to 7 blazes within 3 blocks fled without moving off its
+cell (only jumping) while blazes struck every second, 20 to dead in 5 to 8 s.
+
+Bots that went through portals they built by the Overworld's spawn came out in the Nether at
+(5, 46, -2) and (-4, 39, 12) (ee15 and ee16, 2026-12-08). From (0, 64, 0) there, `locate` gives a
+warped forest at (-96, 32, -32), 101 blocks off (the pearl probes' forest start is on its nylium), and
+a fortress at (-288, 480), 559 blocks off. `locate` does not give the nearest: from (100, 15, 180) it gave a warped
+forest at (4, 64, 84) and before that (12, 67, 76), about 84 and 77 blocks from (0, 0).
+
+Lava pools with one drinkable potion of fire resistance in the pack (5 trials each, first lab):
+`nether_lava_pool_potion` 5/5 alive on both `3206036c…` (2cba5fd) and `f783d235…` (the douse drinks no
+potion in lava and a bot under the effect counts as burning there); `nether_lava_pool4_potion` (two
+deep, 200 s) 0/5 on both, dead when the 3 minutes ran out: on `3206036c…` the reflexes let the bot be
+once the effect was on, on `f783d235…` the douse tried to step out and found no ground beside it, as
+without a potion. In both the potion was taken as the bot came down into the lava, before its feet
+were in it.
+
+The reflex set on `3206036c…` (2cba5fd), second lab, 10 trials (survived, unhurt): `spider_armed` 10,
+1; `zombies3_iron` 10, 0; `cave_hall_unarmed` 4, 2; `enderman_angry` 2, 2; `camped` 9, 3;
+`rest_hurt_goto` 10, 10; `blaze_pack_pillbox` 10, 2; `nether_blaze_hunt` 7, 1; `nether_lava_pool` 10,
+4; `nether_piglin_gold` 10, 10. The two lower than on `2ca22497…` again, paired: `cave_hall_unarmed`
+4 on `2ca22497…` and 7 on `3206036c…`, `nether_blaze_hunt` 10 and 9: chance.
+
+From the walled pocket at (100, 70, 180), 135 blocks from the nearest warped forest, on `2ca22497…`
+(second lab, three cauldrons): eg181 to eg184 all died on the way, prospecting for warped nylium, at
+13.2, 10.0, 12.3 and 4.8 min: three among magma cubes (50 blows in all; eg181 climbed out of lava and
+burned, eg183 burned fleeing them), eg182 fell to its death from 18 health after one (the prospect's
+legs keep to the bot's height, y 75 there, and bridged 6 to 10 blocks a leg over open drops), eg184
+under a ghast's fireballs. 0 of 4, as before.
+
+The same pocket 55 blocks lower, at (100, 15, 180), on `f783d235…` (lab server): eg191 to eg194 all
+lived 25 minutes and held no pearl. The legs at y 15 run through solid netherrack and the path digs
+them: each bot broke some 1555 netherrack and wore out its diamond pickaxe. In eg191 the prospect ended
+after 7.9 min with "no warped_nylium in sight after 8 legs of 32 blocks at y 15" (eight legs of 32 to
+128 blocks, some 640 blocks dug, the first six east and south of a forest north-west); the hunt that
+followed walked its search legs through the rock, saw an enderman 43 blocks off after 9 min more, and
+five of its attacks there ended "target down" (the target dead or gone after a hit) with no pearl held
+(lava all round: "let the enderman go, lava on the way" 20 times); then, its pickaxe gone, it dug in
+under a ghast's fireballs and its attacks timed out. eg192 to eg194 never had nylium or an enderman in
+sight. At y 15 the spiral's length, not the height, spent the pickaxe.
+
+From a walled pocket at (5, 46, -2), where ee15's portal came out (`probe_g.py`, 25 minutes, three
+cauldrons, no gold, first lab), on `f783d235…`: eg205 to eg208 all lived and ended with 2, 6, 0 and 12
+pearls. The forest is at hand: eg205 and eg207 found warped nylium in sight at (3, 31, 14) and
+(-25, 51, -8), and all four met endermen. The misses were attacks that "timed out" at 60 s each (13,
+8, 12 and 6 a run; eg207 spent its last 15 minutes on them, 7 to 12 blocks from endermen it never hit;
+one plan up to such a one had eight ascending steps) and endermen let go for the lava before them. On
+`01925715…` (the chase below): eg209, eg210 and eg211 died at 1.9, 0.9 and 0.6 min with none, eg212
+had 12 at 15.8 min. So 12 pearls in 1 of 4 before and 1 of 4 after, with no death before and three
+after. eg209 died of a ghast's fireballs. eg210 went down into lava at (-8, 35, 22) two seconds into a
+goto to (-11, 32, 26) that followed a kill (by the order of the job, the collect going for the drop,
+some 15 blocks down); eg211 was in the lava at (-1, 31, 19) after nine attacks stopped by lava
+ahead, the last at an enderman 3 blocks off. Whether the new chase had a part in it is not
+known: it ran once in those three (eg210, on a climb that ended in a kill 12 s later). What killed
+eg210 and eg211 once in was the climb out (below).
+
+A hunt's chase that gets no nearer for 8 s now goes by the bot's own path. `hunt_ledge_pig` (a pig in a
+pen five blocks up, 150 s): the pork in 0 of 5 trials on `f783d235…`, 3 of 5 on `99834b5d…` (the climb
+ended 3.5 blocks off, under the pen), 10 of 10 on `90b4f5b3…` (it ends 2.5 off), 5 of 5 on
+`01925715…` (a target that teleports starts the watch over). `hunt_search_cow` 5 of 5 on
+all; `hunt_enderman_iron` a pearl in 5, 2 and 4 of 5 on `f783d235…`, `99834b5d…` and `01925715…` (the
+misses on `99834b5d…` killed three or more and no pearl fell).
+
+**A hunt in a hole with a crowd at its mouth.** The server log of fr6 (2026-12-10) shows what
+killed it: dug in beside the spawner, sent again, 26 arrows with no clear shot, then "walking nearer"
+broke its cap among 13 monsters. `nether_blaze_hole` repeats it: eight angry blazes round the mouth of
+a capped shaft three deep, the hunt sent six times at 30 s, 180 s. Alive of 10, and rods in all:
+
+| Build | Alive | Rods |
+|---|---|---|
+| `f783d235…` | 1 | 3 |
+| `c208d689…` (out by a tunnel) | 5 | 6 |
+| `8433d686…` (and closed in up to 144 cells, not 48: in its second tunnel the flee had taken the bot up through the roof) | 8 | 7 |
+| `fb2ced20…` (and on the same way, not round in its own tunnels) | 9 | 7 |
+
+(An earlier form of the case, the rock only 3 blocks round the shaft and the hunt sent every 15 s,
+gave 3 alive of 10 on `f783d235…` and 3 on `8a259936…`, a flee that capped a shaft at once with blazes
+at hand and did not start its path over for the same goal: no difference, not kept.)
+
+At the fortress it made none: fr17 to fr22 on `fb2ced20…` (as fr1 to fr4: (208, 70, 496), three
+cauldrons, no potions, second lab) had all six rods in 1 of 6 (fr18, 5.1 min); the other five died at
+4.9, 5.4, 2.2, 1.6 and 6.4 min having held 3, 2, 0, 1 and 5. fr17 came out of a hole with a blaze 7
+blocks off and nine monsters round it, wither skeletons and skeletons with them (the tunnel counted
+only blazes then; it counts all monsters since, from `1b933bb2…`); fr19 withered and then was shot;
+fr20 failed to cap its hole under three fireballs ("the bot is standing in that spot") with 11
+monsters about; fr21 stood 45 s behind its shield while two threats became six, failed to cap its hole
+the same way, and was struck down in it by blazes, the flee starting a path to the same place over
+each half second as in fr6; fr22 died to zombie pigmen.
+
+**Out of lava.** A douse that climbed out of lava ended "climbed out" at the top of a jump, stopped, and
+the bot fell back in: eg211 five times over, a block from the shore. And in lava deeper than it stands
+a simulated player sinks: over 60 ticks (`/kr debug rise*`, two blocks up in a pool six deep) 0.04
+blocks a tick with no input or with jumps (a jump lifts it 0.8 off the floor), held level by
+`simulateWorldMove` straight up at either speed, and up 0.04 a tick with 0.04 added to its vertical
+velocity each tick, what the douse does now (DESIGN 8.1). Alive of 5:
+
+| Case | `f783d235…` | `d189c0dd…` (ends on ground, shore up to 5 off) | `215a4c06…` (and swims up) |
+|---|---|---|---|
+| `nether_lava_hole` | 5 | 5 | 5 |
+| `nether_lava_pool` | 5 | 5 | 5 |
+| `nether_lava_pool4` (two deep, the shore 4 blocks off) | 0 | 0 | 5 |
+| `nether_lava_pool6` (6 off) | 0 | 0 | 0 |
+
+Six blocks is past what 20 health lasts at this pace (2 health each half second).
+
+At the top of a hop over the lava the douse turned to a cauldron on the shore (three of ten sank on the way
+there). `nether_lava_shore` (10 trials): `f783d235…` 0 alive, `215a4c06…` 7, `9617243d…` (no cauldron begun
+while climbing out) 6, its four deaths under the top of a left-over cauldron two blocks over the lava that
+it took for the shore. On `9617243d…` `nether_lava_hole` and `nether_lava_pool` 10 and 10;
+`nether_lava_pool4` on `215a4c06…` 10 (0 of 5 on `f783d235…`).
+With only a shore at most a block over the lava's top headed for (`1cc581b1…`, third lab):
+`nether_lava_shore` 10, `nether_lava_hole`, `nether_lava_pool` and `nether_lava_pool4` 10 each,
+`digin_zombie_3` and `camped` 10 each.
+
+Lava let into the bot's own tunnel (`nether_lava_tunnel`, first lab, 10 trials; as eg202 died after pearls, standing
+still in it, "no ground beside the fire to step onto"): 0 alive on `de445eb8…`, `3c29cc1f…` (a way back through
+the lava) and `b0b71308…` (to a cell away from it): through lava a bot walked a block a second and the lava came
+faster. On `f687987a…`, which puts blocks in the lava beside it and waits for the rest to run off (2 s): 10, 16 to
+18 health left. `nether_lava_shore`, `nether_lava_pool`, `nether_lava_pool4`, `nether_lava_hole` and
+`nether_burn_hall_carry` 10 each on it. (`3c29cc1f…`, `b0b71308…` and `f687987a…` also hold the two blaze
+changes above, not in the repository; what is there builds `570f374b…`, not run on these.)
+
+Pearls from the portal's place (`probe_g.py`, (5, 46, -2), `d076e881…`, second lab, 25 min): eg201 12 in 12.4 min,
+no death; eg202 dead at 10.0 min with none, as above; eg203 stopped by hand at about 10.5 min, alive.
+
+With the lava wall (`f687987a…`, first lab, 25 min): eg211 dead at 15.7 min with none: beside lava for an
+angered enderman across it, hit from 16 to 9, in the lava, then burning, its three cauldrons used up; eg212 12
+in 22.3 min and eg213 12 in 8.2 min, no death; eg214 dead at 4.5 min with none, among magma cubes (up to 18
+monsters within 16 blocks) at (30, 32, 52), hit from 16 to dead in 8 s while it fled. eg215 dead at 2.5 min with
+none, at (32, 32, 45), by a ghast's fireballs and then magma cubes; eg216 12 in 8.6 min, no death. Twelve in
+3 of 6. Blows from magma cubes 62 in the first five, from endermen 29.
+
+With up to four lives (`c1bc71ec…`, third lab; a dead bot is put back at (5, 46, -2) with a spare kit by command, goes
+for what it dropped and takes the obtain up again): gl1 12 in 18.3 min and gl2 12 in 16.3 min, both in one life;
+gl3 none in 43 min and five deaths (four in the Nether, at least three of them in the lava sea after endermen; it held
+6 at most); gl4 12 in 16.3 min and gl5 12 in 11.7 min, in one life; gl6 12 in 17.0 min with one death (in the lava
+at 100 s). Twelve in 5 of 6.
+
+Stepping back from lava for an angered monster across it and waiting there (not kept; `f687987a…` before,
+`77f905c6…` with it, second lab, 10 trials, alive): `nether_enderman_shore` 9, 9; `nether_enderman_moat` 10, 10;
+`nether_enderman_ledge` 10, 10; `hunt_enderman_iron` 10 (job done in all), 10 (done in 6); `enderman_angry` 6, 6.
+None of them makes a bot die as eg211 did.
+
+Magma cubes fought rather than run from when there are many (counted like silverfish; not kept): five of any size
+round the bot (`nether_magma_pack`, first lab, 10 trials, alive) 10 without (`570f374b…`, nine dug in at the end),
+8 with (`a2f6e068…`).
+
+**Beside the spawner, 2026-12-10 (all figures 10 trials unless said).** Reflex cases, alive,
+`f783d235…` then `9617243d…` (a capped hole tried again when the bot is thrown up into it, the climb out
+of lava; second lab): `spider_armed` 10, 10; `zombies3_iron` 10, 10; `zombies4_iron` 10, 10;
+`skeleton_close` 10, 10; `cave_hall_unarmed` 6, 4; `hunt_enderman_iron` 10, 10; `enderman_angry` 4, 5;
+`zombie_cave` 10, 10; `digin_zombie_3` 10, 9; `camped` 7, 10; `rest_hurt_goto` 10, 10;
+`blaze_pack_pillbox` 8, 10; `nether_blaze_hunt` 9, 9; `nether_fire_pit` 10, 10; `nether_enderman_moat`
+10, 9. On `9617243d…`, first lab: `nether_blaze_hole` 8 and then 10, `hunt_ledge_pig` the pork in 8.
+
+`9f5c4dc2…` adds a limit on blocking fireballs (5 s, then 4 s without; fr20 and fr21 had spent 84 of 125 s
+and 69 of 90 s of their lives blocking), a flee from 12 health rather than 8 with a blaze, zombie pigman or
+wither skeleton about, and a fight begun with a wither skeleton that comes, before it hits. Against
+`9617243d…`, first lab: `nether_wither` 6 alive against 7, rods in 2 trials against 3; `nether_blaze_hole`
+10 against 10, rods in 1 against 3; `nether_blaze_hunt` 9 against 8, rods in 0 against 6 (it fled at 12 and
+dug in; the case does not send the hunt again).
+
+Fortress probes as fr17 to fr22 ((208, 70, 496), three cauldrons, no potions): on `9617243d…` fr23 and
+fr24 died at 10.8 and 10.9 min to wither skeletons, having held 3 and 2. On `9f5c4dc2…`:
+
+| Run | End | Rods held | Run | End | Rods held |
+|---|---|---|---|---|---|
+| fr31 | dead 4.1 min | 0 | fr41 | dead 4.1 min | 2 |
+| fr32 | dead 12.4 | 5 | fr42 | dead 4.4 | 2 |
+| fr33 | alive 12.0 | 6 | fr43 | dead 14.0 | 5 |
+| fr34 | alive 20.1 | 3 | fr44 | alive 13.4 | 7 |
+| fr35 | alive 16.0 | 6 | fr45 | dead 15.7 | 4 |
+| fr36 | dead 1.5 | 3 | fr46 | dead 4.1 | 0 |
+
+All six in 3 of 12, alive 4 of 12, against 1 of 6 on `fb2ced20…`: no difference these counts can show.
+Burning was the most of five of the eight deaths (fr32, fr36, fr41, fr42, fr46). A cauldron did not help
+there as the counts of "put the fire out in a cauldron" say: over 46 such douses nine took 4.9 s or more,
+which is as long as the burn lasts by itself (1 health a second), and five more ended "still burning beside
+the cauldron" after 5 s; the median is 1.6 s.
+
+Fought from the dead end of a corridor one wide and two high (`nether_corridor`: three blazes in front, two
+wither skeletons and a skeleton behind, the hunt sent again every 30 s, 150 s; third lab):
+
+| Build | Alive | Rods |
+|---|---|---|
+| `9617243d…` | 8 | 8, in 6 trials |
+| `c20d31ea…` (the hunt stays in and comes back to it) | 7 | 5, in 3 trials |
+| `940ea1b4…` (and the fight reflex does not walk out) | 9 | 3, in 2 trials |
+
+Bots in it were unhurt until they walked out. From the same dead end with a cauldron of water to stand in
+(`nether_nest`, `abcde9cf…`) 10 alive, six unhurt, and one rod in all: the blazes drew off to 20 blocks and
+the bow had no clear shot out of the corridor. Safe cover has so far always been cover without a shot.
+
+**Why the cauldron did not put it out.** It was never in it: the hollow of a cauldron is 0.75 wide and a body
+0.6, and a bot that walked to its middle at full speed went past it each time and stood on the rim, the feet
+at the cauldron's top, until the fire had burned out. The fast douses were those that happened to drop in.
+Cases that set a bot alight eight times a trial, 16 s apart (5 trials, 40 burns each; the hits of `Fire` and
+`FireTick` a burn took, the same in all 40):
+
+| Case: where the water is | `1cc581b1…` | `d186b166…` (slower the nearer the middle) | `688c1497…`, `dccc1708…` (a way that ends beside it; the roof over the rim broken) |
+|---|---|---|---|
+| `nether_burn_none` (nowhere) | 8 | | |
+| `nether_burn_near` (2 blocks off) | 8 | 1 | 1 |
+| `nether_burn_far` (6 off) | | 3 | |
+| `nether_burn_step` (4 off, a block up) | | 8 | 3 |
+| `nether_burn_hall` (3 off in a passage two high) | 8 | 8 | 2 |
+| `nether_burn_carry` (in the pack) | | 2 | |
+| `nether_burn_hall_carry` (in the pack, in the passage) | | | 2 |
+
+Up the step and in the passage the path to within 1.5 blocks (from the eyes) of it dug into the ground
+instead, and under a roof two high there is no jump over the rim.
+
+With that fixed, at the fortress as fr31 to fr46 (`dccc1708…`, first and second lab):
+
+| Run | End | Rods held | Run | End | Rods held |
+|---|---|---|---|---|---|
+| fr51 | alive 4.7 min | 6 | fr61 | dead 6.6 min | 0 |
+| fr52 | dead 1.0 | 3 | fr62 | dead 12.3 | 1 |
+| fr53 | dead 1.5 | 0 | fr63 | alive 20.1 | 5 |
+| fr54 | dead 12.6 | 5 | fr64 | dead 3.7 | 3 |
+| fr55 | alive 3.7 | 6 | fr65 | dead 9.4 | 1 |
+| fr56 | alive 3.9 | 6 | fr66 | dead 12.1 | 2 |
+| fr57 | dead 6.6 | 1 | fr67 | dead 5.3 | 4 |
+| fr58 | dead 3.3 | 0 | fr68 | dead 16.0 | 4 |
+
+Six in 3 of 16, dead 12 of 16: the working cauldron did not move it (3 of 12 on `9f5c4dc2…`). The last blow
+in the eight read (fr57, fr58, fr62, fr64 to fr68) was a wither skeleton's in five, an arrow in two and
+fire in one. Four dig-ins begun with a wither skeleton 5.6 to 7.4 blocks off were each lost to it: it
+struck 1.0 to 1.5 s later, so it came at about 3.5 blocks a second, not the 2.6 a dig-in allows for.
+Over fr31 to fr63 a bot that got to dig was safe (148 dig-ins, median 2.3 s, half a health lost each).
+
+`1cc581b1…` against `dccc1708…`, 10 trials, alive and trials with a rod: `nether_wither` 8 (5) against
+1 (1) on lab 3, and again on the first lab 7 (4) against 6 (3); `nether_blaze_hunt` 10 (7), 10 (9);
+`nether_blaze_water` 10 (7), 10 (8); `nether_skel_resend` 8 (6), 9 (2). In the second `nether_wither` pair all
+seven douses that took the body from a flee ended dead within 8 s: one left the hole it had just dug for a
+cauldron outside, one stopped running with a wither skeleton in reach.
+
+With a wither skeleton raced at 3.5 blocks a second and no flee dropped for a cauldron with a monster within 6
+blocks, nor a hole left for one (`d076e881…` before, `de445eb8…` after, first lab, 10 trials, alive): `wither_low`
+(one wither skeleton at a bot down to 9 health) 10, 10; `wither_low2` (two) 6, 10; `nether_wither` 4, 6;
+`nether_blaze_hunt` 10, 9.
+
+Going back for what it dropped (`kr recover`, `b3b68375…`, at the fortress, put back at the start with a spare
+iron kit 30 s after each death): rl2 picked up 249 items 86 s after its first death and 331 after its second,
+three and four rods among them, and died on the way to the third pile; 4 lives and 17.3 min, four rods held
+at most. rl1 had 7 rods in its first life (10.1 min), rl3 6 (16.0 min). rl4 had 7 in its third life (17.7 min),
+rl5 6 in its fourth (24.9 min), rl6 6 in its second (16.1 min; 275 of the 308 items it died with, 6 rods among
+them). Six rods in 5 of 6, two of them without a death. The way back to the fortress is not in it: the bot is
+put back by command.
+
+Diamond armor or iron at the fortress (`3c29cc1f…`, second lab, one life, 20 min; stopped by hand after three and
+two): diamond no six rods in 3 (dead at 10.8, 20.0 and 11.6 min with 3, 3 and 5 at most), iron 1 of 2 (6 at
+13.8 min; dead at 13.5 min with 4). Too few to tell them apart.
+
+A hunt with no blaze in sight looks for the spawner 64 blocks off and 49 up and down (it was 24 off and 16 up and
+down, and then 64 off: `414c8182…`). `nether_spawner_up` (a spawner 10 blocks off and 20 up, third lab, 6 trials):
+before (`aeb7dd21…`, 64 off) all six hunts ended at once with no blaze, after (`26a95c84…`) all six climbed to it and
+waited there. At the fortress (`414c8182…`, as rl1 to rl6 above): six rods in 6 of 6 with lives, rm2 (4.7 min) and rm4
+(6.6) without a death, rm3 (21.1), rm5 (17.5) in their second life and rm1 (17.2), rm6 (17.8) in their third. None of them walked to the
+spawner for it (rm5 waited at it, from near), so the six do not show the change; in rm3 a hunt ended at y 53 with
+the spawner at 70, which the 16 up missed.
+
+Striking the blazes over the cap of a hole from inside it (a patch not kept; `nether_blaze_hole`): 3 and 2 of
+10 alive (`0598fe26…`, `c5c02dfe…`), against 8 to 10 without.
+
+A flee that holds its dig-in back for blazes at hand for 3 s at most, and a hunt that shoots at a blaze in sight
+before a nearer one that is not (`de445eb8…` before, `3c29cc1f…` after, first lab, 10 trials, alive, rods in all):
+`nether_blaze_hole` 8 (22 rods in 4 trials), 10 (1 in 1, six still dug in at the end); `nether_blaze_close` 10 (2),
+10 (1); `nether_blaze_hunt` 8 (7), 9 (12).
+Each alone (third lab, 10 trials, alive, rods in all; without either `570f374b…`, the hold-back `b91473f7…`, the
+sight `1ca35926…`): `nether_blaze_hole` 8 (7), 9 (3), 10 (13); `nether_blaze_hunt` 10 (13), 9 (10), 10 (9). Attacks
+that ended with no clear shot did not fall with the sight (150 such lines in 97 attacks without, 140 in 89 with).
+Neither kept.
+
+Standing in a cauldron to fight, in the open (`nether_wither`): `ed577a87…` 8 alive, rods in 1 trial, the
+bots fleeing from four monsters before ever stepping into one; `e46943ee…`, where a cauldron carried made
+no number of monsters too many, 1 alive: they fought wither skeletons hand to hand and died in 10 s. Not
+kept.
+
+Scenarios on lab 2 (a copy of the lab server), `03486fcf…` against `45168b2f…`, 10 trials each:
+`portal_ledge`, `portal_lava`, `portal_tunnel`, `gather_edge`, `pillar_offcentre`, `shaft_goto`,
+`swim_across`, `fill_pit`, `clear_pit`, `shelter_ledge`, `obtain_stone_pickaxe`: all 10/10 alive and
+unhurt with the job done on both.
+
 Out of a lava pool two deep (2026-12-09, scenarios `nether_lava_pool4` and `nether_lava_pool6`, the bot
 dropped in its middle, the shore 4 and 6 blocks off, 10 trials each), 0/10 and 0/10 on each of three
 escapes: `03486fcf…` (looks for ground within 2 cells: "no ground beside the fire to step onto", and
@@ -1012,6 +1773,9 @@ blocks lower too (`9f40f27`); a path brings blocks up to the hotbar when there a
 bringing an item up never takes the slot of a tool, a weapon or the bow (`8bf7a00`).
 Below 14 health, under 18 hunger and with nothing in reach, the bot eats until 18, except in a job
 that eats for itself, the dragon fight (`e42c01f`).
+
+Now below 18 health: na2 (above) had tunnelled for 14 minutes at 14, with hunger 17 and less. Third lab, 20 trials, `d83e5e8c…` and
+`339360a9…`: `heal_hungry` 20 and 20 alive, `nether_pillars` 16 and 20 (a rod in 5 and 5), `nether_blaze_hunt` 20 and 20 (a rod in 20 and 19).
 
 | Case (10 trials) | `6d1162c9…` | `3d972385…` |
 |---|---|---|

@@ -215,18 +215,33 @@ public:
     std::string describe() const override { return "put the fire out"; }
     // At the cauldron's rim and while packing it up too: the moment the fire goes out the arbiter
     // lets go of the douse, and the kit would be left behind.
-    bool        committed() const override { return mLavaTo.has_value() || (mPoured && !mDone) || mDig || (mCauldron.has_value() && (mStage < 2 || (mStage == 2 && mAtRim) || mStage == 3)); }
+    bool        committed() const override { return mPotion != nullptr || mLavaTo.has_value() || mWalls >= 0 || (mPoured && !mDone) || mDig || (mCauldron.has_value() && (mStage < 2 || (mStage == 2 && mAtRim) || mStage == 3)); }
 
     void pause(SimulatedPlayer& sp) override {
         Job::pause(sp);
         if (mWalk) mWalk->pause(sp);
         if (mDig) mDig->pause(sp);
+        if (mOver) mOver->pause(sp);
     }
 
     JobStep step(SimulatedPlayer& sp) override {
         ++mTicks;
+        // A potion of fire resistance first, when one is carried: it works in lava and the Nether alike.
+        if (mPotion) {
+            auto r = mPotion->step(sp);
+            if (!r.finished()) return JobStep::running();
+            mPotion.reset();
+            if (r.state == JobState::Done) return JobStep::done("took a potion of fire resistance");
+            mNoPotion = true;
+        }
         auto& region = sp.getDimensionBlockSource();
         bool  lava   = blockName(region, feetCell(sp)).find("lava") != std::string::npos || touchesLava(sp);
+        // In lava only a splash one, thrown at once: a drink takes 32 ticks standing there.
+        bool splash = false;
+        if (!mNoPotion && !mCauldron && !mDig && !mPoured && !mWalk && !mLavaTo && !fireResistant(sp) && fireResistanceSlot(sp, &splash) >= 0 && (splash || !lava)) {
+            mPotion = makeFireResistance();
+            return JobStep::running();
+        }
         // In the Nether water boils away, but not in a cauldron: one carried is set down beside the
         // bot, filled and stepped into (seen: a bot set alight stopped burning as it stepped into a
         // water cauldron there). Out of a fire block first: it lights the bot again each moment.
@@ -236,12 +251,16 @@ public:
         if (lava && !mLavaTo && (mCauldron || mDig)) {
             if (mWalk) mWalk->cancel(sp);
             if (mDig) mDig->cancel(sp);
+            if (mOver) mOver->cancel(sp);
             mWalk.reset();
             mDig.reset();
+            mOver.reset();
             mCauldron.reset();
             mStage = 0;
         }
-        if (mCauldron || mDig || (nether && !lava && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && (hasItem(sp, "minecraft:cauldron") || fillableCauldronNear(sp, kCauldronWalk))))))
+        // Not on the way out of lava: at the top of a hop over it the bot turned to a cauldron on the shore, and
+        // sank on its path there (three of ten).
+        if (mCauldron || mDig || (nether && !lava && !mLavaTo && mWalls < 0 && !mWalk && !touchesFire(sp) && (waterCauldronNear(sp, kCauldronWalk) || (hasItem(sp, "minecraft:water_bucket") && (hasItem(sp, "minecraft:cauldron") || fillableCauldronNear(sp, kCauldronWalk))))))
             return stepCauldron(sp);
         // No water to pour (none, the Nether, or lava at the feet): out of the fire the bot stands in.
         if (mWalk || mLavaTo || (!mPoured && (lava || nether || !hasItem(sp, "minecraft:water_bucket")))) return stepOut(sp);
@@ -356,7 +375,7 @@ private:
                 for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                     path::Pos c{feet.x + dx, feet.y, feet.z + dz};
                     bool overlaps = f.x + 0.4f > c.x && f.x - 0.4f < c.x + 1 && f.z + 0.4f > c.z && f.z - 0.4f < c.z + 1;
-                    auto room     = [&](path::Pos p) { auto k = w.cell(p).kind; return k == path::CellKind::Air || (k == path::CellKind::Solid && path::canBreak(w.cell(p)) && w.cell(p).breakTicks <= 20); };
+                    auto room     = [&](path::Pos p) { auto k = w.cell(p).kind; return k == path::CellKind::Air || (k == path::CellKind::Solid && path::canBreak(w.cell(p)) && path::safeToBreak(w, p) && w.cell(p).breakTicks <= 20); };
                     // Over the rim takes a jump: two cells over the cauldron and one more over the bot (seen:
                     // in a 1x1 shaft with one cell dug beside it the cauldron was filled and never got into).
                     path::Pos over{feet.x, feet.y + 2, feet.z};
@@ -424,8 +443,10 @@ private:
             auto f = sp.getFeetPos();
             mAtRim = std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f;
             if (!sp.isOnFire() || mTicks - mAt > 100) {
+                if (mOver) mOver->cancel(sp);
+                mOver.reset();
                 sp.simulateStopMoving();
-                if (sp.isOnFire()) return JobStep::fail("still burning beside the cauldron");
+                if (sp.isOnFire()) return JobStep::fail(fmt::format("still burning beside the cauldron, at {:.2f} {:.2f} {:.2f} from its middle", f.x - mid.x, f.y - mid.y, f.z - mid.z));
                 // Its water lasts (one bot put itself out six times in one) but cannot be taken back
                 // once a body has been in it, and a fight takes the bot past where it goes back to one:
                 // with another water bucket carried, the cauldron is packed up to set down where the
@@ -441,13 +462,59 @@ private:
             }
             // A way to one a few blocks off; the last steps and the jump over its rim straight.
             if (std::hypot(f.x - mid.x, f.z - mid.z) > 2.0f) {
-                if (!mWalk) mWalk = makeApproach(cell, 1.5f);
+                if (!mWalk) mWalk = makeApproach(cell, 2.0f); // from the eyes: at 1.5 the cell beside it did not do, and the path dug down
                 auto r = mWalk->step(sp);
                 if (!r.finished()) return JobStep::running();
                 mWalk.reset();
                 if (r.state == JobState::Failed) return JobStep::fail("could not reach the cauldron: " + r.reason);
             }
-            sp.simulateMoveToLocation(mid, 1.0f, true);
+            // From a block lower no jump clears the rim, and a block in between stops the straight way: a planned one
+            // to the cell over it (a bot burned from 15 to 10 jumping at one, three times in a run).
+            if (!mOver && mOvers < 2 && f.y < cell.y + 0.9f && std::hypot(f.x - mid.x, f.z - mid.z) <= 2.0f) {
+                float off = std::hypot(f.x - mid.x, f.z - mid.z);
+                if (off < mNearest - 0.1f || mDig) {
+                    mNearest = off;
+                    mNoNearer = 0;
+                } else if (++mNoNearer > 20 || (sp.isOnGround() && f.y < cell.y - 0.3f)) {
+                    ++mOvers;
+                    mNearest  = 1e9f;
+                    mNoNearer = 0;
+                    mHead.clear();
+                    mOver = makePathGoto(BlockPos{cell.x, cell.y + 1, cell.z}, 0.0f, true);
+                    logger().info("{} cannot jump into the cauldron at ({},{},{}) from ({:.1f},{:.1f},{:.1f}): a way over it", sp.getRealName(), cell.x, cell.y,
+                                  cell.z, f.x, f.y, f.z);
+                }
+            }
+            if (mOver) {
+                auto r = mOver->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mOver.reset();
+                if (r.state == JobState::Failed) logger().info("{} found no way over the cauldron: {}", sp.getRealName(), r.reason);
+            }
+            // Over the rim takes a jump, three high over the bot's cell and the cauldron's: in a passage two
+            // high the bot jumped against the roof until the fire had burned out (40 of 40).
+            if (!mHeadTried && f.y < cell.y + 0.9f) {
+                mHeadTried = true;
+                BlockWorld w(region, sp);
+                // It jumps where its body meets the cauldron's side.
+                float d = std::max(0.01f, std::hypot(f.x - mid.x, f.z - mid.z));
+                int   x = (int)std::floor(mid.x + (f.x - mid.x) / d * 0.8f), z = (int)std::floor(mid.z + (f.z - mid.z) / d * 0.8f);
+                for (auto p : {path::Pos{cell.x, cell.y + 2, cell.z}, path::Pos{x, cell.y + 2, z}})
+                    if (auto c = w.cell(p); c.kind == path::CellKind::Solid && path::canBreak(c) && c.breakTicks <= 20) mHead.push_back(BlockPos{p.x, p.y, p.z});
+            }
+            if (!mHead.empty()) {
+                if (!mDig) mDig = makeMine(mHead.back(), false);
+                auto r = mDig->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mDig.reset();
+                mHead.pop_back();
+                return JobStep::running();
+            }
+            // Over its rim, slower the nearer the middle: the hollow is 0.75 wide and a body 0.6, and at full speed
+            // the bot went to and fro over it and stood on the rim until the fire had burned out, 40 times of 40.
+            float off = std::hypot(f.x - mid.x, f.z - mid.z);
+            if (f.y > cell.y + 0.9f && off < 0.06f) sp.simulateStopMoving();
+            else sp.simulateMoveToLocation(mid, f.y > cell.y + 0.9f ? std::clamp(off * 1.5f, 0.1f, 1.0f) : 1.0f, true);
             // Below the rim's top: a jump (seen: a bot on soul sand, 0.125 under the rim of one a cell lower,
             // waited beside it without one).
             if (std::hypot(f.x - mid.x, f.z - mid.z) < 1.3f && f.y < cell.y + 1.0f && sp.isOnGround()) sp.simulateJump();
@@ -487,15 +554,29 @@ private:
         // iron, and a crossing bot in a pool one block lower than the ground beside it burned from 20
         // to dead in 5 s while its paths out ended at the cell's edge or waited to land.
         if (mLavaTo) {
-            if (!touchesLava(sp)) {
+            // On ground, not only over the lava at the top of a jump: ended there the bot stopped, fell
+            // back in and began again, five times over, and burned to death a block from the shore.
+            if (!touchesLava(sp) && sp.isOnGround()) {
                 sp.simulateStopMoving();
                 return JobStep::done("climbed out of the lava");
             }
-            if (++mOutTicks > 60) {
+            if (++mOutTicks > 100) {
                 sp.simulateStopMoving();
                 return JobStep::fail("could not climb out of the lava");
             }
-            sp.simulateMoveToLocation(Vec3{mLavaTo->x + 0.5f, (float)mLavaTo->y, mLavaTo->z + 0.5f}, 1.0f, true);
+            // Round a corner of the tunnel it came in by: cell by cell.
+            auto at = sp.getFeetPos();
+            if (std::hypot(mLavaTo->x + 0.5f - at.x, mLavaTo->z + 0.5f - at.z) < 0.4f) {
+                if (mLavaWay.empty()) { // there, and the lava came along: on from here
+                    mLavaTo.reset();
+                    return JobStep::running();
+                }
+                mLavaTo = mLavaWay.front();
+                mLavaWay.erase(mLavaWay.begin());
+            }
+            Vec3 to{mLavaTo->x + 0.5f, (float)mLavaTo->y, mLavaTo->z + 0.5f};
+            if (touchesLava(sp)) holdJumpInLiquid(sp);
+            sp.simulateMoveToLocation(to, 1.0f, true);
             sp.simulateJump();
             return JobStep::running();
         }
@@ -511,7 +592,31 @@ private:
             if (touchesFire(sp)) return JobStep::fail("still in the fire: " + r.reason);
             return JobStep::done("stepped out of the fire");
         }
+        if (mWalls >= 0) {
+            // Dry once the lava at the bot has run off, with nothing feeding it (half a second a block here).
+            if (!touchesLava(sp)) {
+                mWalls = -1;
+                return JobStep::done("walled the lava off");
+            }
+            if (++mWalls > 80) {
+                mWalls     = -1;
+                mWallTried = true;
+            } else {
+                if (mWalls % 4 == 0)
+                    if (auto c = lavaToWall(sp)) placeAgainstNeighbor(sp, *c, scaffoldSlot(sp));
+                return JobStep::running();
+            }
+        }
         if (!touchesFire(sp)) return JobStep::done("out of the fire; it burns out");
+        // Lava that comes into a tunnel is walled off, as a player does: through lava the bot walks a block a
+        // second, the lava runs two, and a way out of six blocks was death (10 of 10).
+        if (!mWallTried && underRoof(sp) && touchesLava(sp) && lavaToWall(sp) && scaffoldSlot(sp) >= 0) {
+            auto f = sp.getFeetPos();
+            logger().info("{} walls off the lava at ({:.1f},{:.1f},{:.1f})", sp.getRealName(), f.x, f.y, f.z);
+            mWalls = 0;
+            sp.simulateMoveToLocation(Vec3{std::floor(f.x) + 0.5f, f.y, std::floor(f.z) + 0.5f}, 1.0f, true);
+            return JobStep::running();
+        }
         // The fire block it stands in is hit out (in a shaft it had dug itself into a bot had no cell to
         // step to and burned from 13 to dead). Lava is stepped out of.
         // The nearest one around the feet when none is at the body's corners (seen: a bot taking Fire
@@ -530,20 +635,69 @@ private:
         auto       open = [](path::Cell c) { return c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable; };
         std::optional<BlockPos> best;
         float                   bestD = 1e9f;
-        for (int dy : {0, 1, -1})
-            for (int dx = -2; dx <= 2; ++dx)
-                for (int dz = -2; dz <= 2; ++dz) {
-                    if (dx == 0 && dz == 0) continue;
-                    path::Pos c{feet.x + dx, feet.y + dy, feet.z + dz};
-                    if (!open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
-                    float d = std::hypot((float)dx, (float)dz) + std::abs(dy) * 0.5f;
-                    if (d < bestD) {
-                        bestD = d;
-                        best  = BlockPos{c.x, c.y, c.z};
+        bool                    lava  = touchesLava(sp);
+        // Out of lava the bot goes straight, so nothing solid may stand on the line (one pushed at the
+        // corner of a block between it and a cell two off until it died).
+        auto clear = [&](path::Pos c) {
+            float tx = c.x + 0.5f - f.x, tz = c.z + 0.5f - f.z;
+            int   n  = (int)std::ceil(std::hypot(tx, tz) * 4);
+            for (int i = 0; i < n; ++i)
+                for (int y : {std::max(c.y, feet.y), std::max(c.y, feet.y) + 1})
+                    for (float ox : {-0.25f, 0.25f})
+                        for (float oz : {-0.25f, 0.25f}) {
+                            path::Pos p{(int)std::floor(f.x + tx * i / n + ox), y, (int)std::floor(f.z + tz * i / n + oz)};
+                            auto      k = w.cell(p).kind;
+                            if (k != path::CellKind::Air && k != path::CellKind::Passable && k != path::CellKind::Danger) return false;
+                        }
+            return true;
+        };
+        // From the lava's top a bot gets onto what is one block up, not two (four of ten died under the top
+        // of a cauldron on the shore).
+        int top = feet.y;
+        while (lava && top < feet.y + 8 && blockName(sp.getDimensionBlockSource(), {feet.x, top + 1, feet.z}).find("lava") != std::string::npos) ++top;
+        // In the middle of a pool the shore is worth swimming for; with no clear line, whatever is near.
+        auto look = [&](int far, int high, bool straight) {
+            for (int dy = -1; dy <= high; ++dy)
+                for (int dx = -far; dx <= far; ++dx)
+                    for (int dz = -far; dz <= far; ++dz) {
+                        path::Pos c{feet.x + dx, feet.y + dy, feet.z + dz};
+                        if ((dx == 0 && dz == 0) || (lava && c.y > top + 1)) continue;
+                        if (!open(w.cell(c)) || !open(w.cell({c.x, c.y + 1, c.z})) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
+                        if (straight && !clear(c)) continue;
+                        float d = std::hypot((float)dx, (float)dz) + std::abs(dy) * 0.5f;
+                        // Not the next cell the lava comes to: in a tunnel it let in the cell beside the bot was
+                        // dry when it was picked and under lava when it got there. (A pool's shore lies over it.)
+                        if (lava && lavaBeside(sp.getDimensionBlockSource(), c)) d += 4;
+                        if (d < bestD) {
+                            bestD = d;
+                            best  = BlockPos{c.x, c.y, c.z};
+                        }
                     }
-                }
-        if (!best) return JobStep::fail("no ground beside the fire to step onto");
-        if (touchesLava(sp)) {
+        };
+        if (lava) look(5, 3, true); // up to 3 over the feet: from the bottom of a pool two deep
+        if (!best && lava)
+            if (auto way = wayThrough(w, {feet.x, feet.y, feet.z}); !way.empty()) {
+                // Lava let into a tunnel fills it round the next corner, out of the straight look's sight (seen: a
+                // bot that stood still in it, "no ground beside the fire", from 20 to dead in 5 s): back along the
+                // way it came, through the lava, to the first dry cell.
+                logger().info("{} goes back {} cells through the lava at ({},{},{}) to ({},{},{})", sp.getRealName(), way.size(), feet.x, feet.y, feet.z,
+                              way.back().x, way.back().y, way.back().z);
+                mLavaTo   = way.front();
+                mLavaWay.assign(way.begin() + 1, way.end());
+                mOutTicks = 0;
+                return JobStep::running();
+            }
+        if (!best) look(2, 1, false);
+        if (!best) {
+            std::string round;
+            auto&       region = sp.getDimensionBlockSource();
+            for (int dy : {0, 1, 2})
+                for (auto [dx, dz] : {std::pair{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                    round += (round.empty() ? "" : " ") + shortBlock(blockName(region, {feet.x + dx, feet.y + dy, feet.z + dz}));
+            logger().info("{} burns at ({:.1f},{:.1f},{:.1f}) with nowhere to step: {}", sp.getRealName(), f.x, f.y, f.z, round);
+            return JobStep::fail("no ground beside the fire to step onto");
+        }
+        if (lava) {
             logger().info("{} climbs out of the lava at ({},{},{}) to ({},{},{})", sp.getRealName(), feet.x, feet.y, feet.z, best->x, best->y, best->z);
             mLavaTo    = best;
             mOutTicks  = 0;
@@ -554,6 +708,73 @@ private:
         return JobStep::running();
     }
 
+    static std::string shortBlock(std::string const& n) { return n.rfind("minecraft:", 0) == 0 ? n.substr(10) : n; }
+
+    // A block (or lava) right over the head: a tunnel or a hole, not a pool under the open.
+    static bool underRoof(SimulatedPlayer& sp) {
+        auto&    region = sp.getDimensionBlockSource();
+        BlockPos c      = feetCell(sp);
+        BlockPos top{c.x, c.y + 2, c.z};
+        return isSolid(region, top) || blockName(region, top).find("lava") != std::string::npos;
+    }
+
+    // A cell beside the bot's two, or over them, that holds lava and takes a block: the body is not in it.
+    static std::optional<BlockPos> lavaToWall(SimulatedPlayer& sp) {
+        auto&    region = sp.getDimensionBlockSource();
+        BlockPos c      = feetCell(sp);
+        auto     f      = sp.getFeetPos();
+        auto     takes  = [&](BlockPos const& p) {
+            bool in = f.x + 0.3f > p.x && f.x - 0.3f < p.x + 1 && f.z + 0.3f > p.z && f.z - 0.3f < p.z + 1 && p.y < c.y + 2;
+            return !in && blockName(region, p).find("lava") != std::string::npos;
+        };
+        for (int dy : {1, 0})
+            for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                if (BlockPos p{c.x + dx, c.y + dy, c.z + dz}; takes(p)) return p;
+        if (BlockPos p{c.x, c.y + 2, c.z}; takes(p)) return p;
+        return std::nullopt;
+    }
+
+    static bool lavaBeside(BlockSource& region, path::Pos c) {
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dz = -1; dz <= 1; ++dz)
+                for (int dy : {0, 1})
+                    if (blockName(region, {c.x + dx, c.y + dy, c.z + dz}).find("lava") != std::string::npos) return true;
+        return false;
+    }
+
+    // The cells from `from` to the nearest dry one with room and ground, the fewest steps through air and lava.
+    static std::vector<BlockPos> wayThrough(BlockWorld& w, path::Pos from) {
+        auto room = [&](path::Pos c) {
+            for (int y : {c.y, c.y + 1}) {
+                auto k = w.cell({c.x, y, c.z}).kind;
+                if (k != path::CellKind::Air && k != path::CellKind::Passable && k != path::CellKind::Danger) return false;
+            }
+            return true;
+        };
+        auto dry = [&](path::Pos c) {
+            for (int y : {c.y, c.y + 1})
+                if (w.cell({c.x, y, c.z}).kind == path::CellKind::Danger) return false;
+            return room(c) && path::canStandOn(w.cell({c.x, c.y - 1, c.z}));
+        };
+        std::vector<std::pair<path::Pos, int>> seen{{from, -1}}; // and the one it was come to from
+        for (size_t i = 0; i < seen.size() && seen.size() < 400; ++i) {
+            auto c = seen[i].first;
+            if (i > 0 && dry(c)) {
+                std::vector<BlockPos> way;
+                for (int k = (int)i; k > 0; k = seen[k].second) way.insert(way.begin(), BlockPos{seen[k].first.x, seen[k].first.y, seen[k].first.z});
+                return way;
+            }
+            for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                for (int dy : {0, 1, -1}) {
+                    path::Pos n{c.x + dx, c.y + dy, c.z + dz};
+                    if (!room(n) || std::abs(n.x - from.x) > 12 || std::abs(n.z - from.z) > 12) continue;
+                    if (std::any_of(seen.begin(), seen.end(), [&](auto const& s) { return s.first.x == n.x && s.first.y == n.y && s.first.z == n.z; })) continue;
+                    seen.emplace_back(n, (int)i);
+                }
+        }
+        return {};
+    }
+
     BlockPos             mCell{};
     std::optional<BlockPos> mCauldron; // set down for the Nether, or one found there with water in it
     int                  mStage{0};
@@ -561,9 +782,17 @@ private:
     int                  mTicks{0}, mAt{0}, mTakes{0}, mPunches{0}, mOutTicks{0};
     std::unique_ptr<Job> mWalk, mDig;
     std::optional<BlockPos> mLavaTo; // the cell it climbs out of lava to
+    std::vector<BlockPos>   mLavaWay; // ...and those after it
+    int                  mWalls{-1};      // ticks it has been walling lava off
+    bool                 mWallTried{false};
     std::vector<BlockPos> mRoom; // the blocks of a cell beside it to break for the cauldron
+    bool                 mHeadTried{false};
+    std::vector<BlockPos> mHead; // the roof over the rim, broken for the jump
     bool                 mRoomTried{false};
     bool                 mAtRim{false};  // within reach of a jump into the cauldron
+    std::unique_ptr<Job> mOver;          // the way to the cell over it when no jump gets in
+    int                  mOvers{0}, mNoNearer{0};
+    float                mNearest{1e9f};
     int                  mPickWait{0};
     bool                 mPicked{false};
 
@@ -589,6 +818,9 @@ private:
                 }
         return std::nullopt;
     }
+
+    std::unique_ptr<Job> mPotion;
+    bool                 mNoPotion{false}; // one tried and it took no effect
 };
 
 // The block reflex. A raised shield stops a creeper's blast and a blaze's fireballs from the front:

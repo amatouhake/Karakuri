@@ -135,7 +135,8 @@ private:
     int                  mTries{0};
 };
 
-// Places a block from `slot` in `cell`, against any solid neighbor of it. False when there is none.
+} // namespace
+
 bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     auto& region = sp.getDimensionBlockSource();
     static constexpr int dirs[6][3] = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}};
@@ -152,6 +153,8 @@ bool placeAgainstNeighbor(SimulatedPlayer& sp, BlockPos const& c, int slot) {
     }
     return false;
 }
+
+namespace {
 
 // Whether a mob or a player other than the bot reaches into the cell: no block is placed there.
 // The players are asked for as well: a bot a block beside this one was not found among the
@@ -361,6 +364,7 @@ public:
         mPhase      = Phase::Start;
         mWait       = 0;
         mCloseTries = 0;
+        mSides.clear();
     }
 
     JobStep step(SimulatedPlayer& sp) override {
@@ -468,16 +472,37 @@ public:
                 auto r = mInner->step(sp);
                 if (!r.finished()) return JobStep::running();
                 mInner.reset();
-                if (!isSolid(region, cap))
+                if (!mSides.empty() && isSolid(region, cap)) return JobStep::running(); // a side's block
+                // Thrown up into the cap's cell while it was placed: again once the bot is down.
+                if (!isSolid(region, cap) && !(inCapCell(sp, cap) && mCloseTries <= 2))
                     return JobStep::fail("could not close the top: " + (r.reason.empty() ? std::string("nothing placed") : r.reason));
             }
             if (isSolid(region, cap)) {
+                // Dug beside another hole or a tunnel it is open to that side: a bot dug in eight times beside its
+                // own last hole, each time taken for open and left again, and was shot in between until it died.
+                if (!enclosed(sp)) {
+                    for (int y : {mTop.y - 3, mTop.y - 2})
+                        for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                            BlockPos side{mTop.x + dx, y, mTop.z + dz};
+                            if (isSolid(region, side) || std::find(mSides.begin(), mSides.end(), side) != mSides.end()) continue;
+                            int slot = cheapScaffoldSlot(sp);
+                            if (slot < 0) break;
+                            mSides.push_back(side);
+                            sp.setSelectedSlot(slot);
+                            mInner = makePlace(side);
+                            return JobStep::running();
+                        }
+                }
                 if (mPrevSlot >= 0) sp.setSelectedSlot(mPrevSlot); // back to what it held (the sword)
                 if (monsterInside(sp)) return JobStep::fail("closed the top, but a monster is in the hole with the bot");
                 auto f = feetBlock(sp);
                 logger().info("{} dug in at ({},{},{})", sp.getRealName(), f.x, f.y, f.z);
                 return JobStep::done(fmt::format("dug in at ({},{},{})", f.x, f.y, f.z));
             }
+            // A fireball throws the bot up in the hole, and no block goes where its head is: two bots at a
+            // fortress gave the hole up at that, and died in it. It comes down within a second.
+            if (inCapCell(sp, cap) && ++mUp < 30) return JobStep::running();
+            mUp = 0;
             if (mCloseTries++ > 2) return JobStep::fail("could not close the top");
             int slot = cheapScaffoldSlot(sp);
             if (slot < 0) {
@@ -494,12 +519,16 @@ public:
     }
 
 private:
+    static bool inCapCell(SimulatedPlayer& sp, BlockPos const& cap) { return cellOverHead(sp.getFeetPos().y) > cap.y; }
+
     enum class Phase { Start, Dig, Drop, Close };
     Phase                mPhase{Phase::Start};
+    int                  mUp{0}; // ticks the bot has been up in the cap's cell
     BlockPos             mTop;      // the cell on the ground's top: the hole is the three below it
     int                  mFrom{0};  // the feet's height when the dig started (above mTop when perched)
     int                  mWait{0};
     int                  mCloseTries{0};
+    std::vector<BlockPos> mSides; // the cells beside the hole a block was tried in
     int                  mPrevSlot{-1};
     std::unique_ptr<Job> mInner;
 };
