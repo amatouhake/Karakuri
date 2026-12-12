@@ -443,6 +443,13 @@ SCENARIOS = {
                                     "fill {x+9} {y+4} {z-4} {x+9} {y+4} {z+4} nether_brick", "fill {x+9} {y+4} {z-1} {x+12} {y+4} {z+1} nether_brick",
                                     *[f"summon wither_skeleton {{x-8}} {{y+4}} {{z{d:+d}}}" for d in (-2, -1, 0, 1, 2)]],
                              monsters=[], seconds=30, nether=True),
+    # A fortress's bridge, three wide, over the lava sea 17 below, with magma cubes on it: at a fortress over the sea
+    # three of seven deaths of bots that hunted there were in the sea, one in a fight with magma cubes that took
+    # the bot off the bridge's side in 4 s.
+    "nether_bridge_magma": dict(setup=[*NETHER_KIT, "fill {x-6} {y-19} {z-6} {x+6} {y-1} {z+6} netherrack", "fill {x-6} {y-1} {z-1} {x+6} {y-1} {z+1} nether_brick",
+                                       # the bridge first: the bot stands on it while the rest is dug out
+                                       "fill {x-5} {y-17} {z-5} {x+5} {y-1} {z+5} air replace netherrack", "fill {x-5} {y-18} {z-5} {x+5} {y-18} {z+5} lava"],
+                                monsters=[("magma_cube", 4, 0), ("magma_cube", -4, 0), ("magma_cube", 3, 1)], seconds=45, nether=True),
     # Magma cubes of any size from every side, as in a basalt delta by the portal: two of five pearl probes
     # died among them at one place, on a flee.
     "nether_magma_pack": dict(setup=[*NETHER_KIT], monsters=[("magma_cube", 6, 0), ("magma_cube", -5, 4), ("magma_cube", 2, -7), ("magma_cube", -6, -5),

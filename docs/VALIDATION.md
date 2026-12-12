@@ -268,6 +268,13 @@ from 17 to 7, about a second each, and one of them died before its dig-in was do
 → `8aebb01b…`: wither_two survived 19 → 20 (deaths 2 → 0, median end health 9 → 14), wither_low2 19 → 20 (8 → 11), nether_wither 15 → 17
 (rods in 11 → 7 trials). The same build had 16 of 20 in nether_wither an hour before, so that row is within its noise.
 
+A fortress's bridge over the lava sea (nether_bridge_magma: three wide, the sea 17 below, three magma cubes on it), lab 2, 20 trials on
+`87ef3358…`: 13 and 12 of 20 lived in two runs. The bots that died went off the bridge's side: after a magma cube that jumped off it, or
+knocked off it on a flee along its edge. Not kept, against it: the attack looking 24 blocks down for lava rather than 8 (`abdcc93c…`, 13 of
+20: no bot walked off after a target, "lava on the way" each time, but the flees went off the side as before), and a flee's path costing
+more beside a drop of five or onto lava (`cb3ebdf9…` against `87ef3358…`: the bridge 12 → 8, nether_ledge_run 11 → 9, nether_magma_pack
+20 → 20, zombies3_unarmed 19 → 19).
+
 Not kept: a flee under fireballs not broken off for a cauldron (`1ef2d56f…` against `7a7216c4…`, 20 each): nether_blaze_close 20 → 20,
 nether_pillars 20 → 17 (rods in 5 → 9 trials), nether_wither 16 → 16.
 
