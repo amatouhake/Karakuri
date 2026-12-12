@@ -310,6 +310,22 @@ succeeds with six rods), on `8aebb01b…` against `87ef3358…` (its tree, not w
 **1 of 9 against 6 of 13 under the low spawners**, the successes in a first life 0 against 2. Few runs: by Fisher's exact test the
 difference is short of the usual 5 % (two-sided p about 0.16).
 
+The fixes made in review of the five pull requests (fight reach of 16 for an armed bot, no rest where the world does not heal,
+the creeper rule under a shield, a fireball arc only from blazes and ghasts, a lava escape not held back for a cauldron trip,
+among others) on reflex and fire scenarios (second lab, `87ef3358…` before, `f5b25b9a…` after, with all of them but the last
+three, which touch the obtain job and the death spots; an in-between build `f630971b…` with the first half):
+
+| scenarios | `87ef3358…` | `f630971b…` | `f5b25b9a…` |
+|---|---|---|---|
+| `creeper_shield`, `creeper_blast_shield`, `creeper_pack_shield`, `skeletons_four`, `blaze_pack_shield`, `nether_blaze_close` (10 each) | 60 of 60 alive | 60 of 60 | 60 of 60 |
+| `skeleton_far_iron` (10) | 10 alive, 1 unhurt | 10, 3 unhurt | 10, 3 unhurt |
+| `blaze_fight_shield` (10) | 9 alive | 10 | 10 |
+| `fire_douse`, `digin_cauldron`, `nether_burn_near`, `nether_burn_hall`, `nether_fire_hole`, `nether_lava_pool`, `nether_lava_shore`, `nether_lava_tunnel` (6 each) | 48 of 48 | | 48 of 48 |
+| `nether_burn_blazes` (6) | 6 alive | | 5 |
+
+`nether_burn_blazes` lived 24 and 26 of 30 on earlier builds (above): one death in six is as often as it was. No scenario has a bot
+knocked into lava with a monster in reach, nor a bastion's spawner, nor a death spot partly out of reach: those fixes are not seen yet.
+
 A full pack kept the rods out. Bots that came the whole way to the fortress had dug some 1000 netherrack: in fw1, fw2,
 fw14, fw15 and fw16 the pack's 36 slots were taken in 50 to 93 of 100 logged hurts and reflexes. fw15 and fw16 (`0fcc28c3…`, as
 fw10 but with eight water buckets and three cauldrons a life, which filled it sooner) died at 26.1 and 14.2 min without a
