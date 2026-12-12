@@ -171,6 +171,7 @@ public:
             return JobStep::running();
         }
         if (!hasPickaxe(sp)) return JobStep::fail("no pickaxe left to tunnel with (a crafting table, sticks and cobblestone in the pack would make stone ones)");
+        pickaxeAtHand(sp);
         int  leg = s.leg + mSkipped;
         auto to  = s.seen ? *s.seen : spiralLeg(*s.start, leg, kLeg);
         auto on  = std::abs(feet.y - kDepth) > 3 ? at : strideToward(at, to, kStride);
@@ -211,6 +212,7 @@ private:
             mInner = makePathGoto(BlockPos{c.x, feet.y, c.z}, 0.4f);
         } else {
             logger().info("{} goes down into the rock at ({},{})", sp.getRealName(), c.x, c.z);
+            pickaxeAtHand(sp);
             mInner = makePathGoto(BlockPos{c.x, kDepth, c.z}, 2.0f);
         }
         return JobStep::running();
@@ -245,15 +247,23 @@ private:
             if (name == "minecraft:" + item) n += count;
         return n;
     }
-    static int cheapPickaxe(SimulatedPlayer& sp) {
+    // The cheapest pickaxe of at most `tiers` (wood, stone, gold, iron, diamond, netherite), by its slot.
+    static int cheapPickaxe(SimulatedPlayer& sp, int tiers = 3) {
+        static constexpr char const* kTiers[] = {"wooden", "stone", "golden", "iron", "diamond", "netherite"};
         auto& inv = sp.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); ++i) {
-            auto const& it = inv.getItem(i);
-            if (it.isNull()) continue;
-            auto n = it.getTypeName();
-            if (n == "minecraft:stone_pickaxe" || n == "minecraft:wooden_pickaxe" || n == "minecraft:golden_pickaxe") return i;
-        }
+        for (int t = 0; t < tiers && t < 6; ++t)
+            for (int i = 0; i < inv.getContainerSize(); ++i) {
+                auto const& it = inv.getItem(i);
+                if (!it.isNull() && it.getTypeName() == fmt::format("minecraft:{}_pickaxe", kTiers[t])) return i;
+            }
         return -1;
+    }
+    // A path digs with what is in the hotbar: a diamond pickaxe in the pack was left there and the rock dug by hand.
+    static void pickaxeAtHand(SimulatedPlayer& sp) {
+        auto& inv = sp.getInventory();
+        for (int i = 0; i < 9; ++i)
+            if (auto const& it = inv.getItem(i); !it.isNull() && it.getTypeName().ends_with("_pickaxe")) return;
+        if (int slot = cheapPickaxe(sp, 6); slot >= 0) slotToHotbar(sp, slot);
     }
 
     static constexpr int   kDepth = 15;  // rock with next to no air or lava in it (VALIDATION.md, "Rock by height")
