@@ -308,6 +308,17 @@ private:
                     logger().info("{} fills the cauldron at ({},{},{}) again", sp.getRealName(), near->x, near->y, near->z);
                     return JobStep::running();
                 }
+            // A dig for room finishes before the cells are looked at again: the cell came open the tick its
+            // last block broke, the cauldron went there, and the dig left in hand was later run in place of
+            // taking the cauldron back up.
+            if (mDig) {
+                auto r = mDig->step(sp);
+                if (!r.finished()) return JobStep::running();
+                mDig.reset();
+                if (r.state == JobState::Failed) mRoom.clear();
+                else mRoom.pop_back();
+                return JobStep::running();
+            }
             // A cell beside the bot with ground under it and room over it, not fire, clear of the
             // body: a block is not set down where it would overlap the bot (seen: its edge 0.3 into
             // the next cell, and the cauldron refused there).
