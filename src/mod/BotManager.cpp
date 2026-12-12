@@ -30,7 +30,9 @@ namespace karakuri {
 
 namespace {
 constexpr int   kRespawnDelay = 20;
-constexpr float kRangedRadius = 14.0f; // the fight reflex takes on monsters this far (those that shoot)
+// The fight reflex takes on monsters this far: as far as an archer counts for an armed bot, or one
+// shooting from 15 blocks stopped the job and was never gone for.
+constexpr float kRangedRadius = Senses{}.rangedArmed;
 
 std::unique_ptr<Job> makeReflexJob(Reflex r) {
     switch (r) {
