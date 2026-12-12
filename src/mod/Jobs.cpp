@@ -463,8 +463,10 @@ public:
                 int left = 0;
                 for (auto const& [k, v] : r.facts)
                     if (k == "left_behind") left = std::atoi(v.c_str());
-                if (left == 0) BotManager::instance().forgetDeath(sp, *mSpot);
                 int got = total(sp) - mHad;
+                // ...after another pile, if there is one: what is out of reach here stays so.
+                if (left == 0) BotManager::instance().forgetDeath(sp, *mSpot);
+                else BotManager::instance().pickedUpPart(sp, *mSpot, std::max(0, got));
                 if (got <= 0)
                     return JobStep::fail(left ? fmt::format("picked up nothing at {}: {} item stacks left there", where, left) : "nothing left to pick up at " + where);
                 auto done = JobStep::done(fmt::format("picked up {} of the {} items it died with at {}", got, mSpot->items, where)).with("picked_up", std::to_string(got));

@@ -513,6 +513,14 @@ void deathSpots() {
     check(deathToRecover(d, 2)->items == 90, "with none here, the one with the most");
     forgetDeaths(d, 2, 2, 3, 1, 16);
     check(d.size() == 1 && deathToRecover(d, 0)->items == 7, "picked up: both piles by it are done with");
+    d.clear();
+    noteDeath(d, {40, 2, 3, 0, 64, 40});
+    noteDeath(d, {80, 2, 3, 0, 20, 50});
+    check(deathToRecover(d, 0)->items == 64, "(the bigger pile first)");
+    pickedUpPart(d, *deathToRecover(d, 0), 63);
+    check(deathToRecover(d, 0)->items == 20, "a pile picked up at with one item out of reach: the other next");
+    pickedUpPart(d, *deathToRecover(d, 0), 0);
+    check(deathToRecover(d, 0)->items == 20, "both tried once: the one with more left in it");
     for (int i = 0; i < 9; ++i) noteDeath(d, {0, 0, 0, 0, 1 + i, i});
     check(d.size() == kDeathsKept, "a few are kept");
 }

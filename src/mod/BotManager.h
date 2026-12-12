@@ -115,6 +115,7 @@ public:
     // Where the bot died with the most on it (core/Deaths.h), and that place done with.
     std::optional<DeathSpot> deathToRecover(SimulatedPlayer& sp);
     void                     forgetDeath(SimulatedPlayer& sp, DeathSpot const& d);
+    void                     pickedUpPart(SimulatedPlayer& sp, DeathSpot const& d, int got);
 
     void tick(Level& level);
     // `byEntity`: an attack (feeds the fight reflex); `cause`: a readable damage cause.

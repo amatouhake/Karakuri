@@ -110,6 +110,10 @@ std::optional<DeathSpot> BotManager::deathToRecover(SimulatedPlayer& sp) {
     return bot ? karakuri::deathToRecover(bot->deaths, (int)sp.getDimensionId()) : std::nullopt;
 }
 
+void BotManager::pickedUpPart(SimulatedPlayer& sp, DeathSpot const& d, int got) {
+    if (auto* bot = find(sp.getRealName())) karakuri::pickedUpPart(bot->deaths, d, got);
+}
+
 void BotManager::forgetDeath(SimulatedPlayer& sp, DeathSpot const& d) {
     if (auto* bot = find(sp.getRealName())) forgetDeaths(bot->deaths, d.x, d.y, d.z, d.dimension, 16);
 }
