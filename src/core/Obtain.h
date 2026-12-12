@@ -164,6 +164,7 @@ inline constexpr int kWoodenDig = 32;
 struct Nearby {
     bool furnace{false}; // a furnace within the smelt job's search
     bool table{false};   // a crafting table within the craft job's search
+    bool obsidian{false}; // obsidian in sight: mined as it is, with no water to cast it from lava
 };
 
 // The next skill toward the goal.
@@ -231,7 +232,8 @@ struct Obtainer {
                 if (s->tier >= 1 && pickaxeTier(inv) < 2 && have("minecraft:cobblestone") >= 3 && (pickaxeTier(inv) == 0 || more >= kWoodenDig))
                     return need("minecraft:stone_pickaxe", 1, depth + 1);
                 if (pickaxeTier(inv) < s->tier) return need(std::string(kPickaxes[s->tier - 1]), 1, depth + 1);
-                if (!s->needs.empty() && have(std::string(s->needs)) == 0) return need(std::string(s->needs), 1, depth + 1);
+                bool minedAsItIs = item == "minecraft:obsidian" && nearby.obsidian;
+                if (!s->needs.empty() && have(std::string(s->needs)) == 0 && !minedAsItIs) return need(std::string(s->needs), 1, depth + 1);
                 // Ore is under the ground, where it is dark by day too: not without a weapon (seen: a
                 // bot with the raw iron in its hands, killed by three zombies in the cave it came from).
                 if (s->tier >= 2 && !armed(inv)) return need("minecraft:stone_sword", 1, depth + 1);

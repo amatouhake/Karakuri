@@ -329,6 +329,10 @@ void obsidian() {
     auto step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("water_bucket"), 1}, {mc("stone_sword"), 1}, {mc("iron_helmet"), 1},
                                                  {mc("diamond_chestplate"), 1}, {mc("iron_leggings"), 1}, {mc("iron_boots"), 1}}, recipesOf);
     check(step.kind == ObtainStep::Kind::Gather && step.item == "obsidian", "obtain: with both in hand, obsidian is gathered");
+    Nearby seen;
+    seen.obsidian = true;
+    step = nextToObtain(mc("obsidian"), 1, {{mc("diamond_pickaxe"), 1}, {mc("stone_sword"), 1}}, recipesOf, seen);
+    check(step.kind == ObtainStep::Kind::Gather && step.item == "obsidian", "obtain: obsidian in sight is mined with no water bucket");
     auto fs = World{};
     fs.inv = {{mc("iron_ingot"), 1}, {mc("diamond_pickaxe"), 1}};
     check(fs.play(mc("flint_and_steel"), 1).kind == ObtainStep::Kind::Have, "obtain: flint out of gravel, then flint and steel");

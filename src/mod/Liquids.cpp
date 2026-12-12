@@ -78,8 +78,12 @@ public:
         if (++mTicks > 20 * 120) return JobStep::fail("timed out");
         auto filled = fmt::format("minecraft:{}_bucket", mLiquid);
         if (mClicked) {
+            bool full = inventoryCounts(sp)[filled] > mHad;
+            // Item use has a cooldown of 10 ticks: a click right after the last fill does nothing, and
+            // three such tries in a row failed the fill with water at hand.
+            if (!full && mTicks - mClickAt < 10) return JobStep::running();
             mClicked = false;
-            if (inventoryCounts(sp)[filled] > mHad) {
+            if (full) {
                 auto r = JobStep::done(fmt::format("filled a bucket with {} at ({},{},{})", mLiquid, mPos->x, mPos->y, mPos->z));
                 r.facts.emplace_back("source", fmt::format("{},{},{}", mPos->x, mPos->y, mPos->z));
                 return r;
@@ -97,6 +101,7 @@ public:
         mHad = inventoryCounts(sp)[filled];
         useOn(sp, slot, *mPos);
         mClicked = true;
+        mClickAt = mTicks;
         return JobStep::running();
     }
 
@@ -104,7 +109,7 @@ private:
     std::string             mLiquid;
     std::optional<BlockPos> mPos;
     std::unique_ptr<Job>    mWalk;
-    int                     mTicks{0}, mTries{0}, mApproached{0}, mHad{0};
+    int                     mTicks{0}, mTries{0}, mApproached{0}, mHad{0}, mClickAt{0};
     bool                    mClicked{false};
 };
 
