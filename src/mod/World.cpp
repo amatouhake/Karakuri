@@ -395,6 +395,7 @@ path::Cell BlockWorld::cell(path::Pos p) const {
     path::Cell  c;
     c.kind  = classify(b);
     c.falls = b.getBlockType().mFalling && c.kind == path::CellKind::Solid;
+    c.lava  = c.kind == path::CellKind::Danger && b.getMaterial().mLiquid;
     if (c.kind == path::CellKind::Solid || c.kind == path::CellKind::Partial || c.kind == path::CellKind::Obstacle)
         c.breakTicks = breakTicks(mPlayer, b);
     if ((c.kind == path::CellKind::Air || c.kind == path::CellKind::Passable) && !mCreepers.empty()) {

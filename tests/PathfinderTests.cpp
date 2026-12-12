@@ -35,6 +35,8 @@ public:
         case 'g':
             return {CellKind::Passable, 0, false};
         case 'L':
+            return {CellKind::Danger, -1, false, true};
+        case 'M': // magma: hurts to stand on, but no lava
             return {CellKind::Danger, -1, false};
         case 'W':
             return {CellKind::Water, -1, false};
@@ -225,6 +227,19 @@ void bridgeOverLava() {
     });
     auto r = run(w, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
     check(r.state != SearchState::Found && count(r.path, Move::Bridge) == 0, "bridge: none over lava");
+    MapWorld dry({
+        corridor("BBBBBBBBBB"),
+        corridor("BBBMMMBBBB"), // y1: magma, not lava
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB......."),
+        corridor("BBB...BBBB"),
+        corridor(".........."),
+        corridor(".........."),
+        corridor("..........", '.'),
+    });
+    r = run(dry, {0, 6, 1}, {{9, 6, 1}}, {.allowDig = false, .scaffoldBlocks = 5});
+    check(r.state == SearchState::Found && count(r.path, Move::Bridge) > 0, "bridge: over a magma floor, which is no lava");
 }
 
 void lavaDetour() {

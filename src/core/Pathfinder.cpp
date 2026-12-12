@@ -48,7 +48,7 @@ static bool overLava(WorldView const& w, Pos c) {
     for (int d = 1; d <= 32; ++d) {
         Cell b = w.cell({c.x, c.y - d, c.z});
         if (canOccupy(b)) continue;
-        return b.kind == CellKind::Danger;
+        return b.lava;
     }
     return false;
 }

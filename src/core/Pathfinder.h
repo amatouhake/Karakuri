@@ -50,6 +50,7 @@ struct Cell {
     CellKind kind{CellKind::Unknown};
     float    breakTicks{-1}; // ticks to break with the best tool at hand; < 0 = unbreakable
     bool     falls{false};   // sand, gravel: falls when unsupported
+    bool     lava{false};    // Danger that is lava (not magma, fire or a cloud): nothing is bridged over it
 };
 
 class WorldView {
