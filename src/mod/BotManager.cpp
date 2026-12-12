@@ -840,7 +840,9 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
             // Not out of a hole with something outside it: in one the way into a cauldron breaks the cap, and
             // a bot that had just dug in walked out to the one it had set down and died beside it.
             if (nether && seen.enclosed && !seen.monsters.empty()) s.canDouse = false;
-            s.slowDouse = nether;
+            // Not out of lava: that is a step, not a trip to a cauldron, and waiting for a monster to
+            // go first kept a bot knocked into a pool from swimming out.
+            s.slowDouse = nether && !inLava;
             // A potion of fire resistance puts an end to it anywhere, lava included: the douse takes it first.
             if (fireResistanceSlot(sp, &potion) >= 0) s.canDouse = true;
         }

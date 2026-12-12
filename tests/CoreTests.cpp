@@ -475,6 +475,21 @@ void reflexDouse() {
     check(a.choose(s) == Reflex::Douse, "douse: with none in reach it is");
     s.melee = 7;
     check(a.choose(s) == Reflex::Douse, "douse: and goes on until one is in reach");
+    a.reset();
+    s            = {};
+    s.threatNear = true;
+    s.threats    = 3;
+    s.armed      = false;
+    s.burning = s.slowDouse = s.canDouse = true;
+    s.melee                             = 3;
+    a.choose(s);
+    s.burning = false;
+    check(a.choose(s) == Reflex::Flee, "douse: (fleeing a pack)");
+    s.burning = s.slowDouse = s.canDouse = true;
+    check(a.choose(s) == Reflex::Flee, "douse: a cauldron waits for the monster in reach");
+    s.slowDouse = s.canDouse = false;
+    s.inFire                 = true; // knocked into lava: no cauldron, a step out
+    check(a.choose(s) == Reflex::Douse, "douse: a step out of lava does not wait for it");
     s = {};
     s.burning = s.canDouse = true;
     s.creeper = 3;
