@@ -134,6 +134,8 @@ public:
         // selects tools and scaffold blocks).
         if (mItem.empty() ? sp.getSelectedItem().isNull() : !hasItem(sp, mItem))
             return JobStep::fail(mItem.empty() ? "nothing in hand" : fmt::format("no {} in the inventory", mItem));
+        // Unnamed, the block in hand now: a path on the way may bring scaffold up into the selected slot.
+        if (mItem.empty()) mItem = sp.getSelectedItem().getTypeName();
         if (!isAir(region, mPos)) return JobStep::fail(fmt::format("occupied by {}", blockName(region, mPos)));
         if (auto r = approach(sp, mApproach, mPos); r) return *r;
         {

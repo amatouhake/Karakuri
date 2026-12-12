@@ -2,6 +2,8 @@
 
 #include "mod/Jobs.h"
 
+#include <optional>
+
 #include "core/BlockMatch.h"
 #include "core/Stronghold.h"
 #include "mod/Game.h"
@@ -155,9 +157,16 @@ public:
             if (!sp.simulateUseItem()) return JobStep::fail("the throw did nothing");
             return JobStep::running();
         }
+        // The first new eye is this throw's (the nearest, if two came at once); after that only that one is
+        // followed, so another bot's throw nearby is not taken for its end.
         Actor* eye = nullptr;
-        for (auto* a : region.getEntities(box, 0.0f))
-            if (a && a->isAlive() && a->getTypeName() == kSignal && !mOld.contains(a->getOrCreateUniqueID().rawID)) eye = a;
+        for (auto* a : region.getEntities(box, 0.0f)) {
+            if (!a || !a->isAlive() || a->getTypeName() != kSignal) continue;
+            auto id = a->getOrCreateUniqueID().rawID;
+            if (mEye ? id != *mEye : mOld.contains(id)) continue;
+            if (!eye || a->getPosition().distanceTo(c) < eye->getPosition().distanceTo(c)) eye = a;
+        }
+        if (eye && !mEye) mEye = eye->getOrCreateUniqueID().rawID;
         if (eye) {
             if (!mSeen) mStart = eye->getPosition();
             mSeen = true;
@@ -195,7 +204,8 @@ private:
             .with("eye_back", back > 0 ? "true" : "false");
     }
 
-    std::set<int64_t>    mOld;
+    std::set<int64_t>      mOld;
+    std::optional<int64_t> mEye;
     Vec3                 mFrom, mStart, mLast;
     bool                 mSeen{false};
     int                  mEyesBefore{0};
@@ -276,11 +286,17 @@ public:
         }
         // Where to walk: where the lines cross, or along a line 60 blocks beside the first (lines
         // from on the first would be the same line).
-        auto const& first = mSights.front();
-        float       ux = first.dx, uz = first.dz;
+        if (!mGuess && !canThrow)
+            return JobStep::fail(fmt::format(
+                "{} line(s) and no crossing, and no ender_eye to throw over the {} kept for the frames: one line alone does not lead to the stronghold",
+                mSights.size(), mKeep
+            ));
         if (mGuess) {
             mTarget = {mGuess->x, mGuess->z};
         } else {
+            // A search sent again may have its crossing and no throws of its own: the line is read only here.
+            auto const& first = mSights.front();
+            float       ux = first.dx, uz = first.dz;
             float along = (f.x - first.x) * ux + (f.z - first.z) * uz + 400;
             mTarget     = {first.x + ux * along - uz * 60, first.z + uz * along + ux * 60};
         }
