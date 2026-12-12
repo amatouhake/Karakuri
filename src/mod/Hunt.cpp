@@ -108,7 +108,9 @@ public:
                     mMisses = 0;
                     // The drops fall where it died: beside the bot after a sword, under the target after arrows.
                     BlockPos at{(int)std::floor(mLastPos.x), (int)std::floor(mLastPos.y), (int)std::floor(mLastPos.z)};
-                    mInner = mShooting ? makeCollect(24.0f, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
+                    // As far as the kill was: a blaze is shot from up to 48 blocks.
+                    float to = std::max(24.0f, (float)mLastPos.distanceTo(sp.getPosition()) + 4.0f);
+                    mInner = mShooting ? makeCollect(to, {}, {at, BlockPos{at.x, at.y - 1, at.z}, BlockPos{at.x, at.y - 2, at.z}}) : makeCollect(6.0f);
                     return JobStep::running();
                 }
                 if (r.state != JobState::Done || !dead) {
