@@ -664,6 +664,13 @@ public:
         auto* c = containerAt(sp.getDimensionBlockSource(), *mPos);
         if (!c) return JobStep::fail("not a container");
         auto& inv   = sp.getInventory();
+        // A piece named and worn (obtain puts armor on as it is made) comes off for the chest; "all" takes
+        // one off only with none in the pack.
+        if (mPut && !mItem.empty()) {
+            int inPack = countIn(inv, mItem, inv.getContainerSize());
+            int short_ = mCount >= (1 << 20) ? (inPack == 0 ? 1 : 0) : mCount - inPack;
+            if (short_ > 0) takeOffWorn(sp, mItem, short_);
+        }
         int   moved = mPut ? moveItems(inv, inv.getContainerSize(), *c, c->getContainerSize(), mItem, mCount)
                            : moveItems(*c, c->getContainerSize(), inv, inv.getContainerSize(), mItem, mCount);
         sp.sendInventory(false);

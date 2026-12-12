@@ -275,6 +275,25 @@ ItemCounts inventoryCounts(Player const& p) {
     return out;
 }
 
+int takeOffWorn(Player& p, std::string const& name, int count) {
+    auto& inv = p.getInventory();
+    int   off = 0;
+    for (int slot = 0; slot < 4 && off < count; ++slot) {
+        auto      s  = (SharedTypes::Legacy::ArmorSlot)slot;
+        ItemStack it = p.getArmor(s);
+        if (it.isNull() || it.getTypeName() != name) continue;
+        int to = -1;
+        for (int i = 0; i < inv.getContainerSize() && to < 0; ++i)
+            if (inv.getItem(i).isNull()) to = i;
+        if (to < 0) break;
+        inv.setItem(to, it);
+        p.setArmor(s, ItemStack::EMPTY_ITEM());
+        off += it.mCount;
+    }
+    if (off > 0) p.sendInventory(false);
+    return off;
+}
+
 ItemCounts carriedCounts(Player const& p) {
     auto out = inventoryCounts(p);
     for (int slot = 0; slot < 4; ++slot) {
