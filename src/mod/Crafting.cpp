@@ -870,7 +870,8 @@ public:
         Nearby near;
         near.table   = nearestBlock(sp, {"minecraft:crafting_table"}, kStationSearch).has_value();
         near.furnace = nearestBlock(sp, {"minecraft:furnace", "minecraft:lit_furnace"}, kStationSearch).has_value();
-        near.obsidian = !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
+        // Not after its gather failed (beside water or lava): then it is cast anew, and that takes the water.
+        near.obsidian = !mFailed.starts_with("gather") && !findBlocks(sp, BlockPattern("obsidian"), 48, 1).empty();
         auto t0      = std::chrono::steady_clock::now();
         // Made on the way (iron armor before the deep ores): worn before the next step.
         for (auto const& name : wearBetterArmor(sp)) logger().info("{} obtain {}: put on {}", sp.getRealName(), shortName(mItem), shortName(name));
