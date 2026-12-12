@@ -132,6 +132,7 @@ public:
             }
             if (!huntComesOut(hp, mTicks - mHidAt)) return JobStep::running();
             mHid = false;
+            if (hp <= kHuntGroundAt) mGroundAgainAt = mTicks + kHuntOutTicks;
             logger().info("{} hunt: out of the hole at {:.0f} health after {:.0f} s", sp.getRealName(), hp, (mTicks - mHidAt) / 20.0f);
         } else if (mTicks >= mGroundAgainAt && huntGoesToGround(hp, huntedNear(sp, 16.0f)) && digInTicks(sp)) {
             if (mInner) mInner->cancel(sp);

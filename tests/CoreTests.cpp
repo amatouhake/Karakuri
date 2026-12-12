@@ -543,6 +543,12 @@ void reflexBlock() {
     check(a.choose(s) == Reflex::Flee, "block: a fusing creeper 7 off without a shield is run from");
     a.reset();
     s = {};
+    s.shield        = true;
+    s.creeper       = 8;
+    s.creeperFusing = true;
+    check(a.choose(s) == Reflex::Flee, "block: a fusing creeper 8 off, too far to block, is run from with a shield too");
+    a.reset();
+    s = {};
     s.shield = true;
     s.creeper = 3;
     s.threatNear = true;
@@ -639,6 +645,8 @@ void shooterArc() {
     check(!bodyState(o).onlyShooters, "arc: nor is a zombie one that shoots");
     o.monsters.back() = {"blaze", 2.5f, 65, 0.5f, true};
     check(bodyState(o).shotArc == 360 && bodyState(o).onlyShooters, "arc: a blaze come close is not faced, but shoots");
+    for (auto& m : o.monsters) m.type = "skeleton", m.x = std::abs(m.x) + 8;
+    check(bodyState(o).shotArc == 360, "arc: skeletons on one side are not faced: the shield is raised only for fireballs");
 }
 
 void shotAtBot() {

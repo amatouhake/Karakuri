@@ -10,6 +10,7 @@
 
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/ShapeType.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/block/VanillaStates.h"
@@ -333,13 +334,18 @@ private:
             auto open = [&](path::Cell c, path::Pos p) {
                 return c.kind == path::CellKind::Air || (c.kind == path::CellKind::Danger && isFire(region, BlockPos{p.x, p.y, p.z}));
             };
-            float      best = 1e9f;
+            float      best     = 1e9f;
+            bool       headRoom = w.cell({feet.x, feet.y + 2, feet.z}).kind == path::CellKind::Air;
             for (int dx = -1; dx <= 1; ++dx)
                 for (int dz = -1; dz <= 1; ++dz) {
                     path::Pos c{feet.x + dx, feet.y, feet.z + dz};
                     bool overlaps = f.x + 0.4f > c.x && f.x - 0.4f < c.x + 1 && f.z + 0.4f > c.z && f.z - 0.4f < c.z + 1;
-                    path::Pos up{c.x, c.y + 1, c.z};
-                    if (overlaps || !open(w.cell(c), c) || !open(w.cell(up), up) || !path::canStandOn(w.cell({c.x, c.y - 1, c.z}))) continue;
+                    path::Pos up{c.x, c.y + 1, c.z}, up2{c.x, c.y + 2, c.z};
+                    // Room for the jump over the rim too, as below: in a tunnel two high the cauldron was
+                    // filled and the roof kept the bot out of it.
+                    if (overlaps || !headRoom || !open(w.cell(c), c) || !open(w.cell(up), up) || w.cell(up2).kind != path::CellKind::Air ||
+                        !path::canStandOn(w.cell({c.x, c.y - 1, c.z})))
+                        continue;
                     float d = std::hypot(c.x + 0.5f - f.x, c.z + 0.5f - f.z);
                     if (d < best) {
                         best      = d;
@@ -833,10 +839,14 @@ public:
         for (auto* a : sp.getDimensionBlockSource().getEntities(box, 0.0f)) {
             if (!a) continue;
             auto const& type = a->getTypeName();
-            int r = type == "minecraft:creeper" && a->isAlive()                                     ? 3
-                  : (type == "minecraft:blaze" || type == "minecraft:ghast") && a->isAlive()        ? 2
-                  : type == "minecraft:small_fireball" || type == "minecraft:fireball"              ? 1
-                                                                                                    : 0;
+            // A shooter behind a wall below a fireball: the shield faced a blaze that could not see the bot,
+            // and the fireball of one that could came in past it.
+            bool shooter = (type == "minecraft:blaze" || type == "minecraft:ghast") && a->isAlive();
+            int  r       = type == "minecraft:creeper" && a->isAlive()                      ? 4
+                         : shooter && a->canSee(sp.getEyePos(), ShapeType::Collision)      ? 3
+                         : type == "minecraft:small_fireball" || type == "minecraft:fireball" ? 2
+                         : shooter                                                          ? 1
+                                                                                            : 0;
             if (r == 0) continue;
             float d = a->getPosition().distanceTo(c);
             if (!best || r > rank || (r == rank && d < bestD)) {

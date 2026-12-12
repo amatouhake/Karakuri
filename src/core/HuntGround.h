@@ -32,6 +32,9 @@ inline std::optional<size_t> newGround(std::vector<ColumnXZ> const& places, std:
 inline constexpr float kHuntGroundAt   = 12; // dug in at or below this, with one of the hunted near
 inline constexpr float kHuntResumeAt   = 18; // ...and out again from here
 inline constexpr int   kHuntWaitTicks  = 20 * 90; // at most this long in the hole
+// ...and not back into one for this long after the wait ran out short of health: with a blaze near it
+// dug in again the next tick, and the hole it stood in counted as dug, so it never left.
+inline constexpr int   kHuntOutTicks   = 20 * 30;
 
 // Whether a hunt goes to ground now: at `health`, with `near` of the monsters it hunts close by.
 inline bool huntGoesToGround(float health, int near) { return near > 0 && health <= kHuntGroundAt; }
