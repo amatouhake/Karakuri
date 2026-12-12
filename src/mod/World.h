@@ -94,6 +94,10 @@ std::vector<BlockHit> findBlocksAround(
     std::function<bool(BlockPos const&)> const& skip = {}
 );
 
+// Whether the spawner at `pos` is set to a mob other than `mob` (a short name: "blaze"): a bastion's holds
+// magma cubes. False when it cannot be read, so that a fortress's is not lost to that.
+bool spawnsOtherThan(BlockSource& region, BlockPos const& pos, std::string_view mob);
+
 // Whether clicking a block of this name uses it instead of placing a block against it (a player
 // sneaks to place against one).
 bool interactive(std::string const& name);

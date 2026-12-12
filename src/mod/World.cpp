@@ -2,6 +2,8 @@
 
 #include "core/ToolChoice.h"
 
+#include "mc/world/level/BaseMobSpawner.h"
+#include "mc/world/level/block/actor/MobSpawnerBlockActor.h"
 #include "mc/world/actor/AreaEffectCloud.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
@@ -62,6 +64,16 @@ bool isPlainScaffold(ItemStack const& it) {
 bool isScaffold(ItemStack const& it) { return isPlanks(it) || isPlainScaffold(it); }
 
 } // namespace
+
+bool spawnsOtherThan(BlockSource& region, BlockPos const& pos, std::string_view mob) {
+    auto* actor = region.getBlockEntity(pos);
+    if (!actor || actor->getType() != BlockActorType::MobSpawner) return false;
+    auto* spawner = static_cast<MobSpawnerBlockActor*>(actor)->mSpawner.get();
+    if (!spawner) return false;
+    std::string const& id = *spawner->mActorDefId->mIdentifier;
+    if (id.empty()) return false;
+    return id.find(mob) == std::string::npos; // "blaze" and "minecraft:blaze" alike
+}
 
 path::CellKind classify(Block const& b) {
     using K = path::CellKind;

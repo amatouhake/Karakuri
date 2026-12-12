@@ -33,7 +33,10 @@ std::string shortName(std::string const& name) { return name.rfind("minecraft:",
 std::optional<BlockPos> nearestSpawner(SimulatedPlayer& sp) {
     auto c = feetCell(sp);
     for (int dy : {0, 33, -33})
-        if (auto found = findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern("mob_spawner"), 64, 1); !found.empty()) return found[0].pos;
+        if (auto found = findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern("mob_spawner"), 64, 1, nullptr, nullptr,
+                                          [&](BlockPos const& p) { return spawnsOtherThan(sp.getDimensionBlockSource(), p, "blaze"); });
+            !found.empty())
+            return found[0].pos;
     return std::nullopt;
 }
 

@@ -92,7 +92,9 @@ public:
         if (!s.start) s.start = at;
 
         if (!s.spawner) {
-            if (auto found = sighted(sp, "mob_spawner", {0, 33, 50}, 1); !found.empty()) {
+            auto& region  = sp.getDimensionBlockSource();
+            auto  noBlaze = [&](BlockPos const& p) { return spawnsOtherThan(region, p, "blaze"); };
+            if (auto found = sighted(sp, "mob_spawner", {0, 33, 50}, 1, noBlaze); !found.empty()) {
                 s.spawner = found.front();
                 s.seen    = ColumnXZ{s.spawner->x, s.spawner->z};
                 logger().info("{} sees a fortress's spawner: ({},{},{}), on leg {}", sp.getRealName(), s.spawner->x, s.spawner->y, s.spawner->z, s.leg);
@@ -220,11 +222,12 @@ private:
 
     // Blocks within 64 of the bot, nearest first: a block search sees 16 up and down, and a fortress's halls are 30
     // to 60 over the rock the bot goes through.
-    static std::vector<BlockPos> sighted(SimulatedPlayer& sp, char const* pattern, std::vector<int> const& over, int limit) {
+    static std::vector<BlockPos> sighted(SimulatedPlayer& sp, char const* pattern, std::vector<int> const& over, int limit,
+                                         std::function<bool(BlockPos const&)> const& skip = {}) {
         auto                                    c = feetCell(sp);
         std::vector<std::pair<float, BlockPos>> found;
         for (int dy : over)
-            for (auto const& h : findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern(pattern), kLook, limit)) {
+            for (auto const& h : findBlocksAround(sp, {c.x, c.y + dy, c.z}, BlockPattern(pattern), kLook, limit, nullptr, nullptr, skip)) {
                 float dx = (float)(h.pos.x - c.x), dy2 = (float)(h.pos.y - c.y), dz = (float)(h.pos.z - c.z);
                 if (float d = std::sqrt(dx * dx + dy2 * dy2 + dz * dz); d <= (float)kLook) found.emplace_back(d, h.pos);
             }
