@@ -133,7 +133,10 @@ void reflexEat() {
     low.threatNear = false;
     low.hunger     = 16;
     check(r.choose(low) != Reflex::Rest, "nor under 18 hunger, where health does not come back (eating comes first)");
-    low.hunger  = 20;
+    low.hunger = 20;
+    low.heals  = false;
+    check(r.choose(low) != Reflex::Rest, "nor where the world does not heal at all: the job would wait for ever");
+    low.heals   = true;
     low.jobEats = true;
     check(r.choose(low) == Reflex::None, "nor in a job that sees to its own health (the dragon fight)");
 }

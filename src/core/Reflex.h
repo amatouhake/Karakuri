@@ -11,6 +11,7 @@ namespace karakuri {
 struct BodyState {
     float health{20};
     float hunger{20};
+    bool  heals{true};            // health comes back with a full hunger bar (the naturalregeneration rule)
     bool  hasFood{false};
     bool  threatNear{false};      // a hostile mob within fighting range
     int   threats{0};             // how many (creepers aside)
@@ -165,7 +166,7 @@ public:
         } else if (s.hasFood && (s.hunger <= mCfg.eatStartHunger || toHeal)) {
             return mCurrent = Reflex::Eat;
         }
-        bool canRest = s.working && !s.threatNear && !s.jobEats && s.hunger >= mCfg.healHunger;
+        bool canRest = s.working && !s.threatNear && !s.jobEats && s.hunger >= mCfg.healHunger && s.heals;
         if (mCurrent == Reflex::Rest ? canRest && s.health < mCfg.restUntil : canRest && s.health < mCfg.restHealth) return mCurrent = Reflex::Rest;
         return mCurrent = Reflex::None;
     }
