@@ -10,6 +10,7 @@
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/world/level/BlockPos.h"
 
+#include <functional>
 #include <vector>
 
 class Block;
@@ -81,10 +82,16 @@ struct BlockHit {
     BlockPos pos;
     float    distance;
 };
-std::vector<BlockHit> findBlocks(Player& p, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr);
+// `skip` leaves blocks out before they count toward `limit` (where the bot ran from a pack, say: a
+// cave of them filled the nearest 96, and safe stone farther off was never found).
+std::vector<BlockHit> findBlocks(
+    Player& p, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr,
+    std::function<bool(BlockPos const&)> const& skip = {}
+);
 // The same search around `center` instead of the player's feet (distances are from `center`).
 std::vector<BlockHit> findBlocksAround(
-    Player& p, BlockPos center, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr
+    Player& p, BlockPos center, BlockPattern const& pattern, int radius, int limit, int* searched = nullptr, size_t* found = nullptr,
+    std::function<bool(BlockPos const&)> const& skip = {}
 );
 
 // Whether clicking a block of this name uses it instead of placing a block against it (a player

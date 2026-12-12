@@ -575,21 +575,19 @@ public:
         // is that many blocks).
         auto        f = sp.getFeetPos();
         BlockOffset bot{(int)std::floor(f.x) - mStart->x, (int)std::floor(f.y) - mStart->y, (int)std::floor(f.z) - mStart->z};
-        auto        hits = findBlocksAround(sp, *mStart, mPattern, gatherSearchRadius(mRadius, bot), 96 + (int)mSkip.size());
+        int         packed = 0; // left out for being where the bot ran from a pack or died lately (core/Danger.h)
+        auto        hits   = findBlocksAround(sp, *mStart, mPattern, gatherSearchRadius(mRadius, bot), 96 + (int)mSkip.size(), nullptr, nullptr, [&](BlockPos const& q) {
+            return BotManager::instance().nearDanger(sp, q) && ++packed;
+        });
         std::vector<BlockOffset> from;
         std::vector<BlockPos>    at;
         // Not a block that lets water into the dig (core/Niche.h, letsLiquidIn).
         BlockWorld world(sp.getDimensionBlockSource(), sp);
         OpenCells  open(world, {(int)std::floor(f.x), (int)std::floor(f.y + 0.5f), (int)std::floor(f.z)});
         std::vector<char> sealed;
-        int        wet = 0, hollow = 0, packed = 0;
+        int        wet = 0, hollow = 0;
         for (auto const& h : hits) {
             if (std::find(mSkip.begin(), mSkip.end(), h.pos) != mSkip.end()) continue;
-            // Not where the bot ran from a pack or died lately (core/Danger.h).
-            if (BotManager::instance().nearDanger(sp, h.pos)) {
-                ++packed;
-                continue;
-            }
             if (letsLiquidIn(world, {h.pos.x, h.pos.y, h.pos.z}, blockName(sp.getDimensionBlockSource(), h.pos) != "minecraft:obsidian")) {
                 ++wet;
                 continue;
@@ -1286,11 +1284,10 @@ public:
         // Lava only where the bucket can make obsidian of it: lava in the rock with more over it was
         // "in sight" while the cast found none, and the obtain looked again 60 times in two minutes.
         bool lava = mText.find("lava") != std::string::npos;
-        auto hits = findBlocks(sp, mPattern, kLook, mPassed.empty() && !lava ? 16 : 256);
         auto& region = sp.getDimensionBlockSource();
-        std::erase_if(hits, [&](auto const& h) {
-            if (mPassed.contains({h.pos.x, h.pos.y, h.pos.z}) || BotManager::instance().nearDanger(sp, h.pos)) return true;
-            return lava && blockName(region, h.pos).find("lava") != std::string::npos && !castableLava(region, h.pos);
+        auto  hits   = findBlocks(sp, mPattern, kLook, mPassed.empty() && !lava ? 16 : 256, nullptr, nullptr, [&](BlockPos const& q) {
+            if (mPassed.contains({q.x, q.y, q.z}) || BotManager::instance().nearDanger(sp, q)) return true;
+            return lava && blockName(region, q).find("lava") != std::string::npos && !castableLava(region, q);
         });
         if (!hits.empty()) {
             auto h = hits.front().pos;

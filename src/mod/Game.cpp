@@ -22,6 +22,9 @@
 #include "mc/world/item/ItemStack.h"
 #include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/Level.h"
+#include "mc/world/level/storage/GameRuleId.h"
+#include "mc/world/level/storage/GameRules.h"
 #include "mc/world/level/ShapeType.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/material/Material.h"
@@ -151,6 +154,11 @@ Observation observe(SimulatedPlayer& sp, int ticksSinceHurt) {
     Observation o;
     o.health         = (float)sp.getHealth();
     o.hunger         = hunger(sp);
+    {
+        GameRuleId regen;
+        regen.mValue = (int)GameRules::GameRulesIndex::DoNaturalRegeneration;
+        o.heals      = sp.getLevel().getGameRules().getBool(regen, true);
+    }
     o.hasFood        = hasFood(sp);
     o.armed          = hasWeapon(sp);
     o.armor          = sp.getArmorValue();
@@ -296,6 +304,25 @@ ItemCounts inventoryCounts(Player const& p) {
         if (!it.isNull()) out[it.getTypeName()] += it.mCount;
     }
     return out;
+}
+
+int takeOffWorn(Player& p, std::string const& name, int count) {
+    auto& inv = p.getInventory();
+    int   off = 0;
+    for (int slot = 0; slot < 4 && off < count; ++slot) {
+        auto      s  = (SharedTypes::Legacy::ArmorSlot)slot;
+        ItemStack it = p.getArmor(s);
+        if (it.isNull() || it.getTypeName() != name) continue;
+        int to = -1;
+        for (int i = 0; i < inv.getContainerSize() && to < 0; ++i)
+            if (inv.getItem(i).isNull()) to = i;
+        if (to < 0) break;
+        inv.setItem(to, it);
+        p.setArmor(s, ItemStack::EMPTY_ITEM());
+        off += it.mCount;
+    }
+    if (off > 0) p.sendInventory(false);
+    return off;
 }
 
 ItemCounts carriedCounts(Player const& p) {

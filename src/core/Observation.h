@@ -98,6 +98,7 @@ struct SeenFireball {
 struct Observation {
     float health{20};
     float hunger{20};
+    bool  heals{true}; // the world's natural regeneration is on
     bool  hasFood{false};
     bool  armed{false};
     bool  bow{false};              // a bow, and arrows for it
@@ -272,6 +273,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     BodyState b;
     b.health         = o.health;
     b.hunger         = o.hunger;
+    b.heals          = o.heals;
     b.hasFood        = o.hasFood;
     b.armed          = o.armed;
     b.armored        = o.armor >= kArmorAgainstDeadly;

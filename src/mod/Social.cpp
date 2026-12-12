@@ -184,7 +184,7 @@ public:
             return result(sp, target, "");
         }
         if (++mTicks > 20 * 120) return JobStep::fail(fmt::format("did not get to {} in two minutes", mPlayer));
-        int have = countOf(sp, mItem);
+        int have = countOf(sp, mItem) + carriedCounts(sp)[mItem] - inventoryCounts(sp)[mItem]; // worn too
         if (have == 0) return JobStep::fail(fmt::format("no {} in the inventory", shortName(mItem)));
         if (mCount > have) return JobStep::fail(fmt::format("only {} {} in the inventory", have, shortName(mItem)));
         std::string failed;
@@ -199,6 +199,8 @@ public:
         mTheirs  = countOf(*target, mItem);
         mMine    = have;
         int want = mCount > 0 ? mCount : have;
+        // Worn pieces off into the pack this tick, before the armor reflex puts them back on.
+        if (int short_ = want - countOf(sp, mItem); short_ > 0) takeOffWorn(sp, mItem, short_);
         auto& inv = sp.getInventory();
         for (int i = 0; i < inv.getContainerSize() && mDropped < want; ++i) {
             ItemStack it = inv.getItem(i);
