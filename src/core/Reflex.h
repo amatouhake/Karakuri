@@ -16,6 +16,7 @@ struct BodyState {
     int   threats{0};             // how many (creepers aside)
     int   ticksSinceHurt{100000}; // ticks since the bot last took damage from an entity
     bool  armed{true};            // holds or can switch to a weapon better than the hand
+    bool  armored{false};         // wears all iron or better: a zombie's 3 comes down to about 1
     float creeper{1e9f};          // distance to the nearest creeper that can reach the bot
     bool  creeperFusing{false};   // ...and that creeper is about to explode
     bool  deadly{false};          // a monster after the bot that kills it in three hits (an angry enderman)
@@ -25,6 +26,7 @@ struct BodyState {
     int   air{300};               // ticks of air left, as the game counts them: 300 full, drowning damage at 0
     bool  inCloud{false};         // standing in a cloud that hurts (the dragon's breath)
     bool  cloudNear{false};       // ...or within 3 blocks of one
+    bool  jobEats{false};         // the job eats for itself: no eating for health from the reflexes
 };
 
 enum class Reflex { None, Surface, Flee, Fight, Eat };
@@ -48,6 +50,10 @@ inline char const* toString(Reflex r) {
 struct ReflexConfig {
     float eatStartHunger{6};    // start eating at or below this (a full bar is 20)
     float eatStopHunger{17};    // keep eating until at least this
+    // ...or, below this health with nothing in reach, until the hunger that heals: health comes back
+    // only at 18 or more (seen: a bot dug in at 8 health with hunger 15 sat there unhealed).
+    float healEatHealth{14};
+    float healHunger{18};
     int   fightAfterHurt{100};  // fight back if hurt by an entity within this many ticks
     int   fightCalmTicks{40};   // stop fighting after no threat for this long
     float fleeHealth{8};        // run from a nearby threat at or below this health (20 = full; a zombie hits for 3)
@@ -56,6 +62,11 @@ struct ReflexConfig {
     int   fleeCalmTicks{100};   // ...no threat has been near for this long
     int   outnumberedArmed{3};   // run from this many monsters at once, at any health...
     int   outnumberedUnarmed{2}; // ...or this many without a weapon (each zombie hits for 3)
+    // ...or this many armed and armored. A stronghold's dark halls held eight zombies round a bot in
+    // diamond armor, three of them in reach: running from three made it dig in, and its job stopped.
+    // In iron with an iron sword it beat three standing (10 of 10, 14 health left or more); against
+    // four or five it fought down to 10 to 14 and dug in all the same (17 of 20).
+    int   outnumberedArmored{4};
     float creeperStart{4};      // step away from a creeper this close (its fuse lights at about 3), at any
     float creeperStop{16};      // ...health; keep away until it is this far (a walking bot pulls away faster from there)
     // Swim up once this little air is left with the eyes under water. A full supply is 300 ticks and
@@ -131,9 +142,10 @@ public:
             return mCurrent = Reflex::Fight;
         }
 
+        bool toHeal = s.health < mCfg.healEatHealth && !s.threatNear && !s.jobEats && s.hunger < mCfg.healHunger;
         if (mCurrent == Reflex::Eat) {
-            if (s.hasFood && s.hunger < mCfg.eatStopHunger) return mCurrent;
-        } else if (s.hasFood && s.hunger <= mCfg.eatStartHunger) {
+            if (s.hasFood && (s.hunger < mCfg.eatStopHunger || toHeal)) return mCurrent;
+        } else if (s.hasFood && (s.hunger <= mCfg.eatStartHunger || toHeal)) {
             return mCurrent = Reflex::Eat;
         }
         return mCurrent = Reflex::None;
@@ -142,7 +154,7 @@ public:
     [[nodiscard]] float  fleeStart(BodyState const& s) const { return s.armed ? mCfg.fleeHealth : mCfg.fleeHealthUnarmed; }
     // Too many to fight: several zombies take a full bar faster than the bot can kill one by hand.
     [[nodiscard]] bool outnumbered(BodyState const& s) const {
-        return s.threats >= (s.armed ? mCfg.outnumberedArmed : mCfg.outnumberedUnarmed);
+        return s.threats >= (!s.armed ? mCfg.outnumberedUnarmed : s.armored ? mCfg.outnumberedArmored : mCfg.outnumberedArmed);
     }
     // Armed against one that keeps up (a spider): running from it only trades hits for nothing, so
     // keep fighting at low health. Not unarmed: there the fight was lost too (3 of 4 died).

@@ -105,6 +105,9 @@ bool castableLavaInSight(SimulatedPlayer& sp);
 std::unique_ptr<Job> makeBuildPortal();
 // Steps into the nearest portal block within 16 and waits there for the other dimension.
 std::unique_ptr<Job> makeEnterPortal();
+std::unique_ptr<Job> makeThrowEye();
+std::unique_ptr<Job> makeFindStronghold(int keep = 12);
+std::unique_ptr<Job> makeFillPortal();
 // Shoots the bow at the nearest entity of `type` (any monster when empty) within `radius` until it
 // is gone, the arrows run out or two minutes pass. Only along a clear way: fails when the target
 // stays hidden for 3 s.

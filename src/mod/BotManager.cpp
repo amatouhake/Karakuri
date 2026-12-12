@@ -422,6 +422,14 @@ void BotManager::onHurt(SimulatedPlayer& sp, bool byEntity, std::string const& c
         ~Leave() { flag = false; }
     } leave{mInListener};
     if (byEntity) bot->lastHurtTick = mTick;
+    // Said to whoever follows the job: an agent learned only from bot_status that a stronghold
+    // search had taken its bot to 2 health, and the dragon fight's deaths came between two polls.
+    if (float hp = (float)sp.getHealth(); hp > 8) {
+        bot->lowNoted = false;
+    } else if (bot->job && !bot->lowNoted) {
+        bot->lowNoted = true;
+        emit(*bot, "job_note", fmt::format("{}: the bot is down to {:.0f} health ({})", bot->job->describe(), hp, cause), bot->jobId);
+    }
     if (mTick - bot->lastHurtEventTick >= 10) { // at most two hurt events per second
         bot->lastHurtEventTick = mTick;
         logger().info("{} hurt: hp {} ({})", bot->name, sp.getHealth(), cause);
@@ -766,6 +774,7 @@ void BotManager::tickBot(Bot& bot, SimulatedPlayer& sp) {
     if (bot.reflexesEnabled) {
         auto const& seen = observe(bot, sp);
         BodyState   s    = bodyState(seen);
+        s.jobEats        = bot.job && bot.job->traits().eatsItself;
 
         Reflex before = bot.arbiter.current();
         Reflex now    = bot.arbiter.choose(s);

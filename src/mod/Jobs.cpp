@@ -134,6 +134,12 @@ public:
         // selects tools and scaffold blocks).
         if (mItem.empty() ? sp.getSelectedItem().isNull() : !hasItem(sp, mItem))
             return JobStep::fail(mItem.empty() ? "nothing in hand" : fmt::format("no {} in the inventory", mItem));
+        // Unnamed, the block in hand now, and its slot: a path on the way may bring scaffold up into the
+        // selected slot, and another stack of the same name (a shulker box, filled otherwise) may come first.
+        if (mItem.empty()) {
+            mItem = sp.getSelectedItem().getTypeName();
+            mSlot = sp.getSelectedItemSlot();
+        }
         if (!isAir(region, mPos)) return JobStep::fail(fmt::format("occupied by {}", blockName(region, mPos)));
         if (auto r = approach(sp, mApproach, mPos); r) return *r;
         {
@@ -162,7 +168,8 @@ public:
             if (!isSolid(region, n)) continue;
             Vec3 hit{0.5f - s.off.x * 0.5f, 0.5f - s.off.y * 0.5f, 0.5f - s.off.z * 0.5f};
             if (!mItem.empty()) {
-                int slot = bringToHotbar(sp, mItem);
+                auto const& held = mSlot >= 0 ? sp.getInventory().getItem(mSlot) : ItemStack::EMPTY_ITEM();
+                int         slot = !held.isNull() && held.getTypeName() == mItem ? mSlot : bringToHotbar(sp, mItem);
                 if (slot < 0) return JobStep::fail(fmt::format("no {} in the inventory", mItem));
                 sp.setSelectedSlot(slot);
             }
@@ -182,6 +189,7 @@ public:
 private:
     BlockPos             mPos;
     std::string          mItem; // full name of the item to place; empty: whatever is in the hand
+    int                  mSlot{-1}; // the hotbar slot it was in, when it was taken from the hand
     bool                 mClicked{false};
     int                  mClicks{0};
     std::unique_ptr<Job> mApproach;
@@ -904,6 +912,9 @@ private:
         mStrike.tick();
         if (mDigging || !mStrike.ready()) return;
         auto* m = nearestMonster(sp, kStrikeReach, false);
+        // A creeper this close is about to blow whatever the bot does: a hit knocks it back, and a
+        // bot cornered in its shaft by one did nothing for 13 s before it blew.
+        if (!m) m = nearestMonster(sp, kCreeperBeside, true);
         if (!m) return;
         sp.setSelectedSlot(bestWeaponSlot(sp));
         sp.simulateLookAt(*m, sim::LookDuration::Instant);

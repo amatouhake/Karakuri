@@ -53,7 +53,7 @@ class DragonFightJob final : public Job {
 public:
     explicit DragonFightJob(bool openCages) : mOpenCages(openCages) {}
     std::string describe() const override { return "fight the dragon"; }
-    JobTraits   traits() const override { return {.outlastsDigIn = true}; }
+    JobTraits   traits() const override { return {.outlastsDigIn = true, .eatsItself = true}; }
     std::string doing() const override {
         return fmt::format(
             "{}, {} arrows, dragon at {:.0f} of 200, bot at {:.0f} (lowest {:.0f})",
@@ -80,20 +80,16 @@ public:
                 mHelmet = *helmet;
                 logger().info("{} dragon fight: a carved pumpkin on, for the endermen", sp.getRealName());
             }
+            mPumpkin = wearsPumpkin(sp);
         }
         if (mTicks % 10 == 1) arrowsUsed(sp);
-        // Agents saw the bot's health only when they polled, and the deaths came between two notes.
+        // The lowest health goes into the result; the note at 8 or less comes from BotManager::onHurt.
         mHealth = (float)sp.getHealth();
         mLowest = std::min(mLowest, mHealth);
-        if (mHealth <= 8 && !mLowNoted) {
-            mLowNoted = true;
-            note(fmt::format("the bot is down to {:.0f} health", mHealth));
-        } else if (mHealth >= 14) {
-            mLowNoted = false;
-        }
         if (mTicks % 400 == 0) {
             auto [angry, after] = angryEndermen(sp, 32);
             if (angry > 0) logger().info("{} dragon fight: {} angry endermen within 32 blocks, {} after the bot", sp.getRealName(), angry, after);
+            mEndermenAfter = std::max(mEndermenAfter, after);
         }
         // Health only comes back with hunger at 18 or more, and the eat reflex waits for 6: a bot
         // left at 11 health and 16 hunger after an enderman stayed at 11 until the breath killed it,
@@ -586,6 +582,8 @@ private:
         r.facts.emplace_back("crystals_caged", std::to_string(mCaged.size()));
         r.facts.emplace_back("hits", std::to_string(mHits));
         r.facts.emplace_back("lowest_health", fmt::format("{:.0f}", mLowest));
+        r.facts.emplace_back("pumpkin", mPumpkin ? "worn" : "none");
+        r.facts.emplace_back("endermen_after_bot", std::to_string(mEndermenAfter));
         return r;
     }
 
@@ -658,13 +656,14 @@ private:
     bool                    mCrystalWalk{false}, mLowWait{false};
     int                     mLowWaitFrom{0}, mNoWaitBefore{0};
     std::string            mHelmet; // what the pumpkin replaced, put back after the fight
+    bool                    mPumpkin{false};
+    int                     mEndermenAfter{0}; // the most seen after the bot at once, sampled every 20 s
     Vec3                    mMoveFrom;
     std::optional<Vec3>     mSpot;
     int                     mSpotAt{0};
     Cooldown                mStrike{10};
     static constexpr float  kReach = 3.0f;
     float                   mDragonHealth{0}, mHealth{20}, mLowest{20};
-    bool                    mLowNoted{false};
 };
 
 } // namespace

@@ -582,7 +582,8 @@ std::vector<Tool> const& tools() {
          "sitting and flying off, the bot down to 8 health or less). Afterwards walk into the exit portal with enter_portal. "
          "Data: arrows (shot; ones picked up again are not taken off, so the inventory may show fewer gone), hits, "
          "dragon_health (of 200; 0 once dead), crystals_skipped (left standing), crystals_caged (of those, in cages), "
-         "lowest_health (the bot's). If the bot dies, the failed result says where the fight was.",
+         "lowest_health (the bot's), pumpkin (worn or none: on the bot's head as the fight began; back in the inventory "
+         "afterwards), endermen_after_bot (the most seen angry at the bot at once). If the bot dies, the failed result says where the fight was.",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeDragonFight(false); }); }},
         {"build_portal",
@@ -599,6 +600,31 @@ std::vector<Tool> const& tools() {
          "Done with the dimension it is in now (data: dimension; night: true when it comes out in the Overworld at night).",
          obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
          [](json const& a) { return startJob(a, [](json const&) { return makeEnterPortal(); }); }},
+        {"throw_eye",
+         "Throw one eye of ender (ender_eye from the inventory) and watch where it flies: toward the nearest "
+         "stronghold, within a few degrees. Picks it up again if it dropped (it shatters now and then). Done with "
+         "the line it gave (data: from_x, from_z, dir_x, dir_z as a unit vector, heading in degrees with 0 north "
+         "and 90 east, dy below -3 when it went down because the stronghold is near or under, eye_back). From far "
+         "away, two lines a few hundred blocks apart cross hundreds of blocks off: follow the line and throw again.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeThrowEye(); }); }},
+        {"find_stronghold",
+         "Follow eyes of ender to the nearest stronghold and dig down to its portal room: throws an eye, walks "
+         "beside the line it flew, throws again on the way (every 200 blocks until two lines cross, then nearer), "
+         "and at the crossing digs down 15 blocks at a time until the end_portal_frame blocks are in sight, and walks to them. Keeps "
+         "`keep` eyes (default 12) for the frames and throws only those over it; an eye that drops is picked up "
+         "again. A trip of hundreds or thousands of blocks: follow it with wait_for_event (job_note: the first "
+         "heading, where the lines cross, the dig). Done with the room's middle and how far from it the bot stopped "
+         "(data: room_x, room_y, room_z, room_off, frames, throws); then fill_portal, from within 48 blocks of it.",
+         obj({{"bot", kBot}, {"keep", kInt}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const& a) { return makeFindStronghold(std::clamp(optInt(a, "keep", 12), 0, 64)); }); }},
+        {"fill_portal",
+         "Put an eye of ender into every end_portal_frame within 48 blocks that has none, walking within reach of "
+         "each, until the End portal opens (a stronghold's frames may hold a few eyes already, often none: count on 12). Done with "
+         "where the portal is (data: portal_x, portal_y, portal_z, eyes_put); then enter_portal. Fails with how many "
+         "frames are still empty when the eyes run out.",
+         obj({{"bot", kBot}, {"wait_seconds", kWait}, {"queue", kQueue}}, {"bot"}),
+         [](json const& a) { return startJob(a, [](json const&) { return makeFillPortal(); }); }},
         {"smelt",
          "Smelt items (e.g. raw_iron, oak_log, sand) in a furnace within 16 blocks, or one placed from the hotbar. "
          "Fuel (coal, charcoal, logs, planks, sticks) comes from the inventory. Takes about 10 seconds per item; the "

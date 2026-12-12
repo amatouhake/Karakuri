@@ -12,6 +12,151 @@ here; only behavior read from the server log is. Raw logs are not kept in the re
 - From 2026-11-29 on, counts come from the decision log (`mods/Karakuri/data/decisions.jsonl`),
   read by [`tools/scenario.py`](../tools/scenario.py) and [`tools/night_run.py`](../tools/night_run.py).
 
+## 2026-12-08: following eyes of ender into the End (task H)
+
+Nobody watched; from the server log and the decision log, in the template world (`karakuri-spike`).
+`locate structure stronghold` was the oracle only: "1714, (y?), -2558 (3079 blocks away)".
+
+**The stronghold.** A bot taken there with resistance (`tp`, then down through the ground) and
+`find_blocks` at each height found stone bricks from y 44 down to y -2. The twelve
+`end_portal_frame` blocks of the portal room were at y 13, round (1710, -2540), 17 blocks from
+`locate`'s point. From y 30 up they were out of the search's reach; from y 15 and y 0 all twelve were
+in sight.
+
+**The eye.** `throw_eye` (`429e3db`, `6d00f880…`): thrown at the spawn, the eye flew 12 blocks toward
+heading 34 (dir 0.556, -0.831), the same from 8 blocks on and from 300 blocks along the line; the
+bearing to `locate`'s point is 33.8 from all three. One of three throws came back as an item and was
+picked up, two shattered. The first throw's pick-up was a collect of every item around, and it walked
+off and dug 12 blocks down after stone and dirt (`db35bf7` picks up only what lies under where the eye
+stopped).
+
+**A long walk.** A `goto` 300 blocks along the line took 262 s and 21 replans, most of it swimming
+(the line crosses water near the spawn); the chunks ahead loaded as it went. It failed at the very end
+only because its goal was a cell in the air.
+
+**Into the End.** `find_stronghold`, `fill_portal` and `enter_portal` from the console, the bot put
+down 500 blocks short of the stronghold on the line from the spawn with 20 eyes, iron armor and tools,
+in peaceful with the time held at day:
+- `763b5916…`: the first eye flew toward heading 34; the lines crossed at (1712, -2557) after the
+  second throw, 279 blocks off, and at (1712, -2556) after the third and fourth, 145 and 55 blocks
+  off. At the crossing it dug down and saw the 12 frames from y 26; 4.8 minutes, 790 blocks walked,
+  3 eyes lost. `fill_portal` then failed: the frames were 22 blocks off and it looked only 16 around.
+- `1462d60b…` (the job walks to the frames): the same crossing, the bot by the frames. `fill_portal`
+  approached one and stopped: its reach check (4 blocks to the top of the frame) and the approach's
+  disagreed, and it counted 40 walks in 2 s.
+- `a3358c63…` (the reach measured as other jobs do): 4 eyes went in, then 24 uses 2 ticks apart did
+  nothing, and all 8 frames left were given up on within 3 s.
+- `a9f80597…` (8 ticks between uses, a frame that did not take tried again from beside it): all 12
+  eyes in (no frame had one), "the portal is open", and `enter_portal` took the bot to the End's
+  platform at (100, 50, 0).
+
+**In normal difficulty** (`dragon_run.py --no-agent --stronghold 500`, `a9f80597…`, run sn1): the
+lines crossed at (1714, -2559), (1713, -2558) twice; at the crossing after 4 throws it dug down, and
+at y 29, in the stronghold's halls, eight zombies and a skeleton were within 25 blocks, three zombies
+after it within 12. In diamond armor with a diamond sword it ran from the three (`outnumbered`), dug
+in, and the job stopped. `fill_portal` from the hole put all 12 eyes in. `enter_portal` set off from
+beside the frames; silverfish from the room's spawner hurt it, and with three in reach it ran
+(`outnumbered`), dug in and stopped, and the bot never got to the End. (The driver then waited 45
+minutes for a dragon job that had failed before it began to read the log: fixed in `24b654d`.)
+
+On `95f896e4…` (armored bots flee from six, `aaf0c40`; runs sm1, sm2, no agent), both found the room
+after 4 throws:
+- sm1: a creeper in the halls, kept from the bot and never reaching it, turned the creeper reflex on
+  13 times in 2 minutes, the walk to the frames turning back each time (`after`, not `sees`, so the
+  flee let go at once). The walk gave up 31.5 blocks off, `find_stronghold` still said done, and
+  `fill_portal` found no frame within 32.
+- sm2: `fill_portal` put 12 eyes in. `enter_portal` walked onto the frame's rim (y 13.8) with its
+  middle over the portal's cell, took that for being in it, and waited until it timed out at 90 s:
+  the portal block is 0.75 high, and the bot never touched it.
+
+On `d9a273e0…` (the fixes below; runs sc1, sc2, no agent):
+- sc1: digging down at the crossing at night, at y 32 in the halls among a creeper, zombies and
+  skeletons, it fled, came down to 10 health and dug in; the job stopped. Sent again, it threw an eye
+  underground beside the room and walked 8 legs along its line to nowhere (`c0a67bd` now looks for
+  the frames before the first throw); `fill_portal` found none within 48. Never in the End.
+- sc2: **the whole way**. 4 throws, the room, 12 eyes in, through to the End, the dragon dead in 49
+  arrows (17.7 minutes from the start), and back to the Overworld; lowest health 11, no death.
+
+**With an agent** (`1b843091…`: the fixes and `c0a67bd`; prompt `tools/dragon_prompt.txt`, 500 blocks
+short, normal difficulty; runs sd1, sd2): both passed. Each carved the pumpkin, called
+`find_stronghold` (4 throws, about 800 blocks) and was stopped by a dig-in in the halls on the way
+down.
+- sd1: three skeletons, a zombie and a zombie villager 8 to 10 blocks off, behind the halls' walls,
+  counted as four threats and the bot ran at full health, twice (`find_stronghold`, then
+  `fill_portal`). The agent turned the reflexes off, filled the portal, went through and turned them
+  on again in the End: the dragon dead in 53 arrows, 17.3 minutes from the start, back home, lowest
+  health 8. Its report: the flee kept the jobs from ever finishing among the monsters, the sword had
+  left the hotbar (eyes brought up in its place), the pickaxe broke unannounced, and the tool said
+  the frames come with eyes in (all 12 were empty).
+- sd2: in its own 1x1 shaft at y 33, a creeper 1 to 2 blocks off in the hall it had opened into; the
+  creeper's sight of the bot came and went, so the flee began and ended every 7 ticks for 13 s, until
+  the creeper blew: 20 health to 2 in diamond armor. The bot dug in; the agent fed it back to 20 and
+  sent `find_stronghold` again, which found the room at once (0 more throws). 12 eyes in, the End,
+  the dragon dead in 33 arrows, 15.3 minutes from the start, home at night; lowest health 2. Its
+  report asked for a warning when a job's bot is low (it learned of the 2 from `bot_status`).
+
+What followed, each a commit: a monster that shoots counts from farther than melee reach only when
+it sees the bot (`ce1d1df`); bringing an item to the hotbar never takes the weapon's slot
+(`aa7af4d`); a creeper within 2.5 blocks counts seen or not, and the flee hits it (`5fd99cb`); a
+`job_note` for any job when its bot is down to 8 health (`0ee1fb8`).
+
+| Case (10 trials) | `1b843091…` | `6d1162c9…` |
+|---|---|---|
+| `creeper_shaft` (a bot with a diamond sword, no armor, in a 1x1 shaft open to a hall beside its feet, a creeper in the hall) | dead 10/10 | survived 10/10, unhurt |
+| `creeper` | survived 10/10, unhurt, all dug in | the same |
+| `skeleton_unarmed` | survived 10/10, end health 18, all dug in | the same |
+| `skeleton_close` | survived 10/10, end health 18, all dug in | the same |
+| `pack_unarmed` | survived 10/10, dug in 8, unhurt 6 | survived 10/10, dug in 9, unhurt 9 |
+| `zombies3_iron` | survived 10/10, dug in 0, end health 14 to 20 | survived 10/10, dug in 1, end health 13 to 18 |
+
+**With an agent on `6d1162c9…`** (runs sf1, sf2): both passed, the reflexes on throughout.
+- sf1: dug in once on the way down, among two zombies, a skeleton and a spider within 7 blocks (a
+  creeper's blast there cost nothing in diamond armor); `find_stronghold` sent again found the room
+  at once. The dragon dead in 53 arrows, 18.9 minutes from the start, home; lowest health 9. Its
+  report: 78 cobblestone and 67 dirt below the hotbar and `placeable` 0, the hotbar full of shears,
+  seeds and the bow.
+- sf2: dug in on the way down; `find_stronghold` sent again from y 30, 17 blocks over the frames and
+  out of the search's reach, threw an eye and walked 200 blocks back along a new line, where night
+  and its monsters stopped it twice more (one `job_note` said the bot was down to 8 health, from an
+  arrow). The agent walked back with `goto`, down to y 10 by hand, then `fill_portal`: the dragon
+  dead in 33 arrows, 21.4 minutes from the start, home; lowest health 8, 15 jobs. Its report: the
+  search forgets the crossing when sent again, and a bot dug in at 8 health with hunger 15 did not
+  heal (health comes back only from 18) until the agent fed it.
+
+Since then: a search sent again goes back to where its lines crossed, and looks for the frames 20
+blocks lower too (`9f40f27`); a path brings blocks up to the hotbar when there are none there, and
+bringing an item up never takes the slot of a tool, a weapon or the bow (`8bf7a00`).
+Below 14 health, under 18 hunger and with nothing in reach, the bot eats until 18, except in a job
+that eats for itself, the dragon fight (`e42c01f`).
+
+| Case (10 trials) | `6d1162c9…` | `3d972385…` |
+|---|---|---|
+| `heal_hungry` (8 health, hunger drained, 8 cooked beef, nothing around, 60 s) | end health 8 in all | end health 19 in all |
+| `zombie_unarmed` | survived 10/10, end health 18, all dug in | survived 10/10, 9 dug in at 18, one out at 15 |
+| `camped` | survived 10/10, dug in 10, unhurt 4 | survived 10/10, dug in 6, unhurt 5 |
+| `gather_pack_tool`, `shaft_goto`, `pillar_offcentre`, `craft_in_hole`, `obtain_iron_pickaxe` | done 10/10 each, unhurt | the same |
+
+**Without an agent on `3d972385…`** (runs sh1, sh2): both the whole way with no dig-in. 4 throws
+each, the room found and walked to, 12 eyes in, the End, the dragon dead in 39 and 30 arrows, home
+(at night); 11.8 and 11.4 minutes from the start, lowest health 15 and 12.
+
+**Scenarios for it** (10 trials each, iron armor and an iron sword, the monsters already after the
+bot; `creeper_corridor`: a goto through a 1-wide corridor past a creeper penned in a pit beside it):
+
+| Case | `a9f80597…` | `95f896e4…` (flee from six) | `d9a273e0…` (flee from four; paths 4 blocks from creepers) |
+|---|---|---|---|
+| `zombies3_iron` | survived 10/10, dug in 8 | survived 10/10, dug in 0, end health 14 to 20 | survived 10/10, dug in 1, end health 9 to 18 |
+| `zombies4_iron` | | | survived 10/10, dug in 10, 9 unhurt |
+| `zombies5_iron` | survived 10/10, dug in 8 | survived 10/10, dug in 8, end health 9 to 13 | |
+| `silverfish_iron` | | | (on `5f1d7d69…`, the same rule for them) survived 10/10, dug in 0, end health 20 |
+| `creeper_corridor` | | | goal reached 10/10 in 5.5 to 5.8 s, unhurt |
+
+On `5f1d7d69…`, `zombies4_iron` and `zombies5_iron` (flee from six) ended in a hole 17 times of 20
+after fighting down to 10 to 14 health: fighting four or five only spends health before the dig-in,
+so an armored bot now fights three and runs from four. `creeper_corridor` on `5f1d7d69…`, where a
+creeper within 5.5 blocks of the bot when the path was planned was left out of it (the bot starts
+5.1 off), still had all 10 gotos running at 90 s, the creeper reflex on and off as in sm1.
+
 ## 2026-12-07: the dragon killed from its prepared start (task I)
 
 Nobody watched from a client: everything here is from the server log and the decision log. Each
@@ -64,6 +209,12 @@ with a pumpkin and two iron ingots in place of the carved pumpkin):
 - `6cf95876…` (below 12 health in the crystal phase, the bot stops walking to the next crystal, goes out
   to 32 blocks from the middle and waits for 16): 6 of 6 from the console. No bot got that low before
   the crystals were done, so the wait was not seen; the lowest, 4, was from the breath while the dragon sat.
+- `eaef5aee…` (the wait given up after a minute), forced from the console: at the first crystal down, the
+  chestplate and leggings taken off for `damage <bot> 11` and put back. With food, the bot waited at 10
+  health ("the bot waits at 10 health to get back to 16 before the next crystal"), took up the crystals 23 s
+  later, and killed the dragon. With its food cleared and its hunger drained to 0 first, it waited at 9 while
+  starving down to 1, gave up after the minute ("health did not come back in a minute (1, hunger 0), on with
+  the crystals"), shot 5 more and died to the dragon at 1 health.
 
 **Arrows.** The first ticks of each arrow matched `core/Ballistics.h` (drag 0.99, gravity 0.05,
 2.96 to 3.02 blocks a tick at launch).

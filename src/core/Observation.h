@@ -28,6 +28,10 @@ struct ThreatProfile {
     // Left to the job made for it: neither run from nor fought by the reflexes (the dragon flies,
     // so running opens no gap, and the fight reflex chased it until it got away, 13 times in a fight).
     bool ownJob{false};
+    // Hits for 1 and comes in swarms from a spawner or a block it hides in (a silverfish in the
+    // stronghold's portal room): fought when it hurts, never counted toward being outnumbered. Three
+    // of them sent a bot in diamond armor running from the portal it was walking into.
+    bool weak{false};
 };
 
 // `type` is the entity type without the minecraft: namespace.
@@ -40,6 +44,7 @@ inline ThreatProfile profileOf(std::string_view type) {
     p.keepsUp  = type == "spider" || type == "cave_spider";
     p.deadly   = type == "enderman";
     p.ownJob   = type == "ender_dragon";
+    p.weak     = type == "silverfish" || type == "endermite";
     return p;
 }
 
@@ -182,6 +187,7 @@ inline float cloudClearance(Observation const& o, float fx, float fz, float tx, 
 }
 
 inline constexpr int kArmorAgainstDeadly = 15; // all iron
+inline constexpr float kCreeperBeside = 2.5f;   // a creeper this near counts, seen or not
 
 struct Senses {
     float melee{6};    // a monster this close can hurt the bot...
@@ -205,6 +211,7 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
     b.hunger         = o.hunger;
     b.hasFood        = o.hasFood;
     b.armed          = o.armed;
+    b.armored        = o.armor >= kArmorAgainstDeadly;
     b.ticksSinceHurt = o.ticksSinceHurt;
     b.submerged      = o.submerged;
     b.air            = o.air;
@@ -219,7 +226,10 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         if (p.ownJob) continue;
         if (p.explodes) {
             float d = detail::dist(o.feetX, o.feetY, o.feetZ, m);
-            if (m.sees && d <= s.creeper && d <= b.creeper) {
+            // One right beside the bot whether it sees it or not: in a shaft its sight came and went
+            // every 7 ticks, the flee stopped each time, and after 13 s it blew (20 health to 2 in
+            // diamond armor).
+            if ((m.sees || d <= kCreeperBeside) && d <= s.creeper && d <= b.creeper) {
                 b.creeper       = d;
                 b.creeperFusing = m.fusing;
             }
@@ -230,14 +240,17 @@ inline BodyState bodyState(Observation const& o, Senses const& s = {}) {
         // comes down to about 2 in diamond), and in the End, where endermen are everywhere, running
         // from every angry one left no time to fight.
         if (p.deadly && d <= s.deadly && o.armor < kArmorAgainstDeadly) b.deadly = true;
-        if (d > (p.ranged ? s.ranged : s.melee)) continue;
+        // One that shoots, from farther than a hand reaches only if it sees the bot: three skeletons
+        // in the stronghold's next halls, behind stone, made a bot in diamond armor run at full health.
+        if (d > (p.ranged && m.sees ? s.ranged : s.melee)) continue;
+        b.threatNear = true;
+        if (p.weak) continue;
         ++b.threats;
         if (d < nearest) {
             nearest   = d;
             b.keepsUp = p.keepsUp;
         }
     }
-    b.threatNear = b.threats > 0;
     for (auto const& m : o.monsters)
         if (m.coming() && !profileOf(m.type).ownJob && std::abs(m.x - o.eyeX) <= 16 && std::abs(m.y - o.eyeY) <= 8 && std::abs(m.z - o.eyeZ) <= 16) b.pursued = true;
     return b;

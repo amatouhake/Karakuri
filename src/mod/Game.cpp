@@ -304,9 +304,20 @@ int bringToHotbar(Player& p, std::string const& name) {
     for (int i = 9; i < inv.getContainerSize(); ++i)
         if (!inv.getItem(i).isNull() && inv.getItem(i).getTypeName() == name) from = i;
     if (from < 0) return -1;
-    int to = p.getSelectedItemSlot();
-    for (int i = 0; i < 9; ++i)
-        if (inv.getItem(i).isNull()) to = i; // prefer an empty hotbar slot
+    // An empty hotbar slot, else the selected one, else any other, but never a tool, a weapon or the
+    // bow: eyes of ender brought up in the sword's place left a bot in a stronghold's halls without
+    // a sword in the hotbar, where the fight reflex and `armed` look for one.
+    auto kept = [&](int i) {
+        auto const& it = inv.getItem(i);
+        return !it.isNull() && ((it.mItem.get() && it.mItem.get()->getAttackDamage() > 1) || it.getTypeName() == "minecraft:bow");
+    };
+    int to = -1;
+    for (int i = 0; i < 9 && to < 0; ++i)
+        if (inv.getItem(i).isNull()) to = i;
+    if (to < 0 && !kept(p.getSelectedItemSlot())) to = p.getSelectedItemSlot();
+    for (int i = 0; i < 9 && to < 0; ++i)
+        if (!kept(i)) to = i;
+    if (to < 0) to = p.getSelectedItemSlot();
     ItemStack a = inv.getItem(from), b = inv.getItem(to);
     inv.setItem(to, a);
     inv.setItem(from, b);

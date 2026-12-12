@@ -341,6 +341,21 @@ void registerCommands() {
             reply(out, start(origin, bots, p.bot, makeDigIn()), "dig in started");
         }
     );
+    cmd.overload<OneBot>().text("eye").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeThrowEye()), "eye thrown");
+        }
+    );
+    cmd.overload<OneBot>().text("stronghold").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeFindStronghold()), "stronghold search started");
+        }
+    );
+    cmd.overload<OneBot>().text("fillportal").required("bot").execute(
+        [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
+            reply(out, start(origin, bots, p.bot, makeFillPortal()), "portal filling started");
+        }
+    );
     cmd.overload<OneBot>().text("collect").required("bot").execute(
         [&bots](CommandOrigin const& origin, CommandOutput& out, OneBot const& p) {
             reply(out, start(origin, bots, p.bot, makeCollect()), "collect started");

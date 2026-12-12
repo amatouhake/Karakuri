@@ -23,6 +23,7 @@ void menuTests();
 void nicheTests();
 void prospectTests();
 void portalTests();
+void strongholdTests();
 void ballisticsTests();
 void cloudTests();
 void arrowPathTests();
@@ -87,6 +88,26 @@ void reflexEat() {
     s.hunger  = 2;
     s.hasFood = false;
     check(a.choose(s) == Reflex::None, "cannot eat without food");
+
+    ReflexArbiter b;
+    BodyState     h;
+    h.hasFood = true;
+    h.health  = 8;
+    h.hunger  = 15;
+    check(b.choose(h) == Reflex::Eat, "low health and under 18 hunger: eat, or health never comes back");
+    h.hunger = 17.5f;
+    check(b.choose(h) == Reflex::Eat, "...until 18, where it does");
+    h.hunger = 18;
+    check(b.choose(h) == Reflex::None, "at 18 the bot heals by itself");
+    h.hunger     = 15;
+    h.threatNear = true;
+    check(b.choose(h) != Reflex::Eat, "not with a monster in reach");
+    h.threatNear = false;
+    h.health     = 16;
+    check(b.choose(h) == Reflex::None, "nor at 16 health: food is not spent on a scratch");
+    h.health  = 8;
+    h.jobEats = true;
+    check(b.choose(h) == Reflex::None, "nor when the job eats for itself (the dragon fight)");
 }
 
 void reflexFight() {
@@ -275,6 +296,16 @@ void reflexOutnumbered() {
     check(b.choose(t) == Reflex::Fight, "armed against two: fight");
     t.threats = 3;
     check(b.choose(t) == Reflex::Flee, "armed against three: flee, even mid-fight");
+
+    ReflexArbiter c(cfg);
+    t.armored = true;
+    check(c.choose(t) == Reflex::Fight, "armed and in iron or better against three: fight");
+    t.threats = 4;
+    check(c.choose(t) == Reflex::Flee, "...against four: flee");
+    c.reset();
+    t.armed   = false;
+    t.threats = 2;
+    check(c.choose(t) == Reflex::Flee, "armor without a weapon: outnumbered by two as before");
 }
 
 void reflexKeepsUp() {
@@ -434,7 +465,12 @@ void observation() {
     o.monsters[0].after = true;
     check(!bodyState(o).pursued, "one 17 blocks off is not");
     o.monsters = {at("skeleton", 13, 0, 0), at("wither_skeleton", 0, 0, 13), at("zombie", 12, 0, 0)};
+    for (auto& m : o.monsters) m.sees = true;
     check(bodyState(o).threats == 2, "monsters that shoot count from 14 blocks (wither_skeleton too), a zombie there does not");
+    for (auto& m : o.monsters) m.sees = false;
+    check(bodyState(o).threats == 0, "...only those that see the bot: one in the next hall cannot shoot through the wall");
+    o.monsters = {at("skeleton", 5, 0, 0)};
+    check(bodyState(o).threats == 1, "one within melee reach counts, seen or not");
     o.monsters = {at("zombie", 3, 0, 0), at("spider", 2, 0, 0)};
     check(bodyState(o).keepsUp, "the nearest threat is a spider: it keeps up");
     o.monsters = {at("zombie", 2, 0, 0), at("cave_spider", 3, 0, 0)};
@@ -452,6 +488,8 @@ void observation() {
     auto creeper = at("creeper", 3, 0, 0);
     o.monsters   = {creeper};
     check(bodyState(o).threats == 0 && bodyState(o).creeper > 1e8f, "a creeper that does not see the bot is ignored, and never a threat to fight");
+    o.monsters = {at("creeper", 2, 0, 0)};
+    check(bodyState(o).creeper < 2.1f, "...unless it is within 2.5 blocks: its sight of a bot in a shaft comes and goes");
     creeper.sees = true;
     creeper.y    = -4; // in a cave below: measured from the feet in 3D
     o.monsters   = {creeper};
@@ -467,7 +505,15 @@ void observation() {
     o.monsters = {at("enderman", 10, 0, 0)};
     o.armor    = 20;
     check(!bodyState(o).deadly, "in diamond armor an angry enderman is not deadly");
+    check(bodyState(o).armored, "diamond armor is armored");
+    o.armor = 14;
+    check(!bodyState(o).armored, "less than all iron is not");
     o.armor = 0;
+
+    o.monsters = {at("silverfish", 1, 0, 0), at("silverfish", 2, 0, 0), at("silverfish", 3, 0, 0), at("zombie", 3, 0, 0)};
+    check(bodyState(o).threatNear && bodyState(o).threats == 1, "silverfish are fought but never make the bot outnumbered");
+    o.monsters = {at("silverfish", 2, 0, 0)};
+    check(bodyState(o).threatNear && bodyState(o).threats == 0, "one silverfish alone is near, and counts for nothing");
 
     {
         auto dragon  = at("ender_dragon", 3, 0, 0);
@@ -816,6 +862,7 @@ int main() {
     nicheTests();
     prospectTests();
     portalTests();
+    strongholdTests();
     ballisticsTests();
     cloudTests();
     arrowPathTests();
