@@ -71,6 +71,10 @@ std::unique_ptr<Job> makePathStraightUp(BlockPos target);
 // of rock, and up in that (core/WayUp.h).
 std::unique_ptr<Job> makeComeUp(BlockPos target);
 std::unique_ptr<Job> makeFindFortress();
+// What a removed bot searched and found, kept by its name across jobs, forgotten: a new bot of that name
+// starts from where it is.
+void forgetFortressSearch(std::string const& bot);
+void forgetHuntPlaces(std::string const& bot);
 // The same never higher than `maxY` on the way: a tunnel, from a hole whose mouth is watched.
 std::unique_ptr<Job> makePathTunnel(BlockPos target, float range, int maxY);
 // Moves until `block` is within `reach` of the eyes.

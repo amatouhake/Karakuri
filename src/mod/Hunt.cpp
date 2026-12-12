@@ -509,6 +509,11 @@ private:
 
 } // namespace
 
+void forgetHuntPlaces(std::string const& bot) {
+    looked(bot).clear();
+    fledFrom(bot).clear();
+}
+
 std::unique_ptr<Job> makeHunt(std::string type, std::string item, int count, float radius) {
     return std::make_unique<HuntJob>(std::move(type), std::move(item), count, radius);
 }

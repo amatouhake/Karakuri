@@ -289,5 +289,6 @@ private:
 } // namespace
 
 std::unique_ptr<Job> makeFindFortress() { return std::make_unique<FindFortressJob>(); }
+void                 forgetFortressSearch(std::string const& bot) { searches().erase(bot); }
 
 } // namespace karakuri

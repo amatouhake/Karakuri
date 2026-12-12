@@ -223,6 +223,8 @@ std::string BotManager::remove(std::string const& name) {
     if (bot->job) emit(*bot, "job_finished", bot->job->describe() + ": bot removed", bot->jobId, "cancelled");
     dropQueue(*bot, "bot removed");
     emit(*bot, "removed", "");
+    forgetFortressSearch(name);
+    forgetHuntPlaces(name);
     mBots.erase(name);
     publishNames();
     logger().info("{} removed", name);
@@ -232,6 +234,8 @@ std::string BotManager::remove(std::string const& name) {
 void BotManager::removeAll() {
     for (auto& [name, bot] : mBots) {
         if (auto* sp = resolve(bot)) sp->simulateDisconnect();
+        forgetFortressSearch(name);
+        forgetHuntPlaces(name);
     }
     mBots.clear();
 }
